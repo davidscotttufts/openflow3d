@@ -205,6 +205,8 @@ export interface Attempt {
   checks: string[];
   /** The scenario handed in, if any. */
   submitted: unknown;
+  /** Each tool call in order: its name, "!" if it failed, and the start of its result (to see why an attempt went wrong). */
+  trail: string[];
   wallMs: number;
 }
 
@@ -237,6 +239,7 @@ async function attempt(id: number, task: Task, n: number, provider: Provider, bu
   let gaveUp: string | null = null;
   let reminded = false;
   let stopReason = '';
+  const trail: string[] = [];
   let lastInput = tokensOf({ system: SYSTEM_PROMPT, tools: bench.tools });
   while (submitted === null && gaveUp === null) {
     if (turns >= turnCap(opts.toolCap)) {
@@ -304,6 +307,10 @@ async function attempt(id: number, task: Task, n: number, provider: Provider, bu
         results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.isError ? { is_error: true } : {}) });
       }
     }
+    for (const [i, u] of uses.entries()) {
+      const r = results[i] as Extract<Block, { type: 'tool_result' }>;
+      trail.push(`${u.name}${r.is_error ? '!' : ''}: ${r.content.replace(/\s+/g, ' ').slice(0, 200)}`);
+    }
     messages.push({ role: 'user', content: results });
     // A turn that hands in a scenario and also gives up: the scenario was handed in, so it is graded.
     if (submitted !== null) gaveUp = null;
@@ -323,6 +330,7 @@ async function attempt(id: number, task: Task, n: number, provider: Provider, bu
     expectations: g.expectations,
     checks: g.checks,
     submitted,
+    trail,
     wallMs: Date.now() - t0,
   };
 }

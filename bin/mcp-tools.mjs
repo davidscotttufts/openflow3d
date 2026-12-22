@@ -225,7 +225,7 @@ export const TOOLS = [
   {
     name: 'check_scenario',
     description:
-      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog of loads, open orders, waiting crew tasks or trucks in the yard), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes nor locking up, and any warning the run raised. Run it after building or editing a scenario, before quoting results.",
+      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog of loads, open orders, waiting crew tasks or trucks in the yard), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes nor locking up, stations of several places using more than one, and any warning the run raised. Run it after building or editing a scenario, before quoting results.",
     inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, seed: runArgs.seed, duration: runArgs.duration } },
   },
   {

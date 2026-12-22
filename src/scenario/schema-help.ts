@@ -19,7 +19,6 @@ const TOP: Record<string, string> = {
   nodes: 'The equipment and flow points, each with a unique id and a "type". Coordinates are metres, x and z on the floor and y up; headings and yaws are degrees from +x toward +z (0 = +x, 90 = +z).',
   demand: 'Order streams for goods-to-person picking: orders at a rate, each with lines of SKUs, released as tote retrievals from aisles to stations.',
   failures: 'Planned (at, duration) or random (mtbf, mttr) breakdowns of nodes or their parts.',
-  kpis: 'Named KPIs computed from the run. Each has a name and exactly one of count, rate, mean, utilisation.',
 };
 
 const ID = 'Unique id of this node; other nodes name it in output, exits, to and at.';
@@ -80,7 +79,6 @@ const NODES: Record<string, Record<string, string>> = {
     id: ID,
     position: POSITION,
     yaw: YAW,
-    capacity: 'Loads worked on at the same time (people or machine places): a whole number, 1 or more. Default 1.',
     processTime: `Seconds per load: ${SECONDS_DIST}.`,
     output: OUTPUT,
     slotPitch: 'Spacing between load positions at the station, in metres. Default 0.7.',

@@ -219,12 +219,14 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
   // Arrivals turned away because there was no room.
   const snap = sim.metrics.snapshot();
   const blocked = Object.entries(snap).filter(([k, v]) => k.endsWith('.blocked') && v > 0);
+  // A track ending in two or more stations: a load waits there for its own and holds up the rest.
+  const shared = blocked.length ? [...sim.nodes].filter((n) => n instanceof Track && n.exits.filter((e) => e instanceof Station).length > 1).map((n) => `"${n.id}"`) : [];
   out.push(
     blocked.length
       ? {
           name: 'arrivals turned away',
           status: 'warn',
-          detail: `${blocked.map(([k, v]) => `${k.slice(0, -8)}: ${v}`).join(', ')} arrivals found no room and were dropped, so throughput is below demand. Add a buffer or capacity after the source.`,
+          detail: `${blocked.map(([k, v]) => `${k.slice(0, -8)}: ${v}`).join(', ')} arrivals found no room and were dropped, so throughput is below demand. Add a buffer or capacity after the source.${shared.length ? ` At the end of ${shared.join(', ')} a load waits for its station and holds up those behind, even while another station is free: give each station its own short spur.` : ''}`,
           values: Object.fromEntries(blocked),
         }
       : { name: 'arrivals turned away', status: 'pass', detail: 'No source dropped an arrival.' },
@@ -294,6 +296,21 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
         ? { name: 'stations used', status: 'warn', detail: `No load reached ${unused.map((s) => s.id).join(', ')}: check that a track lists ${unused.length > 1 ? 'each' : 'it'} in its "exits" and that loads are routed there.` }
         : { name: 'stations used', status: 'pass', detail: stations.length > 1 ? `All ${stations.length} stations processed loads.` : 'The station processed loads.' },
     );
+
+  // A station of several places (capacity > 1) with fewer than one load in work
+  // on average. Capacity is loads worked on at once, easily taken for room to
+  // wait, which makes one picker several. Crew stations are left out: their
+  // places wait for people.
+  const many = T >= 600 ? stations.filter((s) => s.capacity > 1 && !s.crew && sim.metrics.count(`${s.id}.processed`) > 0) : [];
+  const spare = many.filter((s) => s.serverBusyTime() < T);
+  if (spare.length)
+    out.push({
+      name: 'station places',
+      status: 'warn',
+      detail: `${spare.map((s) => `${s.id} (capacity ${s.capacity}, ${r3(s.serverBusyTime() / T)} loads in work on average)`).join(', ')} ${spare.length > 1 ? 'use' : 'uses'} fewer than one place on average: "capacity" is loads worked on at once (people or machines), not room to wait. For one person or machine, give capacity 1; loads wait on the track that feeds it.`,
+      values: Object.fromEntries(spare.map((s) => [s.id, r3(s.serverBusyTime() / T)])),
+    });
+  else if (many.length) out.push({ name: 'station places', status: 'pass', detail: 'Every station of several places had more than one load in work on average.' });
 
   // A station with no output removes every load it finishes: they leave the
   // system there, never reaching a sink, so throughput and time in system

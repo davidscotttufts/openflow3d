@@ -1,0 +1,193 @@
+{
+ "version": 1,
+ "name": "Three packing stations off one infeed",
+ "description": "Cartons at 100/h (Poisson) onto a 15 m infeed; three packing stations, one packer each, each on its own spur; packing uniform 60-120 s. Run 2 h.",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "cartons",
+   "output": "infeed",
+   "interval": {
+    "exp": 36
+   },
+   "load": {
+    "kind": "carton",
+    "dest": [
+     "packA",
+     "packB",
+     "packC"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 15
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "spurA",
+    "spurB",
+    "spurC"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "spurA",
+   "path": {
+    "start": [
+     15,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "to": [
+       18,
+       0,
+       -4
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "packA"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "spurB",
+   "path": {
+    "start": [
+     15,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "to": [
+       18,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "packB"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "spurC",
+   "path": {
+    "start": [
+     15,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "to": [
+       18,
+       0,
+       4
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "packC"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "packA",
+   "position": [
+    18,
+    0,
+    -4
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "outA"
+  },
+  {
+   "type": "station",
+   "id": "packB",
+   "position": [
+    18,
+    0,
+    0
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "outB"
+  },
+  {
+   "type": "station",
+   "id": "packC",
+   "position": [
+    18,
+    0,
+    4
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "outC"
+  },
+  {
+   "type": "sink",
+   "id": "outA"
+  },
+  {
+   "type": "sink",
+   "id": "outB"
+  },
+  {
+   "type": "sink",
+   "id": "outC"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Packed A",
+   "count": "outA.consumed",
+   "rate": "outA.consumed"
+  },
+  {
+   "name": "Packed B",
+   "count": "outB.consumed",
+   "rate": "outB.consumed"
+  },
+  {
+   "name": "Packed C",
+   "count": "outC.consumed",
+   "rate": "outC.consumed"
+  }
+ ]
+}
