@@ -34,6 +34,10 @@ it.
 PM4Py reads both files, with the right event, object and case counts. PM4Py
 is AGPL, so exchange files with it rather than bundling it.
 
+## Where loads went
+
+`flowSankey(log)` turns an event log (or a run) into the boxes and links of a Sankey diagram, by piece of equipment, kind of equipment or zone; `sankeyLayout` places them and `<FlowSankey>` (`openflow3d/react`) draws them. See [Where loads went](sankey.md).
+
 ## Logs in, and fitting
 
 `readEventLog(text)` reads CSV or OCEL 2.0 JSON. JSON is read as OCEL when
