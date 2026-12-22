@@ -8919,5 +8919,420 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./cosim": {
+    "assertCosimModel": [
+      "(input: unknown) => CosimModel"
+    ],
+    "assertInstanceName": [
+      "(name: unknown, what?: string) => string"
+    ],
+    "BIND_FIELDS": [
+      "Readonly<Record<string, Readonly<Record<string, { type: CosimType; causality: readonly CosimCausality[]; unit?: string; }>>>>"
+    ],
+    "checkValue": [
+      "(type: CosimType, value: unknown) => string | null"
+    ],
+    "COSIM_CAUSALITIES": [
+      "readonly CosimCausality[]"
+    ],
+    "COSIM_LIMITS": [
+      "maxDescription: 4096",
+      "maxName: 200",
+      "maxString: 65536",
+      "maxVariables: 10000"
+    ],
+    "COSIM_METHODS": [
+      "readonly [\"describe\", \"enterInitializationMode\", \"exitInitializationMode\", \"setValues\", \"getValues\", \"doStep\", \"getState\", \"setState\", \"freeState\", \"terminate\"]"
+    ],
+    "COSIM_RPC_LIMITS": [
+      "maxLineBytes: 1048576",
+      "maxValues: 10000",
+      "timeout: 30"
+    ],
+    "COSIM_TYPES": [
+      "readonly CosimType[]"
+    ],
+    "COSIM_VARIABILITIES": [
+      "readonly CosimVariability[]"
+    ],
+    "CosimBind": [
+      "at?: number",
+      "counter?: string",
+      "equipment?: string",
+      "field?: string",
+      "kpi?: string",
+      "source?: string",
+      "station?: string",
+      "track?: string",
+      "zone?: number"
+    ],
+    "CosimCapabilities": [
+      "canGetAndSetState?: boolean",
+      "fixedInternalStepSize?: number",
+      "mightReturnEarly?: boolean"
+    ],
+    "CosimCausality": [
+      "\"input\" | \"output\" | \"parameter\""
+    ],
+    "CosimConnection": [
+      "from: string",
+      "to: string"
+    ],
+    "CosimError": [
+      "new (message: string) => CosimError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "CosimIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "CosimModel": [
+      "$schema?: string",
+      "capabilities?: CosimCapabilities",
+      "cosim: 1",
+      "description?: string",
+      "name: string",
+      "stepSize?: number",
+      "variables: CosimVariable[]"
+    ],
+    "CosimModelError": [
+      "new (issues: CosimIssue[]) => CosimModelError",
+      "issues: CosimIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "cosimModelJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "CosimParticipant": [
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => Awaitable<CosimStepResult>",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => Awaitable<void>",
+      "exitInitializationMode: () => Awaitable<void>",
+      "freeState?: (state: number) => Awaitable<void>",
+      "getState?: () => Awaitable<number>",
+      "getValues: (names: readonly string[]) => Awaitable<Record<string, CosimValue>>",
+      "model: CosimModel",
+      "name: string",
+      "setState?: (state: number) => Awaitable<void>",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => Awaitable<void>",
+      "terminate: () => Awaitable<void>"
+    ],
+    "CosimPhase": [
+      "\"instantiated\" | \"initializationMode\" | \"stepMode\" | \"terminated\""
+    ],
+    "CosimRow": [
+      "t: number",
+      "values: Record<string, CosimValue>"
+    ],
+    "CosimStepOptions": [
+      "earlyReturnAllowed?: boolean"
+    ],
+    "CosimStepResult": [
+      "earlyReturn: boolean",
+      "eventHandlingNeeded: boolean",
+      "lastSuccessfulTime: number",
+      "terminateSimulation: boolean"
+    ],
+    "CosimType": [
+      "\"Float64\" | \"Int64\" | \"Boolean\" | \"String\""
+    ],
+    "CoSimulation": [
+      "new (opts: CoSimulationOptions) => CoSimulation",
+      "algorithm: \"jacobi\" | \"gauss-seidel\"",
+      "eventAware: boolean",
+      "get: (refs: readonly string[]) => Promise<Record<string, CosimValue>>",
+      "initialize: () => Promise<void>",
+      "participant: (name: string) => CosimParticipant",
+      "rows: CosimRow[]",
+      "run: (until: number) => Promise<number>",
+      "stats: { steps: number; shortened: number; rollbacks: number; }",
+      "step: (size?: number) => Promise<number>",
+      "stepSize: number",
+      "terminate: () => Promise<void>",
+      "time: number"
+    ],
+    "CoSimulationOptions": [
+      "algorithm?: \"jacobi\" | \"gauss-seidel\"",
+      "connections?: readonly CosimConnection[]",
+      "eventAware?: boolean",
+      "maxRetries?: number",
+      "maxRows?: number",
+      "participants: readonly CosimParticipant[]",
+      "record?: readonly string[] | \"all\"",
+      "startTime?: number",
+      "stepSize: number",
+      "stopTime?: number"
+    ],
+    "CosimValue": [
+      "string | number | boolean"
+    ],
+    "CosimVariability": [
+      "\"constant\" | \"discrete\" | \"fixed\" | \"tunable\" | \"continuous\""
+    ],
+    "CosimVariable": [
+      "bind?: CosimBind",
+      "causality: CosimCausality",
+      "description?: string",
+      "earlyReturn?: boolean",
+      "name: string",
+      "start?: CosimValue",
+      "type: CosimType",
+      "unit?: string",
+      "valueReference?: number",
+      "variability?: CosimVariability"
+    ],
+    "GRAVITY": [
+      "9.80665"
+    ],
+    "LineChannel": [
+      "close: () => void",
+      "onClose: (fn: (error?: Error) => void) => void",
+      "onLine: (fn: (line: string) => void) => void",
+      "send: (line: string) => void"
+    ],
+    "LineDecoder": [
+      "new (maxLineBytes?: number) => LineDecoder",
+      "maxLineBytes: number",
+      "pending: number",
+      "push: (chunk: Uint8Array | string) => string[]"
+    ],
+    "linePair": [
+      "() => [LineChannel, LineChannel]"
+    ],
+    "modelDescriptionXml": [
+      "(model: CosimModel, opts?: ModelDescriptionXmlOptions) => string"
+    ],
+    "ModelDescriptionXmlOptions": [
+      "generationTool?: string",
+      "instantiationToken?: string",
+      "modelIdentifier?: string"
+    ],
+    "ParticipantBase": [
+      "new (name: string, model: CosimModel) => ParticipantBase",
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => CosimStepResult",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => void",
+      "exitInitializationMode: () => void",
+      "freeState: (state: number) => void",
+      "getState: () => number",
+      "getValues: (names: readonly string[]) => Record<string, CosimValue>",
+      "maxStates: number",
+      "model: CosimModel",
+      "name: string",
+      "phase: CosimPhase",
+      "setState: (state: number) => void",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => void",
+      "terminate: () => void",
+      "time: number"
+    ],
+    "RemoteOptions": [
+      "maxValues?: number",
+      "name?: string",
+      "timeout?: number"
+    ],
+    "remoteParticipant": [
+      "(channel: LineChannel, opts?: RemoteOptions) => Promise<RemoteParticipant>"
+    ],
+    "RemoteParticipant": [
+      "new (channel: LineChannel, model: CosimModel, opts?: RemoteOptions) => RemoteParticipant",
+      "answer: (line: string) => void",
+      "call: (method: string, params?: Record<string, unknown>) => Promise<unknown>",
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => Promise<CosimStepResult>",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => Promise<void>",
+      "exitInitializationMode: () => Promise<void>",
+      "freeState: (state: number) => Promise<void>",
+      "getState: () => Promise<number>",
+      "getValues: (names: readonly string[]) => Promise<Record<string, CosimValue>>",
+      "model: CosimModel",
+      "name: string",
+      "setState: (state: number) => Promise<void>",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => Promise<void>",
+      "shut: (e: Error) => void",
+      "terminate: () => Promise<void>"
+    ],
+    "RPC_ERRORS": [
+      "invalidParams: -32602",
+      "invalidRequest: -32600",
+      "methodNotFound: -32601",
+      "parse: -32700",
+      "participant: -32000"
+    ],
+    "sameTime": [
+      "(a: number, b: number) => boolean"
+    ],
+    "ServeOptions": [
+      "maxValues?: number",
+      "onError?: (message: string) => void"
+    ],
+    "serveParticipant": [
+      "(participant: CosimParticipant, channel: LineChannel, opts?: ServeOptions) => () => void"
+    ],
+    "SimBuild": [
+      "built?: BuiltScenario",
+      "sim: Simulation"
+    ],
+    "SimParticipant": [
+      "new (opts: SimParticipantOptions) => SimParticipant",
+      "built: BuiltScenario",
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => CosimStepResult",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => void",
+      "exitInitializationMode: () => void",
+      "freeState: (state: number) => void",
+      "getState: () => number",
+      "getValues: (names: readonly string[]) => Record<string, CosimValue>",
+      "maxStates: number",
+      "model: CosimModel",
+      "name: string",
+      "phase: CosimPhase",
+      "setState: (state: number) => void",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => void",
+      "sim: Simulation",
+      "terminate: () => void",
+      "time: number"
+    ],
+    "SimParticipantOptions": [
+      "create?: () => SimBuild",
+      "model: CosimModel",
+      "name?: string",
+      "scenario?: unknown",
+      "seed?: number"
+    ],
+    "stepDone": [
+      "(time: number) => CosimStepResult"
+    ],
+    "tankModel": [
+      "(opts?: { gain?: number; drain?: number; level0?: number; }) => CosimModel"
+    ],
+    "TankParticipant": [
+      "new (name?: string, opts?: { gain?: number; drain?: number; level0?: number; }) => TankParticipant",
+      "static next: (level: number, u: number, h: number, gain: number, drain: number) => number",
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => CosimStepResult",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => void",
+      "exitInitializationMode: () => void",
+      "freeState: (state: number) => void",
+      "getState: () => number",
+      "getValues: (names: readonly string[]) => Record<string, CosimValue>",
+      "maxStates: number",
+      "model: CosimModel",
+      "name: string",
+      "phase: CosimPhase",
+      "setState: (state: number) => void",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => void",
+      "terminate: () => void",
+      "time: number"
+    ],
+    "toppleCheck": [
+      "(input: ToppleInput) => ToppleVerdict"
+    ],
+    "ToppleCheck": [
+      "new (name: string, opts: ToppleCheckOptions) => ToppleCheck",
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => CosimStepResult",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => void",
+      "exitInitializationMode: () => void",
+      "freeState: (state: number) => void",
+      "getState: () => number",
+      "getValues: (names: readonly string[]) => Record<string, CosimValue>",
+      "maxStates: number",
+      "model: CosimModel",
+      "name: string",
+      "phase: CosimPhase",
+      "setState: (state: number) => void",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => void",
+      "terminate: () => void",
+      "time: number"
+    ],
+    "ToppleCheckOptions": [
+      "friction?: number",
+      "hold?: number",
+      "nominalSpeed?: number",
+      "place: TopplePlace",
+      "safety?: number"
+    ],
+    "ToppleInput": [
+      "cogHeight?: number",
+      "friction?: number",
+      "height: number",
+      "place: TopplePlace",
+      "speed: number",
+      "width: number"
+    ],
+    "toppleModel": [
+      "(opts: ToppleCheckOptions) => CosimModel"
+    ],
+    "TopplePlace": [
+      "{ kind: \"curve\"; radius: number; } | { kind: \"divert\"; angle: number; contactTime: number; }"
+    ],
+    "ToppleVerdict": [
+      "acceleration: number",
+      "maxSpeed: number",
+      "slide: boolean",
+      "slideLimit: number",
+      "tipLimit: number",
+      "topple: boolean"
+    ],
+    "trackBendRadius": [
+      "(track: Track) => number"
+    ],
+    "validateCosimModel": [
+      "(input: unknown) => CosimIssue[]"
+    ],
+    "valueReferenceOf": [
+      "(model: CosimModel, index: number) => number"
+    ],
+    "variabilityOf": [
+      "(v: Pick<CosimVariable, \"type\" | \"causality\" | \"variability\">) => CosimVariability"
+    ]
+  },
+  "./cosim/node": {
+    "connectTcp": [
+      "(opts: TcpConnectOptions) => Promise<RemoteParticipant>"
+    ],
+    "serveStdio": [
+      "(participant: CosimParticipant, opts?: { maxLineBytes?: number; }) => LineChannel"
+    ],
+    "serveTcp": [
+      "(make: () => CosimParticipant, opts?: TcpServeOptions) => Promise<TcpParticipantServer>"
+    ],
+    "spawnParticipant": [
+      "(opts: SpawnParticipantOptions) => Promise<RemoteParticipant>"
+    ],
+    "SpawnParticipantOptions": [
+      "args?: readonly string[]",
+      "command: string",
+      "cwd?: string",
+      "env?: Record<string, string>",
+      "maxLineBytes?: number",
+      "maxValues?: number",
+      "name?: string",
+      "timeout?: number"
+    ],
+    "stdioChannel": [
+      "(opts?: { maxLineBytes?: number; }) => LineChannel"
+    ],
+    "streamChannel": [
+      "(input: Readable, output: Writable, opts?: { maxLineBytes?: number; onClose?: () => void; }) => LineChannel"
+    ],
+    "TcpConnectOptions": [
+      "host?: string",
+      "maxLineBytes?: number",
+      "maxValues?: number",
+      "name?: string",
+      "port: number",
+      "timeout?: number"
+    ],
+    "TcpParticipantServer": [
+      "close: () => Promise<void>",
+      "port: number",
+      "refused: number"
+    ],
+    "TcpServeOptions": [
+      "host?: string",
+      "maxConnections?: number",
+      "maxLineBytes?: number",
+      "port?: number"
+    ]
   }
 }

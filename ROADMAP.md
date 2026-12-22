@@ -342,9 +342,17 @@ A review of what the leading simulation and digital-twin products offer (Decembe
 
 ### Wave 3: a two-way twin
 - [ ] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock
-- [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
+- [x] Co-simulation: a step interface for other tools to drive or be driven by openflow3d (`openflow3d/cosim`, docs/cosim.md)
+  - [x] A step interface on FMI 3.0 Co-Simulation lines: initialisation, `doStep` with early return, typed variables, saved states, terminate; a model description with its JSON Schema (`schema/cosim-model-v1.json`)
+  - [x] openflow3d as a participant (`SimParticipant`): inputs and outputs bound to track speed, running and divert, equipment down, source rate, counts, photo-eyes, loads entering a track, stations, counters and KPIs; saved states replayed exactly from the seed; no engine change
+  - [x] Jacobi and Gauss-Seidel masters with event-aware stepping and rollback (`CoSimulation`); checked against a closed-form tank, deterministic
+  - [x] Line-delimited JSON-RPC over stdio and local TCP (127.0.0.1, size limits), `openflow3d cosim`; Python and plain-JS participants using only their standard libraries
+  - [x] An FMI 3.0 modelDescription.xml writer (`modelDescriptionXml`, `openflow3d cosim --xml`)
+  - [ ] FMU import and export through a native FMU runtime (binary FMUs): planned; needs a decision on an optional package
 - [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
-- [ ] Physics checks for single cells through co-simulation (flow stays physics-free)
+- [x] Physics checks for single cells through co-simulation (flow stays physics-free)
+  - [x] `ToppleCheck` / `toppleCheck`: a rule-of-thumb tip-over and slide check of boxes on a curve or at a divert (quasi-static rigid box, stated assumptions), as a participant with a recommended speed
+  - [x] An example curve cell (`examples/cosim/`): 2 m/s tips the tall cartons, 1.5 m/s doesn't, and the recommendation fed back to the curve slows it only as much as each carton needs
 - [ ] Stock positions read from scanning or RFID exports into the stock view
 
 ### Wave 4: around the code

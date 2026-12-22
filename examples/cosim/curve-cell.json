@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Curve cell (co-simulation physics check)",
+  "description": "Cartons run along an infeed, round a tight 90 degree curve and leave. One in three is tall and narrow. Invented figures for the co-simulation example (docs/cosim.md).",
+  "seed": 1,
+  "duration": 600,
+  "nodes": [
+    { "type": "source", "id": "small", "output": "infeed", "interval": 6, "load": { "kind": "carton", "length": 0.4, "width": 0.4, "height": 0.3, "color": "#c8a165" } },
+    { "type": "source", "id": "tall", "output": "infeed", "interval": 18, "load": { "kind": "tall-carton", "length": 0.4, "width": 0.3, "height": 0.7, "color": "#8a6a3c" } },
+    { "type": "track", "id": "infeed", "path": { "start": [0, 0.8, 0], "segments": [{ "straight": 6 }] }, "speed": 2, "exits": ["curve"] },
+    { "type": "track", "id": "curve", "path": { "start": [6, 0.8, 0], "segments": [{ "arc": [0.8, 90] }] }, "speed": 2, "exits": ["outfeed"] },
+    { "type": "track", "id": "outfeed", "path": { "start": [6.8, 0.8, 0.8], "heading": 90, "segments": [{ "straight": 4 }] }, "speed": 2, "exits": ["out"] },
+    { "type": "sink", "id": "out" }
+  ]
+}
