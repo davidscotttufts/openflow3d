@@ -425,6 +425,7 @@ forecastTrucks(scenario, operations, { now: 9000, arrivals });
 - **A booked truck that isn't in the list hasn't come yet.** Its arrival is drawn from what its booking still allows. The later it is, the more likely it is that it never comes, if the booking has a `noShow`. One that is later than its `late` allows is taken not to come at all, or right away if it has no `noShow`, so give `late` a range that fits your trucks.
 - **`arrivals` goes into `planAgainstActual` and `handover` too**, and `--arrivals` into `plan-actual` and `handover`.
 - **The rest is still the model's:** how far the work at the doors is, who is at work, and which orders are picked. The forecast is as good as the model and its bookings.
+- **From a feed of what really happens**, `LiveSite` keeps the doors, trucks, orders and stock as a site's systems tell them, and `live.forecastTrucks()` starts from there: a truck at a door goes on with the loads it has left. See [a live site](live-site.md).
 
 ## Plan against actual
 

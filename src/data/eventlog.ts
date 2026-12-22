@@ -179,6 +179,30 @@ function minOf(xs: readonly number[]): number {
   return m;
 }
 
+/**
+ * An OCEL 1.0 JSON log ("ocel:events" and "ocel:objects", maps keyed by id) in
+ * the OCEL 2.0 shape: each event's "ocel:omap" becomes its relationships, with
+ * no qualifier (so the load is the first related object that is not
+ * equipment). A malformed event throws naming its id.
+ */
+function ocel1(o: Record<string, unknown>): Partial<OcelLog> {
+  const map = (k: string) => {
+    const v = o[k];
+    if (v === undefined) return [];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`readEventLog: OCEL 1.0 "${k}" must be an object keyed by id, got ${Array.isArray(v) ? 'a list' : v === null ? 'null' : typeof v}`);
+    return Object.entries(v as Record<string, unknown>);
+  };
+  const objects = map('ocel:objects').map(([id, x]) => ({ id, type: String((x as Record<string, unknown> | null)?.['ocel:type'] ?? '') }));
+  const events = map('ocel:events').map(([id, x]) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error(`readEventLog: OCEL 1.0 event "${id}" is not an object`);
+    const e = x as Record<string, unknown>;
+    const omap = e['ocel:omap'] ?? [];
+    if (!Array.isArray(omap) || omap.some((r) => typeof r !== 'string')) throw new Error(`readEventLog: OCEL 1.0 event "${id}": "ocel:omap" must be a list of object ids (strings)`);
+    return { id, type: e['ocel:activity'] as string, time: e['ocel:timestamp'] as string, attributes: [], relationships: (omap as string[]).map((objectId) => ({ objectId, qualifier: '' })) };
+  });
+  return { objects, events };
+}
+
 const ALIASES: Record<keyof LogEvent, string[]> = {
   t: ['t', 'time', 'timestamp', 'time:timestamp', 'ocel:timestamp'],
   load: ['load', 'case', 'case:concept:name', 'case_id', 'caseid', 'id', 'object'],
@@ -189,8 +213,9 @@ const ALIASES: Record<keyof LogEvent, string[]> = {
 
 /**
  * Read an event log: CSV (columns t/time/timestamp, load/case, at/resource,
- * event/activity, optional kind; comma, semicolon or tab separated) or OCEL 2.0
- * JSON (each event's first related non-equipment object is the load). Sorted by
+ * event/activity, optional kind; comma, semicolon or tab separated), OCEL 2.0
+ * JSON or OCEL 1.0 JSON (each event's first related non-equipment object is
+ * the load, unless OCEL 2.0 qualifiers say otherwise). Sorted by
  * time. CSV timestamps are all seconds or all dates (a mix is an error): dates,
  * and seconds of 1e9 or more (Unix epoch seconds), are returned in seconds from
  * the earliest event; smaller seconds (simulated time) are kept as given. OCEL
@@ -208,9 +233,13 @@ export function readEventLog(text: string): LogEvent[] {
     } catch (e) {
       throw new Error(`readEventLog: the text starts with "{" but is not valid JSON (${e instanceof Error ? e.message : String(e)})`);
     }
+    // OCEL 1.0 JSON ("jsonocel", as many published logs are) keeps events and
+    // objects as maps keyed by id, with "ocel:"-prefixed fields and no
+    // qualifiers: read it as the OCEL 2.0 shape below.
+    if (o && typeof o === 'object' && !Array.isArray(o) && 'ocel:events' in o) o = ocel1(o as Record<string, unknown>);
     // Only OCEL 2.0 JSON is read (it has some of objectTypes, eventTypes, objects
     // and events, each a list): any other JSON is an error, not an empty log.
-    const OCEL = ['objectTypes', 'eventTypes', 'objects', 'events'] as const;
+    const OCEL =['objectTypes', 'eventTypes', 'objects', 'events'] as const;
     const isOcel = !!o && typeof o === 'object' && !Array.isArray(o) && OCEL.some((k) => k in o) && OCEL.every((k) => o[k] === undefined || Array.isArray(o[k]));
     if (!isOcel)
       throw new Error(
