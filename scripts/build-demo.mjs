@@ -23,10 +23,13 @@ const pages = [
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
+  ['sankey', 'sankey.html'],
 ];
 for (const [name, file] of pages) {
+  // .tsx when the page has one (React pages), else .ts.
+  const tsx = join(root, `examples/browser/${name}.tsx`);
   const result = await build({
-    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' || name === 'delay' ? 'tsx' : 'ts'}`)],
+    entryPoints: [existsSync(tsx) ? tsx : join(root, `examples/browser/${name}.ts`)],
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"' },
     bundle: true,
