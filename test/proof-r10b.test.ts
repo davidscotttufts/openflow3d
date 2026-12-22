@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { proveScenario } from '../src/ai/index.js';
 import type { ScenarioSpec } from '../src/scenario/index.js';
+import { breathe } from './helpers/yielding.js';
 
 const line = (source: object, processTime: unknown, duration = 28_800): ScenarioSpec =>
   ({
@@ -24,8 +25,9 @@ describe('reference checks for a model that varies a lot', () => {
     ['bursts of arrivals', line({ interval: { choice: [[2, 0.95], [400, 0.05]] } }, 5), 'demand'],
     ['arrivals normal [20, 20], clamped at 0', line({ interval: { normal: [20, 20] } }, 5), 'demand'],
     ['a rare long job', line({ interval: { exp: 60 } }, { choice: [[5, 0.995], [1800, 0.005]] }), 'utilisation law: pack'],
-  ])('%s: passes on seeds that failed before', (_, spec, name) => {
+  ])('%s: passes on seeds that failed before', async (_, spec, name) => {
     for (const seeds of [[1, 2, 3, 4, 5], [11, 12, 13, 14, 15], [21, 22, 23, 24, 25]]) {
+      await breathe(); // lets the test worker answer between proofs
       const c = check(proveScenario(spec, { seeds }), name);
       expect(c.status, `${name} on seeds ${seeds.join(',')}`).toBe('pass');
     }
