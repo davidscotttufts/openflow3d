@@ -53,6 +53,7 @@ const pages = [
   ['docs/bundles.md', 'bundles.html', 'Signed and encrypted model bundles'],
   ['docs/react.md', 'react.html', 'React and react-three-fiber'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
+  ['docs/ifc.md', 'ifc.html', 'Building import from IFC'],
   ['docs/editor.md', 'editor.html', 'Layout editor'],
   ['docs/compose.md', 'compose.html', 'Composing scenarios from fragments, and merging edits'],
   ['docs/studio.md', 'studio.html', 'Studio and batch runs (containers)'],
