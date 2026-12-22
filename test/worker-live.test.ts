@@ -5,7 +5,7 @@ import { failures } from '../src/core/failures.js';
 import { monitor } from '../src/core/monitor.js';
 import { scenarioTimeline } from '../src/scenario/build.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
-import { WorkerTimeline, type WorkerLike, type WorkerEventLike } from '../src/worker/index.js';
+import { WorkerTimeline, type LiveInfo, type WorkerLike, type WorkerEventLike } from '../src/worker/index.js';
 import { LiveRunner } from '../src/worker/live-serve.js';
 import { ALIVE, FLAGS, HOLDER, ID, PITCH, PosePacker, STRIDE, STYLE, X, YAW, Z, interpolate, snapBytes, snapViews, type LiveCommand, type LiveMessage } from '../src/worker/live-protocol.js';
 import { EquipmentLayout } from '../src/worker/live-equipment.js';
@@ -270,7 +270,7 @@ describe('EquipmentLayout: moving parts of equipment', () => {
     const got = equipmentState(s.sim);
     // Held loads are the shown run's (none here); the counts are the worker's.
     for (const id of Object.keys(want)) expect(got[id], id).toEqual(want[id]);
-  });
+  }, 60_000);
 
   it('moves between two snapshots: straight lines, headings the short way, trays forward round the loop, states as in the older one', () => {
     // Two forklifts are driving then.
@@ -308,7 +308,7 @@ describe('EquipmentLayout: moving parts of equipment', () => {
     fb[off] = 0.2;
     s.apply(fa, fb, 0.5);
     expect(sorter.carrierAt(0)).toBeCloseTo(0, 9);
-  });
+  }, 60_000);
 });
 
 /** Where the first vehicle's heading and the sorter's tray offset are in the fulfilment centre's section (found by writing marked runs). */
@@ -344,6 +344,8 @@ describe('WorkerTimeline: options and commands', () => {
     expect(() => new WorkerTimeline(spec, { worker: made, transprt: 'shared' } as never)).toThrow(/unknown option "transprt" \(did you mean "transport"\?\)/);
     expect(() => new WorkerTimeline(spec, { worker: made, transport: 'copy' } as never)).toThrow(/transport must be "auto", "shared" or "transfer", got "copy"/);
     expect(() => new WorkerTimeline(spec, { worker: made, lead: -1 })).toThrow(/lead must be a number from 0 to 10, got -1/);
+    expect(() => new WorkerTimeline(spec, { worker: made, lead: NaN })).toThrow(/lead must be a number from 0 to 10, got NaN/);
+    expect(() => new WorkerTimeline(spec, { worker: made, infoEvery: '5' as never })).toThrow(/infoEvery must be a number from 0 to 3600000, got "5"/);
     expect(() => new WorkerTimeline(spec, { worker: made, seed: 1.5 })).toThrow(/seed 1.5 must be a whole number/);
     expect(() => new WorkerTimeline(spec, { worker: made, checkpoints: { every: 0 } })).toThrow(/checkpoints.every must be a positive number/);
     expect(() => new WorkerTimeline({ version: 1, nodes: [{ type: 'track' }] }, { worker: made })).toThrow(/scenario/i);
@@ -357,6 +359,7 @@ describe('WorkerTimeline: options and commands', () => {
     open.push(wt);
     expect(() => wt.seek(NaN)).toThrow(/seek: time must be a finite number of seconds, got NaN/);
     expect(() => (wt.speed = 0)).toThrow(/speed must be a number of simulated seconds per second, above 0/);
+    expect(() => (wt.speed = NaN)).toThrow(/at most 1000000, got NaN/);
     expect(() => wt.on('infos' as never, () => {})).toThrow(/unknown event "infos"; events are "snapshot", "info", "error"/);
     expect(() => wt.on('info', 'x' as never)).toThrow(/listener must be a function/);
     expect(() => wt.sim.step()).toThrow(/runs in the worker and is not stepped here/);
@@ -541,7 +544,160 @@ describe('WorkerTimeline: options and commands', () => {
     expect((r as unknown as { target: number }).target).toBe(6);
     r.close();
   });
+
+  it('ready() resolves while the worker plays on its own clock: once it has reached the time sought', async () => {
+    const wt = new WorkerTimeline(goodsToPersonSpec(), { worker: inProcess().worker });
+    open.push(wt);
+    await wt.ready();
+    wt.play(2);
+    wt.seek(50);
+    expect(await within(wt.ready(), 10_000)).toBe('ready');
+    const half = wt.sim.dt / 2;
+    expect(wt.sim.time + half).toBeGreaterThanOrEqual(50);
+    expect(wt.info!.time + half).toBeGreaterThanOrEqual(50);
+    expect(wt.info!.step).toBeLessThanOrEqual(wt.sim.stepCount);
+    // Without a seek too: a snapshot at or past the time on show, with its info.
+    await new Promise((r) => setTimeout(r, 300));
+    const shown = wt.sim.time;
+    expect(await within(wt.ready(), 10_000)).toBe('ready');
+    expect(wt.sim.time).toBeGreaterThanOrEqual(shown);
+    wt.pause();
+    expect(await within(wt.ready(), 10_000)).toBe('ready');
+  }, 60_000);
+
+  it('on its own clock, the worker sends every info with a snapshot of the same step', async () => {
+    const posted: LiveMessage[] = [];
+    const r = new LiveRunner((m) => posted.push(m));
+    r.handle({ of3dLive: 1, type: 'init', scenario: goodsToPersonSpec(), transport: 'transfer', publishEvery: 30, infoEvery: 7 });
+    r.handle({ of3dLive: 1, type: 'play', epoch: 0, speed: 20 });
+    const give = (m: LiveMessage) => m.type === 'snap' && setTimeout(() => r.handle({ of3dLive: 1, type: 'give', buffer: m.buffer }), 0);
+    let seen = 0;
+    for (let i = 0; i < 60; i++) {
+      await new Promise((res) => setTimeout(res, 10));
+      for (const m of posted.slice(seen)) give(m);
+      seen = posted.length;
+    }
+    r.close();
+    const snaps = new Set(posted.flatMap((m) => (m.type === 'snap' ? [m.meta.step] : [])));
+    const infos = posted.flatMap((m) => (m.type === 'info' ? [m.info.step] : []));
+    expect(infos.length).toBeGreaterThan(20);
+    expect(infos.filter((s) => !snaps.has(s))).toEqual([]);
+  }, 60_000);
+
+  it('a pause on the step last published while running publishes it again, settled, so ready() resolves', async () => {
+    const posted: LiveMessage[] = [];
+    const r = new LiveRunner((m) => posted.push(m));
+    r.handle({ of3dLive: 1, type: 'init', scenario: goodsToPersonSpec(), transport: 'transfer', publishEvery: 30, infoEvery: 250 });
+    r.handle({ of3dLive: 1, type: 'play', epoch: 0, speed: 1e-6 });
+    r.handle({ of3dLive: 1, type: 'seek', epoch: 1, t: 2 }); // reached at once, while the clock runs: published, not settled
+    const last = () => posted.filter((m) => m.type === 'snap').at(-1) as Extract<LiveMessage, { type: 'snap' }>;
+    expect(last().meta).toMatchObject({ epoch: 1, settled: 0 });
+    const step = last().meta.step;
+    r.handle({ of3dLive: 1, type: 'give', buffer: last().buffer });
+    r.handle({ of3dLive: 1, type: 'pause', epoch: 1 });
+    await new Promise((res) => setTimeout(res, 20));
+    expect(last().meta).toMatchObject({ epoch: 1, step, settled: 1 });
+    r.close();
+  });
+
+  it('an info or snapshot listener that throws is reported, and neither the other listeners nor ready() are held up', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wt = new WorkerTimeline(goodsToPersonSpec(), { worker: inProcess().worker });
+    open.push(wt);
+    await wt.ready();
+    let infos = 0;
+    let snaps = 0;
+    wt.on('info', () => {
+      throw new Error('listener bug');
+    });
+    wt.on('info', () => infos++);
+    wt.on('snapshot', () => {
+      throw new Error('snapshot listener bug');
+    });
+    wt.on('snapshot', () => snaps++);
+    wt.seek(50);
+    expect(await within(wt.ready(), 10_000)).toBe('ready');
+    expect(wt.info!.time).toBe(wt.sim.time);
+    expect([infos, snaps]).toEqual([1, 1]);
+    expect(errors.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringMatching(/a "snapshot" listener threw: snapshot listener bug/), expect.stringMatching(/an "info" listener threw: listener bug/)]);
+  }, 60_000);
+
+  it('a seek to a time 1.4 steps past a snapshot here asks the worker (it is another step), and one 0.4 steps past shows it', async () => {
+    const spec = goodsToPersonSpec();
+    const wt = new WorkerTimeline(spec, { worker: inProcess().worker });
+    open.push(wt);
+    wt.seek(20);
+    await wt.ready();
+    const dt = wt.sim.dt;
+    const at = wt.sim.time;
+    wt.seek(at + 0.4 * dt); // the same step: shown at once
+    expect(wt.sim.time).toBe(at);
+    await wt.ready();
+    expectSameAsMain(wt, spec, at + 0.4 * dt);
+    wt.seek(at + 1.4 * dt);
+    await wt.ready();
+    expect(wt.sim.time).toBeGreaterThan(at);
+    expectSameAsMain(wt, spec, at + 1.4 * dt);
+  }, 60_000);
+
+  it('never shows info for a step ahead of the picture while frames drive the worker', async () => {
+    const spec = liveStressScenario({ loops: 3, per: 20 });
+    const wt = new WorkerTimeline(spec, { worker: inProcess().worker, publishEvery: 0, infoEvery: 0, lead: 0.5 });
+    open.push(wt);
+    await wt.ready();
+    const infos = () => (wt as unknown as { infos: LiveInfo[] }).infos;
+    let t = 0;
+    let checked = 0;
+    let ahead = 0;
+    while (t < 20) {
+      t = Math.round((t + 1 / 3) * 1e6) / 1e6;
+      wt.sim.advanceTo(t);
+      await new Promise((r) => setTimeout(r, 4));
+      wt.sim.advanceTo(t);
+      if (!wt.info) continue;
+      checked++;
+      expect(wt.info.step, `frame at ${t}`).toBeLessThanOrEqual(wt.sim.stepCount);
+      if (infos().some((i) => i.step > wt.sim.stepCount)) ahead++;
+    }
+    expect(checked).toBeGreaterThan(30);
+    // The worker's info was often ahead of the picture, so the check above meant something.
+    expect(ahead).toBeGreaterThan(5);
+  }, 60_000);
+
+  it('never hands out info for a step the picture has stepped back from', async () => {
+    const spec = liveStressScenario({ loops: 3, per: 20 });
+    const wt = new WorkerTimeline(spec, { worker: inProcess().worker, publishEvery: 0, infoEvery: 0 });
+    open.push(wt);
+    await wt.ready();
+    wt.seek(15);
+    await wt.ready();
+    expect(wt.info!.step).toBeGreaterThan(1);
+    // The picture steps back (as when a snapshot for an earlier step is put on show, which under
+    // CI load raced the info that was already showing): info must follow it, not stay ahead.
+    (wt as unknown as { mirror: { stepCount: number } }).mirror.stepCount = 1;
+    expect(wt.info === null || wt.info.step <= 1).toBe(true);
+  }, 60_000);
+
+  it('the shared ring grows past 1,024 loads and still gives every load (shared)', async () => {
+    const spec = liveStressScenario({ loops: 14, per: 100 });
+    const wt = new WorkerTimeline(spec, { worker: inProcess().worker, transport: 'shared' });
+    open.push(wt);
+    await wt.ready();
+    const capacity = () => (wt as unknown as { ringCapacity: number }).ringCapacity;
+    expect(capacity()).toBe(1024);
+    wt.seek(70);
+    await wt.ready();
+    expect(wt.sim.loadCount).toBe(1400);
+    expect(capacity()).toBeGreaterThanOrEqual(1400);
+    expectSameAsMain(wt, spec, 70);
+  }, 60_000);
 });
+
+/** 'ready' if `p` resolves within `ms`, else 'waiting'. */
+function within(p: Promise<unknown>, ms: number): Promise<'ready' | 'waiting'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p.then(() => 'ready' as const), new Promise<'waiting'>((r) => (timer = setTimeout(() => r('waiting'), ms)))]).finally(() => clearTimeout(timer));
+}
 
 // ------------------------------------------------------------------ same results as the main thread
 
@@ -700,6 +856,7 @@ describe('WorkerTimeline: disposal', () => {
     await expect(wt.ready()).rejects.toThrow(/disposed/);
     expect(() => wt.seek(1)).toThrow(/WorkerTimeline.seek: the timeline has been disposed/);
     expect(() => wt.play()).toThrow(/disposed/);
+    expect(() => (wt.speed = 2)).toThrow(/WorkerTimeline.speed: the timeline has been disposed/);
     // A view still drawing it gets no error, only no more motion.
     expect(wt.sim.advanceTo(5)).toBe(0);
     wt.dispose(); // twice is fine

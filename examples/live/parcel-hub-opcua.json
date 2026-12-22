@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schema/bridge-map-v1.json",
+  "version": 1,
+  "name": "Example parcel hub: OPC UA PubSub fields of PLC B (invented publisher and names)",
+  "source": "plc-b",
+  "heartbeat": 10,
+  "opcua": { "url": "ws://127.0.0.1:9001", "topics": ["hub1/opcua/json/data/#", "hub1/opcua/json/metadata/#"] },
+  "points": [
+    { "kind": "state", "tag": "HUB1.CV04.STATE", "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": 10, "field": "CV04_State" }, "reason": { "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": 10, "field": "CV04_Fault" }, "none": "" } },
+    { "kind": "station", "tag": "HUB1.PK1.STATE", "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": 10, "field": "PK1_State" } },
+    { "kind": "station", "node": "pal", "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": "PalletCell", "nodeId": "ns=3;s=Hub1.Pal.State" }, "states": { "1": "idle", "2": "working", "3": "starved", "4": "faulted" }, "reason": { "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": "PalletCell", "nodeId": "ns=3;s=Hub1.Pal.Fault" }, "reasons": { "5": "Stretch wrapper fault" } } },
+    { "kind": "occupancy", "tag": "HUB1.CV04.PE1", "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": 10, "field": "CV04_PE1_Clear" }, "invert": true },
+    { "kind": "counter", "tag": "HUB1.CNT.SHIP", "opcua": { "publisher": "hub1-plc-b", "dataSetWriter": 10, "field": "Ship_Count" } }
+  ]
+}

@@ -95,3 +95,15 @@ function States() {
   <States />
 </OpenFlowView>;
 ```
+
+## Where loads went: `<FlowSankey>`
+
+`<FlowSankey>` draws a Sankey diagram of where loads went, from `flowSankey` in `openflow3d/data`: a box per piece of equipment, kind of equipment or zone, as tall as the loads through it, and bands between them as wide as the loads moved. Hovering shows the figures; with focus, the arrow keys move between boxes and Enter reads one and where its loads went; tables of the boxes and links are always there for screen readers, and the Table button shows them. `theme="dark"` or light, and its text is translated with its own `strings`. [sankey.md](sankey.md) has the options and the layout.
+
+```tsx
+import { flowSankey } from 'openflow3d/data';
+import { FlowSankey } from 'openflow3d/react';
+
+const run = runScenario(scenario, { seed: 1, duration: 3600, recordHistory: true });
+<FlowSankey flow={flowSankey(run, { threshold: 20 })} width={900} />;
+```

@@ -269,6 +269,13 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - [x] Knock-on chain (`whyLate`, `openflow3d why-late`): for a late truck, the steps that made it late, what waits on it, and the smallest tried change that fixes it
 - [x] Findings (`findProblems`, `showProblem`, `openflow3d find-problems`): a ranked list of problems in a run (late, short, blocked, congested, idle), each with its evidence, time and place, and a link that takes the 3D view there
 - [x] Planned maintenance and daily checks (`maintenanceCalendar`, `openflow3d maintenance`) as a calendar of equipment being unavailable, with the days that leave too few
+- [x] A delayed truck, before it happens (`delayImpact`, `openflow3d delay-impact`, MCP `delay_impact`; docs/operations.md): a truck that comes later than it would have, keeping its booking, against the day as it is, in pairs of runs with the same luck
+  - [x] A change kind for it: `{ "truck": "R06", "delay": 2700 }` or `"arrives"`, in `applyChanges`, `tryChanges` and the operations file (`delay` on an appointment)
+  - [x] Doors: time with a truck at each, the trucks that waited and which are new, the door the late truck took
+  - [x] Work and orders: waits by crew and fleet, orders and lines that ship late or miss their truck, with the truck
+  - [x] The next loading schedule: every later departure before and after with its interval and chance of leaving late, the trucks pushed past their leave-by, and the knock-on chain at the doors
+  - [x] A plain-language summary and the smallest fix tried (another booking, another door, more people or vehicles) that brings the schedule back
+  - [x] `<DelayImpact>` side by side, with both door boards live; `delayTimelines` and `linkViews` for two 3D views of the same day; an invented example site (`forklift-dock`) and page (`examples/browser/delay.html`)
 
 ### Stage D: screens (`openflow3d/operations/react`, experimental)
 - [x] Door board (`<DoorBoard>`, `doorMarkers`): a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
@@ -291,6 +298,60 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - Being the system of record: bookings, check-in desks, rotas, messages to customers. The view reads them and proposes; it changes nothing there
 - A map of trucks on the road. Arrival times come in as data
 
+## v1.z: Closing the gaps
+
+A review of what the leading simulation and digital-twin products offer (December 2026) found the features openflow3d lacks, the ones it has only in part, and the ones built but not yet proven outside tests. This plan closes each of them, in five waves. The usual rules hold: additions only to the API and scenario format until 1.0, new features in their own entry, results of existing models unchanged unless shown wrong, tests that fail without the change, and an independent grading round to close each wave. 1.0 waits until wave 1 has real evidence.
+
+### Wave 0: ship what is built
+- [~] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if
+- [ ] Release 1.0.0-rc.9 with everything on `main`
+- [ ] Publish `openflow3d-gym` to PyPI
+- [ ] Headroom in the main bundle: move rarely used code into entries loaded on demand
+
+### Wave 1: prove what exists
+- [ ] Run the assistant benchmark on current models and publish silent-failure rates with intervals
+- [ ] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table
+- [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates
+- [ ] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only
+- [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench
+- [ ] One recorded run with a real model as the in-run decision maker, replayed exactly in CI
+- [ ] Learned dispatch at 10, 25 and 50 vehicles, with paired intervals and a null control
+- [ ] Shared viewing across machines and a phone: lag and recovery measured
+- [ ] The layout editor tried by five people: task times, the worst problems fixed
+- [ ] Energy figures, load-plan timings and other defaults taken from published data, each cited, shown as ranges
+
+### Wave 2: close the engineering gaps
+- [ ] More distributions: gamma, Weibull, beta, Erlang and empirical, in fitting too
+- [ ] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas
+- [ ] Submodels: scenario fragments with namespaced ids and ports; merging two people's edits with conflict reports
+- [ ] A Sankey flow diagram fed from the event log
+- [ ] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing
+- [ ] Robot-arm move times from 6-axis kinematics with joint limits; trajectories exported as CSV
+- [ ] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats
+- [ ] Animated OpenUSD export (time-sampled), frame-exact
+- [ ] Path-traced stills and films for presentations; WebGPU tested on real hardware
+- [ ] A Gaussian-splat backdrop of the real building, aligned to the layout
+- [ ] Signed, tamper-evident model bundles, encrypted with a key sent separately, and a server-run mode that never ships the model (the docs say plainly that what runs in a browser can be inspected)
+- [ ] An optional assistant panel in the React kit that uses the existing tools, with the user's own model endpoint
+- [ ] Equipment records as Asset Administration Shell (JSON) and NGSI-LD, export and import
+- [ ] A generic warehouse event-feed adapter (webhook, MQTT, CSV) that keeps the operations screens and forecasts on live state
+- [ ] Capacity curves of the building (throughput and cost against staffing and volume) for network-planning tools, and their demand forecasts read back
+- [ ] Synthetic data: segmentation masks, depth, and randomised lighting, materials and camera
+- [ ] A local studio command (editor, runs and screens together) and a container image for batch replications
+- [ ] OPC UA beyond PubSub: a gateway guide, or an optional client
+
+### Wave 3: a two-way twin
+- [ ] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock
+- [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
+- [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
+- [ ] Physics checks for single cells through co-simulation (flow stays physics-free)
+- [ ] Stock positions read from scanning or RFID exports into the stock view
+
+### Wave 4: around the code
+- [ ] A support policy, a training course built from the cookbook, and a short certification quiz
+- [ ] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model
+- [ ] Published benchmark and calibration results, a case study and a conference paper
+
 ## Later and ideas
 
 - [x] Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 (`LiveFleet`, `connectMqtt`); conveyor and PLC states (`LiveConveyor`, `openflow3d/live`)
@@ -299,6 +360,9 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
   - [x] Mirror mode: the model follows the plant (equipment down and up with the reason, loads put where sensors see them, routes as reported); shadow mode: alarms when a zone or a fault differs for too long, and throughput drift through `ShadowTwin`
   - [x] Order by sequence number per source; duplicates, late, malformed and unknown messages counted and kept with the reason, never thrown; size caps (`CONTROLLER_LIMITS`)
   - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
+  - [x] Modbus TCP bridge (`openflow3d/live/node`, `ModbusPoller`): read-only (function codes 1 to 4), on `node:net` with no dependency; a bridge map (`schema/bridge-map-v1.json`) from registers, coils and inputs to tags, with bits, 16- and 32-bit integers and floats in any word order, scale, offset and state codes; changes only, plus a heartbeat; transaction ids, exceptions, timeouts, frames in pieces and reconnects with backoff; a simulated PLC that can misbehave (`SimulatedModbusPlc`)
+  - [x] OPC UA PubSub bridge (`OpcUaPubSubBridge`): JSON NetworkMessages and DataSetMessages (Part 14), reversible and non-reversible, status codes, timestamps, delta frames and metadata, matched by publisher, writer group, dataset writer and field or node id, over `connectMqtt`; recorded messages to replay
+  - [x] `openflow3d live-bridge`: runs a bridge into a model in shadow or mirror mode and prints the alarms, or writes the messages for `replay.mjs`; an example simulated PLC for the invented parcel hub with a palletizer cell
 - [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
   - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
   - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario

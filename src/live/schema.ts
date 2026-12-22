@@ -31,7 +31,7 @@ const message = {
   oneOf: [
     kind('state', 'A conveyor or machine running, stopped, faulted or blocked.', ['state'], {
       state: { description: `One of ${EQUIPMENT_STATES.join(', ')}, or a code in the tag's "states".`, ...code },
-      reason: { description: 'Why it stopped or faulted: text, or a code in the tag\'s "reasons".', oneOf: [{ type: 'string', maxLength: CONTROLLER_LIMITS.reasonLength }, { type: 'number' }] },
+      reason: { description: 'Why it stopped or faulted: text, or a code in the tag\'s "reasons".', oneOf: [{ type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.reasonLength }, { type: 'number' }] },
     }),
     kind('occupancy', 'A photo-eye or zone along a track sees a load, or nothing.', ['occupied'], {
       occupied: { type: 'boolean' },
@@ -49,7 +49,7 @@ const message = {
     }),
     kind('station', "A station's state.", ['state'], {
       state: { description: `One of ${STATION_STATES.join(', ')}, or a code in the tag's "states".`, ...code },
-      reason: { oneOf: [{ type: 'string', maxLength: CONTROLLER_LIMITS.reasonLength }, { type: 'number' }] },
+      reason: { oneOf: [{ type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.reasonLength }, { type: 'number' }] },
       load: code,
     }),
     kind('counter', "A counter's running total.", ['value'], { value: { type: 'number' } }, ['tag', 'counter']),
