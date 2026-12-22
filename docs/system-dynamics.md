@@ -56,6 +56,13 @@ console.log(sdCsv(r, ['backlog', 'shipped']).split('\n').slice(0, 3).join('\n'))
 `new SdSolver(model)` steps one at a time: `step()`, `advanceTo(t)`,
 `setInput(name, value)`, `value(name)`, `values()` and `result()`.
 
+A run takes whole steps of `dt`, so `time.stop` must be `time.start` plus a
+whole number of steps: `stop: 1` with `dt: 0.3` is refused, naming 0.9 and 1.2.
+`until` and `advanceTo(t)` go to the nearest whole step. Every variable must
+stay a finite number: a stock, flow or auxiliary that becomes NaN or infinite
+(0/0, 1/0, `exp(1000)`) stops the run with an `SdRuntimeError` naming it and
+the time, rather than writing NaN into the results.
+
 ## The model file
 
 ```json

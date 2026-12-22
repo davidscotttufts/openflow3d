@@ -48,6 +48,10 @@ describe.skipIf(!built)('openflow3d delay-impact', () => {
     expect((await cli(...base, '--truck', 'R06', '--delay', '30m', '--arrives', '2:00')).err).toMatch(/one of them/);
     expect((await cli(...base, '--truck', 'R06', '--delay', 'half an hour')).err).toMatch(/--delay must be seconds or a time such as 30m or 1h, not "half an hour"/);
     expect((await cli(...base, '--truck', 'R06', '--arrives', 'noon')).err).toMatch(/--arrives must be a time such as 7:30, or seconds, not "noon"/);
+    // A truck that comes early is not called late; one run is "1 run".
+    const early = await cli(...base, '--truck', 'R05', '--arrives', '0:10', '--seeds', '1-2', '--no-fixes');
+    expect(early.out).toMatch(/^2 pairs of runs with the same luck, as it is and with R05 coming at 0:10 \(early: booked 1:14\);/);
+    expect(early.out).not.toMatch(/\b1 runs\b/);
     const nope = await cli(...base, '--truck', 'R99', '--delay', '30m', '--seeds', '1-2');
     expect(nope.code).not.toBe(0);
     expect(nope.err).toMatch(/no booked truck is called "R99"/);

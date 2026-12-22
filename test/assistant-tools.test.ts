@@ -77,6 +77,9 @@ describe('assistant tools: the MCP server tools, in a page', () => {
     expect(() => runSimulationTool('run_scenario', { scenario: line(), duration: 20_000 }, limits)).toThrow(/over this assistant's limit of 14400 s/);
     expect(() => runSimulationTool('run_scenario', { scenario: { ...line(), duration: 20_000 } }, limits)).toThrow(/limit/);
     expect(() => runSimulationTool('run_scenario', { scenario: line(), warmup: 4000, duration: 1800 }, limits)).toThrow(/warmup \(4000 s\) must be 0 or more and less than the duration/);
+    // As the MCP server: seeds past 2^32 − 1 or below 0 would be another seed's run under another name.
+    for (const seed of [-1, 2 ** 32, 1.5e300]) for (const tool of ['run_scenario', 'check_scenario', 'explain_bottleneck']) expect(() => checkToolArguments(tool, { seed })).toThrow(/seed must be a whole number from 0 to 4294967295/);
+    expect(checkToolArguments('run_scenario', { seed: 4294967295 })).toEqual({ seed: 4294967295 });
   });
 
   it('a run cut short by the wall-clock limit does not change a run that finishes', () => {

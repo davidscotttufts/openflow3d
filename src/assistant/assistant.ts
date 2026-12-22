@@ -4,6 +4,7 @@
 import { assertKnownKeys } from '../core/keys.js';
 import { diffScenarios, type ScenarioChange } from '../ai/diff.js';
 import { canonicalJson } from '../scenario/fingerprint.js';
+import { scenarioJsonSchema } from '../scenario/schema.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { validateScenario } from '../scenario/validate.js';
 import { SIMULATION_TOOL_DEFS, ToolLimitError, type AssistantTool } from './tools.js';
@@ -425,7 +426,10 @@ export class Assistant {
         return null;
       }
       const args = this.withDefaults(c.name, c.args);
-      const out = await this.runner(c.name, args, { limits: { maxDuration: this.limits.maxDuration, maxRunMs: this.limits.maxRunMs }, signal });
+      let out = await this.runner(c.name, args, { limits: { maxDuration: this.limits.maxDuration, maxRunMs: this.limits.maxRunMs }, signal });
+      // The schema with its descriptions (about 61,000 characters) when maxResultChars lets it through whole;
+      // else the schema without them (about 38,000), rather than JSON cut short.
+      if (c.name === 'scenario_schema' && (JSON.stringify(out) ?? '').length > this.limits.maxResultChars) out = scenarioJsonSchema;
       this.update(entry, { status: 'ok', result: out });
       this.toolMessage(c, this.cut(JSON.stringify(out) ?? 'null'), false);
       return null;

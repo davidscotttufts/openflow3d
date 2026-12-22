@@ -23,6 +23,7 @@ import {
   shiftSeconds,
 } from '../src/network/index.js';
 import { schemaIssues } from '../src/network/schema.js';
+import { scenarioDigest } from '../src/scenario/fingerprint.js';
 
 const { readFileSync } = (await import('node:fs' as string)) as { readFileSync(p: URL, e: 'utf8'): string };
 
@@ -200,7 +201,8 @@ function handmade(): CapacityCurveFile {
     row('a=3', 3, 50, true, 1.4), row('a=3', 3, 100, true, 0.7), row('a=3', 3, 150, false, 0.5),
     row('b=3', 3, 100, true, 0.6), row('a=4', 4, 150, true, 0.6),
   ];
-  return { capacityCurve: 1, metadata: { mix: null } as never, rows, bands: [] };
+  // Made from mmc(): planCapacity checks the digests.
+  return { capacityCurve: 1, metadata: { mix: null, name: 'M/M/c', scenarioDigest: scenarioDigest(mmc()), operationsDigest: null } as never, rows, bands: [] };
 }
 
 describe('the facility capacity file', () => {
@@ -272,6 +274,12 @@ describe('readDemandForecast', () => {
       'periods[0]: the mix shares add up to 0.9, not 1',
       'periods[1]: unknown key "size" (known: period, volume, hours, mix)',
     ]);
+    // A negative volume is a number, just not one allowed.
+    expect(issues('period,volume,hours\nMon,-5,8\n')).toEqual(['line 2: the volume must be a number ≥ 0, not -5']);
+    // Fractions in mix columns are shares, checked as in JSON; whole numbers are counts.
+    expect(issues('date,orders,hours,mix:a,mix:b\nMon,100,8,0.5,0.6\n')).toEqual(['line 2: the mix shares add up to 1.1, not 1 (whole numbers are read as counts and made into shares; fractions must add up to 1)']);
+    expect(readDemandForecast('date,orders,hours,mix:a,mix:b\nMon,100,8,1,1\nTue,100,8,0.25,0.75\n').periods.map((p) => p.mix)).toEqual([{ a: 0.5, b: 0.5 }, { a: 0.25, b: 0.75 }]);
+    expect(issues('date,orders,hours,mix:a,mix:b\nMon,100,8,-1,3\n')).toEqual(['line 2: mix:a must be 0 or more, not -1']);
     expect(issues('period,volume,hours\n')).toEqual(['the forecast has a header but no periods']);
     expect(issues('')).toEqual(['the forecast is empty']);
     expect(issues('{"periods": 3}')).toEqual(['must be { periods: [{ period, volume, hours?, mix? }] } or that list']);
@@ -318,6 +326,27 @@ describe('planCapacity', () => {
     expect(csv).toContain('\nbusy,800,8,100,100,b=3,3,b=3,,0.99,100,0.6,24,560,\n');
     await expect(planCapacity(mmc(), forecast, { curve: handmade(), targetTime: 3 })).rejects.toThrow(/give a curve, or the options to make one/);
     await expect(planCapacity(mmc(), forecast, {})).rejects.toThrow(/give a curve, or staffing and targetTime/);
+  });
+
+  it("refuses a curve made from another scenario or operations file, unless allowMismatch, and then says so", async () => {
+    const forecast = readDemandForecast('period,volume,hours\nquiet,400,8\n');
+    // Another scenario (an edited one: a slower desk).
+    await expect(planCapacity(mmc(40, 90), forecast, { curve: handmade() })).rejects.toThrow(/^planCapacity: the curve was made from another scenario \(digest [0-9a-f]{12}…, "M\/M\/c"\) than this one \([0-9a-f]{12}….*make the curve again from this one, or pass allowMismatch: true/);
+    // The same scenario with an operations file the curve was made without.
+    await expect(planCapacity({ scenario: mmc(), operations: { operations: 1 } as never }, forecast, { curve: handmade() })).rejects.toThrow(/the curve was made without an operations file, and this site has one/);
+    const used = await planCapacity(mmc(40, 90), forecast, { curve: handmade(), allowMismatch: true });
+    expect(used.periods[0]!.option).toBe('a=2');
+    expect(used.warnings).toEqual([expect.stringMatching(/^the curve was made from another scenario/)]);
+    // A matching curve has no warnings.
+    expect('warnings' in (await planCapacity(mmc(), forecast, { curve: handmade() }))).toBe(false);
+    await expect(planCapacity(mmc(), forecast, { curve: handmade(), allowMismatch: 'yes' as never })).rejects.toThrow(/allowMismatch must be true or false/);
+    await expect(planCapacity(mmc(), forecast, { ...small, staffing: { target: 'desk', levels: [1] }, allowMismatch: true })).rejects.toThrow(/allowMismatch is for a curve given as curve/);
+  });
+
+  it('the shipped example curve is the person-to-goods example\'s, as it is now', () => {
+    const curve = read('examples/network/person-to-goods-curve.json');
+    expect(curve.metadata.scenarioDigest).toBe(scenarioDigest(read('examples/operations/person-to-goods.json')));
+    expect(curve.metadata.operationsDigest).toBe(scenarioDigest(read('examples/operations/person-to-goods-operations.json')));
   });
 
   it('makes the curve at the forecast volumes when none is given', async () => {

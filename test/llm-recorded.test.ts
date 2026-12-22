@@ -175,3 +175,13 @@ describe.skipIf(!built)('llm-recorded: record.mjs when the API fails', () => {
     expect(r.out).toContain('The offline replay repeats the run exactly');
   }, 180_000);
 });
+
+describe('docs/agents.md on the recorded run', () => {
+  it('gives the decisions and the prompt size of the committed recording', () => {
+    const doc: string = readFileSync(new URL('../docs/agents.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    const run = JSON.parse(readFileSync(new URL('../examples/ai/llm-recorded/run.json', import.meta.url), 'utf8'));
+    expect(doc).toContain(`The recorded run has ${run.decisions} decisions`);
+    const perCall = Math.round(run.usage.inputTokens / run.stats.calls / 10) * 10;
+    expect(doc).toContain(`about ${perCall} input tokens a call (${run.usage.inputTokens.toLocaleString('en-US')} over ${run.stats.calls} calls`);
+  });
+});

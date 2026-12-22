@@ -34,6 +34,7 @@ import { SiteEnv } from '../dist/operations/site-env.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
+import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { checkStockScan } from '../dist/operations/stock-scan.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
@@ -145,6 +146,9 @@ const streamsArg = {
   },
 };
 
+/** The scenario schema with its descriptions (units, defaults), made once. */
+let describedScenarioSchema;
+
 export const TOOLS = [
   {
     name: 'scenario_schema',
@@ -227,7 +231,7 @@ export const TOOLS = [
   {
     name: 'explain_bottleneck',
     description:
-      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped or more orders are open than completed (as check_scenario sees it); then throughput is never said to be set by demand.',
+      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped (as check_scenario sees it), or more than 10 orders are open at the end and more are open than completed; then throughput is never said to be set by demand.',
     inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, ...runArgs, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
@@ -1170,7 +1174,7 @@ const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 const RUN = Symbol('run settings');
 
 const toolHandlers = {
-  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : scenarioJsonSchema),
+  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : (describedScenarioSchema ??= describeScenarioSchema(scenarioJsonSchema))),
   validate_scenario: (a) => {
     const ops = loadOperations(a);
     const issues = ops === undefined ? validateScenario(load(a)) : validateOperations(ops, load(a));

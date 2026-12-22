@@ -50,6 +50,7 @@ import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 import { CapacityCurveError, ForecastError, capacityCurve, capacityCurveCsv, capacityCurveFile, capacityCurveJson, capacityPlanCsv, curveWorkers, planCapacity, readCapacityCurve, readDemandForecast } from '../dist/network/index.js';
 import { nodeWorker } from '../dist/worker/index.js';
 import { fromAas, fromNgsiLd, toAas, toNgsiLd } from '../dist/interop/index.js';
@@ -78,11 +79,12 @@ Usage:
   openflow3d import-operations <scenario.json> --operations ops.json [--trucks trucks.csv] [--orders orders.csv] -o <new-ops.json> [--start 2026-03-02] [--docks "D1=door-1,D2=door-2"] [--area id] [--json] [--strict]
                                booked trucks and order lines from a warehouse's own CSV exports, in place of those in ops.json;
                                every row that can't be used is listed with its line (--strict: then exit 1 and write nothing)
-  openflow3d plan-actual <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-20] [--json]
-  openflow3d handover <scenario.json> --operations ops.json --now s [--ahead s] [--seed n] [--seeds 1-10] [-o page.html] [--json]
-  openflow3d forecast-trucks <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-40] [--json]
+  openflow3d plan-actual <scenario.json> --operations ops.json [--now t] [--until t] [--seed n] [--seeds 1-20] [--json]
+  openflow3d handover <scenario.json> --operations ops.json --now t [--ahead t] [--seed n] [--seeds 1-10] [-o page.html] [--json]
+  openflow3d forecast-trucks <scenario.json> --operations ops.json [--now t] [--until t] [--seed n] [--seeds 1-40] [--json]
                                will each booked truck leave on time? When it pulls away and its chance of being late,
-                               from many runs on from the moment --now (seconds, default 0);
+                               from many runs on from the moment --now (default 0); times t as seconds (5400), a clock
+                               time (1:30) or a duration (90m, 1.5h), as in delay-impact;
                                --arrivals came.csv: the trucks that have really come by then (a row each, with the time;
                                --start "2026-03-02 06:00" is time 0 if it has dates); handover and plan-actual take it too
   openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
@@ -255,7 +257,9 @@ Usage:
                            [--csv plan.csv] [--json]
                                for each period of a demand forecast (period, volume, hours, mix:<kind> columns), the
                                fewest people that keep up and meet the service level, from the curve (or one run at
-                               the forecast's volumes); --hours: operating hours of a period without its own
+                               the forecast's volumes); --hours: operating hours of a period without its own;
+                               a --curve made from another scenario or operations file is refused unless
+                               --allow-mismatch (then it is used with a warning)
   openflow3d cosim <scenario.json> --model cosim.json [--seed n] [--port n | --xml modelDescription.xml]
                                serve the scenario as a co-simulation participant (docs/cosim.md): line-delimited
                                JSON-RPC 2.0 on stdin and stdout, or with --port on 127.0.0.1 only (0 picks a free
@@ -357,7 +361,7 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
@@ -416,7 +420,7 @@ const FOR = {
   'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'opcua', ...OPCUA_CONNECT_FLAGS, 'json'],
   'opcua-browse': ['root', 'depth', 'max', 'standard', ...OPCUA_CONNECT_FLAGS, 'json'],
   capacity: ['operations', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'out', 'csv', 'json'],
-  'plan-capacity': ['operations', 'forecast', 'hours', 'curve', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'csv', 'json'],
+  'plan-capacity': ['operations', 'forecast', 'hours', 'curve', 'allow-mismatch', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'csv', 'json'],
   cosim: ['model', 'seed', 'port', 'xml'],
   emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
   'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
@@ -463,6 +467,22 @@ const num = (k) => {
   if (MAX[k] !== undefined && v > MAX[k]) fail(`--${k} must be at most ${MAX[k]}${k === 'duration' ? ' s (30 days)' : k === 'rate' ? ' per hour' : ''}, not ${flags[k]}`);
   if (MIN[k] !== undefined && v < MIN[k]) fail(`--${k} must be at least ${MIN[k]}, not ${flags[k]}`);
   return v;
+};
+/**
+ * A time option, the same way in every command: seconds (5400, 5400s), a clock
+ * time of simulated time (1:30, past 24 for the next day) or a duration (90m,
+ * 90min, 1.5h). `wrong` is the message for anything else.
+ */
+const timeFlag = (k, wrong = `--${k} must be seconds (5400), a time such as 1:30, or a duration such as 90m or 1.5h, not "${flags[k]}"`) => {
+  const v = flags[k];
+  if (v === undefined) return undefined;
+  const s = String(v).trim();
+  const clock = /^(\d+):([0-5]\d)$/.exec(s);
+  if (clock) return Number(clock[1]) * 3600 + Number(clock[2]) * 60;
+  if (DECIMAL.test(s)) return Number(s);
+  const span = /^(\d+(?:\.\d+)?|\.\d+)(s|m|min|h)$/.exec(s);
+  if (span) return Number(span[1]) * ({ m: 60, min: 60, h: 3600 }[span[2]] ?? 1);
+  fail(wrong);
 };
 // Every number given is checked now, whether or not this run reads it.
 for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'workers', 'max-triangles', 'max-mb', 'max-seconds']) num(k);
@@ -1516,7 +1536,7 @@ switch (cmd) {
     let f;
     try {
       const operations = operationsFlag();
-      f = forecastTrucks(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+      f = forecastTrucks(read(files[0]), operations, { now: timeFlag('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: timeFlag('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
       throw e;
     }
@@ -1538,11 +1558,11 @@ switch (cmd) {
     const syntax = 'handover <scenario.json> --operations ops.json --now 21600 [-o page.html]';
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
     if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
-    if (flags.now === undefined) usage('give --now, the moment of the handover in seconds', syntax);
+    if (flags.now === undefined) usage('give --now, the moment of the handover (seconds, or a time such as 6:00)', syntax);
     let h;
     try {
       const operations = operationsFlag();
-      h = handover(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), ahead: num('ahead'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+      h = handover(read(files[0]), operations, { now: timeFlag('now'), arrivals: arrivalsFlag(operations, read(files[0])), ahead: timeFlag('ahead'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
       throw e;
     }
@@ -1562,7 +1582,7 @@ switch (cmd) {
     let p;
     try {
       const operations = operationsFlag();
-      p = planAgainstActual(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+      p = planAgainstActual(read(files[0]), operations, { now: timeFlag('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: timeFlag('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
       throw e;
     }
@@ -1664,7 +1684,8 @@ switch (cmd) {
       break;
     }
     const clock = (t) => (t === undefined ? '-' : `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`);
-    const min = (s) => `${fmt(Math.abs(s) / 60)} min`;
+    // Whole minutes, as the clock times are; under a minute in seconds.
+    const min = (s) => (Math.abs(s) < 60 ? `${Math.round(Math.abs(s))} s` : `${Math.round(Math.abs(s) / 60)} min`);
     const STEP = { arrive: 'came', wait: 'waited for a door', dock: 'backed up', unload: 'was unloaded', load: 'was loaded' };
     const cause = (c) => {
       if (c.what === 'truck') return `${c.truck} was at ${c.door} for ${min(c.seconds)} of it`;
@@ -1706,22 +1727,12 @@ switch (cmd) {
     if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
     if (!flags.truck) usage('give --truck, the booked truck that is late', syntax);
     if ((flags.delay === undefined) === (flags.arrives === undefined)) usage('give --delay (such as 30m, 1h or 1800 seconds) or --arrives (such as 7:30), one of them', syntax);
-    /** 1800, 1800s, 30m, 30min, 1.5h: seconds. */
-    const span = (v) => {
-      const m = /^(\d+(?:\.\d+)?)(s|m|min|h)?$/.exec(String(v).trim());
-      if (!m) fail(`--delay must be seconds or a time such as 30m or 1h, not "${v}"`);
-      return Number(m[1]) * ({ m: 60, min: 60, h: 3600 }[m[2]] ?? 1);
-    };
-    /** 7:30 (hours and minutes of simulated time, past 24 for the next day) or seconds. */
-    const at = (v) => {
-      const m = /^(\d+):([0-5]\d)$/.exec(String(v).trim());
-      if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60;
-      if (!DECIMAL.test(String(v))) fail(`--arrives must be a time such as 7:30, or seconds, not "${v}"`);
-      return Number(v);
-    };
+    // The same time forms as every command (timeFlag).
     const r = delayImpact(read(files[0]), operationsFlag(), {
       truck: flags.truck,
-      ...(flags.delay !== undefined ? { delay: span(flags.delay) } : { arrives: at(flags.arrives) }),
+      ...(flags.delay !== undefined
+        ? { delay: timeFlag('delay', `--delay must be seconds or a time such as 30m or 1h, not "${flags.delay}"`) }
+        : { arrives: timeFlag('arrives', `--arrives must be a time such as 7:30, or seconds, not "${flags.arrives}"`) }),
       duration: num('duration'),
       seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds),
       fixes: !flags['no-fixes'],
@@ -1738,13 +1749,15 @@ switch (cmd) {
       for (const y of rows) console.log(`  ${y.map((c, i) => (i ? c.padStart(w[i]) : c.padEnd(w[i]))).join('  ').trimEnd()}`);
     };
     const n = r.seeds.length;
-    console.log(`${n} pairs of runs with the same luck, as it is and with ${r.truck} late; times are hours and minutes of simulated time.\n`);
+    // With --arrives the truck may come early: say when it comes, not that it is late.
+    const changed = 'arrives' in r.change && r.change.arrives !== undefined ? `with ${r.truck} coming at ${clock(r.change.arrives)}${r.change.arrives < r.delayed.booked ? ` (early: booked ${clock(r.delayed.booked)})` : ''}` : `with ${r.truck} late`;
+    console.log(`${n} pairs of runs with the same luck, as it is and ${changed}; times are hours and minutes of simulated time.\n`);
     for (const line of r.summary) console.log(line);
     console.log('\nDoors');
     table([['', 'Truck at it (min)', 'With the delay', 'Difference', `${r.truck} there`], ...r.doors.map((d) => [d.door, String(Math.round(d.busy.base.mean / 60)), String(Math.round(d.busy.variant.mean / 60)), `${mins(d.busy.diff.mean)}${d.busy.significant ? ' *' : ''}`, `${d.delayed.before} -> ${d.delayed.after} of ${n}`])]);
     if (r.waited.length) {
       console.log('\nWaited for a door a minute or more');
-      table([['', 'Door', 'Runs', 'Mean wait (min)', 'Only with the delay'], ...r.waited.map((w) => [w.truck, w.door ?? '-', `${w.before.runs} -> ${w.after.runs}`, `${Math.round(w.before.mean / 60)} -> ${Math.round(w.after.mean / 60)}`, w.new ? `${w.new} runs` : ''])]);
+      table([['', 'Door', 'Runs', 'Mean wait (min)', 'Only with the delay'], ...r.waited.map((w) => [w.truck, w.door ?? '-', `${w.before.runs} -> ${w.after.runs}`, `${Math.round(w.before.mean / 60)} -> ${Math.round(w.after.mean / 60)}`, w.new ? `${w.new} run${w.new === 1 ? '' : 's'}` : ''])]);
     }
     if (r.teams.length) {
       console.log('\nWork waits for (mean seconds a task)');
@@ -2104,13 +2117,23 @@ switch (cmd) {
           fail(`${flags.curve}: ${e.message}`);
         }
         try {
-          opts = { curve: readCapacityCurve(curveText) };
+          opts = { curve: readCapacityCurve(curveText), ...(flags['allow-mismatch'] && { allowMismatch: true }) };
         } catch (e) {
           if (e instanceof CapacityCurveError) fail(`${flags.curve}: ${e.issues.join('\n')}`);
           throw e;
         }
-      } else opts = { ...curveFlags(), ...(pool && { run: pool.run }) };
-      const r = await planCapacity(site, forecast, opts);
+      } else {
+        if (flags['allow-mismatch']) fail('--allow-mismatch is for a curve given with --curve; without one the curve is made from this site');
+        opts = { ...curveFlags(), ...(pool && { run: pool.run }) };
+      }
+      let r;
+      try {
+        r = await planCapacity(site, forecast, opts);
+      } catch (e) {
+        if (flags.curve !== undefined && /^planCapacity: the curve was made/.test(e?.message)) fail(`${flags.curve}: ${e.message.replace(/^planCapacity: /, '').replace('pass allowMismatch: true', 'give --allow-mismatch')}`);
+        throw e;
+      }
+      for (const w of r.warnings ?? []) console.error(`Warning: ${flags.curve}: ${w}`);
       if (flags.csv) writeFileSync(flags.csv, capacityPlanCsv(r));
       if (flags.json) {
         console.log(JSON.stringify(r, null, 2));
@@ -2394,7 +2417,7 @@ switch (cmd) {
   }
   case 'schema':
     if (files.length) fail(`schema takes no arguments (got ${files.join(' ')}); it prints the scenario JSON Schema`);
-    console.log(JSON.stringify(scenarioJsonSchema, null, 2));
+    console.log(JSON.stringify(describeScenarioSchema(scenarioJsonSchema), null, 2));
     break;
   default:
     // Unknown commands are refused before the switch; this is `help`.
@@ -2406,6 +2429,7 @@ switch (cmd) {
 main().catch((e) => {
   if (flags.debug) console.error(e);
   // Without the library function's name ("compareScenarios: …"): the command is named already.
-  else console.error(`openflow3d ${cmd}: ${(e instanceof Error ? e.message : String(e)).replace(/^[a-z]+[A-Z]\w*: /, '')}`);
+  // Nor the command's own name ("handover: …").
+  else console.error(`openflow3d ${cmd}: ${(e instanceof Error ? e.message : String(e)).replace(/^[a-z]+[A-Z]\w*: /, '').replace(new RegExp(`^${cmd}: `), '')}`);
   process.exit(1);
 });

@@ -2,6 +2,7 @@
 // limit ends the worker (and a new one is started for the next call), so a
 // run that never ends can't hold the page. Same protocol in browser workers and
 // Node worker_threads (through `nodeWorker` of openflow3d/worker).
+import { assertKnownKeys } from '../core/keys.js';
 import type { WorkerEventLike, WorkerLike } from '../worker/pool.js';
 import { runSimulationTool, ToolLimitError, type ToolLimits } from './tools.js';
 
@@ -70,6 +71,8 @@ export interface WorkerToolRunnerOptions {
  */
 export function workerToolRunner(create: () => WorkerLike, opts: WorkerToolRunnerOptions = {}): ToolRunner & { close(): void } {
   if (typeof create !== 'function') throw new TypeError('workerToolRunner: create must be a function that returns a worker');
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('workerToolRunner: options must be an object, { graceMs? }');
+  assertKnownKeys(opts, ['graceMs'], 'workerToolRunner');
   const graceMs = opts.graceMs ?? 1000;
   if (!(typeof graceMs === 'number' && graceMs >= 0 && Number.isFinite(graceMs))) throw new RangeError(`workerToolRunner: graceMs must be a number of milliseconds, 0 or more, not ${String(graceMs)}`);
   let worker: WorkerLike | null = null;

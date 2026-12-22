@@ -305,6 +305,8 @@ async function attempt(id: number, task: Task, n: number, provider: Provider, bu
       }
     }
     messages.push({ role: 'user', content: results });
+    // A turn that hands in a scenario and also gives up: the scenario was handed in, so it is graded.
+    if (submitted !== null) gaveUp = null;
   }
   const g = grade(task, submitted, gaveUp);
   return {

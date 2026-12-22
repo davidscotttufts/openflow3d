@@ -102,6 +102,10 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect([r.code, r.err]).toEqual([0, '']);
     expect(r.out).toMatch(/^T11 at door3, left [^\n]+ late\n[^]+T12 was at door3[^]+T12, which was there before it[^]+book T11 for/);
     expect(JSON.parse((await cli(...args, '--no-fixes', '--json')).out).fixes).toEqual([]);
+    // Whole minutes as the clock times are, or seconds under a minute: not "0.83 min".
+    const t01 = await cli('why-late', path('examples/operations/truck-yard.json'), '--operations', path('examples/operations/truck-yard-operations.json'), '--truck', 'T01', '--seed', '5', '--no-fixes');
+    expect(t01.out).toMatch(/came 50 s before its time/);
+    expect(t01.out).not.toMatch(/\d\.\d+ min/);
   }, 120_000);
 
   it('import-operations writes a file that runs, lists the rows left out, and with --strict writes nothing', async () => {
@@ -131,6 +135,22 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(j).toMatchObject({ now: 9000, runs: 3 });
     expect((await cli('plan-actual', site)).err).toMatch(/give --operations/);
   }, 120_000);
+
+  it('forecast-trucks, plan-actual and handover take times as delay-impact does (7:30, 90m, 1.5h or seconds)', async () => {
+    const json = async (...args: string[]) => {
+      const r = await cli(...args, '--seeds', '1-2', '--json');
+      expect(r.err).toBe('');
+      return JSON.parse(r.out);
+    };
+    expect(await json('forecast-trucks', site, '--operations', ops, '--now', '2:00')).toEqual(await json('forecast-trucks', site, '--operations', ops, '--now', '7200'));
+    expect((await json('plan-actual', site, '--operations', ops, '--now', '2.5h')).now).toBe(9000);
+    expect((await json('plan-actual', site, '--operations', ops, '--now', '150m', '--until', '4:00'))).toEqual(await json('plan-actual', site, '--operations', ops, '--now', '9000', '--until', '14400'));
+    const h = await json('handover', site, '--operations', ops, '--now', '6:00', '--ahead', '2h');
+    expect(h).toEqual(await json('handover', site, '--operations', ops, '--now', '21600', '--ahead', '7200'));
+    expect((await cli('handover', site, '--operations', ops, '--now', 'six')).err).toMatch(/--now must be seconds \(5400\), a time such as 1:30, or a duration such as 90m or 1\.5h, not "six"/);
+    // The library's own name is not said twice.
+    expect((await cli('handover', site, '--operations', ops, '--now', '21600', '--ahead', '0')).err).toMatch(/^openflow3d handover: ahead must be from 900 to 86400 seconds, not 0$/m);
+  }, 180_000);
 
   it('runs the forklift example\'s checks', async () => {
     const r = await cli('check', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'));

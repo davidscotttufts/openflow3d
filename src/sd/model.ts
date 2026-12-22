@@ -200,7 +200,14 @@ function compile(model: unknown, issues: SdIssue[]): SdInternal | null {
       else if (t.stop <= start) add('time.stop', `must be after time.start (${start})`);
       else {
         stop = t.stop;
-        if (fin(t.dt) && t.dt > 0 && (stop - start) / t.dt > 1e7) add('time.dt', `makes more than 10 000 000 steps from start to stop; use a larger step`);
+        const steps = fin(t.dt) && t.dt > 0 ? (stop - start) / t.dt : NaN;
+        if (steps > 1e7) add('time.dt', `makes more than 10 000 000 steps from start to stop; use a larger step`);
+        // A run takes whole steps: a stop between two would be rounded to the nearer one without a word.
+        else if (Math.abs(steps - Math.round(steps)) > 1e-6) {
+          const lo = Math.floor(steps);
+          const near = (n: number) => Number((start + n * (t.dt as number)).toPrecision(12));
+          add('time.stop', `must be time.start plus a whole number of steps of dt (${t.dt}): ${stop} is ${Number(steps.toFixed(3))} steps from ${start}; use ${lo >= 1 ? `${near(lo)} or ` : ''}${near(lo + 1)}, or a dt that divides it`);
+        }
       }
     }
     if (t.unit !== undefined && !Object.hasOwn(SD_TIME_UNITS, t.unit as string)) add('time.unit', `must be one of ${Object.keys(SD_TIME_UNITS).join(', ')} (got ${JSON.stringify(t.unit)})`);
