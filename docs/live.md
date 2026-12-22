@@ -5,7 +5,9 @@ A view can show what is really happening: vehicles reporting over **VDA 5050**
 or a WebSocket, drawn in the same scene as modelled equipment. For conveyors,
 machines and stations reported by PLCs, see
 [live conveyor and PLC states](live-conveyor.md) (`LiveConveyor`), and
-[live bridges](live-bridges.md) to read them over Modbus TCP or OPC UA PubSub.
+[live bridges](live-bridges.md) to read them over Modbus TCP or OPC UA PubSub. For trucks,
+orders, tasks, stock and shifts from a warehouse, yard or labour system, see
+[a live site](live-site.md) (`LiveSite`).
 To send orders the other way, from the simulation to vehicles, see
 [fleet write-back](fleet-control.md) (`openflow3d/fleet-control`).
 

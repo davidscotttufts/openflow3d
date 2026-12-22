@@ -21,6 +21,7 @@ await build({
                export { bridgeMapJsonSchema } from './src/live/node/schema.ts';
                export { armJsonSchema } from './src/kinematics/schema.ts';
                export { bundleJsonSchema } from './src/bundle/schema.ts';
+               export { wmsEventsJsonSchema, wmsMapJsonSchema } from './src/operations/wms-schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -31,7 +32,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -78,4 +79,7 @@ writeFileSync(join(root, 'schema/bridge-map-v1.json'), `${JSON.stringify(bridgeM
 writeFileSync(join(root, 'schema/arm-v1.json'), `${JSON.stringify(armJsonSchema, null, 2)}\n`);
 // Signed model bundles (docs/bundles.md).
 writeFileSync(join(root, 'schema/bundle-v1.json'), `${JSON.stringify(bundleJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json and schema/bundle-v1.json');
+// Warehouse event feeds for LiveSite (docs/live-site.md): the events and their mapping file.
+writeFileSync(join(root, 'schema/wms-events-v1.json'), `${JSON.stringify(wmsEventsJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/wms-map-v1.json'), `${JSON.stringify(wmsMapJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json, schema/bundle-v1.json and schema/wms-{events,map}-v1.json');

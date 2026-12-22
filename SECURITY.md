@@ -82,6 +82,40 @@ anyone who can publish on the topics can send it anything.
   feed. Secure the broker (credentials, topic permissions, TLS) and keep
   publish rights to the gateways.
 
+### Warehouse event feeds (`LiveSite`, `webhookReceiver`, `dropFolderWatcher`)
+
+`LiveSite` (`openflow3d/operations`) takes events from a site's warehouse,
+yard or labour system ([docs/live-site.md](docs/live-site.md)). Treat the feed
+as untrusted, as above.
+
+- **What it does with an event.** It changes only its own record of the site
+  (trucks, doors, orders, tasks, shifts, stock), which the screens show and
+  forecasts start from. It never writes files, never makes network requests,
+  and runs a model only when a forecast is asked for. Text from an event is
+  kept as data; the example page sets it as text, never as HTML.
+- **Input checks and bad input.** As for controller messages: each event is
+  checked in full first, only own fields are read, unknown fields are refused,
+  codes are looked up as own keys; nothing is thrown, and an event is counted
+  as `invalid`, `unknown`, `duplicate`, `late`, `conflict`, `tooLarge` or
+  `dropped`, with the newest 100 kept.
+- **Limits** (`WMS_LIMITS`): 65,536 characters or bytes of JSON per payload,
+  checked before parsing; 1,000 events per batch; 200 characters per id;
+  100 sources, 100,000 orders, 10,000 tasks under way, 10,000 places and items
+  per place, 10,000 people; a CSV file at most 8 MiB and 100,000 rows; a
+  mapping at most 100,000 codes; a recording at most 1,000,000 records.
+- **The webhook** (`webhookReceiver`, Node) listens on 127.0.0.1 unless told
+  otherwise, refuses a request without the token (`Authorization: Bearer`, at
+  least 16 characters, compared in constant time) before reading its body,
+  refuses bodies over `maxBytes` (65,536) or `maxCsvBytes` (8 MiB) by their
+  stated length and again as they come, and gives a sender `timeout` ms (10 s).
+  It speaks plain HTTP: put it behind a proxy that does TLS if it must be
+  reached from another computer, and keep the token out of code and logs.
+- **The drop folder** (`dropFolderWatcher`, Node) only reads, only files whose
+  names match (`.csv`), each once, up to `maxBytes` (8 MiB). Anyone who can
+  write into the folder can feed the site: keep its permissions to the system
+  that drops the files.
+
+
 ### Fleet write-back (`openflow3d/fleet-control`)
 
 This is the one part of the library that can send commands to equipment: VDA

@@ -2,7 +2,7 @@
   "$schema": "../../schema/operations-v1.json",
   "operations": 1,
   "name": "Person-to-goods picking",
-  "description": "People walk rack aisles with a pick list, batch three orders on a tour, and send each order down a conveyor to packing.",
+  "description": "People walk rack aisles with a pick list, batch three orders on a tour, and send each order down a conveyor to packing. Invented figures.",
   "pickAreas": [
     {
       "id": "picks",
