@@ -69,7 +69,7 @@ const MEASURED_FAST = new Set<string>([
   'evidence.test.ts', 'fairer-defaults.test.ts', 'flow.test.ts', 'gantt.test.tsx', 'graph.test.ts',
   'junction-capacity.test.ts', 'kinematics.test.ts', 'kpicheck.test.ts', 'layout.test.ts', 'lift.test.ts', 'links.test.ts',
   'live-bridge-modbus.test.ts', 'live-bridge-opcua.test.ts', 'live-conveyor.test.ts', 'live-grade.test.ts',
-  'live.test.ts', 'machine-activities.test.ts', 'managed-fleet.test.ts', 'mcp-pool.test.ts',
+  'live-site.test.ts', 'live.test.ts', 'machine-activities.test.ts', 'managed-fleet.test.ts', 'mcp-pool.test.ts',
   'models.test.ts', 'mount-r7.test.ts', 'mount-warmup.test.ts', 'operations-file.test.ts',
   'operations-import.test.ts', 'operations-react.test.tsx', 'ops-r10.test.ts', 'ops-r10b.test.ts',
   'ops-r10e.test.ts', 'page-a11y.test.ts', 'page-scripts-slim.test.ts', 'phase2b.test.ts', 'phase4.test.ts',
