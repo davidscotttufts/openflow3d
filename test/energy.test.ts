@@ -159,6 +159,37 @@ describe('hand-worked energies', () => {
     expect(v.metres).toBeCloseTo(5, 6);
     expect(v.fromBatteryKWh! * J).toBeCloseTo(5 * 100 + v.seconds.travel * 500 + v.seconds.idle * 100, 3);
   });
+
+  it('a vehicle held at a full drop-off stands: idle watts, not travel', () => {
+    const sim = new Simulation({ seed: 1, dt: 0.1 });
+    const st = new Station(sim, { id: 'st', position: vec3(20, 0, 0), processTime: 10 });
+    st.open = false;
+    const f = new Fleet(sim, { id: 'amr', vehicles: 1, speed: 2, handlingTime: 4, waypoints: { a: vec3(0, 0, 0), b: vec3(20, 0, 0) }, lanes: [['a', 'b']], homes: ['a'] });
+    const pick = f.addPickup({ id: 'pick', at: 'a', capacity: 10 });
+    f.addDropoff({ id: 'drop', at: 'b', output: st });
+    sim.at(1, () => pick.accept(sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1, dest: 'st' })));
+    const meter = recordEnergy(sim, { model: { kinds: { vehicle: { ...zeroed, busy: 1000, travel: 100, idle: 10 } } } });
+    sim.run(120);
+    const v = meter.report().equipment.find((e) => e.id === 'amr/vehicle/0')!;
+    expect(f.vehicles[0]!.state).toBe('toDropoff');
+    // 4 s picking up, 10 s driving 20 m at 2 m/s, then it stands at b, the station closed.
+    expect(v.metres).toBeCloseTo(20, 6);
+    expect(v.seconds.busy).toBeCloseTo(4, 0);
+    expect(v.seconds.travel).toBeCloseTo(10, 0);
+    expect(v.seconds.idle).toBeCloseTo(106, 0);
+    expect(v.kWh * J).toBeCloseTo(v.seconds.busy * 1000 + v.seconds.travel * 100 + v.seconds.idle * 10, 6);
+  });
+
+  it('a whole fleet failed: its vehicles use standby watts', () => {
+    const { sim, f } = drive();
+    const meter = recordEnergy(sim, { model: { kinds: { vehicle: { ...zeroed, travel: 100, idle: 10, standby: 1 } } } });
+    failures(sim).set(f.id, true);
+    sim.run(200);
+    expect(f.vehicles[0]!.down).toBe(false);
+    const v = meter.report().equipment.find((e) => e.id === 'amr/vehicle/0')!;
+    expect(v.seconds.standby).toBeCloseTo(200, 9);
+    expect(v.kWh * J).toBeCloseTo(200, 6);
+  });
 });
 
 describe('a battery fleet whose figures disagree', () => {
@@ -258,6 +289,15 @@ describe('carbon and price', () => {
     addsUp(r);
   });
 
+  it('each point of the curve starts exactly where the one before ends', () => {
+    const { sim, meter } = idling({ interval: 1.1 });
+    sim.run(100);
+    const c = meter.report().curve;
+    expect(c).toHaveLength(91);
+    for (let i = 1; i < c.length; i++) expect(c[i]!.from).toBe(c[i - 1]!.to);
+    expect(c.at(-1)!.to).toBe(100);
+  });
+
   it('stop() ends the measured period', () => {
     const { sim, meter } = idling({});
     sim.run(1800);
@@ -336,6 +376,37 @@ describe('the model', () => {
     expect(energyOptionsFromFile({ kinds: { lift: { busy: 1 } }, carbon: 300 })).toEqual({ model: { kinds: { lift: { busy: 1 } } }, carbon: 300 });
     expect(() => energyOptionsFromFile({ kinds: { lift: { busy: -1 } }, carbn: 3 })).toThrow(/\$\.carbn: is not part of an energy file \(did you mean "carbon"\?\)[\s\S]*\$\.kinds\.lift\.busy/);
   });
+
+  it('a kind given no figures of its own, or only its battery, is still on the defaults', () => {
+    const sim = new Simulation({ seed: 1, dt });
+    new Station(sim, { id: 'st', position: vec3(0, 0, 0), processTime: 10 });
+    sim.run(1);
+    expect(recordEnergy(sim, { model: { kinds: { station: {} } } }).report().defaults).toEqual(['station']);
+    expect(recordEnergy(sim, { model: { equipment: { st: {} } } }).report().defaults).toEqual(['station']);
+    expect(recordEnergy(sim, { model: { kinds: { station: { idle: 5 } } } }).report().defaults).toEqual([]);
+    const s2 = new Simulation({ seed: 1, dt });
+    new Fleet(s2, { id: 'amr', vehicles: 1, waypoints: { a: vec3(0, 0, 0), b: vec3(5, 0, 0) }, lanes: [['a', 'b']], homes: ['a'] });
+    expect(recordEnergy(s2, { model: { kinds: { vehicle: { batteryKWh: 4 } } } }).report().defaults).toContain('vehicle');
+    expect(recordEnergy(s2, { model: { kinds: { vehicle: { perMetre: 5 } } } }).report().defaults).not.toContain('vehicle');
+  });
+
+  it('warns about a counter that names nothing in the run, with the nearest one', () => {
+    const sim = new Simulation({ seed: 1, dt });
+    new Sink(sim, { id: 'out' });
+    const st = new Station(sim, { id: 'st', position: vec3(0, 0, 0), processTime: 1 });
+    sim.at(1, () => st.accept(sim.createLoad()));
+    const typo = recordEnergy(sim, { counts: { loads: ['oput.consumed'], lines: ['nothing.lines'] } });
+    const fine = recordEnergy(sim, { counts: { loads: ['out.consumed'] } });
+    sim.run(10);
+    const r = typo.report();
+    expect(r.loads).toBe(0);
+    expect(r.warnings).toEqual([
+      expect.stringMatching(/^counts\.loads: "oput\.consumed" was never counted in this run, and "oput" is no equipment in it \(did you mean "out\.consumed"\?\)/),
+      expect.stringMatching(/^counts\.lines: "nothing\.lines" was never counted in this run, and "nothing" is no equipment in it;/),
+    ]);
+    // A counter of a node that is there but counted nothing yet is no mistake.
+    expect(fine.report().warnings).toEqual([]);
+  });
 });
 
 describe('runs', () => {
@@ -369,6 +440,9 @@ describe('runs', () => {
     expect(r.report.kWhPerLine).toBeCloseTo(r.report.kWh / r.report.lines!, 12);
     expect(r.report.co2!.kg).toBeCloseTo(r.report.kWh * 0.3, 9);
     expect(r.kpis['Lines picked / h']).toBeGreaterThan(0);
+    expect(r.report.warnings).toEqual([]);
+    // Before the release has picked a line, its counter is no typo either.
+    expect(energyOfScenario(example('goods-to-person'), { duration: 1 }).report).toMatchObject({ lines: 0, warnings: [] });
     addsUp(r.report);
     expect(() => energyOfScenario(example('goods-to-person'), { seeds: 3 } as never)).toThrow(/unknown option "seeds" \(did you mean "seed"\?\)/);
     expect(() => energyOfScenario({ version: 1, nodes: [{ type: 'nope' }] })).toThrow(/Invalid scenario/);

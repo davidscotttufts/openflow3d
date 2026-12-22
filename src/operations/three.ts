@@ -104,6 +104,35 @@ export function doorMarkers(site: BuiltOperations | (() => BuiltOperations), opt
   };
 }
 
+/**
+ * Keep a second view at the time of the first: the same moment, playing or
+ * paused alike, at the same speed and, unless `camera` is false, from the same
+ * place. For the site as it is beside the same day with a truck late
+ * (`delayTimelines`). Drive the first; the second follows it. Returns a
+ * function that ends it.
+ */
+export function linkViews(lead: FlowView, other: FlowView, opts: { /** Follow the camera too. Default true. */ camera?: boolean; /** Seconds the second may drift while both play. Default 1. */ drift?: number } = {}): () => void {
+  if (!lead || typeof lead.on !== 'function' || !other || typeof other.on !== 'function') throw new TypeError('linkViews: give two FlowViews');
+  if (lead === other) throw new Error('linkViews: give two different views');
+  const drift = opts.drift ?? 1;
+  if (!(typeof drift === 'number' && Number.isFinite(drift) && drift >= 0)) throw new RangeError(`linkViews: drift must be a number of seconds, 0 or more, not ${String(drift)}`);
+  const follow = () => {
+    if (other.speed !== lead.speed) other.speed = lead.speed;
+    if (lead.playing && !other.playing) other.play();
+    else if (!lead.playing && other.playing) other.pause();
+    if (Math.abs(other.time - lead.time) > (lead.playing ? drift : 1e-6)) other.seek(lead.time);
+    const cam = lead.camera;
+    if (opts.camera === false || !('isPerspectiveCamera' in cam)) return;
+    const p = cam.position;
+    const target = lead.controls.target;
+    const o = other.camera.position;
+    const ot = other.controls.target;
+    if (o.distanceToSquared(p) > 1e-8 || ot.distanceToSquared(target) > 1e-8) other.setCamera({ x: p.x, y: p.y, z: p.z }, { x: target.x, y: target.y, z: target.z });
+  };
+  follow();
+  return lead.on('frame', follow);
+}
+
 export { FLOOR_HEAT_KINDS, floorHeat, type FloorHeat, type FloorHeatKind } from './floor-heat.js';
 export { EquipmentViewer, POINT_COLORS, equipmentModel, type EquipmentModelOptions, type EquipmentPoint, type EquipmentViewerOptions, type PointMark } from './equipment-viewer.js';
 export { follow, labelText, seeThrough, showPaths, taskLabels, type FollowOptions, type LabelText } from './follow.js';

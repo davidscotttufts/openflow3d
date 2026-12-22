@@ -273,6 +273,11 @@
                   "maximum": 1,
                   "description": "Chance that it never comes."
                 },
+                "delay": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Seconds it comes after it would have, on top of `late`: a known hold-up. Its booking and `leaveBy` stay, so it can leave late."
+                },
                 "loads": {
                   "type": "integer",
                   "minimum": 1,
@@ -1215,6 +1220,11 @@
                   "minimum": 0,
                   "maximum": 1,
                   "description": "Chance that it never comes."
+                },
+                "delay": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Seconds it comes after it would have, on top of `late`: a known hold-up. Its booking and `leaveBy` stay, so it can leave late."
                 },
                 "loads": {
                   "type": "integer",

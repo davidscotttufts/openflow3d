@@ -167,7 +167,9 @@ export class Metrics {
 
   /**
    * Events per hour in series `name` over the last `window` seconds ending at
-   * `now` (events marked after `now` don't count). `window` can't be longer
+   * `now`: the half-open window (now − window, now], so an event exactly at
+   * `now − window` counts in the window before and adjacent windows never
+   * both count it (events marked after `now` don't count). `window` can't be longer
    * than `maxWindow` (older events are discarded); raise `maxWindow` before
    * marking to measure longer windows.
    */
