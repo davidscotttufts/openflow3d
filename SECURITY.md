@@ -82,6 +82,30 @@ anyone who can publish on the topics can send it anything.
   feed. Secure the broker (credentials, topic permissions, TLS) and keep
   publish rights to the gateways.
 
+### Fleet write-back (`openflow3d/fleet-control`)
+
+This is the one part of the library that can send commands to equipment: VDA
+5050 orders and instant actions to vehicles ([docs/fleet-control.md](docs/fleet-control.md)).
+It is built and tested only against simulated vehicles and a local test broker.
+
+- **Off by default.** Nothing is published unless the host sets both
+  `enabled: true` and `mode: 'live'`; the default is a dry run that only logs.
+  `openflow3d fleet-control` refuses `--live` without
+  `--i-understand-this-moves-real-vehicles`.
+- **Guards.** An allow-list of serial numbers, a required geofence, rate,
+  length, horizon, speed and edge-length limits, a watchdog that holds a
+  vehicle on lost state, an emergency stop, an error or a rejected order, a
+  stop switch, an optional approval hook, no retries, and an audit log of
+  every message sent or not.
+- **What it trusts.** Vehicle `state` and `connection` messages decide when a
+  vehicle is held or idle: anyone who can publish on those topics can hold a
+  vehicle or make it look idle. Secure the broker (credentials, topic
+  permissions, TLS), keep publish rights on `order` and `instantActions` to
+  this controller, and on `state` to the vehicles.
+- **Not a safety system.** It does not replace the vehicles' own safety
+  systems or the site's fleet manager. Real use needs the site owner's
+  approval and follows the site's safety rules.
+
 ### Controller bridges (`openflow3d/live/node`)
 
 The Modbus TCP poller and the OPC UA PubSub bridge

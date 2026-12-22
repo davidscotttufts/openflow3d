@@ -8919,5 +8919,319 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./fleet-control": {
+    "AuditEntry": [
+      "kind: \"order\" | \"instantActions\"",
+      "message?: Vda5050Order | Vda5050InstantActions",
+      "orderId?: string",
+      "orderUpdateId?: number",
+      "outcome: AuditOutcome",
+      "reason?: string",
+      "seq: number",
+      "serialNumber: string",
+      "t: number",
+      "topic?: string"
+    ],
+    "AuditOutcome": [
+      "\"sent\" | \"dry-run\" | \"disabled\" | \"suppressed\" | \"failed\""
+    ],
+    "connectVda5050Mqtt": [
+      "(url: string, opts?: Vda5050MqttOptions) => Vda5050MqttTransport"
+    ],
+    "FleetAlarm": [
+      "kind: FleetAlarmKind",
+      "serialNumber: string",
+      "t: number",
+      "text: string"
+    ],
+    "FleetAlarmKind": [
+      "\"state-lost\" | \"e-stop\" | \"fatal-error\" | \"order-rejected\" | \"not-automatic\" | \"connection\" | \"publish-failed\""
+    ],
+    "FleetController": [
+      "new (opts: FleetControlOptions) => FleetController",
+      "alarms: FleetAlarm[]",
+      "audit: AuditEntry[]",
+      "clearHold: (serialNumber: string) => void",
+      "close: () => void",
+      "enabled: boolean",
+      "geofence: readonly GeofenceZone[]",
+      "handleMessage: (topic: string, payload: unknown) => void",
+      "idle: (serialNumber: string) => boolean",
+      "instantAction: (serialNumber: string, type: FleetInstantAction) => SendResult",
+      "interfaceName: string",
+      "isStopped: boolean",
+      "limits: Readonly<Required<FleetControlLimits>>",
+      "live: boolean",
+      "majorVersion: string",
+      "mapId: string",
+      "mode: \"dry-run\" | \"live\"",
+      "newOrder: (serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
+      "resume: () => SendResult[]",
+      "safetySummary: () => string",
+      "sendOrder: (serialNumber: string, order: { orderId: string; orderUpdateId: number; nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
+      "serialNumbers: string[]",
+      "stop: (reason?: string) => SendResult[]",
+      "tick: () => FleetAlarm[]",
+      "updateOrder: (serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
+      "vehicle: (serialNumber: string) => { state: Vda5050VehicleState | null; lastStateAt: number | null; hold: FleetAlarm | null; orderId: string | null; orderUpdateId: number; lastBase: { nodeId: string; sequenceId: number; } | null; } | null",
+      "watchdog: Readonly<Required<FleetControlWatchdog>>"
+    ],
+    "FleetControlLimits": [
+      "global?: RateLimit",
+      "maxBaseNodes?: number",
+      "maxEdgeLength?: number",
+      "maxNodes?: number",
+      "maxSpeed?: number",
+      "perVehicle?: RateLimit"
+    ],
+    "FleetControlOptions": [
+      "auditLimit?: number",
+      "confirm?: (request: OrderApprovalRequest) => boolean",
+      "enabled?: boolean",
+      "geofence: GeofenceZone[]",
+      "interfaceName?: string",
+      "limits?: FleetControlLimits",
+      "majorVersion?: string",
+      "mapId: string",
+      "mode?: \"dry-run\" | \"live\"",
+      "now?: () => number",
+      "onAlarm?: (alarm: FleetAlarm) => void",
+      "onAudit?: (entry: AuditEntry) => void",
+      "orderIdPrefix?: string",
+      "timestamp?: () => string",
+      "transport?: Vda5050Transport",
+      "vehicles: FleetVehicleRef[]",
+      "watchdog?: FleetControlWatchdog"
+    ],
+    "FleetControlWatchdog": [
+      "stateTimeout?: number",
+      "stopAllOnAlarm?: boolean",
+      "warnings?: boolean"
+    ],
+    "FleetInstantAction": [
+      "\"cancelOrder\" | \"startPause\" | \"stopPause\""
+    ],
+    "FleetOrderBridge": [
+      "new (fleet: Fleet, controller: FleetController, opts: FleetOrderBridgeOptions) => FleetOrderBridge",
+      "controller: FleetController",
+      "counts: { trips: number; orders: number; updates: number; notSent: number; }",
+      "fleet: Fleet",
+      "mapPosition: (waypoint: string | number) => { x: number; y: number; }",
+      "update: () => SendResult[]"
+    ],
+    "FleetOrderBridgeOptions": [
+      "allowedDeviation?: number",
+      "baseNodes?: number",
+      "offset?: { x?: number; y?: number; }",
+      "vehicles: string[]"
+    ],
+    "FleetVehicleRef": [
+      "manufacturer: string",
+      "serialNumber: string"
+    ],
+    "GeofenceZone": [
+      "id?: string",
+      "polygon: [x: number, y: number][]"
+    ],
+    "insidePolygon": [
+      "(x: number, y: number, poly: readonly (readonly [number, number])[]) => boolean"
+    ],
+    "MemoryBroker": [
+      "new (opts?: { autoFlush?: boolean; keep?: number; }) => MemoryBroker",
+      "client: () => Vda5050Transport",
+      "flush: () => number",
+      "log: [topic: string, payload: string][]"
+    ],
+    "mqttPublish": [
+      "(topic: string, payload: string) => Uint8Array"
+    ],
+    "OrderApprovalRequest": [
+      "order: Vda5050Order",
+      "serialNumber: string",
+      "update: boolean"
+    ],
+    "orderBodyProblems": [
+      "(nodes: unknown, edges: unknown) => string[]"
+    ],
+    "parseVda5050Topic": [
+      "(topic: string) => Vda5050TopicParts | null"
+    ],
+    "RateLimit": [
+      "messages: number",
+      "seconds: number"
+    ],
+    "readMqttPacket": [
+      "(buf: Uint8Array) => { header: number; body: Uint8Array; size: number; } | null"
+    ],
+    "releasedCount": [
+      "(o: { nodes: readonly { released: boolean; }[]; }) => number"
+    ],
+    "SendResult": [
+      "message?: Vda5050Order | Vda5050InstantActions",
+      "outcome: AuditOutcome",
+      "reason?: string",
+      "sent: boolean"
+    ],
+    "SimulatedVda5050Vehicle": [
+      "new (opts: SimulatedVehicleOptions) => SimulatedVda5050Vehicle",
+      "close: () => void",
+      "current: { orderId: string; orderUpdateId: number; nodesLeft: number; }",
+      "delivered: number",
+      "handlingTime: number",
+      "manufacturer: string",
+      "mapId: string",
+      "picked: number",
+      "rejected: number",
+      "serialNumber: string",
+      "setEmergencyStop: (on: boolean) => void",
+      "setError: (e: { errorType: string; errorLevel: \"WARNING\" | \"FATAL\"; errorDescription?: string; } | null) => void",
+      "setManual: (on: boolean) => void",
+      "setSilent: (on: boolean) => void",
+      "speed: number",
+      "state: () => Vda5050VehicleState & { headerId: number; }",
+      "step: (now: number) => void",
+      "theta: number",
+      "x: number",
+      "y: number"
+    ],
+    "SimulatedVehicleOptions": [
+      "handlingTime?: number",
+      "interfaceName?: string",
+      "majorVersion?: string",
+      "manufacturer: string",
+      "mapId: string",
+      "serialNumber: string",
+      "speed?: number",
+      "start: { x: number; y: number; theta?: number; nodeId?: string; }",
+      "stateInterval?: number",
+      "timestamp?: () => string",
+      "transport: Vda5050Transport"
+    ],
+    "topicMatches": [
+      "(filter: string, topic: string) => boolean"
+    ],
+    "VDA5050_VERSION": [
+      "\"2.0.0\""
+    ],
+    "Vda5050Action": [
+      "actionId: string",
+      "actionParameters?: Vda5050ActionParameter[]",
+      "actionType: string",
+      "blockingType: \"NONE\" | \"SOFT\" | \"HARD\""
+    ],
+    "Vda5050ActionParameter": [
+      "key: string",
+      "value: string | number | boolean"
+    ],
+    "Vda5050Connection": [
+      "connectionState: \"ONLINE\" | \"OFFLINE\" | \"CONNECTIONBROKEN\"",
+      "headerId?: number",
+      "manufacturer?: string",
+      "serialNumber?: string",
+      "timestamp?: string"
+    ],
+    "vda5050ControlTopic": [
+      "(p: Vda5050TopicParts) => string"
+    ],
+    "Vda5050Edge": [
+      "actions: Vda5050Action[]",
+      "edgeId: string",
+      "endNodeId: string",
+      "maxSpeed?: number",
+      "released: boolean",
+      "sequenceId: number",
+      "startNodeId: string"
+    ],
+    "Vda5050Header": [
+      "headerId: number",
+      "manufacturer: string",
+      "serialNumber: string",
+      "timestamp: string",
+      "version: string"
+    ],
+    "Vda5050InstantActions": [
+      "actions: Vda5050Action[]",
+      "headerId: number",
+      "manufacturer: string",
+      "serialNumber: string",
+      "timestamp: string",
+      "version: string"
+    ],
+    "Vda5050MqttOptions": [
+      "WebSocket?: SocketCtor",
+      "clientId?: string",
+      "keepAlive?: number",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "password?: string",
+      "username?: string"
+    ],
+    "Vda5050MqttTransport": [
+      "close: () => void",
+      "open: boolean",
+      "publish: (topic: string, payload: string) => void | Promise<void>",
+      "ready: Promise<void>",
+      "subscribe: (topics: string[], onMessage: (topic: string, payload: unknown) => void) => () => void"
+    ],
+    "Vda5050Node": [
+      "actions: Vda5050Action[]",
+      "nodeId: string",
+      "nodePosition?: Vda5050NodePosition",
+      "released: boolean",
+      "sequenceId: number"
+    ],
+    "Vda5050NodePosition": [
+      "allowedDeviationXY?: number",
+      "mapId: string",
+      "theta?: number",
+      "x: number",
+      "y: number"
+    ],
+    "Vda5050Order": [
+      "edges: Vda5050Edge[]",
+      "headerId: number",
+      "manufacturer: string",
+      "nodes: Vda5050Node[]",
+      "orderId: string",
+      "orderUpdateId: number",
+      "serialNumber: string",
+      "timestamp: string",
+      "version: string"
+    ],
+    "Vda5050TopicParts": [
+      "interfaceName: string",
+      "majorVersion: string",
+      "manufacturer: string",
+      "serialNumber: string",
+      "topic: string"
+    ],
+    "Vda5050Transport": [
+      "close?: () => void",
+      "publish: (topic: string, payload: string) => void | Promise<void>",
+      "subscribe: (topics: string[], onMessage: (topic: string, payload: unknown) => void) => () => void"
+    ],
+    "Vda5050VehicleState": [
+      "actionStates?: { actionId: string; actionType?: string; actionStatus: \"WAITING\" | \"INITIALIZING\" | \"RUNNING\" | \"PAUSED\" | \"FINISHED\" | \"FAILED\"; }[]",
+      "agvPosition?: { x: number; y: number; theta: number; mapId: string; positionInitialized: boolean; }",
+      "batteryState?: { batteryCharge: number; charging: boolean; }",
+      "driving?: boolean",
+      "edgeStates?: { edgeId: string; sequenceId: number; released: boolean; }[]",
+      "errors?: { errorType: string; errorLevel: \"WARNING\" | \"FATAL\"; errorDescription?: string; }[]",
+      "headerId?: number",
+      "lastNodeId?: string",
+      "lastNodeSequenceId?: number",
+      "loads?: { loadId?: string; loadType?: string; }[]",
+      "manufacturer?: string",
+      "nodeStates?: { nodeId: string; sequenceId: number; released: boolean; nodePosition?: Vda5050NodePosition; }[]",
+      "operatingMode?: string",
+      "orderId?: string",
+      "orderUpdateId?: number",
+      "paused?: boolean",
+      "safetyState?: { eStop: \"AUTOACK\" | \"MANUAL\" | \"REMOTE\" | \"NONE\"; fieldViolation: boolean; }",
+      "serialNumber?: string",
+      "timestamp?: string",
+      "velocity?: { vx?: number; vy?: number; omega?: number; }",
+      "version?: string"
+    ]
   }
 }

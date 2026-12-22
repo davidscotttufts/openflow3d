@@ -22,6 +22,7 @@ const pages = [
   ['openwop-host', 'openwop-host.html'],
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
+  ['fleet-control', 'fleet-control.html'],
   ['delay', 'delay.html'],
 ];
 for (const [name, file] of pages) {

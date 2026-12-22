@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/vda5050-order-subset.json",
+  "title": "VDA 5050 order and instantActions: the subset openflow3d/fleet-control sends",
+  "description": "Written from the structure of the public VDA 5050 standard, version 2.0 (JSON over MQTT). It is a subset, not the standard's own schema: it covers only the fields openflow3d/fleet-control writes, and is stricter in places (no other fields; every node has a position; maxSpeed on every edge). A message that passes it is also a valid VDA 5050 2.0 order or instantActions message as far as these fields go. See docs/fleet-control.md.",
+  "oneOf": [{ "$ref": "#/$defs/order" }, { "$ref": "#/$defs/instantActions" }],
+  "$defs": {
+    "header": {
+      "type": "object",
+      "required": ["headerId", "timestamp", "version", "manufacturer", "serialNumber"],
+      "properties": {
+        "headerId": { "type": "integer", "minimum": 1, "description": "Counts up by one per message, per topic and vehicle." },
+        "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$", "description": "ISO 8601, UTC." },
+        "version": { "const": "2.0.0" },
+        "manufacturer": { "type": "string", "minLength": 1 },
+        "serialNumber": { "type": "string", "minLength": 1 }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actionType", "actionId", "blockingType"],
+      "properties": {
+        "actionType": { "type": "string", "minLength": 1 },
+        "actionId": { "type": "string", "minLength": 1 },
+        "blockingType": { "enum": ["NONE", "SOFT", "HARD"] },
+        "actionParameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "value"],
+            "properties": { "key": { "type": "string", "minLength": 1 }, "value": { "type": ["string", "number", "boolean"] } }
+          }
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "sequenceId", "released", "nodePosition", "actions"],
+      "properties": {
+        "nodeId": { "type": "string", "minLength": 1 },
+        "sequenceId": { "type": "integer", "minimum": 0, "multipleOf": 2, "description": "Even: 0, 2, 4, …" },
+        "released": { "type": "boolean" },
+        "nodePosition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "mapId"],
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "theta": { "type": "number", "minimum": -3.15, "maximum": 3.15 },
+            "allowedDeviationXY": { "type": "number", "minimum": 0 },
+            "mapId": { "type": "string", "minLength": 1 }
+          }
+        },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edgeId", "sequenceId", "released", "startNodeId", "endNodeId", "maxSpeed", "actions"],
+      "properties": {
+        "edgeId": { "type": "string", "minLength": 1 },
+        "sequenceId": { "type": "integer", "minimum": 1, "description": "Odd: between two nodes." },
+        "released": { "type": "boolean" },
+        "startNodeId": { "type": "string", "minLength": 1 },
+        "endNodeId": { "type": "string", "minLength": 1 },
+        "maxSpeed": { "type": "number", "exclusiveMinimum": 0, "description": "m/s." },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+    "order": {
+      "allOf": [{ "$ref": "#/$defs/header" }],
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headerId", "timestamp", "version", "manufacturer", "serialNumber", "orderId", "orderUpdateId", "nodes", "edges"],
+      "properties": {
+        "headerId": true,
+        "timestamp": true,
+        "version": true,
+        "manufacturer": true,
+        "serialNumber": true,
+        "orderId": { "type": "string", "minLength": 1 },
+        "orderUpdateId": { "type": "integer", "minimum": 0 },
+        "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+      }
+    },
+    "instantActions": {
+      "allOf": [{ "$ref": "#/$defs/header" }],
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headerId", "timestamp", "version", "manufacturer", "serialNumber", "actions"],
+      "properties": {
+        "headerId": true,
+        "timestamp": true,
+        "version": true,
+        "manufacturer": true,
+        "serialNumber": true,
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [{ "$ref": "#/$defs/action" }],
+            "properties": { "actionType": { "enum": ["cancelOrder", "startPause", "stopPause"] } }
+          }
+        }
+      }
+    }
+  }
+}
