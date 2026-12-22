@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { LiveFleet, Simulation, buildScenario, connectMqtt } from '../src/core/index.js';
 import { ShadowTwin, fitDistribution, forecast, readEventLog } from '../src/data/index.js';
 import { distFresh } from './helpers/dist.js';
+import { pacer } from './helpers/yielding.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawn } = await mod('node:child_process');
@@ -231,7 +232,7 @@ describe('readEventLog', () => {
 });
 
 describe('shadow mode: the documented figures', () => {
-  it('one false alarm in 160 healthy six-hour runs; every stoppage of 80 caught within 30 minutes, 78 at exactly 30', () => {
+  it('one false alarm in 160 healthy six-hour runs; every stoppage of 80 caught within 30 minutes, 78 at exactly 30', async () => {
     const spec = {
       version: 1 as const,
       dt: 0.5,
@@ -258,9 +259,14 @@ describe('shadow mode: the documented figures', () => {
     const sets = [1, 101, 301, 1001];
     const falseAlarms: number[] = [];
     const delays: number[] = [];
+    const pace = pacer(); // lets the test worker answer between runs: 240 six-hour runs in all
     for (const start of sets) {
-      for (let seed = start; seed < start + 40; seed++) if (live(seed).length) falseAlarms.push(seed);
+      for (let seed = start; seed < start + 40; seed++) {
+        await pace();
+        if (live(seed).length) falseAlarms.push(seed);
+      }
       for (let seed = start + 1000; seed < start + 1020; seed++) {
+        await pace();
         const first = live(seed, 3 * 3600).find((a) => a.t > 3 * 3600 && a.direction === 'low');
         delays.push(first ? first.t - 3 * 3600 : Infinity);
       }
