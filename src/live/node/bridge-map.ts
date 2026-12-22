@@ -1,5 +1,5 @@
-// The bridge map: which controller address (a Modbus register or coil, or an
-// OPC UA PubSub field) is which tag, and how to turn its raw value into a
+// The bridge map: which controller address (a Modbus register or coil, an
+// OPC UA PubSub field, or an OPC UA server's node) is which tag, and how to turn its raw value into a
 // controller message (schema/bridge-map-v1.json, docs/live-bridges.md). It is
 // a file of its own beside the controller mapping; the scenario format and the
 // controller mapping are unchanged. No Node modules here.
@@ -48,10 +48,24 @@ export interface PubSubField {
   nodeId?: string;
 }
 
+/** A node on an OPC UA server, read by the OPC UA client (`OpcUaClientBridge`) through a subscription. */
+export interface OpcUaNodeAddress {
+  /**
+   * The node id as text: "ns=2;s=Line1.CV01.State", "ns=3;i=1001", or with the namespace's URI
+   * instead of its index, "nsu=urn:example:plc;s=Line1.CV01.State" (looked up on the server at
+   * each connection, so it survives a server that renumbers its namespaces).
+   */
+  nodeId: string;
+  /** Seconds between samples on the server for this node. Default the connection's `samplingInterval`. */
+  samplingInterval?: number;
+}
+
 /** A second value that gives the reason for a state (a fault code), read the same way. */
 export interface ReasonSource {
   modbus?: ModbusAddress;
   opcua?: PubSubField;
+  /** Or a node read by the OPC UA client. */
+  opcuaNode?: OpcUaNodeAddress;
   /** The value meaning "no reason" (no fault). Default 0. */
   none?: number | string;
   /** Codes → text. Without one, the code is sent as it is (the controller mapping's `reasons` can turn it into text). */
@@ -70,8 +84,10 @@ export interface BridgePoint {
   counter?: string;
   /** Read it over Modbus TCP ... */
   modbus?: ModbusAddress;
-  /** ... or from OPC UA PubSub messages. Give exactly one. */
+  /** ... or from OPC UA PubSub messages ... */
   opcua?: PubSubField;
+  /** ... or from a node of an OPC UA server, with the OPC UA client. Give exactly one. */
+  opcuaNode?: OpcUaNodeAddress;
   /** Pick one bit (0 = least significant) out of a whole-number value, as 0 or 1. */
   bit?: number;
   /** The value is `raw × scale + offset`. Default 1 and 0. */
@@ -113,6 +129,59 @@ export interface PubSubConnection {
   topics: string[];
 }
 
+/** OPC UA security policies the client offers. "None" is for tests and closed networks only. */
+export type OpcUaSecurityPolicy = 'None' | 'Basic256Sha256' | 'Aes128_Sha256_RsaOaep' | 'Aes256_Sha256_RsaPss';
+/** OPC UA message security modes: none, signed, or signed and encrypted. */
+export type OpcUaSecurityMode = 'None' | 'Sign' | 'SignAndEncrypt';
+export const OPCUA_SECURITY_POLICIES: readonly OpcUaSecurityPolicy[] = ['None', 'Basic256Sha256', 'Aes128_Sha256_RsaOaep', 'Aes256_Sha256_RsaPss'];
+export const OPCUA_SECURITY_MODES: readonly OpcUaSecurityMode[] = ['None', 'Sign', 'SignAndEncrypt'];
+
+/**
+ * Where the OPC UA client connects, and how it subscribes. No user names,
+ * passwords or keys here: the host passes those to the client, so a bridge
+ * map can be kept with the project's files.
+ */
+export interface OpcUaClientConnection {
+  /** The server's endpoint, `opc.tcp://host:4840` (with a path if the server has one). No user name or password in it. */
+  endpoint: string;
+  /** "None" (the default), "Basic256Sha256", "Aes128_Sha256_RsaOaep" or "Aes256_Sha256_RsaPss". */
+  securityPolicy?: OpcUaSecurityPolicy;
+  /** "None" (the default, and only with policy None), "Sign" or "SignAndEncrypt". */
+  securityMode?: OpcUaSecurityMode;
+  /** Seconds between the server's notifications to the client. Default 0.5. */
+  publishingInterval?: number;
+  /** Seconds between samples of each node on the server (0: as fast as the server can). Default 0.25. */
+  samplingInterval?: number;
+  /** Changes the server keeps per node between notifications, so a short fault is not lost. Default 10. */
+  queueSize?: number;
+  /** Publishing intervals with nothing to say before the server sends a keep-alive. Default 10. */
+  keepAliveCount?: number;
+  /** Seconds to wait to connect and to open a session. Default 10. */
+  timeout?: number;
+  /** Seconds to wait before connecting again: doubles from `min` to `max` while it keeps failing. Default 0.5 and 30. */
+  retry?: { min?: number; max?: number };
+}
+
+/** Limits of the OPC UA client's part of a bridge map. */
+export const OPCUA_CLIENT_LIMITS = {
+  /** Characters in a node id. */
+  nodeIdLength: 1000,
+  /** Characters in an endpoint URL. */
+  endpointLength: 2048,
+  /** Changes kept per node between notifications (`queueSize`). */
+  queueSize: 1000,
+} as const;
+
+/** True for node id text the OPC UA client can read: ns=… or nsu=…, then i=, s=, g= or b=. */
+export function isOpcUaNodeId(text: unknown): text is string {
+  if (typeof text !== 'string' || text.length === 0 || text.length > OPCUA_CLIENT_LIMITS.nodeIdLength) return false;
+  const m = /^(?:ns=(\d{1,5});|nsu=[^;]{1,500};)?(?:i=(\d{1,10})|s=[\s\S]+|g=[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|b=[A-Za-z0-9+/]+={0,2})$/.exec(text);
+  if (!m) return false;
+  if (m[1] !== undefined && Number(m[1]) > 65535) return false;
+  if (m[2] !== undefined && Number(m[2]) > 0xffffffff) return false;
+  return true;
+}
+
 /** A bridge map: `{ "version": 1, "source": "plc-a", "modbus": { ... }, "points": [ ... ] }`. */
 export interface BridgeMap {
   version: 1;
@@ -126,6 +195,8 @@ export interface BridgeMap {
   modbus?: ModbusConnection;
   /** Where to subscribe, for points read from OPC UA PubSub (JSON over MQTT). */
   opcua?: PubSubConnection;
+  /** Which OPC UA server to read, for points read with the OPC UA client (`opcuaNode`). */
+  opcuaClient?: OpcUaClientConnection;
   points: BridgePoint[];
 }
 
@@ -151,11 +222,13 @@ export const BRIDGE_LIMITS = {
   writers: 1000,
 } as const;
 
-const MAP_KEYS = ['$schema', 'version', 'name', 'source', 'heartbeat', 'modbus', 'opcua', 'points'];
-const POINT_KEYS = ['kind', 'tag', 'node', 'counter', 'modbus', 'opcua', 'bit', 'scale', 'offset', 'invert', 'states', 'reason'];
+const MAP_KEYS = ['$schema', 'version', 'name', 'source', 'heartbeat', 'modbus', 'opcua', 'opcuaClient', 'points'];
+const POINT_KEYS = ['kind', 'tag', 'node', 'counter', 'modbus', 'opcua', 'opcuaNode', 'bit', 'scale', 'offset', 'invert', 'states', 'reason'];
 const MODBUS_KEYS = ['unit', 'table', 'address', 'type', 'order'];
 const OPCUA_KEYS = ['publisher', 'writerGroup', 'dataSetWriter', 'field', 'nodeId'];
-const REASON_KEYS = ['modbus', 'opcua', 'none', 'reasons'];
+const REASON_KEYS = ['modbus', 'opcua', 'opcuaNode', 'none', 'reasons'];
+const NODE_KEYS = ['nodeId', 'samplingInterval'];
+const CLIENT_KEYS = ['endpoint', 'securityPolicy', 'securityMode', 'publishingInterval', 'samplingInterval', 'queueSize', 'keepAliveCount', 'timeout', 'retry'];
 const CONN_KEYS = ['host', 'port', 'every', 'timeout', 'timeoutsBeforeReconnect', 'maxRegisters', 'maxBits', 'gap', 'retry'];
 const POINT_KINDS: readonly BridgePoint['kind'][] = ['state', 'station', 'occupancy', 'counter'];
 
@@ -209,6 +282,72 @@ function checkOpcua(w: string, v: unknown, out: string[]): void {
   for (const k of ['publisher', 'writerGroup', 'field', 'nodeId']) if (v[k] !== undefined && !isText(v[k], N)) out.push(`${w}.${k} must be text of 1 to ${N} characters`);
   if (v.dataSetWriter !== undefined && !isInt(v.dataSetWriter, 0, 65535) && !isText(v.dataSetWriter, N)) out.push(`${w}.dataSetWriter must be a DataSetWriterId (0 to 65535) or a DataSetWriterName`);
   if ((v.field === undefined) === (v.nodeId === undefined)) out.push(`${w}: give one of field or nodeId`);
+}
+
+function checkOpcuaNode(w: string, v: unknown, out: string[]): void {
+  if (!isObj(v)) {
+    out.push(`${w} must be an object { nodeId: "ns=2;s=Line1.CV01.State" }`);
+    return;
+  }
+  for (const k of Object.keys(v)) if (!NODE_KEYS.includes(k)) out.push(`${w}: unknown key "${k.slice(0, 50)}" (it takes ${NODE_KEYS.join(', ')})`);
+  if (!isOpcUaNodeId(v.nodeId))
+    out.push(`${w}.nodeId must be an OPC UA node id such as "ns=2;s=Line1.CV01.State", "ns=3;i=1001" or "nsu=urn:example:plc;s=CV01" (up to ${OPCUA_CLIENT_LIMITS.nodeIdLength} characters), got ${JSON.stringify(v.nodeId)?.slice(0, 80)}`);
+  if (v.samplingInterval !== undefined && !(isNum(v.samplingInterval) && v.samplingInterval >= 0 && v.samplingInterval <= 3600)) out.push(`${w}.samplingInterval must be seconds from 0 to 3600, got ${JSON.stringify(v.samplingInterval)}`);
+}
+
+/** Problems with an OPC UA endpoint URL; empty when it is fine. */
+export function opcuaEndpointProblem(v: unknown): string | null {
+  if (!isText(v, OPCUA_CLIENT_LIMITS.endpointLength)) return `must be an opc.tcp:// URL of up to ${OPCUA_CLIENT_LIMITS.endpointLength} characters`;
+  // Never a password in a URL (and never echo one): it would end up in logs and status lines.
+  if (/^[A-Za-z][A-Za-z0-9.+-]*:\/\/[^/?#]*@/.test(v)) return 'must not hold a user name or password (opc.tcp://user:password@host); the host passes credentials to the client as identity';
+  const m = /^opc\.tcp:\/\/([^/?#]*)(.*)$/.exec(v);
+  if (!m) return `must be an opc.tcp:// URL (the OPC UA binary protocol), such as opc.tcp://10.0.0.20:4840, not ${JSON.stringify(v.slice(0, 80))}`;
+  if (m[1]!.includes('@')) return 'must not hold a user name or password (opc.tcp://user:password@host); the host passes credentials to the client as identity';
+  const hp = /^(\[[0-9A-Fa-f:.]+\]|[^:[\]]+)(?::(\d{1,5}))?$/.exec(m[1]!);
+  if (!hp) return `has no host: ${JSON.stringify(v.slice(0, 80))}`;
+  if (hp[2] !== undefined && !(Number(hp[2]) >= 1 && Number(hp[2]) <= 65535)) return `port must be 1 to 65535, got ${hp[2]}`;
+  return null;
+}
+
+function checkClient(v: unknown, out: string[]): void {
+  if (!isObj(v)) {
+    out.push('opcuaClient must be an object { endpoint, securityPolicy, securityMode, ... }');
+    return;
+  }
+  for (const k of Object.keys(v)) if (!CLIENT_KEYS.includes(k)) out.push(`opcuaClient: unknown key "${k.slice(0, 50)}" (it takes ${CLIENT_KEYS.join(', ')}; credentials are not kept in the map)`);
+  const ep = opcuaEndpointProblem(v.endpoint);
+  if (ep) out.push(`opcuaClient.endpoint ${ep}`);
+  const sec = opcuaSecurityProblem(v.securityPolicy, v.securityMode);
+  if (sec) out.push(`opcuaClient: ${sec}`);
+  const sec2 = (k: string, min: number, max: number) => {
+    if (v[k] !== undefined && !(isNum(v[k]) && v[k] >= min && v[k] <= max)) out.push(`opcuaClient.${k} must be seconds from ${min} to ${max}, got ${JSON.stringify(v[k])}`);
+  };
+  sec2('publishingInterval', 0.01, 3600);
+  sec2('samplingInterval', 0, 3600);
+  sec2('timeout', 0.1, 300);
+  if (v.queueSize !== undefined && !isInt(v.queueSize, 1, OPCUA_CLIENT_LIMITS.queueSize)) out.push(`opcuaClient.queueSize must be a whole number from 1 to ${OPCUA_CLIENT_LIMITS.queueSize}, got ${JSON.stringify(v.queueSize)}`);
+  if (v.keepAliveCount !== undefined && !isInt(v.keepAliveCount, 1, 1000)) out.push(`opcuaClient.keepAliveCount must be a whole number from 1 to 1000, got ${JSON.stringify(v.keepAliveCount)}`);
+  if (v.retry !== undefined) {
+    if (!isObj(v.retry)) out.push('opcuaClient.retry must be an object { min, max } in seconds');
+    else {
+      for (const k of Object.keys(v.retry)) if (k !== 'min' && k !== 'max') out.push(`opcuaClient.retry: unknown key "${k.slice(0, 50)}" (it takes min, max)`);
+      const { min, max } = v.retry;
+      if (min !== undefined && !(isNum(min) && min >= 0.01 && min <= 3600)) out.push('opcuaClient.retry.min must be seconds from 0.01 to 3600');
+      if (max !== undefined && !(isNum(max) && max >= 0.01 && max <= 3600)) out.push('opcuaClient.retry.max must be seconds from 0.01 to 3600');
+      if (isNum(min) && isNum(max) && max < min) out.push('opcuaClient.retry.max must be at least opcuaClient.retry.min');
+    }
+  }
+}
+
+/** Problems with a security policy and mode pair (either may be left out: None); null when they go together. */
+export function opcuaSecurityProblem(policy: unknown, mode: unknown): string | null {
+  if (policy !== undefined && !OPCUA_SECURITY_POLICIES.includes(policy as OpcUaSecurityPolicy)) return `securityPolicy must be one of ${OPCUA_SECURITY_POLICIES.join(', ')}, got ${JSON.stringify(policy)?.slice(0, 60)}`;
+  if (mode !== undefined && !OPCUA_SECURITY_MODES.includes(mode as OpcUaSecurityMode)) return `securityMode must be one of ${OPCUA_SECURITY_MODES.join(', ')}, got ${JSON.stringify(mode)?.slice(0, 60)}`;
+  const p = (policy ?? 'None') as OpcUaSecurityPolicy;
+  const m = (mode ?? (p === 'None' ? 'None' : 'SignAndEncrypt')) as OpcUaSecurityMode;
+  if (p === 'None' && m !== 'None') return `securityMode ${m} needs a securityPolicy other than None (Basic256Sha256, say)`;
+  if (p !== 'None' && m === 'None') return `securityPolicy ${p} needs securityMode Sign or SignAndEncrypt (None sends everything in the clear)`;
+  return null;
 }
 
 function checkCodes(w: string, v: unknown, out: string[], each: (code: string, value: unknown) => string | null): void {
@@ -279,8 +418,9 @@ export function validateBridgeMap(map: unknown): string[] {
       if (!Array.isArray(o.topics) || !o.topics.length || !o.topics.every((t) => isText(t, 65535))) out.push('opcua.topics must be a non-empty list of MQTT topics');
     }
   }
+  if (map.opcuaClient !== undefined) checkClient(map.opcuaClient, out);
   if (!Array.isArray(map.points)) {
-    out.push('points must be a list [ { kind, tag, modbus | opcua, ... } ]');
+    out.push('points must be a list [ { kind, tag, modbus | opcua | opcuaNode, ... } ]');
     return out;
   }
   if (map.points.length === 0) out.push('points is empty: there is nothing to read');
@@ -321,7 +461,8 @@ export function validateBridgeMap(map: unknown): string[] {
       if (seen.has(key)) out.push(`${w}: points[${seen.get(key)}] already makes ${kind} messages for this ${address[0]}`);
       else seen.set(key, i);
     }
-    if ((p.modbus === undefined) === (p.opcua === undefined)) out.push(`${w}: give one of modbus or opcua (where the value is read)`);
+    const sources = ['modbus', 'opcua', 'opcuaNode'].filter((k) => p[k] !== undefined).length;
+    if (sources !== 1) out.push(`${w}: give one of modbus or opcua (where the value is read), or opcuaNode (a node read with the OPC UA client)`);
     if (p.modbus !== undefined) {
       needModbus = true;
       checkModbus(`${w}.modbus`, p.modbus, out, conn);
@@ -330,6 +471,7 @@ export function validateBridgeMap(map: unknown): string[] {
       needOpcua = true;
       checkOpcua(`${w}.opcua`, p.opcua, out);
     }
+    if (p.opcuaNode !== undefined) checkOpcuaNode(`${w}.opcuaNode`, p.opcuaNode, out);
     const type = isObj(p.modbus) ? ((p.modbus.type ?? defaultType(p.modbus.table as ModbusTable)) as ModbusType) : undefined;
     if (p.bit !== undefined) {
       const max = type === 'uint16' || type === 'int16' ? 15 : 31;
@@ -353,7 +495,7 @@ export function validateBridgeMap(map: unknown): string[] {
       else {
         const r = p.reason;
         for (const k of Object.keys(r)) if (!REASON_KEYS.includes(k)) out.push(`${w}.reason: unknown key "${k.slice(0, 50)}" (it takes ${REASON_KEYS.join(', ')})`);
-        if ((r.modbus === undefined) === (r.opcua === undefined)) out.push(`${w}.reason: give one of modbus or opcua`);
+        if (['modbus', 'opcua', 'opcuaNode'].filter((k) => r[k] !== undefined).length !== 1) out.push(`${w}.reason: give one of modbus or opcua, or opcuaNode`);
         if (r.modbus !== undefined) {
           needModbus = true;
           checkModbus(`${w}.reason.modbus`, r.modbus, out, conn);
@@ -363,6 +505,10 @@ export function validateBridgeMap(map: unknown): string[] {
           needOpcua = true;
           checkOpcua(`${w}.reason.opcua`, r.opcua, out);
         }
+        if (r.opcuaNode !== undefined) checkOpcuaNode(`${w}.reason.opcuaNode`, r.opcuaNode, out);
+        // The OPC UA client reads only opcuaNode values, and the other bridges never read them.
+        if ((r.opcuaNode !== undefined) !== (p.opcuaNode !== undefined) && (r.modbus !== undefined || r.opcua !== undefined || r.opcuaNode !== undefined))
+          out.push(`${w}.reason: a point read with opcuaNode takes its reason from opcuaNode too, and only such a point can`);
         if (r.none !== undefined && !isNum(r.none) && !(typeof r.none === 'string' && r.none.length <= CONTROLLER_LIMITS.idLength)) out.push(`${w}.reason.none must be a number or text ("" for an empty text)`);
         if (r.reasons !== undefined)
           checkCodes(`${w}.reason.reasons`, r.reasons, out, (_c, t) => (typeof t === 'string' && t.length <= CONTROLLER_LIMITS.reasonLength ? null : `must be text of up to ${CONTROLLER_LIMITS.reasonLength} characters`));
