@@ -99,7 +99,8 @@ network.
   byte count, or the connection is closed and opened again; a late reply is
   dropped. PubSub payloads are checked before use (at most 1 MiB of JSON,
   1,000 DataSetMessages, 10,000 fields, names of at most 200 characters, own
-  keys only), and what cannot be read is counted, never thrown. Messages made
+  keys only, a value nested no deeper than a DataValue holding a Variant),
+  and what cannot be read is counted, never thrown. Messages made
   from them are checked with `checkControllerMessage` before they are sent.
 - **Exposure.** Modbus TCP has no authentication or encryption: run the bridge
   on the plant network or behind a tunnel, and point it only at devices you
@@ -268,15 +269,38 @@ code, only a scenario digest.
   viewers are tracked. Messages for another scenario are dropped, and a viewer
   that joins with another scenario is told so and leaves.
 - **Trust inside a room.** Anyone in a room can see who is there and where
-  they look, and in free mode control the shared clock; in presenter mode only
-  the presenter controls it, and a non-presenter's commands and room changes
-  are dropped. With the presenter lock (`present({ locked: true })`) no one
-  else can take over or end presenting either; such attempts are dropped and
-  counted as `notAllowed`, and the lock ends only when the presenter unlocks,
-  hands over (the lock goes with it) or leaves. Ids are not authenticated by the protocol itself: on a shared
-  channel (a `BroadcastChannel`, your own WebSocket) a participant can claim
-  another's id. The relay below ties each stream to one id. Names are shown as
-  text, never parsed as HTML (`attachView` uses the view's text markers).
+  they look, and in free mode control the shared clock and start presenting.
+  A session judges every change by its sender's id (`from`), never by the
+  `by` field, which the sender writes: in presenter mode only the presenter's
+  room changes are taken, and others may only take presenting over for
+  themselves; with the presenter lock (`present({ locked: true })`) not even
+  that. In free mode no one can make someone else the presenter. Only the
+  clock keeper's clock is taken (the presenter's in presenter mode). Refused
+  attempts are dropped and counted as `notAllowed`. Versions more than
+  1,000,000 ahead are refused, so one message cannot push them to the largest
+  a message may carry and split the room.
+- **What proves the sender.** Through the relay, `from` is proved: each viewer
+  sends through its own event stream, whose token only it has, and an id
+  belongs to one stream in a room (see below). So a room member cannot take
+  the lock or the clock without the presenter handing it over. On a
+  `BroadcastChannel` or your own channel (`callbackTransport`) nothing proves
+  `from`: any participant can send as the presenter and take the lock or the
+  clock. Use those only among parties that trust each other, or tie each
+  connection to one id in your own server.
+- **What the checks don't cover.** Ids are first come, first served: whoever
+  joins first with an id (or more than 30 s after its stream ended) has it, so
+  keep ids random (the default). A viewer still joining (its first two
+  heartbeats) takes the first room it hears, so a member can mislead a
+  newcomer, though not the others, about who presents. In free mode a hostile
+  member with the smallest id keeps the clock and can ignore others'
+  commands. Names are shown as text, never parsed as HTML (`attachView` uses
+  the view's text markers).
+- **Amplification.** Each viewer answers a newcomer's hello once, and at most
+  once a heartbeat for all newcomers; the keeper answers at most a fifth of
+  `limits.maxPerSecond` pings a second, and one viewer's at most every half
+  heartbeat; a ping or pong for someone else isn't counted against its
+  sender's rate. A presenter moving the camera in a room of 32 sends about 17
+  messages a second, within the 20 allowed.
 
 ### The relay (`openflow3d-share`)
 
@@ -305,7 +329,11 @@ one room. It is the only openflow3d program that opens a network port.
   the only key: whoever knows it can join. Make it long and random. Each event
   stream gets a random 128-bit token; a POST must carry the token of a stream
   in the same room, and a stream may only send as the one viewer id it first
-  sent as.
+  sent as (403 otherwise). An id belongs to one stream in a room: another
+  stream that sends as it gets 409 (`idTaken`), and so does one that tries
+  within 30 s (`holdMs`) after that stream ends, unless it sends the ended
+  stream's token as `x-share-resume` (as `relayTransport` does when it
+  reconnects). So every message passed on comes from the viewer it names.
 - **Every message is checked** with `parseShareMessage` and written again
   before it is passed on, so a message can't break the event stream.
 - **Limits**, each a flag (`openflow3d-share --help`):

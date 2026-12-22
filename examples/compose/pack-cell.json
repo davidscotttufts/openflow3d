@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schema/compose-v1.json",
+  "compose": 1,
+  "kind": "fragment",
+  "name": "Pack cell",
+  "description": "A belt into a packing station, and a belt out that turns left. Invented figures (an assumption): 10 to 14 s a carton.",
+  "ports": {
+    "in": { "direction": "in", "track": "in-belt", "position": [0, 0.8, 0], "heading": 0 },
+    "out": { "direction": "out", "track": "out-belt", "position": [7, 0.8, 2], "heading": 90 }
+  },
+  "nodes": [
+    {
+      "type": "track",
+      "id": "in-belt",
+      "path": { "start": [0, 0.8, 0], "segments": [{ "straight": 3 }] },
+      "speed": 1,
+      "exits": ["pack"]
+    },
+    {
+      "type": "station",
+      "id": "pack",
+      "position": [3.6, 0.8, 0],
+      "processTime": { "uniform": [10, 14] },
+      "output": "out-belt"
+    },
+    {
+      "type": "track",
+      "id": "out-belt",
+      "path": { "start": [4.2, 0.8, 0], "segments": [{ "straight": 0.8 }, { "arc": [2, 90] }] },
+      "speed": 1
+    }
+  ],
+  "kpis": [{ "name": "Pack busy", "utilisation": "pack" }]
+}

@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WARN_WITHIN, budgetCheck } from './standalone-budgets.mjs';
+import { trimLines, trimShader } from './glsl-trim.mjs';
 import { EDITOR_SHARE, checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,6 +66,34 @@ const noDraco = {
     }));
   },
 };
+// openflow3d.js: loadModels imports the Draco loader only when asked for it. That
+// dynamic import makes esbuild wrap three.js (which the loader imports) in lazy
+// initialisers, which costs about 1.7 KiB gzipped. Bundled as a plain import instead,
+// the loader's module runs when the script loads, so its default decoder URLs (from
+// `import.meta.url`, here `document.baseURI`) become functions read when a loader is
+// made: the script still loads where there is no document (a worker), and loadModels
+// still settles one tick after asking for the loader, as it did.
+const DRACO_IMPORT = "await import('three/examples/jsm/loaders/DRACOLoader.js')";
+const staticDraco = {
+  name: 'static-draco',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]models\.ts$/ }, (a) => ({
+      contents: `import * as of3dDraco from 'three/examples/jsm/loaders/DRACOLoader.js';\n${swap(readFileSync(a.path, 'utf8'), new RegExp(DRACO_IMPORT.replace(/[().*/]/g, '\\$&')), 'await Promise.resolve().then(() => of3dDraco)', 'the Draco import in loadModels')}`,
+      loader: 'ts',
+    }));
+    b.onLoad({ filter: /[\\/]DRACOLoader\.js$/ }, (a) => {
+      let src = readFileSync(a.path, 'utf8');
+      const urls = /^const (WASM_BIN_URL|WASM_JS_URL|JS_URL) = (new URL\( '[^']+', import\.meta\.url \)\.toString\(\));$/gm;
+      if ([...src.matchAll(urls)].length !== 3) throw new Error('build-standalone: the three Draco decoder URLs not found; check static-draco after the three.js upgrade');
+      src = src.replace(urls, (_, name, value) => `const ${name} = () => ${value};`);
+      src = swap(src, /js: WASM_JS_URL,\s*wasm: WASM_BIN_URL,\s*dep_js: JS_URL,/, 'js: WASM_JS_URL(), wasm: WASM_BIN_URL(), dep_js: JS_URL(),', 'the Draco decoder defaults');
+      const gltf = /\tjs: (new URL\( '[^']+', import\.meta\.url \)\.toString\(\)),\n\twasm: (new URL\( '[^']+', import\.meta\.url \)\.toString\(\)),\n/;
+      if (!gltf.test(src)) throw new Error('build-standalone: DRACO_GLTF_CONFIG not found; check static-draco after the three.js upgrade');
+      src = src.replace(gltf, (_, js, wasm) => `\tget js() { return ${js}; },\n\tget wasm() { return ${wasm}; },\n`);
+      return { contents: src, loader: 'js' };
+    });
+  },
+};
 // Nothing in a page script makes a LiveFleet (scenarios have no live nodes, and
 // the pages expose no API), so there its renderer, which draws only LiveFleets,
 // is one that never matches (as the real one never would there), and the
@@ -74,20 +103,6 @@ const noLiveFleet = {
   setup(b) {
     b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
   },
-};
-// three.js keeps its shaders as strings, which esbuild doesn't minify: drop their tabs,
-// comments, blank lines and the spaces round operators, which GLSL ignores. Preprocessor
-// lines (#define, #include) and line ends stay as they are.
-const trimLines = (lines) =>
-  lines
-    .map((l) => {
-      l = l.replace(/\/\/.*$/, '').trim();
-      return l.startsWith('#') ? l : l.replace(/\s+/g, ' ').replace(/ ?([-+*/=<>!&|?:,;(){}[\]]) ?/g, '$1');
-    })
-    .filter((l, k, all) => l || k === 0 || k === all.length - 1);
-const trimShader = (q) => {
-  if ((q.match(/\\n/g) ?? []).length < 2 || !/[;#]/.test(q)) return q;
-  return `"${trimLines(q.slice(1, -1).split('\\n').map((l) => l.replace(/(?:\\t)+/g, ' '))).join('\\n')}"`;
 };
 // Nothing in a page script starts a VR or AR session, so there three's WebXR manager (about
 // 1,000 lines) is one that never presents. openflow3d.js and the npm package have the real one.
@@ -130,6 +145,7 @@ const oneMeshopt = {
     }));
   },
 };
+// three.js's shader strings lose their spaces, comments and blank lines (scripts/glsl-trim.mjs).
 const threeTrim = (page) => ({
   name: 'three-trim',
   setup(b) {
@@ -161,7 +177,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

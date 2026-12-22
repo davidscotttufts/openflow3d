@@ -5,8 +5,18 @@
 // calling onTaskUpdate") though the test passes. These run the same steps, in the same order,
 // as sim.run and runScenario, but turn the event loop about every 50 ms of wall-clock time.
 // Only when they pause depends on the clock; what is simulated does not.
+//
+// The rule (checked by test/yielding.test.ts): a test file that runs simulations (runScenario,
+// runOperations, a timeline's seek, sim.run or sim.advanceTo, tryChanges, calibrate, delayImpact
+// and the like) imports these helpers and uses them wherever one stretch of synchronous work can
+// take more than about 2 s here (CI runners are slower and busy). Use the yielding run helpers,
+// `await pace()` between the steps of a loop, or `await breathe()` between library calls that
+// can't run in slices. A file that is measured fast instead goes on that test's allow-list
+// (`nice -n 15 npx vitest run --maxWorkers=1 <file> --reporter=verbose` prints each test's time).
 import { Simulation, type SimulationOptions, type Timeline } from '../../src/core/index.js';
 import { assertScenario, buildScenario, type BuiltScenario } from '../../src/scenario/index.js';
+import { assertOperations, buildOperations, type BuiltOperations, type OperationsBuildOptions } from '../../src/operations/index.js';
+import type { ScenarioSpec } from '../../src/scenario/spec.js';
 
 /** Lets the event loop turn once. */
 export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -56,6 +66,21 @@ export async function runScenarioYielding(input: unknown, opts: SimulationOption
   const { duration, ...simOpts } = opts;
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
   const built = buildScenario(sim, spec);
+  await runYielding(sim, duration ?? spec.duration ?? 3600);
+  return { sim, built };
+}
+
+/** runOperations, yielding as it runs: the same build, then the same steps. */
+export async function runOperationsYielding(
+  scenario: unknown,
+  operations: unknown,
+  opts: SimulationOptions & Pick<OperationsBuildOptions, 'activities' | 'floor'> & { duration?: number } = {},
+): Promise<{ sim: Simulation; built: BuiltOperations }> {
+  assertOperations(operations, scenario);
+  const spec = scenario as ScenarioSpec;
+  const { duration, activities, floor, ...simOpts } = opts;
+  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
+  const built = buildOperations(sim, spec, operations, { activities, floor });
   await runYielding(sim, duration ?? spec.duration ?? 3600);
   return { sim, built };
 }
