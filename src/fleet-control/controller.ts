@@ -192,7 +192,8 @@ const WHY_NOT: Record<string, string> = {
 function unknownField(o: object, known: readonly string[], where: string): string | null {
   const k = Object.keys(o).find((x) => !known.includes(x));
   if (k === undefined) return null;
-  return `${where}.${k} is not sent (${WHY_NOT[k] ?? `fleet-control sends only ${known.join(', ')}`})`;
+  // Own keys only: a field named __proto__ or constructor must not read an Object method.
+  return `${where}.${k} is not sent (${Object.hasOwn(WHY_NOT, k) ? WHY_NOT[k] : `fleet-control sends only ${known.join(', ')}`})`;
 }
 
 /** True if (x, y) is inside the polygon (even-odd rule; points on an edge count as inside). */

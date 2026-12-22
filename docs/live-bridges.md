@@ -116,8 +116,9 @@ what it is about, where its value is read and how to decode it:
 `source` is the `source` of every message; give each bridge its own, since
 sequence numbers are per source. They start at 0 (`seqStart` to start
 higher). A LiveConveyor that saw a higher number from the same source takes
-0, or a fall of more than 1000, as a restart, so a restarted bridge is heard
-at once.
+0 (with a time no older than the last message's), or a fall of more than
+1000, as a restart, so a restarted bridge is heard at once; a late or
+replayed 0 is out of order.
 `validateBridgeMap(map)` lists every problem by point and field;
 `ModbusPoller`, `OpcUaPubSubBridge` and `OpcUaClientBridge` throw with the same messages.
 

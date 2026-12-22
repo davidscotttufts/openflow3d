@@ -651,6 +651,19 @@ describe('fleet-control: an order carries only what the guards checked', () => {
     expect(r.sent()).toEqual([]);
   });
 
+  it('a field named __proto__ or constructor is refused with the plain reason, not an Object method', () => {
+    const r = bare();
+    const ctor = r.c.newOrder('v1', withEdge({ constructor: 1 })).reason;
+    expect(ctor).toMatch(/^refused: edges\[0\]\.constructor is not sent \(fleet-control sends only edgeId, /);
+    expect(ctor).not.toMatch(/function|native code/);
+    const proto = body(A);
+    Object.defineProperty(proto.edges[0]!, '__proto__', { value: { a: 1 }, enumerable: true, configurable: true, writable: true });
+    const why = r.c.newOrder('v1', proto).reason;
+    expect(why).toMatch(/^refused: edges\[0\]\.__proto__ is not sent \(fleet-control sends only edgeId, /);
+    expect(why).not.toMatch(/\[object Object\]/);
+    expect(r.sent()).toEqual([]);
+  });
+
   it('allows only the action types in limits.actionTypes (default pick and drop), on nodes and edges', () => {
     const r = bare();
     const lift = body(A);

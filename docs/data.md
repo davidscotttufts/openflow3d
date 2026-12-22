@@ -55,7 +55,8 @@ and `timestamp`, or `resource` and `station`, are an error naming both, not a
 silent choice of the first. Say which to read with
 `readEventLog(text, { columns: { t: 'timestamp' } })`; `columns` also names
 columns the reader does not know (`{ load: 'Order', event: 'Step', t: 'When' }`),
-by header, case ignored, for any of `t`, `load`, `kind`, `at` and `event`.
+by header, case ignored, for any of `t`, `load`, `kind`, `at` and `event`;
+naming one column for two fields is an error.
 Timestamps are either all seconds (`12`, `0.5`, `1e3`) or all dates; a mix is
 an error. A date without a time zone (`2026-03-08 01:30:00`) is read as UTC,
 whatever the zone of the machine, so the time between two events is the same
