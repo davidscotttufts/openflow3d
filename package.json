@@ -108,6 +108,10 @@
       "types": "./dist/compose/index.d.ts",
       "import": "./dist/compose/index.js"
     },
+    "./sd": {
+      "types": "./dist/sd/index.d.ts",
+      "import": "./dist/sd/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

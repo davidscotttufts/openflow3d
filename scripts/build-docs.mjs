@@ -37,6 +37,7 @@ const pages = [
   ['docs/operations.md', 'operations.html', 'Operations: trucks, yards, picking and shipping'],
   ['docs/delivery.md', 'delivery.html', 'Delivery routes and rehandles'],
   ['docs/energy.md', 'energy.html', 'Energy and CO₂'],
+  ['docs/system-dynamics.md', 'system-dynamics.html', 'System dynamics'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],
