@@ -187,7 +187,9 @@ export class Track implements FlowNode {
         if (cross !== null)
           this.sim.warn(`Track "${this.id}" runs over the belt of its exit "${n.id}" ${cross.toFixed(1)} m before it joins, so loads on "${n.id}" will run into its loads. To fix the layout, bring "${this.id}" in from the side of "${n.id}" or from behind its start`);
         for (const g of n.feeders) {
-          const back = g === this ? null : beltsOverlapEarly(this, g) ?? beltsOverlapEarly(g, this);
+          // Where n is a loop leading back into itself, its start is the junction: only the other belt is checked against it.
+          const o = this === n ? g : g === n ? this : null;
+          const back = g === this ? null : o ? beltsOverlapEarly(o, n) : beltsOverlapEarly(this, g) ?? beltsOverlapEarly(g, this);
           if (back === null) continue;
           const need = Math.ceil((2 * Math.asin(Math.min(1, (this.width + g.width) / 2 / (2 * MERGE_REACH))) * 180) / Math.PI);
           this.sim.warn(
@@ -195,7 +197,7 @@ export class Track implements FlowNode {
           );
         }
         // Belts one merge further away (feeders of a feeder of n, and other feeders of n's exits) may cross too.
-        const near = [...n.feeders.flatMap((g) => g.feeders), ...n.exits.flatMap((e) => (e instanceof Track ? e.feeders : []))];
+        const near = [...n.feeders.flatMap((g) => (g === n ? [] : g.feeders)), ...n.exits.flatMap((e) => (e instanceof Track && e !== n ? e.feeders : []))];
         for (const h of new Set(near)) {
           if (h === this || h === n) continue;
           const back = beltsOverlapEarly(this, h) ?? beltsOverlapEarly(h, this);
@@ -868,12 +870,28 @@ export class Track implements FlowNode {
       for (const e of this.exits) if (e instanceof Track && !this.clearOfLanding(front, e, load, target)) return false;
       return true;
     }
-    const next = this.nextFor(front);
+    // With a custom router the exit isn't known ahead (nextFor gives null): one exit is the one it takes; with more,
+    // keep clear of each, as above. Skipping the check let the load behind lean over a sharp turn's landing and lock it.
+    const next = this.nextFor(front) ?? (this.exits.length === 1 ? this.exits[0] : null);
+    if (!next && this.router) {
+      for (const e of this.exits) if (e instanceof Track && !this.clearOfLanding(front, e, load, target)) return false;
+      return true;
+    }
     return !(next instanceof Track) || this.clearOfLanding(front, next, load, target);
   }
 
   /** `clearOfTurn` for one exit. */
   private clearOfLanding(front: Load, next: Track, load: Load, target: number): boolean {
+    // Turning onto the exit at more than 90°, this load can lean over the exit ahead of its start, where the front load
+    // goes once it has landed: the hand-over then waits for this load (feederInTheWay), which waits behind the front one,
+    // for ever. Keep out of that, by the hand-over's own test, unless it was in the way already.
+    if (this.leansOver(next, load, front)) {
+      const z = this.exitZone(next, load, front, target);
+      if (z !== Infinity && z > 0) {
+        const was = this.exitZone(next, load, front, load.s);
+        if (!(was !== Infinity && was > 0)) return false;
+      }
+    }
     const end = this.path.pointAt(this.path.length, _at);
     const land = next.path.pointAt(0, _from);
     // Same heading at the junction: the front load lands where it stands, ahead of this one.
@@ -1182,7 +1200,9 @@ export class Track implements FlowNode {
         // zone, or e beyond its first 5 m (in a ring, not where e's end leads back into f's start).
         const loop = ring(f, e);
         const zone = Math.max(win, 2 * R);
-        const hit = [...mine].reverse().find((m) => ex.some((o) => !((m[0] <= zone && o[0] <= 5) || (loop && e.length - o[0] + f.length - m[0] < 2 * R)) && meet(m, o)));
+        // A loop feeding itself is the merge's other approach: its end, in the merge zone too, is kept apart by the merge.
+        const self = e.feeders.includes(e);
+        const hit = [...mine].reverse().find((m) => ex.some((o) => !((m[0] <= zone && (o[0] <= 5 || (self && e.length - o[0] <= zone))) || (loop && e.length - o[0] + f.length - m[0] < 2 * R)) && meet(m, o)));
         if (!hit) return;
         f.overWarned.add(e);
         this.sim.warn(`Loads ${+d[0]!.toFixed(2)} × ${+d[1]!.toFixed(2)} m on track "${f.id}" can touch loads on its exit "${e.id}" ${hit[0].toFixed(1)} m before they join. To fix the layout, move "${f.id}" further from "${e.id}"`);

@@ -52,6 +52,10 @@
       "types": "./dist/live/index.d.ts",
       "import": "./dist/live/index.js"
     },
+    "./live/node": {
+      "types": "./dist/live/node/index.d.ts",
+      "import": "./dist/live/node/index.js"
+    },
     "./delivery": {
       "types": "./dist/delivery/index.d.ts",
       "import": "./dist/delivery/index.js"
@@ -103,6 +107,18 @@
     "./kinematics": {
       "types": "./dist/kinematics/index.d.ts",
       "import": "./dist/kinematics/index.js"
+    },
+    "./interop": {
+      "types": "./dist/interop/index.d.ts",
+      "import": "./dist/interop/index.js"
+    },
+    "./compose": {
+      "types": "./dist/compose/index.d.ts",
+      "import": "./dist/compose/index.js"
+    },
+    "./sd": {
+      "types": "./dist/sd/index.d.ts",
+      "import": "./dist/sd/index.js"
     },
     "./standalone/*": "./dist/standalone/*"
   },

@@ -1,6 +1,7 @@
 import { assertKnownKeys } from '../core/keys.js';
 import { checkSeed, checkSeeds } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
+import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { Simulation } from '../core/simulation.js';
 import { type TruckArrival, truckNews } from './arrivals.js';
 import { buildOperations } from './build.js';
@@ -121,6 +122,8 @@ export function handover(scenario: unknown, operations: unknown, opts: HandoverO
   const seeds = opts.seeds ?? Array.from({ length: 10 }, (_, i) => i + 1);
   checkSeeds(seeds, who);
   const until = now + ahead;
+  // Refused before the run up to `now`, which would otherwise take minutes first.
+  if (until > SCENARIO_LIMITS.maxDuration) throw new Error(`${who}: now + ahead is ${until} s, more than the maximum of ${SCENARIO_LIMITS.maxDuration} s (30 days); now and ahead are in seconds`);
 
   const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
   const built = buildOperations(sim, spec, ops, { news: truckNews(ops, opts.arrivals, now, who) });

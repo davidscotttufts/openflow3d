@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation, failures, vec3 } from '../src/core/index.js';
-import { DockDoor, forecastTrucks, runOperations } from '../src/operations/index.js';
+import { DockDoor, buildOperations, forecastTrucks, runOperations } from '../src/operations/index.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -97,6 +97,21 @@ describe('forecastTrucks', () => {
     const f = forecastTrucks(scenario, ops({ id: 'A', at: 1000, loads: 26, leaveBy: 1100 }), { seeds: [1, 2, 3], until: 1150 });
     const [a] = f.trucks as [Loose];
     expect(a.late.share).toBe(1);
+  });
+
+  // Round 12, delay finding 1: a known delay still counts once the truck is past the end of its luck.
+  it('keeps a known delay once the truck is overdue, with luck as well', () => {
+    const trucks = ops({ id: 'A', at: 1000, loads: 2, leaveBy: 3000, delay: 3000, late: { uniform: [0, 500] } });
+    for (const now of [0, 2000]) {
+      const [a] = forecastTrucks(scenario, trucks, { now, arrivals: [], seeds: [1, 2, 3] }).trucks as [Loose];
+      expect(a.leaves.early).toBeGreaterThan(4000);
+      expect(a.late.share).toBe(1);
+    }
+    // The same for the handover, told the truck isn't in by 2000.
+    const sim = new Simulation({ seed: 1, dt: 0.5, streams: 'separate' });
+    const built = buildOperations(sim, scenario, trucks, { news: () => ({ notBy: 2000, seed: 7 }) });
+    sim.run(7200);
+    expect(built.doors[0]!.visits[0]!.arrived).toBeGreaterThan(4000);
   });
 
   it('knows what has happened by now, and nothing of what comes after', () => {
