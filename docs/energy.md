@@ -85,11 +85,11 @@ defaults (`defaults`), and the command line and the MCP tool say so too.
 
 | Kind | Busy W | Travel W | Idle W | Standby W | J per load | J per metre | J per lift |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `conveyor` (W per metre of conveyor) | 40 | | 4 | 1 | 50 | | |
-| `shuttle` | 1,500 | | 100 | 40 | 2,000 | | |
-| `lift` (storage aisle lifts and vertical lifts) | 6,000 | | 300 | 120 | 15,000 | | |
+| `conveyor` (W per metre of conveyor) | 40 | | 20 | 1 | 50 | | |
+| `shuttle` | 1,500 | | 100 | 90 | 2,000 | | |
+| `lift` (storage aisle lifts and vertical lifts) | 6,000 | | 300 | 120 | 11,000 | | |
 | `vehicle` (AMRs, AGVs, forklifts) | 300 | 150 | 100 | 30 | | 400 | 6,000 |
-| `person` (a hand-held terminal) | 5 | 5 | 5 | 0 | | | |
+| `person` (a hand-held terminal) | 1 | 1 | 0.3 | 0 | | | |
 | `station` (W per place) | 500 | | 100 | 20 | | | |
 | `workstation` | 800 | | 200 | 30 | | | |
 | `sorter` | 8,000 | | 4,000 | 200 | 500 | | |
@@ -108,6 +108,44 @@ and the high end with the same seed, so the energy can be reported as a band.
 Your own figures stay as they are in all three; `energyModelAt('high', model)`
 gives the model it uses. The `vehicle` kind covers small robots and forklifts,
 so its band is wide: give your vehicles' own figures.
+
+### Vehicle kinds
+
+The `vehicle` figures stay the default for every fleet. Two narrower kinds,
+`vehicle.robot` (a small robot carrying a tote or a shelf, 1.5 kWh battery)
+and `vehicle.forklift` (a battery counterbalance forklift, 24 kWh), have their
+own cited figures and narrower presets (`VEHICLE_ENERGY_FIGURES`,
+`VEHICLE_ENERGY_PRESETS`). A fleet uses one only when you name it in the
+options, by fleet id, so nothing changes for fleets you don't name:
+
+| Kind | Busy W | Travel W | Idle W | Standby W | J per metre | J per lift |
+|---|---:|---:|---:|---:|---:|---:|
+| `vehicle.robot` | 150 | 100 | 74 | 30 | 0 | 0 |
+| `vehicle.forklift` | 7,000 | 7,000 | 200 | 30 | 0 | 0 |
+
+Their watts are measured whole-vehicle draws, with driving and lifting in
+them, so they have no per-metre or per-lift figure. Your own figures for a
+kind go in the model's `vehicleKinds`; `kinds.vehicle` doesn't apply to those
+fleets, and `equipment` still wins. Reports count them under `vehicle`, with
+`vehicleKind` on each vehicle. An energy file takes `fleetKinds` and
+`vehicleKinds` too.
+
+```ts run
+import { energyOfScenario, energyRange } from 'openflow3d/energy';
+
+{
+  // In Node, from the repository's folder: the example distribution centre.
+  const fsModule = 'node:fs';
+  const { readFileSync } = await import(fsModule);
+  const dc = JSON.parse(readFileSync('examples/scenarios/distribution-centre.json', 'utf8'));
+  const generic = energyOfScenario(dc, { duration: 3600 });
+  const forklifts = energyOfScenario(dc, { duration: 3600, fleetKinds: { forklifts: 'vehicle.forklift' } });
+  console.log(generic.report.byKind.vehicle! < forklifts.report.byKind.vehicle!); // true
+  console.log(forklifts.report.equipment.find((e) => e.node === 'forklifts')?.vehicleKind); // 'vehicle.forklift'
+  const band = energyRange(dc, { duration: 3600, fleetKinds: { forklifts: 'vehicle.forklift' } });
+  console.log(band.low.report.kWh < band.high.report.kWh); // true
+}
+```
 
 ## How each kind is measured
 

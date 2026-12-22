@@ -3,7 +3,7 @@
 // docs/defaults.md; where none was found they are the default halved and
 // doubled, and that page says so. The defaults themselves don't change.
 import { assertKnownKeys } from '../core/keys.js';
-import { ENERGY_KINDS, EnergyModelError, assertEnergyModel, type EnergyKind, type EnergyModel, type PowerFigures } from './model.js';
+import { ENERGY_KINDS, EnergyModelError, VEHICLE_ENERGY_KINDS, assertEnergyModel, type EnergyKind, type EnergyModel, type PowerFigures, type VehicleEnergyKind } from './model.js';
 import { energyOfScenario, type EnergyRun, type EnergyRunOptions } from './run.js';
 
 /** One end of the band: `low` uses less energy than the defaults, `high` more. */
@@ -19,7 +19,8 @@ const f = (busy: number, travel: number, idle: number, standby: number, perLoad:
  * half and double the default). An end never crosses the default: where a
  * default lies outside every published range, that end stays at the default.
  * Every kind has every figure, so a preset used as a model replaces all the
- * defaults. `vehicle` spans small robots to forklifts, so its band is wide.
+ * defaults. `vehicle` spans small robots to forklifts, so its band is wide;
+ * `VEHICLE_ENERGY_PRESETS` has narrower ends for the vehicle kinds.
  * At the `high` end a battery vehicle's charging uses more grid energy: a
  * lower `chargeEfficiency`. The battery's size stays 24 kWh at both ends.
  *
@@ -30,8 +31,8 @@ const f = (busy: number, travel: number, idle: number, standby: number, perLoad:
 export const ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ kinds: Readonly<Record<EnergyKind, Figures>> }>>> = Object.freeze({
   low: Object.freeze({
     kinds: Object.freeze({
-      conveyor: f(20, 0, 4, 0.5, 25, 0, 0),
-      shuttle: f(750, 0, 50, 40, 1000, 0, 0),
+      conveyor: f(20, 0, 20, 0.5, 25, 0, 0),
+      shuttle: f(750, 0, 50, 45, 1000, 0, 0),
       lift: f(3000, 0, 150, 60, 10000, 0, 0),
       vehicle: { ...f(150, 100, 74, 15, 0, 200, 3000), batteryKWh: 24, chargeEfficiency: 0.95 },
       person: f(0.3, 0.3, 0.07, 0, 0, 0, 0),
@@ -46,16 +47,43 @@ export const ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ kinds: Readon
   high: Object.freeze({
     kinds: Object.freeze({
       conveyor: f(80, 0, 37, 2, 100, 0, 0),
-      shuttle: f(3000, 0, 200, 91, 4000, 0, 0),
-      lift: f(12000, 0, 600, 240, 15000, 0, 0),
+      shuttle: f(3000, 0, 200, 180, 4000, 0, 0),
+      lift: f(12000, 0, 600, 240, 12000, 0, 0),
       vehicle: { ...f(10000, 10000, 200, 60, 0, 800, 12000), batteryKWh: 24, chargeEfficiency: 0.7 },
-      person: f(5, 5, 5, 0, 0, 0, 0),
+      person: f(1.5, 1.5, 1.5, 0, 0, 0, 0),
       station: f(1000, 0, 200, 40, 0, 0, 0),
       workstation: f(1600, 0, 400, 60, 0, 0, 0),
       sorter: f(16000, 0, 8000, 400, 1000, 0, 0),
       palletizer: f(10000, 0, 1000, 200, 600, 0, 0),
       dock: f(3000, 0, 200, 100, 0, 0, 0),
       other: f(2000, 0, 200, 100, 0, 0, 0),
+    }),
+  }),
+});
+
+/**
+ * The vehicle kinds' figures (`VEHICLE_ENERGY_FIGURES`) at the low and the
+ * high end, as `ENERGY_PRESETS` has them for the other kinds. Narrower than
+ * the `vehicle` band, since each kind is one class of vehicle: a forklift's
+ * watts span the published 4 to 10 kW, a robot's are about half and double
+ * the one measured robot's. `energyModelAt` and `energyRange` use them for
+ * every fleet given a vehicle kind (`fleetKinds`).
+ *
+ * ```ts
+ * energyRange(scenario, { operations, fleetKinds: { forklifts: 'vehicle.forklift' } });
+ * ```
+ */
+export const VEHICLE_ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ vehicleKinds: Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>> }>>> = Object.freeze({
+  low: Object.freeze({
+    vehicleKinds: Object.freeze({
+      'vehicle.robot': Object.freeze({ ...f(75, 50, 37, 15, 0, 0, 0), batteryKWh: 1.5, chargeEfficiency: 0.95 }),
+      'vehicle.forklift': Object.freeze({ ...f(4000, 4000, 100, 15, 0, 0, 0), batteryKWh: 24, chargeEfficiency: 0.95 }),
+    }),
+  }),
+  high: Object.freeze({
+    vehicleKinds: Object.freeze({
+      'vehicle.robot': Object.freeze({ ...f(300, 200, 148, 60, 0, 0, 0), batteryKWh: 1.5, chargeEfficiency: 0.7 }),
+      'vehicle.forklift': Object.freeze({ ...f(10000, 10000, 400, 60, 0, 0, 0), batteryKWh: 24, chargeEfficiency: 0.7 }),
     }),
   }),
 });
@@ -76,7 +104,9 @@ export function energyModelAt(end: EnergyEnd, model: EnergyModel = {}): EnergyMo
   assertEnergyModel(model);
   const preset = ENERGY_PRESETS[end].kinds;
   const kinds = Object.fromEntries(ENERGY_KINDS.map((k) => [k, { ...preset[k], ...model.kinds?.[k] }])) as Record<EnergyKind, PowerFigures>;
-  return { kinds, ...(model.equipment && { equipment: model.equipment }) };
+  const vehicles = VEHICLE_ENERGY_PRESETS[end].vehicleKinds;
+  const vehicleKinds = Object.fromEntries(VEHICLE_ENERGY_KINDS.map((k) => [k, { ...vehicles[k], ...model.vehicleKinds?.[k] }])) as Record<VehicleEnergyKind, PowerFigures>;
+  return { kinds, vehicleKinds, ...(model.equipment && { equipment: model.equipment }) };
 }
 
 /** A run at each end of the band and at the defaults, from `energyRange`. */
@@ -101,7 +131,7 @@ export interface EnergyRange {
 export function energyRange(scenario: unknown, opts: EnergyRunOptions = {}): EnergyRange {
   const who = 'energyRange';
   if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError(`${who}: options must be an object`);
-  assertKnownKeys(opts, ['operations', 'seed', 'duration', 'streams', 'model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts'], who);
+  assertKnownKeys(opts, ['operations', 'seed', 'duration', 'streams', 'model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts', 'fleetKinds'], who);
   if (opts.model !== undefined) {
     try {
       assertEnergyModel(opts.model);

@@ -893,7 +893,11 @@
     "RecordEnergyOptions": "interface",
     "replicateEnergy": "function",
     "validateEnergyModel": "function",
-    "validateEnergyOptions": "function"
+    "validateEnergyOptions": "function",
+    "VEHICLE_ENERGY_FIGURES": "const",
+    "VEHICLE_ENERGY_KINDS": "const",
+    "VEHICLE_ENERGY_PRESETS": "const",
+    "VehicleEnergyKind": "type"
   },
   "./cinema": {
     "Aim": "type",

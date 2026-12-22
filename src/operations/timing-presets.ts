@@ -35,13 +35,13 @@ const row = (place: TimingPlace, field: string, value: number, low: number, high
  */
 export const TIMING_DEFAULTS: readonly TimingDefault[] = Object.freeze([
   row('dock', 'maneuverTime', 60, 30, 120),
-  row('dock', 'handlingTime', 30, 30, 70),
+  row('dock', 'handlingTime', 60, 55, 70),
   row('fleet', 'speed', 1.5, 1.3, 2.8, 'm/s'),
   row('fleet', 'handlingTime', 4, 2, 15),
   row('crew', 'speed', 1.2, 0.8, 1.46, 'm/s'),
   row('workstation', 'pickTime', 4, 3.6, 8),
   row('pickArea', 'pickTime', 12, 10, 20),
-  row('pickArea', 'setupTime', 20, 20, 180),
+  row('pickArea', 'setupTime', 180, 90, 360),
   row('pickArea', 'dropTime', 20, 10, 40),
   row('drivers', 'boardTime', 10, 5, 20),
   row('staging', 'loadTime', 10, 8.5, 17),

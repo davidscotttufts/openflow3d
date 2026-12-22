@@ -198,7 +198,9 @@ describe('PickRelease and orders', () => {
     sim.run(900);
     expect(aisle.shuttleBusyTime(1) - busyBefore).toBeLessThan(30); // at most its last task
     expect(aisle.pendingRetrievals().every((l) => aisle.levelOf(l) !== 1)).toBe(true);
-    expect(sim.metrics.ratePerHour('release.lines', sim.time, 600)).toBeGreaterThan(300); // still picking
+    // Still picking. The rate over these 10 minutes swings with small timing changes (204 to 462 lines/h when the
+    // shuttle handling and lift acceleration defaults moved); with no level down it is about 480.
+    expect(sim.metrics.ratePerHour('release.lines', sim.time, 600)).toBeGreaterThan(150);
   });
 
   it('when a lift fails the other serves both directions', () => {

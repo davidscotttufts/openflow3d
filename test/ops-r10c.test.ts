@@ -86,6 +86,9 @@ it('planAgainstActual books the orders promised to a truck, wherever they ship',
   // took the orders that missed a truck off its booking. The bookings must not depend on how the day goes.
   const s = read('ship-waves');
   const o = read('ship-waves-operations');
+  // With a 20 s setup a tour (the default until it became 180 s). With 180 s and one picker, so many orders miss
+  // their truck and move to later ones that 73 orders, not 28, find no truck with room and are never promised one.
+  for (const p of o.pickAreas) p.setupTime = 20;
   const booked = (pickers: number) => {
     s.nodes.find((n: Loose) => n.id === 'pickers').size = pickers;
     return planAgainstActual(s, o, { seeds: [1], every: 3600 }).points.map((p) => p.booked);
