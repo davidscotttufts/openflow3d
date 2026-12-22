@@ -30,7 +30,7 @@ const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]
 // queued behind long runs, and a huge or hostile scenario can't block the
 // protocol (ping, cancel) or take the process down.
 const MAIN = new Set(['scenario_schema', 'list_policies']);
-const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios', 'build_scene_page', 'list_equipment', 'apply_equipment']);
+const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios', 'build_scene_page', 'list_equipment', 'apply_equipment', 'compose_scenario', 'merge_scenarios']);
 const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series', 'prove_scenario', 'size_line', 'energy_report', 'delay_impact']);
 // The view needs no network and no outside resources, so it declares no CSP
 // domains: the host's restrictive default policy is enough (WebGL, inline

@@ -49,6 +49,7 @@ import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -160,6 +161,17 @@ Usage:
                                output); --carbon and --price: one figure, or 24 comma-separated (one per hour of the
                                day from midnight), over the file's; --csv: one row per piece of equipment, and the
                                curve beside it in <name>.curve.csv
+  openflow3d compose <site.json> [-o scenario.json] [--json]
+                               one ordinary scenario from a site file: fragment files with named ports
+                               (beside the site file), each placed (at, rotate) under its own id prefix
+                               ("cell:pack") and joined port to port; ports that don't meet, unknown
+                               fragments or ports, ids used twice and fragments in a loop are errors
+                               (schema/compose-v1.json, docs/compose.md); without -o the scenario is printed
+  openflow3d merge <base.json> <ours.json> <theirs.json> [-o merged.json] [--prefer ours|theirs] [--json]
+                               merge two edits of one scenario (by id, field by field); every conflict is
+                               listed with its path and both values; with conflicts nothing is written and
+                               the exit code is 1, unless --prefer takes one side for each (still listed);
+                               a merged scenario that is not valid is written, listed and exits 1
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
@@ -200,7 +212,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -223,7 +235,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -262,6 +274,8 @@ const FOR = {
   verify: ['operations', 'proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
+  compose: ['out', 'json'],
+  merge: ['out', 'prefer', 'json'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
   'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
@@ -1735,6 +1749,54 @@ switch (cmd) {
     }
     // Not process.exit: that can cut off a long --json written to a pipe.
     if (!r.conservation.ok) process.exitCode = 1;
+    break;
+  }
+  case 'compose': {
+    if (files.length !== 1) usage(`give one site file${files.length ? `, not ${files.length}` : ''}`, 'compose <site.json> [-o scenario.json] [--json]');
+    const site = read(files[0]);
+    const dir = dirname(files[0]);
+    const used = [];
+    // Fragment files are read beside the site file (a path from there, or an absolute one).
+    const load = (ref) => {
+      const at = resolve(dir, ref);
+      if (!existsSync(at)) throw new Error(`no such file ${at}`);
+      used.push(at);
+      return read(at);
+    };
+    noClobber([['the site', files[0]]], [['-o', flags.out]]);
+    let scenario;
+    try {
+      scenario = composeScenario(site, { load });
+    } catch (e) {
+      if (e instanceof ComposeError) fail(`${files[0]}:\n${e.issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+    for (const f of used) if (flags.out && sameFile(f, flags.out)) fail(`${flags.out}: the output is the fragment file ${f}; write it to another file`);
+    const text = `${JSON.stringify(scenario, null, 2)}\n`;
+    if (flags.out) {
+      writeFileSync(flags.out, text);
+      if (flags.json) console.log(JSON.stringify({ out: flags.out, nodes: scenario.nodes.length, fragments: used.length }));
+      else console.error(`${basename(files[0])}: ${scenario.nodes.length} nodes → ${flags.out}`);
+    } else process.stdout.write(text);
+    break;
+  }
+  case 'merge': {
+    const syntax = 'merge <base.json> <ours.json> <theirs.json> [-o merged.json] [--prefer ours|theirs] [--json]';
+    if (files.length !== 3) usage(`give three scenario files, the common ancestor, ours and theirs${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.prefer !== undefined && flags.prefer !== 'ours' && flags.prefer !== 'theirs') fail(`--prefer must be "ours" or "theirs", not "${flags.prefer}"`);
+    noClobber([['base', files[0]], ['ours', files[1]], ['theirs', files[2]]], [['-o', flags.out]]);
+    const r = mergeScenarios(read(files[0]), read(files[1]), read(files[2]), { prefer: flags.prefer });
+    if (r.merged && flags.out) writeFileSync(flags.out, `${JSON.stringify(r.merged, null, 2)}\n`);
+    if (flags.json) console.log(JSON.stringify(r, null, 2));
+    else {
+      const show = (v) => (v === undefined ? '(removed)' : JSON.stringify(v));
+      for (const c of r.conflicts) console.error(`${MARK.fail} ${c.path}: ${c.kind}; ours ${show(c.ours)}, theirs ${show(c.theirs)}, base ${show(c.base)}${c.resolved ? ` (took ${c.resolved})` : ''}`);
+      for (const i of r.issues) console.error(`${MARK.warn} merged ${i.path}: ${i.message}`);
+      if (!r.merged) console.error(`${r.conflicts.length} conflict${r.conflicts.length === 1 ? '' : 's'}: nothing written (--prefer ours or theirs takes one side for each)`);
+      else if (!flags.out) process.stdout.write(`${JSON.stringify(r.merged, null, 2)}\n`);
+      else console.error(`${r.clean ? 'Merged cleanly' : `Merged, ${r.conflicts.length} conflict${r.conflicts.length === 1 ? '' : 's'} settled by --prefer ${flags.prefer}`} → ${flags.out}${r.issues.length ? `; the merged scenario has ${r.issues.length} problem${r.issues.length === 1 ? '' : 's'}` : ''}`);
+    }
+    if (!r.merged || r.issues.length) exitAfterOutput(1);
     break;
   }
   case 'live-bridge': {
