@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d example: robot arm kinematics</title>
+<style>
+  :root { color-scheme: light; --ink: #11161c; --muted: #5b6673; --panel: rgba(255,255,255,0.94); --line: #d6dbe1; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; inset: 0; }
+  .panel { position: fixed; top: 12px; left: 12px; width: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.08); z-index: 3; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 4px 0; color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  td { padding: 1px 4px; border-bottom: 1px solid var(--line); }
+  td:last-child { text-align: right; }
+  tr.now td { font-weight: 600; background: #eef3fa; }
+  label { display: block; margin: 6px 0; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  #joints { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div id="view" aria-label="3D view of a robot arm moving totes between two conveyors"></div>
+<div class="panel" role="region" aria-label="Arm cycle">
+  <h1>Robot arm: one pick-and-place cycle</h1>
+  <p>An invented six-axis arm (every figure is an assumption) moves from one conveyor to the other. Its motion comes from <code>openflow3d/kinematics</code>: inverse kinematics at each point, joint moves timed by the slowest joint, straight moves down and up.</p>
+  <label>Joint moves <select id="profile"><option value="trapezoid">trapezoid</option><option value="s-curve">S-curve</option></select></label>
+  <table id="phases" aria-label="Phases of the cycle"></table>
+  <div id="joints" aria-live="off"></div>
+  <p><button id="csv" type="button">Download trajectory CSV</button></p>
+</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>
