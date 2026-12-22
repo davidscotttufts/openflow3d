@@ -12,9 +12,9 @@ export interface Ran {
 }
 
 /** Run `cmd args`, resolving with its exit code and output; killed after `timeout` ms (default 55 s). */
-export function runAsync(cmd: string, args: string[], opts: { cwd?: string; timeout?: number; input?: string } = {}): Promise<Ran> {
+export function runAsync(cmd: string, args: string[], opts: { cwd?: string; timeout?: number; input?: string; env?: Record<string, string | undefined> } = {}): Promise<Ran> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'], ...(opts.env ? { env: opts.env } : {}) });
     let out = '';
     let err = '';
     child.stdout.setEncoding('utf8').on('data', (d: string) => (out += d));
@@ -37,5 +37,5 @@ export function runAsync(cmd: string, args: string[], opts: { cwd?: string; time
 }
 
 /** `node <args>` with the current Node. */
-export const runNode = (args: string[], opts: { cwd?: string; timeout?: number; input?: string } = {}): Promise<Ran> =>
+export const runNode = (args: string[], opts: { cwd?: string; timeout?: number; input?: string; env?: Record<string, string | undefined> } = {}): Promise<Ran> =>
   runAsync((globalThis as any).process.execPath as string, args, opts);

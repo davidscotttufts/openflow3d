@@ -246,7 +246,7 @@ as untrusted, as above.
 
 ### Controller bridges (`openflow3d/live/node`)
 
-The Modbus TCP poller and the OPC UA PubSub bridge
+The Modbus TCP poller, the OPC UA PubSub bridge and the OPC UA client
 ([docs/live-bridges.md](docs/live-bridges.md)) read controllers on a plant
 network.
 
@@ -254,7 +254,9 @@ network.
   coils, discrete inputs, holding and input registers); the function that
   builds requests throws for any other, so no setting in a bridge map can make
   it write a coil or a register. The OPC UA bridge only subscribes
-  (`connectMqtt` never publishes). Neither changes anything on the plant.
+  (`connectMqtt` never publishes). The OPC UA client only browses, reads and
+  subscribes: it has no code path to the Write, Call, HistoryUpdate or node
+  management services. None of them changes anything on the plant.
 - **What it trusts.** A PLC's replies and a publisher's messages are input: a
   Modbus frame must have protocol id 0, a length within the 260-byte frame,
   the transaction id, unit and function code of the request and the right
@@ -270,6 +272,17 @@ network.
   127.0.0.1 by default and answers only reads; do not expose it. A poll every
   `every` seconds (at least 0.01) with one request in flight keeps the load
   on a PLC bounded; choose `every` to suit the device.
+- **OPC UA security and credentials.** Use a security policy
+  (`Basic256Sha256` or an AES policy) with `SignAndEncrypt` on a plant
+  network; `None` is for tests. The client checks the server's certificate
+  against its trust list and refuses an unknown one unless
+  `trustUnknownServer` (tests only) is set. User names, passwords and keys are
+  passed by the host, never kept in a bridge map or an endpoint URL (both are
+  refused), kept off the bridge object, and taken out of any status line,
+  problem or error; on the command line they come from a file or
+  `OPENFLOW3D_OPCUA_PASSWORD`, and `--password` is refused. The client uses
+  the optional package node-opcua, which the user installs and keeps up to
+  date; openflow3d pins the version it is tested with as a devDependency.
 
 ## The local servers
 

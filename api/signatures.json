@@ -4799,6 +4799,7 @@
       "modbus?: ModbusConnection",
       "name?: string",
       "opcua?: PubSubConnection",
+      "opcuaClient?: OpcUaClientConnection",
       "points: BridgePoint[]",
       "source: string",
       "version: 1"
@@ -4808,7 +4809,7 @@
       "$schema: string",
       "additionalProperties: boolean",
       "description: string",
-      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
+      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; opcuaClient: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { endpoint: { type: string; pattern: string; maxLength: 2048; description: string; }; securityPolicy: { enum: import(\"./bridge-map.js\").OpcUaSecurityPolicy[]; description: string; }; securityMode: { enum: import(\"./bridge-map.js\").OpcUaSecurityMode[]; description: string; }; publishingInterval: { type: string; minimum: number; maximum: number; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; queueSize: { type: string; minimum: number; maximum: 1000; description: string; }; keepAliveCount: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; opcuaNode: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { nodeId: { type: string; minLength: number; maxLength: 1000; pattern: string; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; opcuaNode: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { nodeId: { type: string; minLength: number; maxLength: 1000; pattern: string; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
       "required: string[]",
       "title: string",
       "type: string"
@@ -4822,6 +4823,7 @@
       "node?: string",
       "offset?: number",
       "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
       "reason?: ReasonSource",
       "scale?: number",
       "states?: Record<string, string>",
@@ -4958,6 +4960,118 @@
     "ModbusType": [
       "\"bit\" | \"uint16\" | \"int16\" | \"uint32\" | \"int32\" | \"float32\""
     ],
+    "OPCUA_CLIENT_LIMITS": [
+      "endpointLength: 2048",
+      "nodeIdLength: 1000",
+      "queueSize: 1000"
+    ],
+    "OPCUA_SECURITY_MODES": [
+      "readonly OpcUaSecurityMode[]"
+    ],
+    "OPCUA_SECURITY_POLICIES": [
+      "readonly OpcUaSecurityPolicy[]"
+    ],
+    "opcuaBrowse": [
+      "(endpoint: string, opts?: OpcUaBrowseOptions) => Promise<OpcUaBrowseEntry[]>"
+    ],
+    "OpcUaBrowseEntry": [
+      "browseName: string",
+      "dataType?: string",
+      "depth: number",
+      "displayName: string",
+      "nodeClass: string",
+      "nodeId: string",
+      "nodeIdWithUri?: string",
+      "parent: string",
+      "value?: RawValue"
+    ],
+    "OpcUaBrowseOptions": [
+      "applicationName?: string",
+      "depth?: number",
+      "identity?: OpcUaIdentity",
+      "max?: number",
+      "pki?: string",
+      "root?: string",
+      "security?: OpcUaSecurity",
+      "standard?: boolean",
+      "timeout?: number",
+      "trustUnknownServer?: boolean",
+      "values?: boolean"
+    ],
+    "opcuaClient": [
+      "(map: BridgeMap, opts: OpcUaClientOptions) => OpcUaClientBridge"
+    ],
+    "OpcUaClientBridge": [
+      "new (map: BridgeMap, opts: OpcUaClientOptions) => OpcUaClientBridge",
+      "connected: boolean",
+      "endpoint: string",
+      "map: BridgeMap",
+      "nextSeq: number",
+      "nodes: readonly string[]",
+      "opened: () => Promise<void>",
+      "problems: readonly BridgeProblem[]",
+      "securityMode: OpcUaSecurityMode",
+      "securityPolicy: OpcUaSecurityPolicy",
+      "start: () => void",
+      "stats: OpcUaClientStats",
+      "stop: () => Promise<void>",
+      "values: ReadonlyMap<number, { value?: RawValue; reason?: RawValue; }>"
+    ],
+    "OpcUaClientConnection": [
+      "endpoint: string",
+      "keepAliveCount?: number",
+      "publishingInterval?: number",
+      "queueSize?: number",
+      "retry?: { min?: number; max?: number; }",
+      "samplingInterval?: number",
+      "securityMode?: OpcUaSecurityMode",
+      "securityPolicy?: OpcUaSecurityPolicy",
+      "timeout?: number"
+    ],
+    "OpcUaClientOptions": [
+      "applicationName?: string",
+      "endpoint?: string",
+      "identity?: OpcUaIdentity",
+      "live?: { feed(payload: unknown): unknown; }",
+      "now?: () => number",
+      "onMessage?: (message: ControllerMessage) => void",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "pki?: string",
+      "security?: OpcUaSecurity",
+      "seqStart?: number",
+      "tickEvery?: number",
+      "timeout?: number",
+      "trustUnknownServer?: boolean"
+    ],
+    "OpcUaClientStats": [
+      "bad: number",
+      "connects: number",
+      "dataChanges: number",
+      "failures: number",
+      "heartbeats: number",
+      "messages: number",
+      "monitored: number",
+      "problems: number",
+      "reconnects: number",
+      "refused: number",
+      "uncertain: number",
+      "unchanged: number"
+    ],
+    "OpcUaConnectOptions": [
+      "applicationName?: string",
+      "identity?: OpcUaIdentity",
+      "pki?: string",
+      "security?: OpcUaSecurity",
+      "timeout?: number",
+      "trustUnknownServer?: boolean"
+    ],
+    "OpcUaIdentity": [
+      "{ type: \"anonymous\"; } | { type: \"username\"; username: string; password: string; } | { type: \"certificate\"; certificate: string | Uint8Array; privateKey: string; }"
+    ],
+    "OpcUaNodeAddress": [
+      "nodeId: string",
+      "samplingInterval?: number"
+    ],
     "OpcUaPubSubBridge": [
       "new (map: BridgeMap, opts: OpcUaPubSubBridgeOptions) => OpcUaPubSubBridge",
       "connect: (opts?: Partial<Omit<MqttOptions, \"onMessage\">> & { url?: string; }) => LiveConnection",
@@ -4990,6 +5104,16 @@
       "uncertain: number",
       "unchanged: number",
       "unmatched: number"
+    ],
+    "OpcUaSecurity": [
+      "mode?: OpcUaSecurityMode",
+      "policy?: OpcUaSecurityPolicy"
+    ],
+    "OpcUaSecurityMode": [
+      "\"None\" | \"Sign\" | \"SignAndEncrypt\""
+    ],
+    "OpcUaSecurityPolicy": [
+      "\"None\" | \"Basic256Sha256\" | \"Aes128_Sha256_RsaOaep\" | \"Aes256_Sha256_RsaPss\""
     ],
     "parseModbusFrame": [
       "(buf: Uint8Array) => { frame: ModbusFrame; size: number; } | null"
@@ -5046,6 +5170,7 @@
       "modbus?: ModbusAddress",
       "none?: string | number",
       "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
       "reasons?: Record<string, string>"
     ],
     "SimulatedModbusPlc": [
@@ -5066,6 +5191,38 @@
       "port?: number",
       "size?: number",
       "units?: number[]"
+    ],
+    "SimulatedOpcUaPlc": [
+      "new (opts: SimulatedOpcUaPlcOptions) => SimulatedOpcUaPlc",
+      "close: () => Promise<void>",
+      "endpoint: string",
+      "get: (name: string) => number | boolean | string",
+      "host: string",
+      "listen: () => Promise<void>",
+      "namespaceUri: string",
+      "nodeId: (name: string) => string",
+      "port: number",
+      "requests: SimulatedOpcUaRequests",
+      "set: (name: string, value: number | boolean | string, status?: \"good\" | \"uncertain\" | \"bad\") => void"
+    ],
+    "SimulatedOpcUaPlcOptions": [
+      "host?: string",
+      "namespaceUri?: string",
+      "pki?: string",
+      "port?: number",
+      "secure?: boolean",
+      "users?: Record<string, string>",
+      "variables: Record<string, SimulatedOpcUaVariable>"
+    ],
+    "SimulatedOpcUaRequests": [
+      "{ [x: string]: number; }"
+    ],
+    "SimulatedOpcUaType": [
+      "\"Boolean\" | \"SByte\" | \"Byte\" | \"Int16\" | \"UInt16\" | \"Int32\" | \"UInt32\" | \"Int64\" | \"UInt64\" | \"Float\" | \"Double\" | \"String\""
+    ],
+    "SimulatedOpcUaVariable": [
+      "type: SimulatedOpcUaType",
+      "value: string | number | boolean"
     ],
     "SimulatedPlcFaults": [
       "delay?: number",
@@ -9226,6 +9383,7 @@
       "setScale: (scale: \"life\" | \"table\") => void",
       "showMenu: (open: boolean) => void",
       "speed: number",
+      "standAt: (at: { x: number; y: number; z: number; heading: number; }) => boolean",
       "teleport: (to: { x: number; z: number; }) => boolean",
       "turn: (direction: -1 | 1) => void",
       "view: FlowView"
@@ -9303,7 +9461,8 @@
       "extraMarkers?: (sim: FlowView[\"sim\"]) => readonly ViewMarker[]",
       "glide?: number",
       "labels?: { get(): boolean; set(on: boolean): void; }",
-      "markers?: boolean"
+      "markers?: boolean",
+      "sensitiveCameras?: boolean"
     ],
     "broadcastChannelTransport": [
       "(room: string) => ShareTransport"
@@ -9485,6 +9644,705 @@
     ],
     "Vec3": [
       "[number, number, number]"
+    ]
+  },
+  "./cameras": {
+    "ActiveCameraView": [
+      "camera: string",
+      "previous: { view: ViewMode; position: [number, number, number]; target: [number, number, number]; zoom?: number; }",
+      "sensitive: boolean"
+    ],
+    "aimAt": [
+      "(from: CameraPoint, to: CameraPoint) => { pan: number; tilt: number; }"
+    ],
+    "animatedCamerasUsda": [
+      "(file: CamerasFile, timeline: Pick<Timeline<unknown>, \"seek\">, opts: AnimatedCameraUsdOptions) => string"
+    ],
+    "AnimatedCameraUsdOptions": [
+      "end: number",
+      "fps?: number",
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "start?: number"
+    ],
+    "assertCameras": [
+      "(input: unknown, scenario: unknown) => CamerasFile"
+    ],
+    "attachCameraEditor": [
+      "(editor: { readonly viewport: Viewport; }, container: HTMLElement, opts?: CameraEditorOptions) => CameraEditor"
+    ],
+    "attachCameras": [
+      "(view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer"
+    ],
+    "BlindSpot": [
+      "area: number",
+      "bounds: [number, number, number, number]",
+      "centre: FloorPoint",
+      "zone: string"
+    ],
+    "CAMERA_COLOURS": [
+      "Record<CameraKind, number>"
+    ],
+    "CAMERA_COVERAGE_TOOL": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: { equipment: { type: string; description: string; }; group: { type: string; enum: (\"lift\" | \"shuttle\" | \"vehicle\" | \"node\")[]; description: string; }; atLeast: { type: string; minimum: number; maximum: number; description: string; }; cell: { type: string; description: string; }; height: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
+    "CAMERA_KINDS": [
+      "readonly CameraKind[]"
+    ],
+    "CAMERA_VIEW_KEY": [
+      "typeof CAMERA_VIEW_KEY"
+    ],
+    "CameraAxes": [
+      "forward: CameraPoint",
+      "right: CameraPoint",
+      "up: CameraPoint"
+    ],
+    "cameraCoverage": [
+      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult"
+    ],
+    "cameraCoverageAnswer": [
+      "(args: unknown, ctx: CameraCoverageContext) => CameraCoverageAnswer"
+    ],
+    "CameraCoverageAnswer": [
+      "blindSpots: BlindSpot[]",
+      "blindSpotsMore?: number",
+      "cameras: { id: string; name: string; kind: CameraKind; floorSeen: number; }[]",
+      "cell: number",
+      "equipment?: { id: string; seenBy: { id: string; share: number; }[]; }",
+      "group?: { group: string; atLeast: number; ok: boolean; checked: number; short: { id: string; cameras: number; }[]; shortMore?: number; }",
+      "height: number",
+      "method: string",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "CameraCoverageArgs": [
+      "atLeast?: number",
+      "cell?: number",
+      "equipment?: string",
+      "group?: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "height?: number",
+      "top?: number"
+    ],
+    "CameraCoverageContext": [
+      "cameras: unknown",
+      "includeSensitive?: boolean",
+      "scenario: unknown"
+    ],
+    "CameraEditor": [
+      "dispose: () => void",
+      "edits: CameraEdits",
+      "exportFile: (opts?: CameraExportOptions) => string",
+      "kind: CameraKind",
+      "placing: boolean",
+      "redraw: () => void",
+      "setPlacing: (on: boolean) => void"
+    ],
+    "CameraEditorOptions": [
+      "cameras?: CamerasFile | CameraEdits",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "kinds?: Partial<Record<CameraKind, string>>",
+      "onChange?: (file: CamerasFile) => void",
+      "onExport?: (json: string) => void",
+      "strings?: Partial<CameraEditorStrings>"
+    ],
+    "CameraEditorStrings": [
+      "export: string",
+      "help: string",
+      "item: string",
+      "kind: string",
+      "place: string",
+      "redo: string",
+      "undo: string"
+    ],
+    "CameraEdits": [
+      "new (file?: CamerasFile) => CameraEdits",
+      "aim: (id: string, target: CameraPoint) => void",
+      "aimOf: (id: string) => { pan: number; tilt: number; }",
+      "cameras: CameraSpec[]",
+      "canRedo: boolean",
+      "canUndo: boolean",
+      "export: (opts?: CameraExportOptions) => string",
+      "file: CamerasFile",
+      "freeId: (prefix?: string) => string",
+      "move: (id: string, to: { x: number; z: number; y?: number; }) => void",
+      "onChange: (fn: (file: CamerasFile) => void) => () => void",
+      "place: (at: { kind: CameraKind; position: CameraPoint; target?: CameraPoint; id?: string; name?: string; }) => string",
+      "point: (id: string, pan: number, tilt: number) => void",
+      "problems: (scenario?: unknown) => ScenarioIssue[]",
+      "redo: () => boolean",
+      "remove: (id: string) => void",
+      "set: (id: string, patch: Partial<Omit<CameraSpec, \"id\">>) => void",
+      "undo: () => boolean"
+    ],
+    "CameraExportOptions": [
+      "includeSensitive?: boolean"
+    ],
+    "CameraGrid": [
+      "new (layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid",
+      "close: () => void",
+      "element: HTMLElement",
+      "isOpen: boolean",
+      "layer: CameraLayer",
+      "renderTile: (id: string) => void",
+      "setFilter: (f: { kinds?: readonly CameraKind[] | null; zone?: string | null; }) => void",
+      "shown: string[]",
+      "stats: { rounds: number; tiles: number; lastFrameMs: number; maxFrameMs: number; }",
+      "step: () => number"
+    ],
+    "CameraGridOptions": [
+      "budgetMs?: number",
+      "clock?: GlideClock",
+      "fps?: number",
+      "kinds?: readonly CameraKind[]",
+      "tileHeight?: number",
+      "tileWidth?: number",
+      "zone?: string"
+    ],
+    "CameraKind": [
+      "\"other\" | \"security\" | \"tracking\" | \"inspection\""
+    ],
+    "CameraLayer": [
+      "new (view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer",
+      "active: string",
+      "back: (opts?: { glide?: number; }) => Promise<void>",
+      "cameraAt: (clientX: number, clientY: number) => string | null",
+      "cameras: readonly CameraSpec[]",
+      "dispose: () => void",
+      "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
+      "file: CamerasFile",
+      "group: Group<Object3DEventMap>",
+      "lensOf: (id: string) => CameraLens",
+      "poseOf: (id: string) => CameraPose",
+      "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setVisibility: (mode: CameraVisibility) => void",
+      "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
+      "strings: CameraStrings",
+      "view: FlowView",
+      "visibility: CameraVisibility"
+    ],
+    "CameraLayerOptions": [
+      "bar?: boolean",
+      "clock?: GlideClock",
+      "coneLength?: number",
+      "describe?: (camera: CameraSpec) => string | null",
+      "glide?: number",
+      "hideSensitive?: boolean",
+      "labels?: boolean",
+      "list?: boolean",
+      "scenario?: unknown",
+      "strings?: Partial<CameraStrings>",
+      "visibility?: CameraVisibility"
+    ],
+    "CameraLens": [
+      "cx: number",
+      "cy: number",
+      "distortion: DistortionSpec",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "near: number",
+      "width: number"
+    ],
+    "cameraName": [
+      "(cam: Pick<CameraSpec, \"id\" | \"name\">) => string"
+    ],
+    "cameraObject": [
+      "(spec: CameraSpec, pose: CameraPose, lens?: CameraLens, aspect?: number) => PerspectiveCamera"
+    ],
+    "CameraPoint": [
+      "[number, number, number]"
+    ],
+    "cameraPose": [
+      "(cam: CameraSpec, sim?: Simulation | null, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "CameraPose": [
+      "pan: number",
+      "position: CameraPoint",
+      "roll: number",
+      "tilt: number"
+    ],
+    "cameraPrimsUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "camerasCounted": [
+      "(file: Pick<CamerasFile, \"list\">, includeSensitive: boolean, only?: readonly string[]) => { list: CameraSpec[]; leftOut: number; }"
+    ],
+    "cameraSees": [
+      "(cam: PlacedCamera, sight: SightGrid, pt: CameraPoint) => boolean"
+    ],
+    "CamerasFile": [
+      "$schema?: string",
+      "cameras: 1",
+      "list: CameraSpec[]",
+      "occluders?: OccluderSpec[]",
+      "scenario?: string",
+      "zones?: CameraZoneSpec[]"
+    ],
+    "camerasForExport": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => CamerasFile"
+    ],
+    "camerasJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "CameraSpec": [
+      "id: string",
+      "kind: CameraKind",
+      "lens?: LensSpec",
+      "mount?: MountSpec",
+      "name?: string",
+      "pan?: number",
+      "position?: CameraPoint",
+      "range?: number",
+      "roll?: number",
+      "sensitive?: boolean",
+      "stream?: string",
+      "target?: CameraPoint",
+      "tilt?: number",
+      "zone?: string"
+    ],
+    "camerasSeeing": [
+      "(m: VisibilityMatrix, equipment: string) => { id: string; share: number; }[]"
+    ],
+    "camerasStageUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "CameraStrings": [
+      "back: string",
+      "entered: string",
+      "gridAll: string",
+      "gridClose: string",
+      "gridEmpty: string",
+      "gridKind: string",
+      "gridLabel: string",
+      "gridTile: string",
+      "gridZone: string",
+      "kinds: Record<CameraKind, string>",
+      "left: string",
+      "listItem: string",
+      "listLabel: string",
+      "seesUnknown: string"
+    ],
+    "CameraUsdOptions": [
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "sim?: Simulation"
+    ],
+    "CameraVisibility": [
+      "\"hidden\" | \"shown\" | \"hover\""
+    ],
+    "CameraZoneSpec": [
+      "id: string",
+      "name?: string",
+      "polygon: FloorPoint[]"
+    ],
+    "checkCoverageArgs": [
+      "(args: unknown) => CameraCoverageArgs"
+    ],
+    "COVERAGE_GROUPS": [
+      "readonly [\"lift\", \"shuttle\", \"vehicle\", \"node\"]"
+    ],
+    "CoverageOptions": [
+      "bounds?: [number, number, number, number]",
+      "cell?: number",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "maxCells?: number",
+      "minBlindSpot?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>",
+      "sim?: Simulation"
+    ],
+    "CoverageResult": [
+      "blindSpots: BlindSpot[]",
+      "bounds: [number, number, number, number]",
+      "cameras: { id: string; name: string; kind: CameraKind; sensitive: boolean; area: number; }[]",
+      "cell: number",
+      "cols: number",
+      "counts: Uint8Array<ArrayBuffer>",
+      "footprints: Map<string, Uint8Array<ArrayBuffer>>",
+      "height: number",
+      "rows: number",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "DEFAULT_LENS": [
+      "fov: 60",
+      "height: 1080",
+      "near: 0.1",
+      "width: 1920"
+    ],
+    "DEFAULT_RANGE": [
+      "30"
+    ],
+    "defaultCameraEditorStrings": [
+      "CameraEditorStrings"
+    ],
+    "defaultCameraStrings": [
+      "CameraStrings"
+    ],
+    "distort": [
+      "(x: number, y: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "DistortionSpec": [
+      "{ model: \"brown\"; k1?: number; k2?: number; k3?: number; p1?: number; p2?: number; } | { model: \"fisheye\"; k1?: number; k2?: number; k3?: number; k4?: number; }"
+    ],
+    "equipmentFrame": [
+      "(sim: Simulation, ref: string) => { x: number; y: number; z: number; yaw: number; } | null"
+    ],
+    "EquipmentTarget": [
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string",
+      "points: CameraPoint[]"
+    ],
+    "equipmentTargets": [
+      "(sim: Simulation) => EquipmentTarget[]"
+    ],
+    "EquipmentVisibility": [
+      "cameras: { id: string; share: number; }[]",
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string"
+    ],
+    "everySeenBy": [
+      "(m: VisibilityMatrix, n: number, group: EquipmentTarget[\"group\"] | ((id: string) => boolean)) => { ok: boolean; checked: number; short: { id: string; cameras: number; }[]; }"
+    ],
+    "exportCameras": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => string"
+    ],
+    "exportUSDZWithCameras": [
+      "(scene: Scene | Object3D, file: CamerasFile, opts?: UsdzOptions & { includeSensitive?: boolean; sim?: Simulation | null; }) => Promise<Uint8Array>"
+    ],
+    "fitTangents": [
+      "(t: Tangents, aspect: number) => Tangents"
+    ],
+    "FloorPoint": [
+      "[number, number]"
+    ],
+    "frustumTangents": [
+      "(lens: CameraLens, maxDegrees?: number) => { left: number; right: number; top: number; bottom: number; }"
+    ],
+    "GlideClock": [
+      "frame: (cb: () => void) => unknown",
+      "now: () => number"
+    ],
+    "inPicture": [
+      "(lens: Intrinsics, u: number, v: number) => boolean"
+    ],
+    "inPolygon": [
+      "(x: number, z: number, poly: readonly FloorPoint[]) => boolean"
+    ],
+    "Intrinsics": [
+      "cx: number",
+      "cy: number",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "width: number"
+    ],
+    "intrinsicsFromFov": [
+      "(fov: number, width: number, height: number) => Intrinsics"
+    ],
+    "isSensitive": [
+      "(cam: Pick<CameraSpec, \"kind\" | \"sensitive\">) => boolean"
+    ],
+    "lensAttributesUsd": [
+      "(lens: CameraLens) => Record<string, number>"
+    ],
+    "lensOf": [
+      "(cam: Pick<CameraSpec, \"lens\">, zoom?: number) => CameraLens"
+    ],
+    "LensSpec": [
+      "cx?: number",
+      "cy?: number",
+      "distortion?: DistortionSpec",
+      "fov?: number",
+      "fx?: number",
+      "fy?: number",
+      "height?: number",
+      "near?: number",
+      "width?: number"
+    ],
+    "MountSpec": [
+      "{ type: \"fixed\"; } | { type: \"ptz\"; pan?: [number, number]; tilt?: [number, number]; zoom?: [number, number]; } | { type: \"attached\"; to: string; offset?: CameraPoint; }"
+    ],
+    "Occluder": [
+      "id: string",
+      "obb: Obb"
+    ],
+    "OccluderSpec": [
+      "{ type: \"wall\"; id?: string; from: FloorPoint; to: FloorPoint; height: number; thickness?: number; } | { type: \"box\"; id?: string; centre: FloorPoint; size: CameraPoint; yaw?: number; base?: number; }"
+    ],
+    "openCameraGrid": [
+      "(layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid"
+    ],
+    "pixelRay": [
+      "(pose: CameraPose, lens: CameraLens, u: number, v: number, axes?: CameraAxes) => CameraPoint"
+    ],
+    "placeCameras": [
+      "(cameras: readonly CameraSpec[], sim: Simulation | null, ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>) => PlacedCamera[]"
+    ],
+    "PlacedCamera": [
+      "axes: CameraAxes",
+      "lens: CameraLens",
+      "pose: CameraPose",
+      "range: number",
+      "spec: CameraSpec"
+    ],
+    "poseAxes": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">) => CameraAxes"
+    ],
+    "poseMatrixUsd": [
+      "(p: CameraPose) => string"
+    ],
+    "poseQuaternion": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">, out?: Quaternion) => Quaternion"
+    ],
+    "projectCamera": [
+      "(pose: CameraPose, lens: CameraLens, p: CameraPoint, axes?: CameraAxes) => { u: number; v: number; depth: number; } | null"
+    ],
+    "sceneOccluders": [
+      "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => Occluder[]"
+    ],
+    "sensitiveCount": [
+      "(file: Pick<CamerasFile, \"list\">) => number"
+    ],
+    "setProjection": [
+      "(cam: PerspectiveCamera, t: Tangents) => void"
+    ],
+    "SightGrid": [
+      "new (occluders: readonly Occluder[], cell?: number) => SightGrid",
+      "clear: (a: CameraPoint, b: CameraPoint) => boolean",
+      "inside: (x: number, y: number, z: number) => number",
+      "occluders: readonly Occluder[]"
+    ],
+    "staticPose": [
+      "(cam: CameraSpec, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "stepIntoCamera": [
+      "(xr: Pick<FlowXR, \"standAt\">, layer: Pick<CameraLayer, \"poseOf\">, id: string) => boolean"
+    ],
+    "toCamera": [
+      "(pose: CameraPose, p: CameraPoint, axes?: CameraAxes) => CameraPoint"
+    ],
+    "undistort": [
+      "(xd: number, yd: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "validateCameras": [
+      "(input: unknown, scenario: unknown) => ScenarioIssue[]"
+    ],
+    "verticalFov": [
+      "(k: Intrinsics) => number"
+    ],
+    "visibilityMatrix": [
+      "(file: CamerasFile, sim: Simulation, opts?: VisibilityOptions) => VisibilityMatrix"
+    ],
+    "VisibilityMatrix": [
+      "cameras: { id: string; name: string; kind: CameraKind; sees: string[]; }[]",
+      "equipment: EquipmentVisibility[]",
+      "sensitiveLeftOut: number"
+    ],
+    "VisibilityOptions": [
+      "includeSensitive?: boolean",
+      "minShare?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>"
+    ],
+    "ZoneCoverage": [
+      "area: number",
+      "covered: number",
+      "id: string",
+      "name: string",
+      "share: number",
+      "twice: number"
+    ]
+  },
+  "./ifc": {
+    "backdropGlb": [
+      "(backdrop: IfcBackdrop) => Uint8Array"
+    ],
+    "backdropObject": [
+      "(backdrop: IfcBackdrop, THREE: BackdropThree) => ThreeNS.Group"
+    ],
+    "BackdropThree": [
+      "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; InstancedMesh: typeof ThreeNS.InstancedMesh; BufferGeometry: typeof ThreeNS.BufferGeometry; BufferAttribute: typeof ThreeNS.BufferAttribute; Matrix4: typeof ThreeNS.Matrix4; readonly DoubleSide: 2; }"
+    ],
+    "BuildingDoor": [
+      "along: [number, number]",
+      "at: [number, number]",
+      "dock: boolean",
+      "dockBy?: \"size\" | \"name\" | \"operation\"",
+      "height: number",
+      "id: string",
+      "name?: string",
+      "operation?: string",
+      "outward: [number, number]",
+      "sill: number",
+      "storey?: string",
+      "type?: string",
+      "width: number"
+    ],
+    "BuildingIssue": [
+      "field: string",
+      "id: string",
+      "message: string",
+      "path: string",
+      "severity: \"warning\""
+    ],
+    "BuildingIssueOptions": [
+      "dockReach?: number"
+    ],
+    "buildingIssues": [
+      "(scenario: ScenarioSpec, building: BuildingPlan, opts?: BuildingIssueOptions) => BuildingIssue[]"
+    ],
+    "BuildingObstacle": [
+      "bottom: number",
+      "id: string",
+      "kind: \"stair\" | \"other\" | \"wall\" | \"rack\" | \"column\"",
+      "name?: string",
+      "outlines: [number, number][][]",
+      "storey?: string",
+      "top: number"
+    ],
+    "BuildingPlan": [
+      "bounds: { min: [number, number]; max: [number, number]; }",
+      "doors: BuildingDoor[]",
+      "obstacles: BuildingObstacle[]",
+      "storeys: BuildingStorey[]",
+      "zones: BuildingZone[]"
+    ],
+    "BuildingStorey": [
+      "elevation: number",
+      "id: string",
+      "name: string"
+    ],
+    "BuildingZone": [
+      "area: number",
+      "floor: number",
+      "height: number",
+      "id: string",
+      "name: string",
+      "number?: string",
+      "outline: [number, number][]",
+      "storey?: string"
+    ],
+    "IFC_KINDS": [
+      "readonly IfcKind[]"
+    ],
+    "IFC_LIMITS": [
+      "maxBytes: number",
+      "maxElements: 200000",
+      "maxSeconds: 300"
+    ],
+    "IfcBackdrop": [
+      "bounds: { min: [number, number, number]; max: [number, number, number]; }",
+      "boxed: number",
+      "dropped: number",
+      "meshes: IfcBackdropMesh[]",
+      "sourceTriangles: number",
+      "triangles: number"
+    ],
+    "IfcBackdropMesh": [
+      "color: [number, number, number]",
+      "indices: Uint32Array<ArrayBuffer>",
+      "instances?: Float64Array<ArrayBuffer>",
+      "kind: IfcKind",
+      "name: string",
+      "normals: Float32Array<ArrayBuffer>",
+      "opacity: number",
+      "positions: Float32Array<ArrayBuffer>"
+    ],
+    "IfcBackdropOptions": [
+      "instancing?: boolean",
+      "kinds?: IfcKind[]",
+      "maxTriangles?: number",
+      "plainColours?: boolean"
+    ],
+    "IfcChunkReader": [
+      "read: (offset: number, length: number) => Uint8Array",
+      "size: number"
+    ],
+    "IfcGeoreference": [
+      "crs?: string",
+      "eastings?: number",
+      "elevation?: number",
+      "height?: number",
+      "latitude?: number",
+      "longitude?: number",
+      "northings?: number",
+      "rotation?: number",
+      "scale?: number"
+    ],
+    "IfcImport": [
+      "backdrop?: IfcBackdrop",
+      "counts: { elements: number; spaces: number; doors: number; triangles: number; }",
+      "georeference?: IfcGeoreference",
+      "layout: IfcLayout",
+      "offset: [number, number, number]",
+      "schema: string",
+      "unit: { name: string; metres: number; }",
+      "warnings: string[]"
+    ],
+    "IfcImportOptions": [
+      "backdrop?: boolean",
+      "backdropOptions?: IfcBackdropOptions",
+      "cutHeight?: number",
+      "dockDoors?: { names?: RegExp; rollingMinWidth?: number; minWidth?: number; minHeight?: number; }",
+      "maxBytes?: number",
+      "maxElements?: number",
+      "maxSeconds?: number",
+      "onProgress?: (p: IfcProgress) => void",
+      "onWarning?: (message: string) => void",
+      "origin?: [number, number, number] | \"auto\" | \"keep\"",
+      "rackNames?: RegExp",
+      "wasmPath?: string",
+      "webIfc?: WebIfcModule"
+    ],
+    "IfcKind": [
+      "\"stair\" | \"other\" | \"door\" | \"wall\" | \"roof\" | \"rack\" | \"beam\" | \"slab\" | \"column\" | \"window\""
+    ],
+    "IfcLayout": [
+      "building: BuildingPlan",
+      "conveyors: { id?: string; points: [number, number][]; speed?: number; }[]",
+      "stations: { id?: string; at: [number, number]; yaw?: number; processTime?: number; }[]"
+    ],
+    "IfcProgress": [
+      "done: number",
+      "phase: \"open\" | \"plan\" | \"geometry\" | \"backdrop\"",
+      "total: number"
+    ],
+    "IfcReaderMissingError": [
+      "new (cause?: unknown) => IfcReaderMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "IfcReaderVersionError": [
+      "new (found: string | undefined, missing: string[]) => IfcReaderVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=0.0.79 <0.1.0\"",
+      "stack?: string",
+      "tested: \"0.0.79\""
+    ],
+    "IfcSource": [
+      "string | ArrayBuffer | Uint8Array<ArrayBuffer> | IfcChunkReader"
+    ],
+    "importIfc": [
+      "(source: IfcSource, opts?: IfcImportOptions) => Promise<IfcImport>"
+    ],
+    "WEB_IFC_RANGE": [
+      "\">=0.0.79 <0.1.0\""
+    ],
+    "WEB_IFC_VERSION": [
+      "\"0.0.79\""
+    ],
+    "WebIfcModule": [
+      "IfcAPI: new () => WebIfcApi"
     ]
   },
   "./assistant": {
