@@ -165,7 +165,7 @@ describe('the state the feed tells', () => {
 
   it('counts what the example feed brings, with its faults of delivery', () => {
     const live = replayed(14400);
-    expect(live.stats).toEqual({ messages: 904, applied: 900, duplicate: 1, late: 1, invalid: 1, unknown: 1, conflict: 0, tooLarge: 0, dropped: 0 });
+    expect(live.stats).toEqual({ messages: 1056, applied: 1052, duplicate: 1, late: 1, invalid: 1, unknown: 1, conflict: 0, tooLarge: 0, dropped: 0 });
     expect(live.problems.map((p) => p.result)).toEqual(['duplicate', 'unknown', 'late', 'invalid']);
     expect(live.problems[1]!.reason).toBe('no truck "X99" is booked');
     expect(live.sources.map((s) => s.id).sort()).toEqual(['LABOUR-1', 'WMS-1', 'YARD-SYS']);
@@ -182,7 +182,7 @@ describe('the state the feed tells', () => {
     expect(live.feed(e({ t: 1950, kind: 'truck.at-door', truck: 'R02', door: 'door-2' }))).toEqual(['applied']);
     expect(live.feed(e({ t: 2000, kind: 'truck.cancelled', truck: 'R03' }))).toEqual(['applied']);
     const doors = live.snapshot().doors;
-    expect(doors[0]).toMatchObject({ id: 'door-1', status: 'unloading', truck: 'R01', done: 15, total: 22, ready: 2000 + 7 * 30, late: false });
+    expect(doors[0]).toMatchObject({ id: 'door-1', status: 'unloading', truck: 'R01', done: 15, total: 22, ready: 2000 + 7 * 60, late: false }); // seven pallets left at the dock's default 60 s
     expect(doors[1]).toMatchObject({ id: 'door-2', status: 'unloading', truck: 'R02', done: 0, total: 18 });
     const trucks = live.snapshot().trucks;
     expect(trucks.find((t) => t.id === 'R02')).toMatchObject({ status: 'at the door', arrived: 1950 });
@@ -348,7 +348,7 @@ describe('stock, and startFromState', () => {
 
 describe('forecasts from the site as it is', () => {
   it('a truck at a door goes on with the loads it has left, and is not queued again', () => {
-    const live = replayed(5000);
+    const live = replayed(5400);
     // R05 is at door-2 with 12 of its 22 pallets off; R01, R02 and R04 have left; R03 never came.
     const r05 = live.snapshot().trucks.find((t) => t.id === 'R05')!;
     expect(r05).toMatchObject({ status: 'at the door', door: 'door-2', unloaded: 12 });
@@ -364,9 +364,9 @@ describe('forecasts from the site as it is', () => {
     const t = (id: string) => f.trucks.find((x) => x.id === id)!;
     expect(f.now).toBe(live.now);
     expect(t('R05')).toMatchObject({ now: 'at the door', door: 'door-2', booked: OPS.yards[0].appointments[4].at });
-    // Ten pallets at 30 s, after backing up again (60 s): not 22 pallets, nor a wait for a door.
-    expect(t('R05').leaves.early!).toBeGreaterThanOrEqual(live.now + 10 * 30);
-    expect(t('R05').leaves.latest!).toBeLessThanOrEqual(live.now + 60 + 10 * 30 + 30);
+    // Ten pallets at the dock's 60 s, after backing up again (60 s): not 22 pallets, nor a wait for a door.
+    expect(t('R05').leaves.early!).toBeGreaterThanOrEqual(live.now + 10 * 60);
+    expect(t('R05').leaves.latest!).toBeLessThanOrEqual(live.now + 60 + 10 * 60 + 60);
     expect(t('R05').late!.share).toBe(0);
     // What has happened is known, with no range.
     const r01 = truckStates(live.site).find((x) => x.id === 'R01')!;
