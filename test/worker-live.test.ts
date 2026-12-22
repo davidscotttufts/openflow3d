@@ -13,6 +13,7 @@ import { crewSpec, equipmentState, fulfilmentSpec } from './fixtures/moving-equi
 import { Fleet } from '../src/core/equipment/fleet.js';
 import { LoopSorter } from '../src/core/equipment/sorter.js';
 import { liveStressScenario } from '../bench/live-scenario.js';
+import { seekYielding } from './helpers/yielding.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { existsSync, readFileSync } = await mod('node:fs');
@@ -81,10 +82,10 @@ function posesOf(sim: Simulation): Map<number, number[]> {
   return out;
 }
 
-function expectSameAsMain(wt: WorkerTimeline, spec: unknown, t: number, withInfo = true) {
+async function expectSameAsMain(wt: WorkerTimeline, spec: unknown, t: number, withInfo = true) {
   const tl = scenarioTimeline(spec);
   tl.onBuild((s) => void monitor(s));
-  tl.seek(t);
+  await seekYielding(tl, t); // tl.seek(t), letting the test worker answer on the way
   const main = tl.sim;
   expect(wt.sim.time).toBe(main.time);
   expect(wt.sim.stepCount).toBe(main.stepCount);
@@ -385,15 +386,15 @@ describe('WorkerTimeline: options and commands', () => {
     expect(w.runner.sim!.time).toBe(stopped);
     // The paused worker is shown exactly where it stopped.
     expect(wt.sim.time).toBe(stopped);
-    expectSameAsMain(wt, goodsToPersonSpec(), stopped);
+    await expectSameAsMain(wt, goodsToPersonSpec(), stopped);
     wt.seek(42);
     await wt.ready();
-    expectSameAsMain(wt, goodsToPersonSpec(), 42);
+    await expectSameAsMain(wt, goodsToPersonSpec(), 42);
     wt.reset();
     await wt.ready();
     expect(wt.sim.time).toBe(0);
     expect(wt.info!.time).toBe(0);
-    expectSameAsMain(wt, goodsToPersonSpec(), 0);
+    await expectSameAsMain(wt, goodsToPersonSpec(), 0);
   }, 60_000);
 
   it('after a seek mid-play, draws only the new run, not snapshots of the old one still on their way', async () => {
@@ -414,7 +415,7 @@ describe('WorkerTimeline: options and commands', () => {
       wt.sim.advanceTo(60); // a paused view's frames
       await new Promise((r) => setTimeout(r, 5));
     }
-    expectSameAsMain(wt, spec, 60);
+    await expectSameAsMain(wt, spec, 60);
   }, 60_000);
 
   it('hands back, and never draws, a snapshot of a run a seek has replaced', async () => {
@@ -437,7 +438,7 @@ describe('WorkerTimeline: options and commands', () => {
     wt.sim.forEachLoad((_l, p) => expect(p.x).toBeLessThan(100));
     wt.seek(30);
     await wt.ready();
-    expectSameAsMain(wt, goodsToPersonSpec(), 30);
+    await expectSameAsMain(wt, goodsToPersonSpec(), 30);
   });
 
   it('stops with an error that says why when the worker lays equipment out differently (another version)', async () => {
@@ -480,7 +481,7 @@ describe('WorkerTimeline: options and commands', () => {
     const [first, second] = held();
     expect(second).toBeGreaterThan(first!);
     wt.sim.advanceTo(first!);
-    expectSameAsMain(wt, spec, first!, false);
+    await expectSameAsMain(wt, spec, first!, false);
   }, 60_000);
 
   it('fills in slices: a long seek never holds the worker for long, and sends nothing until it gets there', async () => {
@@ -509,7 +510,7 @@ describe('WorkerTimeline: options and commands', () => {
     expect(worst).toBeLessThan(Math.min(120, fill / 3));
     // Only what the page needs at the end: a snapshot, its info (and a larger ring or buffer if it grew).
     expect(w.posted.length - before).toBeLessThanOrEqual(3);
-    expectSameAsMain(wt, spec, 70);
+    await expectSameAsMain(wt, spec, 70);
   }, 60_000);
 
   it('prepares checkpoints while idle, and seeks back from them', async () => {
@@ -527,7 +528,7 @@ describe('WorkerTimeline: options and commands', () => {
     await wt.ready();
     expect(tl.rebuilds).toBe(rebuilds);
     expect(tl.restores).toBeGreaterThan(0);
-    expectSameAsMain(wt, spec, 50);
+    await expectSameAsMain(wt, spec, 50);
   }, 60_000);
 
   it('ignores targets sent for a run a seek has since replaced', () => {
@@ -633,11 +634,11 @@ describe('WorkerTimeline: options and commands', () => {
     wt.seek(at + 0.4 * dt); // the same step: shown at once
     expect(wt.sim.time).toBe(at);
     await wt.ready();
-    expectSameAsMain(wt, spec, at + 0.4 * dt);
+    await expectSameAsMain(wt, spec, at + 0.4 * dt);
     wt.seek(at + 1.4 * dt);
     await wt.ready();
     expect(wt.sim.time).toBeGreaterThan(at);
-    expectSameAsMain(wt, spec, at + 1.4 * dt);
+    await expectSameAsMain(wt, spec, at + 1.4 * dt);
   }, 60_000);
 
   it('never shows info for a step ahead of the picture while frames drive the worker', async () => {
@@ -689,7 +690,7 @@ describe('WorkerTimeline: options and commands', () => {
     await wt.ready();
     expect(wt.sim.loadCount).toBe(1400);
     expect(capacity()).toBeGreaterThanOrEqual(1400);
-    expectSameAsMain(wt, spec, 70);
+    await expectSameAsMain(wt, spec, 70);
   }, 60_000);
 });
 
@@ -708,12 +709,12 @@ describe.skipIf(!tsx && !requireTsx)('WorkerTimeline on a worker thread: the sam
       const wt = await threaded(failuresSpec, { transport });
       expect(wt.transport).toBe(transport);
       await wt.ready();
-      expectSameAsMain(wt, failuresSpec, 0);
+      await expectSameAsMain(wt, failuresSpec, 0);
       let down = 0;
       for (const t of [37.3, 300, 1200, 180, 1200.01, 5, 2400]) {
         wt.seek(t);
         await wt.ready();
-        expectSameAsMain(wt, failuresSpec, t);
+        await expectSameAsMain(wt, failuresSpec, t);
         down += wt.info!.down.length;
       }
       // Something was down at one of those times, or the failure check above proved nothing.
@@ -739,7 +740,7 @@ describe.skipIf(!tsx && !requireTsx)('WorkerTimeline on a worker thread: the sam
       // Stop at a step and wait: exact again.
       wt.seek(30);
       await wt.ready();
-      expectSameAsMain(wt, spec, 30);
+      await expectSameAsMain(wt, spec, 30);
     }, 120_000);
   }
 
@@ -757,7 +758,7 @@ describe.skipIf(!tsx && !requireTsx)('WorkerTimeline on a worker thread: the sam
         for (const t of times) {
           wt.seek(t);
           await wt.ready();
-          expectSameAsMain(wt, spec, t);
+          await expectSameAsMain(wt, spec, t);
           seen.push(equipmentState(wt.sim));
         }
         wt.dispose();

@@ -80,7 +80,7 @@ const base = (): Obj => {
 };
 
 // One value for each kind of distribution, by its key.
-const DISTS: Obj = { const: 5, uniform: [4, 6], exp: 5, normal: [5, 1], triangular: [4, 5, 6], lognormal: [5, 1], choice: [[5, 1]] };
+const DISTS: Obj = { const: 5, uniform: [4, 6], exp: 5, normal: [5, 1], triangular: [4, 5, 6], lognormal: [5, 1], choice: [[5, 1]], gamma: [5, 1], weibull: [2, 5], beta: [2, 2, 4, 6], erlang: [2, 5], empirical: [4, 5, 6] };
 
 /** The base scenario, and a copy for each other kind of distribution wherever a distribution goes. */
 function scenarios(): Obj[] {

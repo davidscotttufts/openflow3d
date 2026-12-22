@@ -3,6 +3,7 @@ import { Path, Simulation, Sink, Source, Station, runScenario, vec3 } from '../s
 import { PROOF_ENGINE, PROOF_REVISION, conservation, conservationLine, proofDigest, proveScenario, verifyProof, type Proof } from '../src/ai/index.js';
 import { distFresh } from './helpers/dist.js';
 import { runNode } from './helpers/spawn.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 
 // Node modules through variables: the project has no Node type declarations.
 const mod = (m: string) => import(m) as Promise<any>;
@@ -106,10 +107,10 @@ describe('conservation', () => {
     expect(files.length).toBeGreaterThanOrEqual(15);
   });
   for (const f of files)
-    it(`every load of ${f} is accounted for, on seeds 1, 2 and 3`, () => {
+    it(`every load of ${f} is accounted for, on seeds 1, 2 and 3`, async () => {
       const spec = json(f);
       for (const seed of [1, 2, 3]) {
-        const { sim } = runScenario(spec, { seed, duration: Math.min(spec.duration ?? 3600, 1800) });
+        const { sim } = await runScenarioYielding(spec, { seed, duration: Math.min(spec.duration ?? 3600, 1800) });
         const c = conservation(sim);
         expect(c.ok, `${f} seed ${seed}: ${conservationLine(c)}`).toBe(true);
         expect(c.created).toBeGreaterThan(0);
