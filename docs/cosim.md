@@ -116,7 +116,7 @@ Each variable's `bind` says what it reads or sets:
 
 | Bind | Fields | Type | Inputs and outputs |
 |---|---|---|---|
-| `track` | `speed` (m/s) | Float64 | input or output |
+| `track` | `speed` (m/s, 0 to 100 as an input) | Float64 | input or output |
 | | `running` | Boolean | input or output: false stops the conveyor |
 | | `divert` | Int64 | input or output: the exit (counted from 0) every load takes from now on; -1 gives routing back to the model |
 | | `loads`, `blocked` | Int64, Boolean | outputs |
@@ -170,7 +170,8 @@ when both have one, and are never converted. `record` keeps the chosen
 outputs at every communication point in `co.rows`; `run(until)` cuts the
 last step to land on `until`.
 
-Calls are made one at a time, in order, so a co-simulation is deterministic:
+Calls are made one at a time, in order, so a co-simulation is deterministic;
+a served participant answers in the order the calls came, errors included:
 the same participants and options give the same rows (tested).
 
 How far apart the two can be: with a fixed step of `h`, each input lags by up

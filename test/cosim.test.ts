@@ -259,6 +259,7 @@ describe('SimParticipant (openflow3d as a participant)', () => {
     p.exitInitializationMode();
     p.doStep(0, 5);
     p.setValues({ speed: 0.5 });
+    expect(() => p.setValues({ speed: 1e308 })).toThrow(/must be from 0 to 100 \(m\/s\), got 1e\+308/);
     p.doStep(5, 5);
     const s10 = p.getState();
     const out = () => p.getValues(['entered', 'consumed']);

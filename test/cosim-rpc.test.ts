@@ -89,6 +89,18 @@ describe('JSON-RPC serving', () => {
     expect(await c.next()).toEqual({ jsonrpc: '2.0', id: 6, result: null });
   });
 
+  it('answers in the order the calls came, errors included', async () => {
+    const c = rawClient();
+    c.ch.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'describe' }));
+    c.ch.send(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'fly' }));
+    c.ch.send('not json');
+    c.ch.send(JSON.stringify({ jsonrpc: '1.0', id: 3, method: 'describe' }));
+    c.ch.send(JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'describe' }));
+    const ids = [];
+    for (let k = 0; k < 5; k++) ids.push((await c.next()).id);
+    expect(ids).toEqual([1, 2, null, 3, 4]);
+  });
+
   it('refuses more values in one call than the limit', async () => {
     const [client, server] = linePair();
     serveParticipant(new TankParticipant('tank'), server, { maxValues: 2 });

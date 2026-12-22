@@ -58,12 +58,8 @@ export class Profile {
    * exactly that long by lowering its top speed.
    */
   static make(kind: ProfileKind, distance: number, limits: ProfileLimits, duration?: number): Profile {
-    if (!(Number.isFinite(distance) && distance >= 0)) throw new RangeError(`Profile: distance must be a finite number, 0 or more, got ${distance}`);
+    checkMove('Profile', kind, distance, limits);
     const { velocity: V, acceleration: A } = limits;
-    if (!(V > 0 && Number.isFinite(V))) throw new RangeError(`Profile: velocity limit must be a number above 0, got ${V}`);
-    if (!(A > 0 && Number.isFinite(A))) throw new RangeError(`Profile: acceleration limit must be a number above 0, got ${A}`);
-    if (kind === 's-curve' && !(limits.jerk !== undefined && limits.jerk > 0 && Number.isFinite(limits.jerk))) throw new RangeError(`Profile: an S-curve needs a jerk limit above 0, got ${limits.jerk}`);
-    if (kind !== 'trapezoid' && kind !== 's-curve') throw new RangeError(`Profile: kind must be "trapezoid" or "s-curve", got ${JSON.stringify(kind)}`);
     const min = Profile.minTime(kind, distance, limits);
     if (duration !== undefined && !(Number.isFinite(duration) && duration >= min - 1e-12)) throw new RangeError(`Profile: duration ${duration} s is shorter than the shortest move (${min} s)`);
     const T = duration === undefined ? min : Math.max(min, duration);
@@ -123,6 +119,7 @@ export class Profile {
 
   /** The shortest time for a rest-to-rest move of `distance` within `limits`. */
   static minTime(kind: ProfileKind, distance: number, limits: ProfileLimits): number {
+    checkMove('Profile.minTime', kind, distance, limits);
     const { velocity: V, acceleration: A } = limits;
     if (distance <= 0) return 0;
     if (kind === 'trapezoid') return distance >= (V * V) / A ? distance / V + V / A : 2 * Math.sqrt(distance / A);
@@ -130,6 +127,17 @@ export class Profile {
     const v = Math.min(V, peakWithoutCruise(distance, A, J));
     return accelTime(v, A, J) + distance / v;
   }
+}
+
+/** A move's kind, distance and limits, or an error naming the bad one (`where` is the method). */
+function checkMove(where: string, kind: ProfileKind, distance: number, limits: ProfileLimits): void {
+  if (!(Number.isFinite(distance) && distance >= 0)) throw new RangeError(`${where}: distance must be a finite number, 0 or more, got ${distance}`);
+  if (!limits || typeof limits !== 'object') throw new RangeError(`${where}: limits must be an object { velocity, acceleration, jerk? }, got ${limits === null ? 'null' : typeof limits}`);
+  const { velocity: V, acceleration: A } = limits;
+  if (!(V > 0 && Number.isFinite(V))) throw new RangeError(`${where}: velocity limit must be a number above 0, got ${V}`);
+  if (!(A > 0 && Number.isFinite(A))) throw new RangeError(`${where}: acceleration limit must be a number above 0, got ${A}`);
+  if (kind === 's-curve' && !(limits.jerk !== undefined && limits.jerk > 0 && Number.isFinite(limits.jerk))) throw new RangeError(`${where}: an S-curve needs a jerk limit above 0, got ${limits.jerk}`);
+  if (kind !== 'trapezoid' && kind !== 's-curve') throw new RangeError(`${where}: kind must be "trapezoid" or "s-curve", got ${JSON.stringify(kind)}`);
 }
 
 /** Time to speed up from 0 to `v` with a jerk-limited profile. */

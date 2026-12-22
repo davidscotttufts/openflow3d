@@ -79,9 +79,9 @@ console.log(nodes[2]!.connectsTo); // { type: 'Relationship', object: 'urn:ngsi-
 
 | Function | Does |
 |---|---|
-| `toAas(records, { idBase? })` | Records (a list, `{ records }` or one) as an AAS environment `{ assetAdministrationShells, submodels, conceptDescriptions }`. Each record must pass `validateEquipment`; an id and version may appear once |
+| `toAas(records, { idBase? })` | Records (a list, `{ records }` or one) as an AAS environment `{ assetAdministrationShells, submodels, conceptDescriptions }`. Each record must pass `validateEquipment`; an id and version may appear once. A character AAS 3.0 does not allow in a string (a control character other than tab, newline and carriage return) is written as U+FFFD, as `toXes` does |
 | `fromAas(env)` | The records in an environment (an object or its JSON text). Shells that are not openflow3d records are left alone. Errors name the element's JSON path and idShort path |
-| `validateAas(env)` | The structure check below; a list of `{ path, message }`, empty when it passes |
+| `validateAas(env)` | The structure check below, and no string with a character AAS 3.0 does not allow; a list of `{ path, message }`, empty when it passes |
 | `toNgsiLd(records \| scenario, options)` | NGSI-LD entities, each with its `@context` |
 | `fromNgsiLd(entities)` | The records among the entities (a list, one entity, or JSON text); other entity types are left alone |
 | `validateNgsiLd(entities)` | The structure check below |

@@ -545,6 +545,16 @@ export class LiveSite {
         if (gone) return conflict(`truck "${r.id}" ${gone}`);
         if (!r.door) return conflict(`truck "${r.id}" is not at a door`);
         const x = r.visit!;
+        // Running totals: they never fall, and never go over what the truck is booked for.
+        const dir = directionOf(r, r.door);
+        const caps = { unloaded: dir === 'outbound' ? undefined : (r.a.loads ?? r.door.capacity), loaded: dir === 'inbound' ? undefined : dir === 'both' ? (r.a.takes ?? r.door.capacity) : (r.a.loads ?? r.door.capacity) };
+        for (const k of ['unloaded', 'loaded'] as const) {
+          const n = m[k];
+          if (n === undefined) continue;
+          if (n < x[k]) return conflict(`truck "${r.id}" ${k} ${n}, below the ${x[k]} told before (progress is a running total)`);
+          const cap = caps[k];
+          if (cap !== undefined && n > cap) return conflict(`truck "${r.id}" ${k} ${n}, over the ${cap} loads it is booked for`);
+        }
         if (m.unloaded !== undefined) x.unloaded = m.unloaded;
         if (m.loaded !== undefined) x.loaded = m.loaded;
         r.progressed = true;
@@ -715,12 +725,20 @@ export class LiveSite {
    * With `due: true` a truck still to come whose booking has passed is booked
    * on to `now` (for runs that have no `arrivals`, such as `tryChanges`).
    */
-  forecastInput(opts: { due?: boolean } = {}): { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string }[] } {
+  forecastInput(opts: { due?: boolean } = {}): {
+    operations: OperationsSpec;
+    arrivals: TruckArrival[];
+    now: number;
+    finished: { id: string; at: string }[];
+    /** Trucks at a door that have done all their booked loads but not left: left out, so their doors are free from `now`. */
+    doneAtDoor?: { id: string; at: string }[];
+  } {
     assertKnownKeys(opts, ['due'], 'LiveSite.forecastInput');
     const now = this.clock;
     const ops = copy(this.operations);
     const arrivals: TruckArrival[] = [];
     const finished: { id: string; at: string }[] = [];
+    const doneAtDoor: { id: string; at: string }[] = [];
     const ship = new Set((ops.shipping ?? []).flatMap((s) => s.doors));
     const rewrite = (at: string, list: AppointmentSpec[] | undefined): AppointmentSpec[] | undefined => {
       if (!list) return list;
@@ -763,6 +781,12 @@ export class LiveSite {
             a.loads = Math.max(0, (a.takes ?? d.capacity) - v.loaded);
             delete a.takes;
           }
+          if (a.loads === 0) {
+            // All its loads done, not yet gone: it leaves the door now, so the forecast leaves it out.
+            arrivals.pop();
+            doneAtDoor.push({ id: a.id, at });
+            return;
+          }
         }
         ranked.push({ rank: 0, key: v.docked ?? now, a });
       });
@@ -783,7 +807,7 @@ export class LiveSite {
       ops.orders = ops.orders.filter((o) => !o.list || o.list.length);
       if (!ops.orders.length) delete ops.orders;
     }
-    return { operations: assertOperations(ops, this.scenario), arrivals, now, finished };
+    return { operations: assertOperations(ops, this.scenario), arrivals, now, finished, ...(doneAtDoor.length && { doneAtDoor }) };
   }
 
   /**
@@ -794,12 +818,13 @@ export class LiveSite {
    */
   forecastTrucks(opts: { seed?: number; seeds?: readonly number[]; until?: number } = {}): TrucksForecast {
     assertKnownKeys(opts, ['seed', 'seeds', 'until'], 'LiveSite.forecastTrucks');
-    const { operations, arrivals, now, finished } = this.forecastInput();
+    const { operations, arrivals, now, finished, doneAtDoor = [] } = this.forecastInput();
     const left = this.recs.filter((r) => finished.some((f) => f.id === r.id && f.at === r.at));
-    const rest = this.recs.length - left.length;
+    const done = this.recs.filter((r) => doneAtDoor.some((f) => f.id === r.id && f.at === r.at));
+    const rest = this.recs.length - left.length - done.length;
     const f: TrucksForecast = rest
       ? forecastTrucks(this.scenario, operations, { ...opts, now, arrivals })
-      : { now, until: opts.until ?? left.reduce((t, r) => Math.max(t, r.a.leaveBy ?? r.a.at), now) + 3600, runs: (opts.seeds ?? Array.from({ length: 40 })).length, trucks: [] };
+      : { now, until: opts.until ?? [...left, ...done].reduce((t, r) => Math.max(t, r.a.leaveBy ?? r.a.at), now) + 3600, runs: (opts.seeds ?? Array.from({ length: 40 })).length, trucks: [] };
     const known = (share: number): Chance => ({ share, low: share, high: share });
     for (const t of f.trucks) {
       const r = this.recs.find((x) => x.id === t.id && x.at === t.at)!;
@@ -827,6 +852,21 @@ export class LiveSite {
             leaves: { early: v.left!, middle: v.left!, latest: v.left! },
           };
       f.trucks.push(out);
+    }
+    // At a door with all its loads done: it leaves now.
+    for (const r of done) {
+      const leaveBy = r.a.leaveBy;
+      f.trucks.push({
+        id: r.id,
+        at: r.at,
+        booked: r.a.at,
+        ...(leaveBy !== undefined && { leaveBy }),
+        now: 'at the door',
+        door: r.door!.id,
+        ...(leaveBy !== undefined && leaveBy <= f.until && { late: known(now > leaveBy + 1e-9 ? 1 : 0) }),
+        missing: known(0),
+        leaves: { early: now, middle: now, latest: now },
+      });
     }
     // Soonest leaveBy first, those without one last, as forecastTrucks lists them.
     f.trucks.sort((x, y) => (x.leaveBy ?? Infinity) - (y.leaveBy ?? Infinity) || x.booked - y.booked);

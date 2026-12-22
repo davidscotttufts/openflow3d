@@ -241,7 +241,9 @@ export function validateEnergyOptions(opts: unknown): EnergyIssue[] {
     else
       for (const [id, k] of Object.entries(f))
         if (!(VEHICLE_ENERGY_KINDS as readonly unknown[]).includes(k)) {
-          const n = typeof k === 'string' ? VEHICLE_ENERGY_KINDS.find((x) => editDistance(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3)) : undefined;
+          // The nearest kind, not the first one close enough ("vehicle.forklft" is one edit from "vehicle.forklift").
+          const near = typeof k === 'string' ? VEHICLE_ENERGY_KINDS.map((x) => [x, editDistance(k.toLowerCase(), x.toLowerCase())] as const).filter(([, d]) => d <= Math.max(1, k.length / 3)).sort((a, b) => a[1] - b[1])[0] : undefined;
+          const n = near?.[0];
           out.push({ path: `$.fleetKinds[${JSON.stringify(id)}]`, message: `must be a vehicle kind, ${VEHICLE_ENERGY_KINDS.map((x) => `"${x}"`).join(' or ')}, got ${typeof k === 'string' ? JSON.stringify(k) : String(k)}${n ? ` (did you mean "${n}"?)` : ''}` });
         }
   }

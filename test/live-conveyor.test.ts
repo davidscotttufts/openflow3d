@@ -426,6 +426,19 @@ describe('LiveConveyor: order, duplicates and bad input', () => {
     expect(live.sources.map((s) => s.id)).toEqual(['a', 'b']);
   });
 
+  it('seq 0 after a higher number is the sender starting again (a bridge restarted), not out of order', () => {
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', map: MAP });
+    const m = (seq: number) => ({ source: 'a', seq, t: seq, kind: 'state', tag: 'HUB1.CV04.STATE', state: 1 });
+    live.apply(m(11));
+    expect(live.apply(m(0))).toBe('applied');
+    expect(live.apply(m(1))).toBe('applied');
+    // Any 0 is a restart (a late first message is taken too); other falls of 1000 or less stay out of order.
+    expect(live.apply(m(5))).toBe('applied');
+    expect(live.apply(m(3))).toBe('outOfOrder');
+    expect(live.apply(m(0))).toBe('applied');
+  });
+
   it('a fall of exactly 1000 is out of order; of 1001, a restart', () => {
     const sim = hub();
     const live = new LiveConveyor(sim, { id: 'live', map: MAP });

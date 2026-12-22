@@ -310,7 +310,7 @@ export class SimParticipant extends ParticipantBase {
 
   protected override checkInput(name: string, value: CosimValue): string | null {
     const b = this.vars.get(name)?.bind as CosimBind;
-    if (b.field === 'speed' && !((value as number) >= 0)) return `must be 0 or more (m/s), got ${value}`;
+    if (b.field === 'speed' && !((value as number) >= 0 && (value as number) <= 100)) return `must be from 0 to 100 (m/s), got ${value}`;
     if (b.field === 'rateFactor' && !((value as number) > 0)) return `must be more than 0, got ${value}`;
     if (b.field === 'divert') {
       const t = this.node(b.track as string, this.vars.get(name) as CosimVariable) as Track;

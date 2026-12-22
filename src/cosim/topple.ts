@@ -188,7 +188,7 @@ export class ToppleCheck extends ParticipantBase {
     if (['width', 'height', 'aheadWidth', 'aheadHeight'].includes(name) && !((value as number) >= 0)) return `must be 0 or more, got ${value}`;
     if (['radius', 'contactTime', 'friction', 'safety', 'nominalSpeed', 'hold'].includes(name) && !((value as number) > 0)) return `must be > 0, got ${value}`;
     if (name === 'angle' && !((value as number) > 0 && (value as number) <= 90)) return `must be more than 0 and at most 90 degrees, got ${value}`;
-    if (name === 'speed' && (value as number) < 0) return `must be 0 or more, got ${value}`;
+    if (name === 'speed' && !((value as number) >= 0 && (value as number) <= 100)) return `must be from 0 to 100 (m/s), got ${value}`;
     return null;
   }
 
