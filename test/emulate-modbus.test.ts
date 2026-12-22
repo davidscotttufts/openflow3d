@@ -174,6 +174,12 @@ describe('Modbus TCP server: exceptions and limits', () => {
     await expect(c.writeRegisters(0, [1])).rejects.toThrow(refused);
     await expect(c.request([5, 0, 0, 0xff, 0])).rejects.toThrow(refused);
     await expect(c.request([8, 0, 0, 0, 0])).rejects.toThrow(refused);
+    // allowWrite is fixed when the client is made: setting it later throws and changes nothing.
+    expect(() => {
+      (c as { allowWrite: boolean }).allowWrite = true;
+    }).toThrow(TypeError);
+    expect(c.allowWrite).toBe(false);
+    await expect(c.writeCoil(0, true)).rejects.toThrow(refused);
     await new Promise((r) => setTimeout(r, 50));
     expect(got).toEqual([]);
     expect(() => new ModbusClient({ port: 1, allowWrite: 'yes' as never })).toThrow(/allowWrite must be true or false/);

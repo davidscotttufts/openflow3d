@@ -251,7 +251,8 @@ export interface ReadEventLogOptions {
    * The CSV column to read for a field, by its header (case ignored), e.g.
    * `{ load: 'case', t: 'timestamp' }`: for a header with two columns that
    * could be one field (`time` and `timestamp`), or a name not recognised.
-   * Fields left out are found by their usual names. Only for CSV.
+   * Fields left out are found by their usual names. A column can be named
+   * for one field only. Only for CSV.
    */
   columns?: Partial<Record<keyof LogEvent, string>>;
 }
@@ -264,6 +265,15 @@ function checkReadOptions(o: unknown): ReadEventLogOptions {
   if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`readEventLog: columns must be an object such as { load: "case", t: "timestamp" }, got ${c === null ? 'null' : Array.isArray(c) ? 'a list' : typeof c}`);
   assertKnownKeys(c, FIELDS, 'readEventLog: columns', 'field');
   for (const [k, v] of Object.entries(c)) if (v !== undefined && (typeof v !== 'string' || !v.trim())) throw new Error(`readEventLog: columns.${k} must be a column name (a non-empty string), got ${JSON.stringify(v) ?? String(v)}`);
+  // One column is read as one field.
+  const seen = new Map<string, string>();
+  for (const [k, v] of Object.entries(c)) {
+    if (v === undefined) continue;
+    const key = (v as string).trim().toLowerCase();
+    const first = seen.get(key);
+    if (first !== undefined) throw new Error(`readEventLog: columns.${first} and columns.${k} both name the column "${(v as string).trim()}"; a column can be read as one field only`);
+    seen.set(key, k);
+  }
   return o as ReadEventLogOptions;
 }
 

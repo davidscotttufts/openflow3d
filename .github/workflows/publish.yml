@@ -51,6 +51,8 @@ jobs:
           name: sbom
           path: ${{ runner.temp }}/openflow3d-*.cdx.json
           if-no-files-found: error
+          # Kept while the release stays a draft (the default retention can be shorter).
+          retention-days: 90
       # setup-node writes an .npmrc whose _authToken line holds a placeholder
       # token; npm would use it instead of OIDC. Keep only the registry line.
       - name: Publish to npm (skip if already published)

@@ -429,14 +429,32 @@ describe('LiveConveyor: order, duplicates and bad input', () => {
   it('seq 0 after a higher number is the sender starting again (a bridge restarted), not out of order', () => {
     const sim = hub();
     const live = new LiveConveyor(sim, { id: 'live', map: MAP });
-    const m = (seq: number) => ({ source: 'a', seq, t: seq, kind: 'state', tag: 'HUB1.CV04.STATE', state: 1 });
-    live.apply(m(11));
-    expect(live.apply(m(0))).toBe('applied');
-    expect(live.apply(m(1))).toBe('applied');
-    // Any 0 is a restart (a late first message is taken too); other falls of 1000 or less stay out of order.
-    expect(live.apply(m(5))).toBe('applied');
-    expect(live.apply(m(3))).toBe('outOfOrder');
-    expect(live.apply(m(0))).toBe('applied');
+    const m = (seq: number, t: number) => ({ source: 'a', seq, t, kind: 'state', tag: 'HUB1.CV04.STATE', state: 1 });
+    live.apply(m(11, 11));
+    expect(live.apply(m(0, 20))).toBe('applied');
+    expect(live.apply(m(1, 21))).toBe('applied');
+    // Other falls of 1000 or less stay out of order; a 0 at the same time as the last is still a restart.
+    expect(live.apply(m(5, 25))).toBe('applied');
+    expect(live.apply(m(3, 23))).toBe('outOfOrder');
+    expect(live.apply(m(0, 25))).toBe('applied');
+  });
+
+  it('a late or replayed seq 0 (older than the last message) is out of order: it neither rewinds state nor re-opens later numbers', () => {
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', map: MAP });
+    const m = (seq: number, t: number, state: number) => ({ source: 'a', seq, t, kind: 'state', tag: 'HUB1.CV04.STATE', state });
+    expect(live.apply(m(0, 0, 1))).toBe('applied');
+    expect(live.apply(m(5, 5, 3))).toBe('applied');
+    expect(failures(sim).isDown('main2')).toBe(true);
+    // The first message again, late: it would set the conveyor running.
+    expect(live.apply(m(0, 0, 1))).toBe('outOfOrder');
+    expect(failures(sim).isDown('main2')).toBe(true);
+    expect(live.sources.map((s) => [s.id, s.seq, s.t])).toEqual([['a', 5, 5]]);
+    // Delayed numbers below 5 are still out of order.
+    expect(live.apply(m(3, 3, 1))).toBe('outOfOrder');
+    expect(failures(sim).isDown('main2')).toBe(true);
+    expect(live.apply(m(6, 6, 3))).toBe('applied');
+    expect(live.stats).toMatchObject({ applied: 3, outOfOrder: 2 });
   });
 
   it('a fall of exactly 1000 is out of order; of 1001, a restart', () => {
