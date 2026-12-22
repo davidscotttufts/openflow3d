@@ -20,6 +20,10 @@ TCP connections: nothing in it is in a page script or another entry point, and
 it imports no Node module statically (it asks for `node:net` when a poller or
 the simulated PLC starts, and says so if there is none).
 
+The other direction, the model playing the plant for control code under test,
+is the [plant emulator](emulate.md): it serves the same bridge map's points
+and accepts commands.
+
 ## Try it without a plant
 
 [examples/live](../examples/live) has the invented parcel hub with a
@@ -317,8 +321,9 @@ apply as usual. See also [SECURITY.md](../SECURITY.md).
 ## What it does not do
 
 - **It never writes to a PLC.** Only function codes 1 to 4 are ever sent;
-  `modbusReadRequest` throws for any other. Nothing in the library can set a
-  coil or a register on real equipment.
+  `modbusReadRequest` throws for any other. Nothing in the bridges can set a
+  coil or a register. (The test client of the [plant emulator](emulate.md)
+  writes, and is meant only for the emulator.)
 - No OPC UA client/server (binary or HTTPS), no Modbus RTU or serial lines (a
   serial-to-TCP gateway in front of them works), no MQTT over plain TCP (the
   library's client is MQTT over WebSocket), no TLS of its own for Modbus TCP

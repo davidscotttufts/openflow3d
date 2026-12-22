@@ -109,6 +109,33 @@ network.
   `every` seconds (at least 0.01) with one request in flight keeps the load
   on a PLC bounded; choose `every` to suit the device.
 
+### Plant emulator (`openflow3d/emulate`)
+
+The plant emulator ([docs/emulate.md](docs/emulate.md)) is a test tool for
+virtual commissioning: the model plays the plant for control code under test.
+It is a network server that accepts writes, so it must never be pointed at,
+or reachable from, a plant network.
+
+- **Listening.** `ModbusEmulatorServer` and `openflow3d emulate` listen on
+  127.0.0.1 unless given another address, and the command warns when it is
+  not this machine only. `allow` limits which client addresses may connect;
+  at most 8 connections (`maxConnections`) and 64 KiB waiting per connection
+  (`maxBuffered`) by default.
+- **What a client can do.** Read every served value and write the commands in
+  the map, which move only the model in that process. A write to any other
+  address is refused (exception 2), and a step request is capped
+  (`maxSteps`, default 6000 steps). There is no authentication: anyone who
+  can connect can drive the model.
+- **What it trusts.** Requests are checked against the protocol's limits (a
+  frame of at most 260 bytes with protocol id 0, quantities and byte counts
+  that match); a frame that breaks them closes the connection. Commands over
+  MQTT are checked as the PubSub bridge checks fields, and what cannot be
+  read is counted, never thrown.
+- **It writes.** `ModbusClient` in this entry point, used by the example
+  control program and the tests, can send write requests (function codes 5,
+  6, 15 and 16) to any Modbus TCP server it is given. Use it only against the
+  emulator. The live bridges of `openflow3d/live/node` stay read-only.
+
 ## The local servers
 
 openflow3d ships two stdio servers. Neither opens a network port: each talks to

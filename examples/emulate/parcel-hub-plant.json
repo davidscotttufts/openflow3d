@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/bridge-map-v1.json",
+  "version": 1,
+  "name": "Example parcel hub: plant I/O for virtual commissioning (invented layout)",
+  "source": "plant-emulator",
+  "modbus": { "host": "127.0.0.1", "port": 1502, "every": 0.1 },
+  "points": [
+    { "kind": "occupancy", "tag": "HUB1.CV01.PE1", "modbus": { "table": "discrete", "address": 0 } },
+    { "kind": "occupancy", "tag": "HUB1.CV02.PE1", "modbus": { "table": "discrete", "address": 1 } },
+    { "kind": "occupancy", "tag": "HUB1.CV02.PE2", "modbus": { "table": "discrete", "address": 2 } },
+    { "kind": "occupancy", "tag": "HUB1.CV03.PE1", "modbus": { "table": "discrete", "address": 3 } },
+    { "kind": "occupancy", "tag": "HUB1.CV04.PE1", "modbus": { "table": "discrete", "address": 4 } },
+    { "kind": "state", "tag": "HUB1.CV01.STATE", "modbus": { "table": "input", "address": 0 } },
+    { "kind": "state", "tag": "HUB1.CV02.STATE", "modbus": { "table": "input", "address": 1 } },
+    { "kind": "state", "tag": "HUB1.CV03.STATE", "modbus": { "table": "input", "address": 2 }, "reason": { "modbus": { "table": "input", "address": 4 } } },
+    { "kind": "state", "tag": "HUB1.CV04.STATE", "modbus": { "table": "input", "address": 3 } },
+    { "kind": "station", "tag": "HUB1.PK1.STATE", "modbus": { "table": "input", "address": 10 } },
+    { "kind": "counter", "tag": "HUB1.CNT.SHIP", "modbus": { "table": "input", "address": 40, "type": "uint32" } },
+    { "kind": "counter", "tag": "HUB1.CNT.PACK", "modbus": { "table": "input", "address": 42, "type": "uint32" } }
+  ],
+  "emulate": {
+    "sensors": [
+      { "kind": "scan", "tag": "HUB1.CV01.SCAN", "modbus": { "table": "input", "address": 20 }, "seq": { "table": "input", "address": 21 }, "load": { "table": "input", "address": 22 }, "codes": { "pack": 1, "ship": 2 } },
+      { "kind": "position", "name": "CV02.FRONT", "node": "main", "modbus": { "table": "input", "address": 30 }, "scale": 0.001 }
+    ],
+    "commands": [
+      { "kind": "run", "name": "CV01.RUN", "node": "induct", "modbus": { "table": "coil", "address": 0 } },
+      { "kind": "run", "name": "CV02.RUN", "node": "main", "modbus": { "table": "coil", "address": 1 } },
+      { "kind": "run", "name": "CV03.RUN", "node": "spur", "modbus": { "table": "coil", "address": 2 } },
+      { "kind": "run", "name": "CV04.RUN", "node": "main2", "modbus": { "table": "coil", "address": 3 } },
+      { "kind": "output", "name": "JAM-ALARM", "modbus": { "table": "coil", "address": 10 } },
+      { "kind": "divert", "name": "CV02.DIVERT", "tag": "HUB1.CV02.DIV", "modbus": { "table": "holding", "address": 0 } },
+      { "kind": "speed", "name": "CV01.SPEED", "node": "induct", "modbus": { "table": "holding", "address": 1 }, "scale": 0.001 }
+    ],
+    "clock": {
+      "step": { "modbus": { "table": "holding", "address": 100 } },
+      "time": { "modbus": { "table": "input", "address": 100, "type": "uint32" } },
+      "case": { "modbus": { "table": "input", "address": 102 } }
+    }
+  }
+}

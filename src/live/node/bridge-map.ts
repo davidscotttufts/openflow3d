@@ -3,6 +3,7 @@
 // controller message (schema/bridge-map-v1.json, docs/live-bridges.md). It is
 // a file of its own beside the controller mapping; the scenario format and the
 // controller mapping are unchanged. No Node modules here.
+import type { EmulateSection } from '../../emulate/map.js';
 import { CONTROLLER_LIMITS, EQUIPMENT_STATES, STATION_STATES } from '../messages.js';
 
 /** A Modbus table: coils (FC1), discrete inputs (FC2), holding registers (FC3), input registers (FC4). */
@@ -127,6 +128,11 @@ export interface BridgeMap {
   /** Where to subscribe, for points read from OPC UA PubSub (JSON over MQTT). */
   opcua?: PubSubConnection;
   points: BridgePoint[];
+  /**
+   * For plant emulation (`openflow3d/emulate`, docs/emulate.md): the commands a controller writes
+   * and the clock of lockstep runs. The live bridge does not read it; `validateEmulationMap` checks it.
+   */
+  emulate?: EmulateSection;
 }
 
 /** Limits on what a bridge accepts. A payload over them is dropped and counted, never thrown on. */
@@ -151,7 +157,7 @@ export const BRIDGE_LIMITS = {
   writers: 1000,
 } as const;
 
-const MAP_KEYS = ['$schema', 'version', 'name', 'source', 'heartbeat', 'modbus', 'opcua', 'points'];
+const MAP_KEYS = ['$schema', 'version', 'name', 'source', 'heartbeat', 'modbus', 'opcua', 'points', 'emulate'];
 const POINT_KEYS = ['kind', 'tag', 'node', 'counter', 'modbus', 'opcua', 'bit', 'scale', 'offset', 'invert', 'states', 'reason'];
 const MODBUS_KEYS = ['unit', 'table', 'address', 'type', 'order'];
 const OPCUA_KEYS = ['publisher', 'writerGroup', 'dataSetWriter', 'field', 'nodeId'];
@@ -268,6 +274,8 @@ export function validateBridgeMap(map: unknown): string[] {
   if (map.version !== 1) out.push(`version must be 1, got ${JSON.stringify(map.version)}`);
   if (map.name !== undefined && typeof map.name !== 'string') out.push('name must be text');
   if (!isText(map.source)) out.push(`source must be text of 1 to ${CONTROLLER_LIMITS.idLength} characters (the source of every message)`);
+  // The emulation section is read by openflow3d/emulate (validateEmulationMap checks what is in it).
+  if (map.emulate !== undefined && !isObj(map.emulate)) out.push('emulate must be an object { commands, sensors, clock, mqtt } (see docs/emulate.md)');
   if (map.heartbeat !== undefined && !(isNum(map.heartbeat) && map.heartbeat >= 0 && map.heartbeat <= 86400)) out.push(`heartbeat must be seconds from 0 (off) to 86400, got ${JSON.stringify(map.heartbeat)}`);
   const conn: { maxRegisters: number } = map.modbus !== undefined ? checkConnection(map.modbus, out) : { maxRegisters: BRIDGE_LIMITS.registersPerRequest };
   if (map.opcua !== undefined) {

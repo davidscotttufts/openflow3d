@@ -2003,6 +2003,8 @@
       "down: boolean",
       "exits: FlowNode[]",
       "feeders: Track[]",
+      "hold: (at: number) => void",
+      "holds: readonly number[]",
       "holdsMerge: (exit: Track, against?: LoadSize) => boolean",
       "id: string",
       "junctionClear: (load: LoadSize) => number",
@@ -2025,6 +2027,7 @@
       "step: () => void",
       "style: \"roller\" | \"belt\"",
       "supports: \"legs\" | \"hangers\" | \"none\"",
+      "unhold: (at: number) => boolean",
       "width: number"
     ],
     "TrackOptions": [
@@ -4517,6 +4520,7 @@
       "unchanged: number"
     ],
     "BridgeMap": [
+      "emulate?: EmulateSection",
       "heartbeat?: number",
       "modbus?: ModbusConnection",
       "name?: string",
@@ -4796,6 +4800,307 @@
     ],
     "WordOrder": [
       "\"ABCD\" | \"CDAB\" | \"BADC\" | \"DCBA\""
+    ]
+  },
+  "./emulate": {
+    "ActiveFault": [
+      "fault: EmulateFault",
+      "id: number",
+      "since: number"
+    ],
+    "answerModbus": [
+      "(plant: PlantEmulator, unit: number, pdu: Uint8Array) => Uint8Array"
+    ],
+    "EMULATE_COMMAND_KINDS": [
+      "readonly EmulateCommandKind[]"
+    ],
+    "EMULATE_FAULT_TYPES": [
+      "readonly (\"stuck\" | \"flicker\" | \"delay\" | \"jam\" | \"motor\")[]"
+    ],
+    "EMULATE_SENSOR_KINDS": [
+      "readonly EmulateSensorKind[]"
+    ],
+    "EMULATE_STATE_CODES": [
+      "equipment: Readonly<Record<EquipmentState, number>>",
+      "station: Readonly<Record<StationState, number>>"
+    ],
+    "EmulateClock": [
+      "case?: EmulateIo",
+      "step?: EmulateIo",
+      "time?: EmulateIo"
+    ],
+    "EmulateCommand": [
+      "at?: number",
+      "exits?: Record<string, string>",
+      "invert?: boolean",
+      "kind: EmulateCommandKind",
+      "modbus?: ModbusAddress",
+      "name?: string",
+      "node?: string",
+      "offset?: number",
+      "opcua?: PubSubField",
+      "scale?: number",
+      "tag?: string"
+    ],
+    "EmulateCommandEvent": [
+      "name: string",
+      "t: number",
+      "value: number"
+    ],
+    "EmulateCommandKind": [
+      "\"start\" | \"speed\" | \"run\" | \"divert\" | \"stopper\" | \"output\""
+    ],
+    "EmulateFault": [
+      "{ type: \"stuck\"; sensor: string; on: boolean; } | { type: \"flicker\"; sensor: string; period: number; } | { type: \"delay\"; sensor: string; delay: number; } | { type: \"jam\"; node: string; position: number; } | { type: \"motor\"; node: string; reason?: number; }"
+    ],
+    "EmulateIo": [
+      "modbus?: ModbusAddress",
+      "opcua?: PubSubField"
+    ],
+    "EmulateMqtt": [
+      "commandTopic?: string",
+      "dataSetWriter?: number",
+      "publisher?: string",
+      "sensorTopic?: string"
+    ],
+    "EmulateSection": [
+      "clock?: EmulateClock",
+      "commands?: EmulateCommand[]",
+      "mqtt?: EmulateMqtt",
+      "sensors?: EmulateSensor[]"
+    ],
+    "EmulateSensor": [
+      "at?: number",
+      "codes?: Record<string, number>",
+      "empty?: number",
+      "kind: EmulateSensorKind",
+      "load?: ModbusAddress",
+      "modbus?: ModbusAddress",
+      "name?: string",
+      "node?: string",
+      "offset?: number",
+      "opcua?: PubSubField",
+      "scale?: number",
+      "seq?: ModbusAddress",
+      "tag?: string",
+      "unknown?: number"
+    ],
+    "EmulateSensorKind": [
+      "\"scan\" | \"position\""
+    ],
+    "EMULATOR_TEST_LIMITS": [
+      "cases: 1000",
+      "duration: 86400",
+      "expectations: 1000",
+      "faults: 1000"
+    ],
+    "EmulatorCaseFault": [
+      "EmulateFault & { at: number; duration?: number; }"
+    ],
+    "EmulatorCaseResult": [
+      "error?: string",
+      "expectations: EmulatorExpectationResult[]",
+      "name: string",
+      "passed: boolean",
+      "time: number",
+      "wall: number"
+    ],
+    "EmulatorExpectation": [
+      "{ command: string; equals: number; within: number; after?: number; } | { command: string; never: number; } | { counter: string; atLeast?: number; atMost?: number; }"
+    ],
+    "EmulatorExpectationResult": [
+      "detail: string",
+      "passed: boolean",
+      "responseTime?: number",
+      "text: string"
+    ],
+    "emulatorJunitXml": [
+      "(report: EmulatorTestReport) => string"
+    ],
+    "EmulatorTestCase": [
+      "duration: number",
+      "expect: EmulatorExpectation[]",
+      "faults?: EmulatorCaseFault[]",
+      "name: string",
+      "seed?: number"
+    ],
+    "EmulatorTestFile": [
+      "cases: EmulatorTestCase[]",
+      "name?: string",
+      "version: 1"
+    ],
+    "EmulatorTestReport": [
+      "cases: EmulatorCaseResult[]",
+      "failed: number",
+      "name: string",
+      "passed: number"
+    ],
+    "EmulatorTestRunOptions": [
+      "makePlant: (index: number, testCase: EmulatorTestCase, onEnd: () => void) => PlantEmulator",
+      "onCase?: (result: EmulatorCaseResult) => void",
+      "realtime?: { speed: number; }",
+      "serve?: (plant: PlantEmulator) => void",
+      "tests: EmulatorTestFile",
+      "timeout?: number"
+    ],
+    "emulatorTestsJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "evaluateCase": [
+      "(c: EmulatorTestCase, plant: PlantEmulator, wall?: number, error?: string) => EmulatorCaseResult"
+    ],
+    "MODBUS_SERVER_FUNCTIONS": [
+      "readonly number[]"
+    ],
+    "ModbusClient": [
+      "new (opts: ModbusClientOptions) => ModbusClient",
+      "close: () => void",
+      "connect: () => Promise<void>",
+      "readCoils: (address: number, quantity: number) => Promise<number[]>",
+      "readDiscreteInputs: (address: number, quantity: number) => Promise<number[]>",
+      "readHoldingRegisters: (address: number, quantity: number) => Promise<number[]>",
+      "readInputRegisters: (address: number, quantity: number) => Promise<number[]>",
+      "request: (pdu: readonly number[] | Uint8Array, unit?: number) => Promise<Uint8Array>",
+      "writeCoil: (address: number, on: boolean) => Promise<void>",
+      "writeCoils: (address: number, values: readonly (boolean | number)[]) => Promise<void>",
+      "writeRegister: (address: number, value: number) => Promise<void>",
+      "writeRegisters: (address: number, values: readonly number[]) => Promise<void>"
+    ],
+    "ModbusClientOptions": [
+      "host?: string",
+      "port: number",
+      "timeout?: number",
+      "unit?: number"
+    ],
+    "ModbusEmulatorServer": [
+      "new (plant: PlantEmulator, opts?: ModbusEmulatorServerOptions) => ModbusEmulatorServer",
+      "answer: (unit: number, pdu: Uint8Array) => Uint8Array",
+      "close: () => Promise<void>",
+      "connections: number",
+      "listen: () => Promise<void>",
+      "plant: PlantEmulator",
+      "port: number",
+      "stats: ModbusEmulatorServerStats"
+    ],
+    "ModbusEmulatorServerOptions": [
+      "allow?: string[]",
+      "host?: string",
+      "maxBuffered?: number",
+      "maxConnections?: number",
+      "port?: number"
+    ],
+    "ModbusEmulatorServerStats": [
+      "connections: number",
+      "exceptions: number",
+      "malformed: number",
+      "refused: number",
+      "requests: number"
+    ],
+    "ModbusException": [
+      "new (fc: number, code: number) => ModbusException",
+      "code: number",
+      "fc: number",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "MqttEmulatorLink": [
+      "new (plant: PlantEmulator, map: { source: string; emulate?: { mqtt?: { sensorTopic?: string; commandTopic?: string; publisher?: string; dataSetWriter?: number; }; }; }, opts: MqttEmulatorLinkOptions) => MqttEmulatorLink",
+      "close: () => void",
+      "commandTopic: string",
+      "connect: () => void",
+      "feed: (payload: unknown) => number",
+      "message: () => string",
+      "open: boolean",
+      "plant: PlantEmulator",
+      "problems: string[]",
+      "publish: (force?: boolean) => void",
+      "sensorTopic: string",
+      "stats: MqttEmulatorLinkStats"
+    ],
+    "MqttEmulatorLinkOptions": [
+      "WebSocket?: SocketCtor",
+      "clientId?: string",
+      "every?: number",
+      "keepAlive?: number",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "password?: string",
+      "url: string",
+      "username?: string"
+    ],
+    "MqttEmulatorLinkStats": [
+      "applied: number",
+      "problems: number",
+      "published: number",
+      "received: number"
+    ],
+    "mqttPublish": [
+      "(topic: string, payload: string | Uint8Array) => Uint8Array"
+    ],
+    "PlantEmulator": [
+      "new (sim: Simulation, opts: PlantEmulatorOptions) => PlantEmulator",
+      "advance: (steps: number) => number",
+      "attachedToSim: boolean",
+      "caseNumber: number",
+      "checkFault: (fault: EmulateFault) => string | null",
+      "clear: (id: number) => boolean",
+      "clock: \"lockstep\" | \"realtime\"",
+      "command: (name: string) => number | undefined",
+      "commandLog: EmulateCommandEvent[]",
+      "commandNames: string[]",
+      "detach: () => void",
+      "ended: boolean",
+      "faults: readonly ActiveFault[]",
+      "inject: (fault: EmulateFault) => number",
+      "maxSteps: number",
+      "publishedFields: () => Record<string, number | boolean | string>",
+      "read: (table: ModbusTable, address: number, quantity: number, unit?: number) => number[] | { exception: number; }",
+      "running: boolean",
+      "scan: number",
+      "sensor: (name: string) => number | boolean | string | undefined",
+      "sensorNames: string[]",
+      "setCommand: (name: string, raw: number | boolean) => void",
+      "sim: Simulation",
+      "start: (speed?: number) => void",
+      "stats: PlantEmulatorStats",
+      "stop: () => void",
+      "subscribedFields: () => { commands: { name: string; field: PubSubField; }[]; step: PubSubField | null; }",
+      "units: number[]",
+      "write: (table: \"coil\" | \"holding\", address: number, values: readonly number[], unit?: number) => { exception: number; } | null"
+    ],
+    "PlantEmulatorOptions": [
+      "caseNumber?: number",
+      "clock?: \"lockstep\" | \"realtime\"",
+      "controllerMap?: ControllerMap",
+      "map: BridgeMap",
+      "maxSteps?: number",
+      "onCommand?: (event: EmulateCommandEvent) => void",
+      "onEnd?: (emulator: PlantEmulator) => void",
+      "scan?: number",
+      "until?: number"
+    ],
+    "PlantEmulatorStats": [
+      "callbackErrors: number",
+      "commands: number",
+      "reads: number",
+      "refused: number",
+      "steps: number",
+      "writes: number"
+    ],
+    "runEmulatorTests": [
+      "(opts: EmulatorTestRunOptions) => Promise<EmulatorTestReport>"
+    ],
+    "scheduleFaults": [
+      "(plant: PlantEmulator, faults: readonly EmulatorCaseFault[]) => void"
+    ],
+    "validateEmulateSection": [
+      "(section: unknown) => string[]"
+    ],
+    "validateEmulationMap": [
+      "(map: unknown) => string[]"
+    ],
+    "validateEmulatorTests": [
+      "(input: unknown, plant?: PlantEmulator) => string[]"
     ]
   },
   "./delivery": {
@@ -8439,7 +8744,7 @@
       "at: XZ",
       "id: string",
       "ids: string[]",
-      "kind: \"merge\" | \"divert\""
+      "kind: \"divert\" | \"merge\""
     ],
     "LayoutModel": [
       "new (scenario?: unknown, opts?: LayoutModelOptions) => LayoutModel",

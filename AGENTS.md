@@ -16,7 +16,7 @@ The npm package is `openflow3d` (prerelease tag `@next`). It ships four binaries
 
 | Binary | File | What it does |
 |---|---|---|
-| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md), `energy` (electricity and CO₂ of a run, see docs/energy.md), `live-bridge` (read a PLC over Modbus TCP or OPC UA PubSub into controller messages, see docs/live-bridges.md) |
+| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md), `energy` (electricity and CO₂ of a run, see docs/energy.md), `live-bridge` (read a PLC over Modbus TCP or OPC UA PubSub into controller messages, see docs/live-bridges.md), `emulate` (the model plays the plant for control code under test, see docs/emulate.md) |
 | `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
 | `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
 | `openflow3d-share` | `bin/openflow3d-share.mjs` (server in `bin/share-relay.mjs`) | Relay for shared viewing (`openflow3d/share`, docs/share.md): Server-Sent Events and POST, Node standard library only, listens on 127.0.0.1 |
@@ -39,6 +39,7 @@ All four run the **built** library in `dist/`, so run `npm run build` before usi
 | `src/editor/` | the layout editor (`openflow3d/editor`, experimental): `model.ts` and `edits.ts` hold the state, edits, undo and redo with no DOM (tested in Node); `three.ts` (`openflow3d/editor/three`) is the page part over a `FlowView`; `react/` the component. Its no-bundler script is `openflow3d-editor.js`. docs/editor.md |
 | `src/energy/` | electricity and CO₂ of a run (`openflow3d/energy`, experimental): the model and default figures (`model.ts`), the meter that reads the engine step by step (`meter.ts`), runs and comparisons (`run.ts`). It only reads: no simulation result changes. docs/energy.md |
 | `src/live/` | live controller data (`openflow3d/live`, experimental): `LiveConveyor` drives (mirror) or checks (shadow) conveyors, machines and stations from PLC gateway messages, a mapping file from tag names to scenario ids, recordings and `ControllerReplay`. No three.js. docs/live-conveyor.md. `node/` (`openflow3d/live/node`, Node only) holds the controller-protocol bridges: a read-only Modbus TCP poller on `node:net` (fetched at run time, never imported statically), an OPC UA PubSub JSON bridge over `connectMqtt`, the bridge map and a simulated PLC; never import it from a page script. docs/live-bridges.md |
+| `src/emulate/` | plant emulation for virtual commissioning (`openflow3d/emulate`, Node only, experimental): `PlantEmulator` takes over the conveyors, diverters and stations a bridge map's `emulate` section names, serves sensors and accepts commands; `ModbusEmulatorServer` (on `node:net`, fetched at run time), `MqttEmulatorLink`, faults, test cases and JUnit XML. Uses the opt-in `Track.hold` hook. Never import it from a page script. docs/emulate.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
@@ -153,7 +154,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Proofs, sizing, equipment records | [docs/proof.md](docs/proof.md), [docs/sizing.md](docs/sizing.md), [docs/equipment-records.md](docs/equipment-records.md) |
 | MCP server | [docs/ai.md](docs/ai.md) |
 | Pages, embedding, video | [docs/embedding.md](docs/embedding.md) |
-| Live data, calibration | [docs/live.md](docs/live.md), [docs/live-conveyor.md](docs/live-conveyor.md), [docs/live-bridges.md](docs/live-bridges.md), [docs/data.md](docs/data.md) |
+| Live data, calibration | [docs/live.md](docs/live.md), [docs/live-conveyor.md](docs/live-conveyor.md), [docs/live-bridges.md](docs/live-bridges.md), [docs/emulate.md](docs/emulate.md), [docs/data.md](docs/data.md) |
 | API policy | [docs/api.md](docs/api.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 

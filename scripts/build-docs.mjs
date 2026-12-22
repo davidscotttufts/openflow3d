@@ -48,6 +48,7 @@ const pages = [
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
   ['docs/live-conveyor.md', 'live-conveyor.html', 'Live conveyor and PLC states'],
   ['docs/live-bridges.md', 'live-bridges.html', 'Live bridges: Modbus TCP and OPC UA PubSub'],
+  ['docs/emulate.md', 'emulate.html', 'Plant emulation for virtual commissioning'],
   ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],
   ['docs/xr.md', 'xr.html', 'VR and AR walkthroughs'],
   ['docs/validation.md', 'validation.html', 'Validation'],

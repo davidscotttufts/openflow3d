@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/emulator-tests-v1.json",
+  "version": 1,
+  "name": "Parcel hub control program",
+  "cases": [
+    {
+      "name": "runs the line and delivers loads",
+      "duration": 120,
+      "expect": [
+        { "counter": "ship.consumed", "atLeast": 5 },
+        { "counter": "packed.consumed", "atLeast": 3 },
+        { "command": "JAM-ALARM", "never": 1 }
+      ]
+    },
+    {
+      "name": "a jam on the main conveyor stops the conveyors upstream and raises the alarm",
+      "duration": 90,
+      "faults": [{ "at": 55, "type": "jam", "node": "main", "position": 5 }],
+      "expect": [
+        { "command": "CV01.RUN", "equals": 0, "within": 5 },
+        { "command": "CV02.RUN", "equals": 0, "within": 5 },
+        { "command": "JAM-ALARM", "equals": 1, "within": 5 }
+      ]
+    },
+    {
+      "name": "a photo-eye stuck on raises the alarm",
+      "duration": 60,
+      "faults": [{ "at": 30, "type": "stuck", "sensor": "HUB1.CV02.PE1", "on": true }],
+      "expect": [{ "command": "JAM-ALARM", "equals": 1, "within": 5 }]
+    },
+    {
+      "name": "with the pack spur's motor faulted, everything goes on to shipping",
+      "duration": 90,
+      "faults": [{ "at": 30, "type": "motor", "node": "spur", "reason": 7 }],
+      "expect": [
+        { "command": "CV02.DIVERT", "equals": 2, "within": 1 },
+        { "counter": "ship.consumed", "atLeast": 4 }
+      ]
+    }
+  ]
+}
