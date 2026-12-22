@@ -13,9 +13,12 @@ on a station, or a camera carried by a vehicle or a lift. You can:
 It is a separate entry point, loaded only when a page asks for it: nothing of
 it is in `openflow3d.js`. **Experimental (v1.x).**
 
-Live video from the real cameras, cameras placed from a real site's photos,
-and the assistant planning where cameras should go come later. A camera can
-already name its stream (`stream`), but nothing reads that field yet.
+When a camera has live video, its view gets a switch: the simulated picture,
+the real video, the two blended, or split by a slider. The two line up
+exactly, because the camera's pose and lens can be solved from a few clicked
+points and a checkerboard ([Live video](#live-video), [Lining up](#lining-up)).
+Cameras placed from a real site's photos, and the assistant planning where
+cameras should go, come later.
 
 ## The cameras file
 
@@ -110,6 +113,9 @@ out of everything that sends cameras elsewhere, unless the host turns it on:
 | `cameraCoverageAnswer`, for an in-page assistant | left out | `includeSensitive: true` in its context (set by the page, not by the assistant's arguments) |
 | USD (`cameraPrimsUsda`, `animatedCamerasUsda`, `exportUSDZWithCameras`) | left out | `includeSensitive: true` |
 
+Live video never leaves the page at all, for any camera: see
+[Live video](#live-video).
+
 In the page itself, sensitive cameras are drawn and can be looked through,
 because that is the page that has the file. `attachCameras(view, file, {
 hideSensitive: true })` leaves them out there too. `cameraCoverage` and
@@ -142,6 +148,10 @@ openCameraGrid(cams);           // every camera, small
   glide takes about a second and is eased. With reduced motion (the view's
   `reducedMotion`, which follows `prefers-reduced-motion`) it jumps at once.
   - A bar names the camera and its kind, with Back; Escape also goes back.
+    It runs along the bottom of the view, centred, so it stays clear of a
+    page's own toolbar at the top; `barPosition: 'top'` puts it at the top.
+    Either way it stays inside the view and wraps when the view is narrow.
+    The live video's banner sits just above it (just below a top bar).
   - The area outside the camera's picture is dimmed when the canvas has
     another shape.
   - The camera's projection, off-centre principal point and different `fx`
@@ -341,6 +351,215 @@ Attached cameras ride their equipment, so they are edited in the file.
 `CameraEdits` is the same editing without a page: `place`, `move`, `aim`,
 `point`, `set`, `remove`, `undo`, `redo`, `problems` and `export`.
 
+## Live video
+
+```ts
+import { attachCameras, attachLiveVideo, whepSource, mjpegSource } from 'openflow3d/cameras';
+
+const cams = attachCameras(view, camerasFile, { scenario });
+const live = attachLiveVideo(cams, {
+  sources: {
+    'dock-north': whepSource({ url: 'https://gateway.example.test/dock-north/whep', token: () => host.videoToken() }),
+    'pick-1': mjpegSource({ url: '/cameras/pick-1.mjpg' }),
+  },
+});
+await cams.enter('dock-north');
+live.setMode('blend');   // 'simulation' | 'live' | 'blend' | 'split'
+live.setOpacity(0.5);
+```
+
+In the view of a camera with a source, the camera bar gets **Simulation |
+Live | Blend | Split**, a slider (the video's opacity in Blend, where the
+video ends in Split), **Check**, a **Live** or **Recording** badge and **Line
+up**. The video is started when first chosen and stopped when you leave the
+camera.
+
+**Sources.** openflow3d plays video only through the browser's own players.
+It never runs a video server and never passes video through anything of its
+own. Every source has the same shape (`CameraSource`): a state (`connecting`,
+`live`, `stalled`, `failed` or `ended`, with a message saying why), the
+latest frame (a `<video>` element or an `ImageBitmap`), the frame's time, and
+its wall-clock time.
+
+| Source | For | Notes |
+|---|---|---|
+| `whepSource({ url, token? })` | WebRTC through WHEP: the lowest delay, best for live | A receive-only offer is POSTed as `application/sdp`; the token goes as `Authorization: Bearer …`; the answer is applied; the session is DELETEd on stop. ICE candidates are gathered before the offer is sent. |
+| `hlsSource({ url })` | HLS and low-latency HLS | Only where the browser plays HLS itself. Elsewhere it fails and says so: give the camera your own player through `hostSource`. openflow3d adds no HLS library. |
+| `mjpegSource({ url })` | MJPEG over HTTP: simple cameras | The multipart stream is parsed as it arrives, with caps (a picture's bytes, its headers, the picture size in pixels, at most `maxFps` pictures decoded a second). A malformed stream fails with what is wrong. |
+| `fileSource({ url, start })` | A recording, with the wall-clock time it starts | It follows the twin: its time, speed and pause. |
+| `hostSource({ video?, connect? })` | The host's own player | For a player that signs in to the site's video system, or HLS through a player the host already has. It plays into a `<video>` the host gives, or the host calls `push(frame, { width, height })`. |
+
+**Tokens.** A cameras file's `stream` says where the picture comes from
+(`whep:<url>`, `hls:<url>`, `mjpeg:<url>`, `file:<url>`, or an id the host
+resolves; `parseStream` reads it). It never holds a password or token: the
+validator refuses a stream with a user name, a password or a secret in its
+address (`token=`, `key=`, `sig=` and the like). The host passes the token
+when it makes the source (`token`, or `headers` for MJPEG), as a function so a
+fresh one is asked for on each start. It is kept in the source's private
+fields: it is never in the file, a log or a copy of the source.
+
+**When the video stops.** If no new frame comes for `staleMs` (2 s by
+default), the source says it has stalled. The switch has its own timer as
+well: a frame older than its `staleMs` is never drawn as live, even if the
+source has not noticed yet. Either way the view shows the simulation and a
+banner says why ("Live video unavailable (no new frame for 2.1 s): showing
+the simulation."). When frames come back, the chosen mode returns. A failed
+or ended source stays on the simulation until Live is chosen again. A
+recording paused because the twin is paused is not a stall: it is labelled
+Recording, not Live.
+
+**Video never leaves the page.**
+
+- It is drawn into a canvas of its own over the view, never into the view's
+  canvas, so captures, films and exports of the view never hold it. That
+  canvas is marked `data-of3d-private="video"` for a host's own capture code.
+- Share sessions send which camera is shown (or, for a sensitive camera,
+  where you were before), never the stream, the token, the mode or a frame.
+  Each viewer's own browser must be allowed to open the stream.
+- Exports carry a camera's stream reference (credential-free), never video.
+  Page bundles (`openflow3d build --cameras`) drop stream references
+  (`camerasForExport(file, { includeStreams: false })`), and their runtime has
+  no live video code.
+- The `camera_coverage` tool (MCP and in-page) never repeats a stream.
+
+**Most plant cameras speak RTSP, which browsers can't play.** Put a small
+RTSP-to-WebRTC gateway on the site's network, next to the cameras. Several
+open-source ones exist; any that offers WHEP (or HLS) will do. The gateway
+pulls each camera's RTSP stream and offers it to browsers as WHEP; the
+camera's `stream` is then `whep:` and the gateway's address for it. Keep the
+gateway inside the site's network or behind its sign-in, and let it check the
+token. openflow3d doesn't ship a gateway.
+
+**People in the video.** Watching staff on video is regulated differently in
+different countries, and the site owner decides what is allowed. Blurring
+people is left to the host's player (`hostSource`) for now.
+
+## Lining up
+
+The simulated and the real picture line up when the camera file has the
+camera's true lens and pose. Both can be measured.
+
+**The lens** comes from the camera's data sheet (`fov`, or `fx`, `fy`, `cx`,
+`cy` with `distortion`), or is measured once with a printed checkerboard:
+
+```ts
+import { applyAlignment, calibrateLens, checkerboardCorners } from 'openflow3d/cameras';
+
+// For each picture of the board (from 3 or more angles): click its four outer inner corners.
+const views = pictures.map((img) => checkerboardCorners(img, clicks.get(img), { cols: 9, rows: 6 }));
+const cal = calibrateLens(views, { cols: 9, rows: 6, square: 0.025 }, { width: 1920, height: 1080 });
+camerasFile = applyAlignment(camerasFile, 'dock-north', { lens: cal });
+```
+
+`checkerboardCorners` predicts the board's inner corners from the four clicks
+and snaps each to the exact corner: a corner is a saddle point of the
+brightness, where every nearby pixel's brightness gradient is at right angles
+to the line to the corner; the corner is solved from that, again and again
+until it moves less than 0.01 px (the method of OpenCV's cornerSubPix).
+`calibrateLens` uses Zhang's method: a homography per picture, the focal
+lengths and principal point in closed form, then Levenberg–Marquardt on the
+intrinsics, the distortion (Brown–Conrady k1, k2, p1, p2 and optionally k3,
+or fisheye k1 to k4) and every board pose together.
+
+**Where the camera is.** Open **Line up** in the camera's view. Click a point
+in the video that is easy to find in the model (a floor mark, a rack upright,
+a column corner), then the same point in the model; repeat for four or more
+points spread across the picture. **Solve** shows the reprojection error in
+pixels, for all the points and for each one, so you know how well the
+pictures match and which click is off. **Save** writes the pose into the
+camera and calls `onAlign` with the new cameras file.
+
+The same without the panel (this runs in Node):
+
+```ts run
+import { applyAlignment, lensOf, projectCamera, solveCameraPose, staticPose } from 'openflow3d/cameras';
+
+// (validateCameras and CamerasFile are imported in the first example.)
+const dock: CamerasFile = {
+  cameras: 1,
+  list: [{ id: 'dock-1', kind: 'tracking', position: [0, 6, -8], target: [0, 0, 4], lens: { fx: 900, fy: 900, width: 1280, height: 720, distortion: { model: 'brown', k1: -0.15, k2: 0.03 } } }],
+};
+const spec = dock.list[0]!;
+const lens = lensOf(spec);
+// The real camera hangs a little off its drawing (invented figures). Its picture shows four floor marks:
+const real = { position: [0.2, 5.9, -7.8] as [number, number, number], pan: 91, tilt: -27.5, roll: 0.5 };
+const marks: [number, number, number][] = [[-3, 0, 2], [3, 0, 2], [3, 0, 8], [-3, 0, 8]];
+const points = marks.map((world) => {
+  const p = projectCamera(real, lens, world)!; // in a page: where you clicked in the video
+  return { image: [p.u, p.v] as [number, number], world };
+});
+const solved = solveCameraPose(points, lens, { start: staticPose(spec) });
+console.log(`error ${solved.rms.toFixed(3)} px, camera at ${solved.pose.position.map((x) => x.toFixed(2)).join(', ')}`);
+const next = applyAlignment(dock, 'dock-1', { pose: { ...solved, points }, delay: 0.35 });
+if (validateCameras(next, null).length) throw new Error('the saved file should validate');
+if (Math.abs(next.list[0]!.position![0] - 0.2) > 1e-3) throw new Error('the solved pose should be the real one');
+```
+
+The method (`solveCameraPose`): each clicked pixel is taken back through the
+lens to a direction; the start is the camera's pose in its file, plus, with 6
+or more points not on one plane, the direct linear transform, and with 4 or
+more points on one plane (floor marks), the plane's homography. Each start is
+refined by Gauss–Newton with Levenberg–Marquardt damping on the pixel error
+through the full lens, and the best wins. An attached camera rides its
+equipment, so only its lens and delay are saved.
+
+**Distortion** is taken out of the video in a WebGL shader
+(`UNDISTORT_FRAGMENT`), so it lies exactly over the simulated picture, which
+is drawn as a pinhole: straight rack lines stay straight. Each overlay pixel
+is a pinhole direction; the lens's distortion (Brown–Conrady or fisheye, as
+in the cameras file) takes it to the video pixel to sample. Without WebGL the
+same sum runs in TypeScript (`undistortMap`, `remapImage`) at up to 640
+pixels across.
+
+**Time.** Live video runs a fraction of a second behind the plant, and a
+recording needs an offset. Each camera has a delay (`alignment.delay`,
+seconds). `live.setDelay(0.3)` sets it; **sync on this event** works it out:
+with the video on a moment that is easy to see in both pictures (a tote
+passing a photo-eye), give the twin's time of the same moment:
+`live.syncOnEvent(twinTime)`. `live.saveDelay()` writes it to the file. The
+twin's time a frame shows is its wall-clock time, less the delay, counted
+from the epoch (`epoch`: the wall-clock time at which the twin's time was 0;
+by default worked out when the switch is attached, which is right for mirror
+mode).
+
+**Check mode** (**Check** in the bar, `live.setCheck(true)`) draws the
+simulated equipment's outlines over the video: racks, conveyor beds, tables,
+the file's walls and boxes, and the vehicles where the twin has them. A
+camera that has been knocked, or a twin that has drifted, is obvious at once.
+
+**In the cameras file**, a lined-up camera has its solved position, pan,
+tilt, roll and lens, plus:
+
+```json
+"alignment": { "points": [{ "image": [412.3, 220.8], "world": [-2, 0, 0] }], "error": 0.42, "lens": "spec", "delay": 0.3, "at": "2026-12-21T10:00:00Z" }
+```
+
+**The demo "real camera"** in the example and the tests is the twin itself,
+re-rendered through the camera's lens with its distortion, noise, a delay
+and a mounting error of about 25 cm and a degree or so
+(`examples/cameras/recording.ts`), so the tools have something honest to fix.
+No video in the tests or examples comes from a real site.
+
+### Checking with a real camera (manual, not yet done)
+
+These steps have not been run: no real camera was available. One cheap IP
+camera pointed at a few floor marks is enough.
+
+1. Put an RTSP-to-WebRTC gateway with WHEP next to the camera, and check that
+   its WHEP address plays in its own test page.
+2. Give the camera a `stream` of `whep:` and that address, and a
+   `whepSource` with the gateway's token, in the example page.
+3. Live: the picture appears within a few seconds; unplug the camera's cable
+   and check the banner appears and the view falls back to the simulation
+   within `staleMs`; plug it back and check Live returns.
+4. Lens: print a checkerboard, take 5 to 10 pictures at different angles,
+   solve the lens, and check the error is under 0.5 px.
+5. Pose: model the floor marks, Line up with 6 or more points, check the
+   error is a few pixels at most, then turn on Check and see the outlines on
+   the marks.
+6. Time: wave a hand past something the twin also sees, sync on it, and check
+   that the delay is sensible (0.1 to 1 s for WHEP).
+
 ## Assumptions
 
 These figures are assumed, not measured; set your own where they matter.
@@ -354,6 +573,11 @@ These figures are assumed, not measured; set your own where they matter.
 | Racks | solid, full height | coverage |
 | New camera height in the editor | 4 m | `height` |
 | Film width for USD | 36 mm (only the ratio to the focal length matters) | USD |
+| No new frame before a stream counts as stalled | 2 s | `staleMs` (source and switch) |
+| MJPEG caps | 8 MiB a picture, 8 KiB of headers, 3840 × 2160 pixels, 15 pictures a second | `maxPartBytes`, `maxHeaderBytes`, `maxPixels`, `maxFps` |
+| WHEP wait for ICE, then for the answer | 3 s, then 10 s | `timeoutMs` |
+| A vehicle's outline in check mode | 1.0 × 0.7 × 0.45 m | `VEHICLE_BOX` |
+| Demo camera's lens, delay and mounting error | invented | `examples/cameras/recording.ts` |
 
 ## Example
 
@@ -363,4 +587,9 @@ security cameras, a PTZ tracking camera, a fixed one over the AMR loop, two
 inspection cameras on the pick stations and one on an AMR. Click a camera to
 look through it. **All cameras** opens the grid. **Coverage** tints the floor
 and lists each zone's coverage, the largest blind spots (the aisles between
-the racks), and whether every lift is seen by two cameras.
+the racks), and whether every lift is seen by two cameras. **Camera with
+video** flies into the AMR loop camera, whose stand-in "real camera" is the
+twin re-rendered with distortion, noise, a delay and a mounting error and sent
+as an MJPEG stream: choose Live, Blend or Split, turn on Check to see the
+error, and Line up to fix it. **Stall the camera** stops its pictures, to show
+the fallback.

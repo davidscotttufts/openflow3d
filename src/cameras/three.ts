@@ -63,6 +63,8 @@ export interface CameraLayerOptions {
   list?: boolean;
   /** Show the bar (name, kind, Back) in a camera's view. Default true. */
   bar?: boolean;
+  /** Where the bar goes in a camera's view: along the bottom (the default, clear of a page's own toolbar at the top) or the top. It is kept inside the view's rectangle either way. */
+  barPosition?: 'top' | 'bottom';
   /** Leave sensitive cameras out of this view too (they are always left out of exports and shares unless allowed). Default false. */
   hideSensitive?: boolean;
   /** What each camera sees, for the list: e.g. from `visibilityMatrix`. */
@@ -104,7 +106,7 @@ const CSS = `
 .of3d-cam-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .of3d-cam-list button{font:inherit;text-align:left;border:1px solid #c9d1da;background:#fff;border-radius:5px;padding:4px 8px;cursor:pointer}
 .of3d-cam-list button:focus-visible,.of3d-cam-bar button:focus-visible,.of3d-cam-grid button:focus-visible,.of3d-cam-grid select:focus-visible{outline:3px solid #f0a000;outline-offset:1px}
-.of3d-cam-bar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;background:rgba(20,26,33,.86);color:#fff;border-radius:6px;padding:6px 10px;font:13px/1.35 system-ui,sans-serif}
+.of3d-cam-bar{position:absolute;z-index:6;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:rgba(20,26,33,.86);color:#fff;border-radius:6px;padding:6px 10px;font:13px/1.35 system-ui,sans-serif}
 .of3d-cam-bar b{font-weight:600}
 .of3d-cam-bar span{opacity:.85}
 .of3d-cam-bar button{font:inherit;border:1px solid #fff;background:transparent;color:#fff;border-radius:5px;padding:3px 10px;cursor:pointer}
@@ -204,7 +206,9 @@ export class CameraLayer {
   private readonly clock: GlideClock;
   private readonly glideSeconds: number;
   private readonly coneLength: number;
-  private readonly container: HTMLElement;
+  /** The element the view's canvas sits in (the bar, list and live video go here). */
+  readonly container: HTMLElement;
+  private readonly cameraListeners = new Set<(id: string | null) => void>();
   private readonly offs: (() => void)[] = [];
   private activeId: string | null = null;
   private saved: Saved | null = null;
@@ -259,6 +263,87 @@ export class CameraLayer {
   /** The camera whose view is shown, or null. */
   get active(): string | null {
     return this.activeId;
+  }
+
+  /** The camera bar shown in a camera's view (null before the first, or with `bar: false`). openflow3d/cameras' live video adds its switch here. */
+  get bar(): HTMLElement | null {
+    return this.barEl;
+  }
+
+  /** Called with a camera's id when its view starts, and with null when it ends. Returns a function that stops the calls. */
+  on(event: 'camera', fn: (id: string | null) => void): () => void {
+    if (event !== 'camera') throw new RangeError(`CameraLayer.on: unknown event ${JSON.stringify(event)} (events: camera)`);
+    this.cameraListeners.add(fn);
+    return () => void this.cameraListeners.delete(fn);
+  }
+
+  private tell(id: string | null): void {
+    for (const fn of [...this.cameraListeners]) fn(id);
+  }
+
+  /**
+   * Where the active camera's picture is on the canvas, in pixels from the
+   * container's top-left corner (the rest of the canvas is dimmed), or null
+   * when no camera's view is shown.
+   */
+  /**
+   * Put the camera bar in its place (`barPosition`: bottom or top, centred,
+   * at most the view's width less a margin, inside the view's rectangle) and
+   * say where it is, in pixels from the container's top-left corner. Null
+   * when no bar is shown. Call it after changing what is in the bar.
+   */
+  placeBar(): { left: number; top: number; width: number; height: number; position: 'top' | 'bottom' } | null {
+    const bar = this.barEl;
+    if (!bar || bar.hidden) return null;
+    const m = BAR_MARGIN;
+    const cw = this.container.clientWidth;
+    const ch = this.container.clientHeight;
+    bar.style.maxWidth = `${Math.max(0, cw - 2 * m)}px`;
+    const width = Math.min(bar.offsetWidth, Math.max(0, cw - 2 * m));
+    const height = bar.offsetHeight;
+    const position = this.opts.barPosition ?? 'bottom';
+    const left = Math.round(Math.max(m, (cw - width) / 2));
+    const top = Math.round(position === 'top' ? m : Math.max(m, ch - height - m));
+    Object.assign(bar.style, { left: `${left}px`, top: `${top}px` });
+    bar.dataset.position = position;
+    return { left, top, width, height, position };
+  }
+
+  pictureRect(): { left: number; top: number; width: number; height: number } | null {
+    if (this.activeId === null || !this.current) return null;
+    const pic = this.pictureOf(this.activeId);
+    const full = fitTangents(this.current, this.canvasAspect());
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const x0 = ((pic.left - full.left) / (full.right - full.left)) * w;
+    const x1 = ((pic.right - full.left) / (full.right - full.left)) * w;
+    const y0 = ((full.top - pic.top) / (full.top - full.bottom)) * h;
+    const y1 = ((full.top - pic.bottom) / (full.top - full.bottom)) * h;
+    return { left: x0, top: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
+  }
+
+  /**
+   * Put a changed camera in place of the one with the same id (for example
+   * after lining it up with its real picture: `applyAlignment`). It is drawn
+   * again, and if its view is shown, the view moves to the new pose and lens.
+   */
+  replaceCamera(spec: CameraSpec): void {
+    this.assertLive('replaceCamera');
+    const i = this.specs.findIndex((c) => c.id === spec?.id);
+    if (i < 0) throw new RangeError(`CameraLayer.replaceCamera: no camera "${String(spec?.id)}"${this.specs.length ? ` (cameras: ${this.specs.map((c) => c.id).join(', ')})` : ''}`);
+    this.specs[i] = spec;
+    const old = this.drawn.get(spec.id)!;
+    this.group.remove(old.root);
+    freeObject(old.root);
+    this.draw(spec);
+    const fresh = this.drawn.get(spec.id)!;
+    fresh.listItem = old.listItem;
+    this.applyVisibility();
+    if (this.activeId === spec.id) {
+      this.showActiveNow();
+      this.placeFrame();
+    }
+    redraw(this.view);
   }
 
   private spec(id: string): CameraSpec {
@@ -618,9 +703,11 @@ export class CameraLayer {
       this.current = this.ownTangents();
       this.patch();
     }
+    const changed = this.activeId !== id;
     this.activeId = id;
     this.applyVisibility();
     this.showBar(spec);
+    if (changed) this.tell(id);
     v.announce(fill(this.strings.entered, { name: cameraName(spec), kind: this.strings.kinds[spec.kind] }));
     const to = { position: new Vector3(...pose.position), quaternion: poseQuaternion(pose), tangents: this.pictureOf(id), near: this.lensOf(id).near };
     await this.glideTo(to, opts.glide ?? this.glideSeconds);
@@ -707,6 +794,7 @@ export class CameraLayer {
     this.glideToken = 0;
     this.hideBar();
     this.applyVisibility();
+    this.tell(null);
     const c = v.perspective;
     c.position.copy(s.position);
     c.quaternion.copy(s.quaternion);
@@ -749,6 +837,7 @@ export class CameraLayer {
     this.glideToken = 0;
     this.hideBar();
     this.applyVisibility();
+    this.tell(null);
     this.view.controls.enabled = this.view.view !== 'ride' && this.view.view !== 'walk';
     this.view.perspective.updateProjectionMatrix();
   }
@@ -792,17 +881,11 @@ export class CameraLayer {
 
   /** The camera's picture on the canvas (the rest is dimmed). */
   private placeFrame(): void {
+    this.placeBar();
     const el = this.frameEl;
-    if (!el || this.activeId === null || !this.current) return;
-    const pic = this.pictureOf(this.activeId);
-    const full = fitTangents(this.current, this.canvasAspect());
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
-    const x0 = ((pic.left - full.left) / (full.right - full.left)) * w;
-    const x1 = ((pic.right - full.left) / (full.right - full.left)) * w;
-    const y0 = ((full.top - pic.top) / (full.top - full.bottom)) * h;
-    const y1 = ((full.top - pic.bottom) / (full.top - full.bottom)) * h;
-    Object.assign(el.style, { left: `${Math.round(x0)}px`, top: `${Math.round(y0)}px`, width: `${Math.max(0, Math.round(x1 - x0))}px`, height: `${Math.max(0, Math.round(y1 - y0))}px` });
+    const r = this.pictureRect();
+    if (!el || !r) return;
+    Object.assign(el.style, { left: `${Math.round(r.left)}px`, top: `${Math.round(r.top)}px`, width: `${Math.round(r.width)}px`, height: `${Math.round(r.height)}px` });
   }
 
   // ------------------------------------------------------------ coverage overlay
@@ -869,6 +952,7 @@ export class CameraLayer {
     if (this.activeId !== null && this.saved) this.restore(true);
     this.showCoverage(null);
     this.disposed = true;
+    this.cameraListeners.clear();
     for (const off of this.offs.splice(0)) off();
     this.view.scene.remove(this.group);
     freeObject(this.group);
@@ -920,6 +1004,9 @@ function freeObject(root: Object3D): void {
     }
   });
 }
+
+/** Pixels between the camera bar and the view's edge. */
+const BAR_MARGIN = 10;
 
 let cssAdded = false;
 function ensureCss(): void {

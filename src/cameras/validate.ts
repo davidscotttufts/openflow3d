@@ -20,7 +20,8 @@ const suggest = (k: string, known: readonly string[]) => {
 };
 
 const TOP = ['cameras', '$schema', 'scenario', 'list', 'zones', 'occluders'];
-const CAMERA = ['id', 'name', 'kind', 'position', 'target', 'pan', 'tilt', 'roll', 'lens', 'mount', 'range', 'stream', 'sensitive', 'zone'];
+const CAMERA = ['id', 'name', 'kind', 'position', 'target', 'pan', 'tilt', 'roll', 'lens', 'mount', 'range', 'stream', 'sensitive', 'zone', 'alignment'];
+const ALIGNMENT = ['points', 'error', 'lens', 'delay', 'at'];
 const LENS = ['fov', 'fx', 'fy', 'cx', 'cy', 'width', 'height', 'distortion', 'near'];
 const BROWN = ['model', 'k1', 'k2', 'k3', 'p1', 'p2'];
 const FISHEYE = ['model', 'k1', 'k2', 'k3', 'k4'];
@@ -117,7 +118,36 @@ export function validateCameras(input: unknown, scenario: unknown): ScenarioIssu
     else ids.add(c.id);
     if (c.name !== undefined && typeof c.name !== 'string') err(`${p}.name`, 'must be a string');
     if (!CAMERA_KINDS.includes(c.kind as never)) err(`${p}.kind`, `must be one of ${CAMERA_KINDS.map((k) => `"${k}"`).join(', ')}${typeof c.kind === 'string' ? suggest(c.kind, CAMERA_KINDS) : ''}`);
-    if (c.stream !== undefined && (typeof c.stream !== 'string' || !c.stream)) err(`${p}.stream`, 'must be a non-empty string (a stream id or URL)');
+    if (c.stream !== undefined) {
+      if (typeof c.stream !== 'string' || !c.stream) err(`${p}.stream`, 'must be a non-empty string (a stream id or URL)');
+      else {
+        const bad = streamProblem(c.stream);
+        if (bad) err(`${p}.stream`, bad);
+      }
+    }
+    if (c.alignment !== undefined) {
+      const a = c.alignment;
+      const ap = `${p}.alignment`;
+      if (!isObj(a)) err(ap, 'must be an object { points?, error?, lens?, delay?, at? }');
+      else {
+        keys(a, ALIGNMENT, ap);
+        if (a.points !== undefined) {
+          if (!Array.isArray(a.points) || !a.points.length) err(`${ap}.points`, 'must be a list of { image: [u, v], world: [x, y, z] }');
+          else
+            a.points.forEach((q, k) => {
+              const qp = `${ap}.points[${k}]`;
+              if (!isObj(q)) return err(qp, 'must be { image: [u, v], world: [x, y, z] }');
+              keys(q, ['image', 'world'], qp);
+              if (!(Array.isArray(q.image) && q.image.length === 2 && q.image.every((x) => isNum(x) && Math.abs(x) <= 1e5))) err(`${qp}.image`, 'must be [u, v] in pixels');
+              if (!isPoint(q.world, 3)) err(`${qp}.world`, pointMsg(3));
+            });
+        }
+        if (a.error !== undefined && !(isNum(a.error) && a.error >= 0)) err(`${ap}.error`, 'must be pixels, 0 or more');
+        if (a.lens !== undefined && a.lens !== 'spec' && a.lens !== 'checkerboard') err(`${ap}.lens`, 'must be "spec" or "checkerboard"');
+        if (a.delay !== undefined && !(isNum(a.delay) && Math.abs(a.delay) <= 86400)) err(`${ap}.delay`, 'must be seconds from -86400 to 86400');
+        if (a.at !== undefined && (typeof a.at !== 'string' || Number.isNaN(Date.parse(a.at)))) err(`${ap}.at`, 'must be an ISO 8601 date and time');
+      }
+    }
     if (c.sensitive !== undefined && typeof c.sensitive !== 'boolean') err(`${p}.sensitive`, 'must be true or false');
     if (c.range !== undefined && !(isNum(c.range) && c.range > 0 && c.range <= L.maxExtent)) err(`${p}.range`, `must be metres above 0 (at most ${L.maxExtent})`);
     if (c.zone !== undefined) {
@@ -181,6 +211,33 @@ export function validateCameras(input: unknown, scenario: unknown): ScenarioIssu
 }
 
 const round = (x: number) => Math.round(x * 100) / 100;
+
+/** Query parameters that carry a secret. */
+const SECRET_PARAMS = /^(token|access_token|auth|authorization|key|apikey|api_key|password|pass|pwd|secret|sig|signature|jwt|session)$/i;
+
+/** Why a stream reference can't be kept in the file (it carries a secret, or its kind's URL is missing), or null. */
+function streamProblem(stream: string): string | null {
+  const m = /^(whep|hls|mjpeg|file):(.*)$/i.exec(stream);
+  const url = m ? m[2]! : /^[a-z][a-z0-9+.-]*:\/\//i.test(stream) ? stream : null;
+  if (m && !url) return `"${m[1]}:" must be followed by the stream's URL`;
+  if (url === null) return null; // an id the host resolves
+  if (/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(url)) return 'must not carry a user name or password: the host supplies credentials at run time';
+  const q = url.indexOf('?');
+  if (q >= 0)
+    for (const part of url.slice(q + 1).split('#')[0]!.split('&')) {
+      const k = decodeURIComponentSafe(part.split('=')[0] ?? '');
+      if (SECRET_PARAMS.test(k)) return `must not carry a secret ("${k}" in the URL): the host supplies tokens at run time`;
+    }
+  return null;
+}
+
+const decodeURIComponentSafe = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
 
 function lensProblems(l: unknown, p: string, err: (path: string, m: string) => void, keys: (o: Obj, known: readonly string[], path: string) => void): void {
   if (!isObj(l)) return err(p, 'must be an object: { fov } or { fx, fy, cx?, cy?, width?, height? }, with distortion if any');
