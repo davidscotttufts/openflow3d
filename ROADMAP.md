@@ -345,6 +345,8 @@ A review of what the leading simulation and digital-twin products offer (Decembe
 - [ ] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock
 - [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
 - [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
+  - [x] Simulated vehicles and a local test broker (`openflow3d/fleet-control`, experimental; docs/fleet-control.md): dry run by default, allow-list, geofence, rate limits, watchdog, stop switch, audit log, no retries; `openflow3d fleet-control` refuses `--live` without an explicit flag
+  - [ ] A test fleet manager (planned; needs the owner's yes before any real site)
 - [ ] Physics checks for single cells through co-simulation (flow stays physics-free)
 - [ ] Stock positions read from scanning or RFID exports into the stock view
 

@@ -22,6 +22,7 @@ const pages = [
   ['openwop-host', 'openwop-host.html'],
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
+  ['fleet-control', 'fleet-control.html'],
   ['delay', 'delay.html'],
   ['sankey', 'sankey.html'],
   ['kinematics', 'kinematics.html'],
