@@ -1,6 +1,6 @@
 // A trained ONNX model dispatching AMRs, checked against the same network as plain JSON.
 //
-//   npm run build && npm install --no-save onnxruntime-web
+//   npm run build && npm ci --prefix examples/onnx
 //   node examples/onnx/run.mjs
 //
 // dispatch.onnx comes from scikit-learn (train.py). ONNX Runtime (WebAssembly, one thread)

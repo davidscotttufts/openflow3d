@@ -144,7 +144,7 @@ mkdir -p work && cp my-plant.json jobs.json work/
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/work:/work" openflow3d batch /work/jobs.json -o /work/results --parallel 4
 ```
 
-- It builds the library from the checkout, packs it as npm would publish it, and installs only that package with `npm ci --omit=dev` in a `node:24-slim` image (`--build-arg NODE_VERSION=22` for Node 22).
+- It builds the library from the checkout, packs it as npm would publish it, and installs only that package with `npm ci --omit=dev` in a `node:24-slim` image, pinned by digest (Dependabot proposes each new digest).
 - It runs as the image's unprivileged `node` user, in `/work`. `--user "$(id -u):$(id -g)"` makes the result files yours on the host.
 - No secrets go in it: it needs none, and `.dockerignore` keeps `.env`, `.npmrc`, keys, `.git`, `node_modules` and `dist` out of the build.
 - Any other command works the same way: `docker run --rm -v "$PWD/work:/work" openflow3d compare /work/a.json /work/b.json --seeds 1-20`.

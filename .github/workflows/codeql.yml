@@ -1,0 +1,46 @@
+name: CodeQL
+
+# Static analysis (SAST) of the library, its scripts, the Python gym and the
+# workflows themselves, on every pull request, every push to main and weekly.
+# Findings go to the Security tab (code scanning). Actions are pinned by
+# commit SHA, like every other workflow here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 5 * * 2'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload the results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # Generated and third-party code is not ours to analyse.
+          config: |
+            paths-ignore:
+              - dist
+              - site
+              - node_modules
+              - '**/node_modules'
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

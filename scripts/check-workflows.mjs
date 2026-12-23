@@ -389,6 +389,11 @@ export function checkEvidence(files) {
       if (perm(wf, aj, 'contents') !== 'write') problems.push(`${f}: job ${aid} needs permissions contents: write to attach the SBOM`);
       if (perm(wf, aj, 'id-token') === 'write') problems.push(`${f}: job ${aid} has id-token: write, which only the publish job needs`);
     }
+    // A job that signs an attestation (actions/attest-build-provenance) may hold
+    // id-token and attestations writes, but never contents: write.
+    for (const [sid, sj] of Object.entries(wf.jobs))
+      if (stepsOf(sj).some((st) => typeof st.uses === 'string' && st.uses.startsWith('actions/attest-build-provenance@')) && perm(wf, sj, 'contents') === 'write')
+        problems.push(`${f}: job ${sid} signs an attestation and has contents: write; attach release files in a separate job`);
   }
   // CI makes the SBOM and runs this check on every pull request.
   const ci = Object.entries(parsed).filter(([, wf]) => {

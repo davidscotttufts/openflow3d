@@ -9,7 +9,7 @@ name: Publish gym
 # One-time setup, before the first tag:
 #   pypi.org → Your account → Publishing → Add a new pending publisher (GitHub):
 #     project openflow3d-gym, owner davidscotttufts, repository openflow3d,
-#     workflow publish-gym.yml, environment left empty
+#     workflow publish-gym.yml, environment left empty (or pypi-publish)
 
 on:
   push:
@@ -36,12 +36,14 @@ jobs:
           test "gym-v$VER" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run build
-      - run: pip install build twine
+      # Build tools and test dependencies pinned by hash (requirements-*.txt).
+      - run: pip install --require-hashes -r python/openflow3d-gym/requirements-release.txt
       - run: python -m build python/openflow3d-gym
       - run: twine check --strict python/openflow3d-gym/dist/*
       - name: Test the wheel
         run: |
-          pip install "$(ls python/openflow3d-gym/dist/*.whl)[test]"
+          pip install --require-hashes -r python/openflow3d-gym/requirements-ci.txt
+          pip install --no-deps python/openflow3d-gym/dist/*.whl
           python -m pytest -q python/openflow3d-gym/tests
         env:
           OPENFLOW3D_ENV: ${{ github.workspace }}/bin/openflow3d-env.mjs
@@ -54,6 +56,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    # Protected environment: only gym-v* tags, and a maintainer approves each run.
+    environment: pypi-publish
     permissions:
       id-token: write # PyPI Trusted Publishing (OIDC)
     steps:

@@ -155,6 +155,25 @@ the same. CI makes the SBOM on every pull request, so a change that would
 break it fails there. Releases tagged before this was added have provenance
 but no SBOM attached.
 
+**The package and its signed provenance on the release.** From the release
+after 1.0.0-rc.9 (and added to 1.0.0-rc.9 by hand), each GitHub release also
+has:
+
+- `openflow3d-<version>.tgz`: the package exactly as npm serves it (the
+  workflow checks it against npm's recorded `dist.integrity`);
+- `openflow3d-<version>.npm-provenance.sigstore.json`, and the same bundle as
+  `openflow3d-<version>.intoto.jsonl`: npm's signed SLSA provenance for that
+  tarball (the one `npm audit signatures` checks; its subject is the
+  tarball's sha512);
+- `openflow3d-<version>.tgz.sigstore.json` (from the release after
+  1.0.0-rc.9): GitHub's signed build provenance for the same tarball, which
+  the GitHub CLI checks:
+
+```sh
+gh release download v<version> --repo davidscotttufts/openflow3d --pattern 'openflow3d-*.tgz*'
+gh attestation verify openflow3d-<version>.tgz --repo davidscotttufts/openflow3d
+```
+
 **The workflows.** Every action in `.github/workflows` is pinned to a full
 commit SHA, each workflow's top-level permissions are read-only, write access
 is granted per job (only the publish job gets an OIDC token for npm; only the

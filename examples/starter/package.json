@@ -7,7 +7,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "openflow3d": "next",
+    "openflow3d": "latest",
     "three": "^0.180.0"
   },
   "devDependencies": {

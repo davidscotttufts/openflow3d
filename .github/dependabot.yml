@@ -1,4 +1,7 @@
-# Keeps the GitHub Actions pinned by commit SHA up to date (one grouped PR a week).
+# Keeps what is pinned up to date, one grouped PR a week per ecosystem: the
+# GitHub Actions (by commit SHA), the Docker base image (by digest), the npm
+# dev dependencies and the examples' lockfiles, and the gym's hashed Python
+# requirements. Security updates are proposed as they are published.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,4 +10,24 @@ updates:
       interval: weekly
     groups:
       actions:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directories: ['/', '/examples/onnx', '/examples/starter']
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+  - package-ecosystem: pip
+    directory: /python/openflow3d-gym
+    schedule:
+      interval: weekly
+    groups:
+      pip:
         patterns: ['*']

@@ -112,9 +112,15 @@ describe('the workflows as they are', () => {
     expect(sbomAt).toBeGreaterThan(-1);
     expect(sbomAt).toBeLessThan(job.steps.indexOf(publish));
     const rel = wf.jobs['release-sbom'];
-    expect(rel.needs).toBe('publish');
+    expect(rel.needs).toEqual(['publish', 'npm-package', 'attest']);
     expect(rel.permissions).toEqual({ contents: 'write' });
     expect(rel.steps.at(-1).run).toMatch(/gh release upload "\$TAG" sbom\/\*\.cdx\.json --clobber/);
+    expect(rel.steps.at(-1).run).toMatch(/gh release upload "\$TAG" release\/\* --clobber/);
+    // The package as npm serves it, checked against npm's integrity, read only.
+    expect(wf.jobs['npm-package'].permissions).toEqual({ contents: 'read' });
+    expect(wf.jobs['npm-package'].steps[0].run).toMatch(/test "\$WANT" = "\$GOT"/);
+    // GitHub's attestation is signed in a job that cannot write to the repository.
+    expect(wf.jobs.attest.permissions).toEqual({ contents: 'read', 'id-token': 'write', attestations: 'write' });
   });
 
   it('pin every action to a commit SHA with its version beside it', () => {
@@ -162,6 +168,11 @@ describe('each check catches a break', () => {
     expect(p).toContain('publish.yml: job publish: has contents: write; the publish job needs only read (attach release files in a separate job)');
   });
 
+  it('contents: write on the job that signs the attestation', () => {
+    const p = problemsOf(broken('publish.yml', (s) => s.replace('      contents: read\n      id-token: write # sign the attestation', '      contents: write\n      id-token: write # sign the attestation')));
+    expect(p).toEqual(['publish.yml: job attest signs an attestation and has contents: write; attach release files in a separate job']);
+  });
+
   it('no SBOM in the publish job, or made after the publish', () => {
     const gone = problemsOf(broken('publish.yml', (s) => s.replace(/      - name: SBOM of the package\n.*\n/, '')));
     expect(gone).toEqual(['publish.yml: job publish: no step makes the SBOM (node scripts/sbom.mjs)']);
@@ -176,7 +187,7 @@ describe('each check catches a break', () => {
     expect(problemsOf(broken('publish.yml', (s) => s.replace('      contents: write\n', '      contents: read\n')))).toEqual([
       'publish.yml: job release-sbom needs permissions contents: write to attach the SBOM',
     ]);
-    expect(problemsOf(broken('publish.yml', (s) => s.replace('    needs: publish\n', '')))).toEqual(['publish.yml: job release-sbom attaches the SBOM but does not need publish']);
+    expect(problemsOf(broken('publish.yml', (s) => s.replace('    needs: [publish, npm-package, attest]\n', '    needs: [npm-package, attest]\n')))).toEqual(['publish.yml: job release-sbom attaches the SBOM but does not need publish']);
   });
 
   it('CI without the SBOM or this check', () => {
@@ -186,9 +197,8 @@ describe('each check catches a break', () => {
     expect(problemsOf(broken('ci.yml', (s) => s.replace(/      - name: Workflows are pinned and least-privilege\n.*\n/, '')))).toEqual([
       'no pull_request workflow runs node scripts/check-workflows.mjs',
     ]);
-    // Without a pull_request trigger, the CI steps no longer count.
+    // Without a pull_request trigger, the CI steps no longer count (CodeQL still runs on pull requests).
     expect(problemsOf(broken('ci.yml', (s) => s.replace('  pull_request:\n', '')))).toEqual([
-      'no workflow runs on pull_request',
       'no pull_request workflow makes the SBOM (node scripts/sbom.mjs), so a change that breaks it would go unnoticed until a release',
       'no pull_request workflow runs node scripts/check-workflows.mjs',
     ]);
