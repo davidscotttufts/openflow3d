@@ -47,3 +47,51 @@ export interface StackerSpec {
   /** Stock at the start: `count` loads, or a `share` of the locations. With assignment "class", classes A, B and C in the proportions of `classShares`. */
   fill?: { count?: number; share?: number; load?: LoadSpec };
 }
+
+/** A port of a cube grid, where bins are picked from. */
+export interface CubePortSpec {
+  /** Its cell [column, row], just outside the grid. */
+  at: [number, number];
+  /** Seconds to pick from a bin. Default 20. */
+  pickTime?: Dist;
+  /** Where each pick goes, as an "item" load. */
+  output?: string;
+  /** Bins it holds at once. Default 2. */
+  capacity?: number;
+}
+
+/** Cube-grid storage: stacked bins under a grid, robots on top, ports at the edge (experimental). */
+export interface CubeGridSpec {
+  type: 'cubegrid';
+  id: string;
+  /** The grid's corner at floor level; columns along local +x, rows along +z. */
+  position: Point;
+  /** Degrees. */
+  yaw?: number;
+  /** Default 10. */
+  columns?: number;
+  /** Default 8. */
+  rows?: number;
+  /** Bins a stack holds. Default 8. */
+  depth?: number;
+  /** Metres. Default 0.7. */
+  cellSize?: number;
+  /** Metres. Default 0.33. */
+  binHeight?: number;
+  /** Default 4. */
+  robots?: number;
+  /** m/s. Default 3. */
+  speed?: number;
+  /** Seconds to lift or lower one bin. Default 4. */
+  handleTime?: number;
+  /** Share of places filled at the start, below 1. Default 0.85. */
+  fill?: number;
+  /** Zipf exponent of bin popularity. Default 1. */
+  zipf?: number;
+  /** Where a picked bin goes back on top: "random" (default) or "port". */
+  placement?: 'port' | 'random';
+  /** Seconds between requests for a bin. */
+  requestInterval?: Dist;
+  /** Default: one port at [−1, 0]. */
+  ports?: CubePortSpec[];
+}

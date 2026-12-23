@@ -4,7 +4,9 @@
 checked against a textbook cycle-time formula:
 
 - **stacker cranes** (`"stacker"`): a unit-load automated storage and retrieval
-  system (AS/RS) with one crane per aisle.
+  system (AS/RS) with one crane per aisle;
+- **cube-grid storage** (`"cubegrid"`): bins stacked in columns under a grid,
+  with robots on top that dig for a bin and bring it to a port.
 
 It is experimental (v1.x): names and options may change in a minor release,
 with a CHANGELOG note. The scenario format is unchanged: the new node types are
@@ -143,3 +145,97 @@ colours), floor and top rails, the P/D conveyors and the crane: a travelling
 base with two masts and a carriage that lifts between them. Pallets are drawn
 as loads where they are. Everything is procedural; there are no model slots yet
 (a `node:<id>` model replaces the whole crane, as for any node).
+
+## Cube-grid storage
+
+```json
+{ "type": "cubegrid", "id": "grid", "position": [0, 0, 0], "columns": 12, "rows": 8,
+  "depth": 8, "robots": 6, "speed": 3, "handleTime": 4, "fill": 0.85, "zipf": 1,
+  "requestInterval": { "exp": 20 },
+  "ports": [{ "at": [-1, 2], "pickTime": { "uniform": [10, 20] }, "output": "pack1" }] }
+```
+
+Bins stand in `columns × rows` stacks of up to `depth` bins under a grid; the
+grid's corner is at `position`, columns run along local +x and rows along +z,
+`cellSize` apart. `fill` of the places hold bins at the start (below 1: robots
+need room to dig), dealt to the stacks in turn and shuffled. Robots drive on the
+grid top at `speed`, along x and then along z, and each takes `handleTime` to
+lift a bin out of a stack or lower one onto a stack or into a port. Robots do
+not block each other on the grid (a stack is reserved while a robot digs in it,
+or puts a bin on it); that is a simplification.
+
+- **Requests.** `requestInterval` draws the time between requests for a bin (or
+  code calls `request()`). When a robot is free and a port has room, the robot
+  nearest the bin sets off for a bin drawn by popularity: bin `i` (from 0) is
+  asked for in proportion to `1 / (i + 1)^zipf`, so `zipf: 0` asks for every bin
+  alike.
+- **Digging.** At the stack, the robot lifts each bin above the one it wants
+  onto the lowest neighbouring stack with room (one cell away while there is
+  room), and comes back: per bin dug out, a lift, a lower and two short drives.
+  Then it lifts its bin, drives to the port and lowers it in. The bins dug out
+  stay where they were put.
+- **Ports.** Each port stands in a cell just outside the grid (`at`: column −1
+  or `columns`, or row −1 or `rows`) and holds `capacity` bins (default 2). A
+  robot sets off only when a port has a place for its bin, so robots never queue
+  at a port. A person picks from one bin at a time (`pickTime`, default 20 s) and
+  sends an `"item"` load to `output` if there is one; a robot then lifts the bin
+  out and puts it back on top of a stack: a random one with room (`placement:
+  "random"`, the default) or the one with room nearest the port (`"port"`).
+  Putting bins back on top is what keeps popular bins shallow.
+- **Figures.** Statistics `<id>.dig` (bins dug out per fetch), `<id>.stack` (the
+  height of that stack), `<id>.cycle` (seconds from a robot setting off to its bin
+  in the port), `<id>.travel` (the driving in that) and `<id>.wait` (request to
+  bin in the port); counters `<id>.delivered`, `<id>.returned`, `<id>.picks`;
+  utilisation `<id>/robot/<i>`, or `<id>` for all robots together. A failure of
+  `<id>/robot/<i>` lets that robot finish its task, then stops it; a failure of
+  `<id>` stops them all.
+- **Sanity checks.** `requests waiting` warns when bin requests pile up by the
+  end of the run.
+
+### The model it is checked against
+
+With random placement and every bin as popular as any other, the bin asked for
+is equally likely to be any bin, so given its stack of height `h` it is equally
+likely to be at any of the `h` places in it. The bins above it are then 0 to
+`h − 1` with equal chance:
+
+- expected bins dug out, from a stack of height `h`: `E[k | h] = (h − 1)/2`; with
+  every stack full (`h = N`), `(N − 1)/2`.
+
+A fetch handles `2k + 2` bins (lift and lower each one dug out, lift the bin,
+lower it into the port), so with handling time `t_h`:
+
+- robot cycle `= travel + t_h × (2k + 2)`, where travel is the drive to the
+  stack, two cells per bin dug out (there and back), and the drive to the port.
+
+With `r` robots, throughput rises about in proportion while robots are the
+limit, then flattens at what the ports allow: a port place is held from the
+moment a robot sets off for it until the picked bin is lifted out, at least a
+cycle, a pick and a lift, so `P` ports of `c` places serve at most
+`P × c × 3600 / (E[cycle] + E[pick] + t_h)` bins an hour.
+
+`test/equipment-extra-cubegrid.test.ts` checks these on a 10 × 8 grid, 85% full,
+asked for a bin every second (far more than it can serve) for 40,000 s, with two
+ports of two places and 10 s picks:
+
+| Depth `N` | Bins dug out (simulated) | `(h̄ − 1)/2` | Mean stack `h̄` | Fetches | Standard error |
+|---|---|---|---|---|---|
+| 4 | 1.349 | 1.359 | 3.72 | 2,320 | 0.029 |
+| 8 | 3.243 | 3.197 | 7.39 | 1,579 | 0.072 |
+| 12 | 5.079 | 5.000 | 11.00 | 1,200 | 0.128 |
+
+Each is within three standard errors (of both means together), and short of
+`(N − 1)/2` by about half the room left on top of the stacks. The mean robot
+cycle equals the mean travel plus `t_h × (2 × mean dug out + 2)` to 10⁻⁶ s, and
+travel exceeds the two cells per bin dug out. Throughput with 1, 2, 4, 8 and 16
+robots is 72, 142, 251, 271 and 273 bins an hour: twice as much with two robots
+as with one, then flat from 8 robots, within 2% of the port bound (278 an hour).
+With popular bins (`zipf: 1`), the mean dug out falls by more than 15% under
+either placement, because a bin goes back on top. A model that dug from the
+bottom of the stack, or put bins back at the bottom, fails these tests.
+
+### 3D
+
+`cubeGridRenderer` draws the frame (posts at the cell corners, rails on top), a
+pick station at each port and the robots, each a body with a lid, moving on the
+rails. Bins are drawn as loads in their stacks, on robots and in ports.

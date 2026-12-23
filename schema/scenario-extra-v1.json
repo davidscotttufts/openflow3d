@@ -3138,6 +3138,568 @@
                 }
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Cube-grid storage: bins stacked in columns under a grid, robots on top that dig for a bin and lower it into a port at the edge, where it is picked from (openflow3d/equipment-extra, experimental).",
+            "required": [
+              "type",
+              "id",
+              "position"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "cubegrid",
+                "description": "\"cubegrid\"."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "The grid's corner at floor level; columns run along local +x, rows along +z."
+              },
+              "yaw": {
+                "type": "number",
+                "description": "Degrees."
+              },
+              "columns": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Cells along x. Default 10."
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Cells along z. Default 8."
+              },
+              "depth": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Bins a stack holds. Default 8."
+              },
+              "cellSize": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Metres from one cell to the next. Default 0.7."
+              },
+              "binHeight": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Metres per bin in a stack. Default 0.33."
+              },
+              "robots": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Robots on the grid. Default 4."
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Robot speed on the grid, m/s, along x then z. Default 3."
+              },
+              "handleTime": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds to lift a bin out of a stack or lower one onto a stack or into a port. Default 4."
+              },
+              "fill": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 1,
+                "description": "Share of the grid's places filled with bins at the start; below 1, to leave room to dig. Default 0.85."
+              },
+              "zipf": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Zipf exponent of bin popularity: 0 asks for every bin alike, 1 is a long tail. Default 1."
+              },
+              "placement": {
+                "enum": [
+                  "port",
+                  "random"
+                ],
+                "description": "Where a picked bin goes back on top: a random stack with room (\"random\", default) or the stack with room nearest its port (\"port\")."
+              },
+              "requestInterval": {
+                "description": "Seconds between requests for a bin. Leave out for none.",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "const"
+                    ],
+                    "properties": {
+                      "const": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Always this value."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "uniform"
+                    ],
+                    "properties": {
+                      "uniform": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[min, max]: any value between, equally likely."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "exp"
+                    ],
+                    "properties": {
+                      "exp": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "normal"
+                    ],
+                    "properties": {
+                      "normal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[mean, sd]; draws below 0 become 0."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "triangular"
+                    ],
+                    "properties": {
+                      "triangular": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "[min, mode, max]."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "lognormal"
+                    ],
+                    "properties": {
+                      "lognormal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[mean, sd] of the value itself (not of its log); mean > 0."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "choice"
+                    ],
+                    "properties": {
+                      "choice": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "gamma"
+                    ],
+                    "properties": {
+                      "gamma": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "weibull"
+                    ],
+                    "properties": {
+                      "weibull": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "beta"
+                    ],
+                    "properties": {
+                      "beta": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[alpha, beta, min, max]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "erlang"
+                    ],
+                    "properties": {
+                      "erlang": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[k, mean], k a whole number ≥ 1"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "empirical"
+                    ],
+                    "properties": {
+                      "empirical": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "description": "Observed values, drawn back at random"
+                      },
+                      "smooth": {
+                        "type": "boolean",
+                        "description": "Draw along straight lines between the sorted values"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "ports": {
+                "type": "array",
+                "minItems": 1,
+                "description": "Where bins are picked from. Default: one port at [-1, 0].",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "at"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "The cell [column, row], just outside the grid beside it."
+                    },
+                    "pickTime": {
+                      "description": "Seconds to pick from a bin. Default 20.",
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "const"
+                          ],
+                          "properties": {
+                            "const": {
+                              "type": "number",
+                              "minimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "uniform"
+                          ],
+                          "properties": {
+                            "uniform": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "exp"
+                          ],
+                          "properties": {
+                            "exp": {
+                              "type": "number",
+                              "minimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "normal"
+                          ],
+                          "properties": {
+                            "normal": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "triangular"
+                          ],
+                          "properties": {
+                            "triangular": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 3,
+                              "maxItems": 3
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "lognormal"
+                          ],
+                          "properties": {
+                            "lognormal": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "choice"
+                          ],
+                          "properties": {
+                            "choice": {
+                              "type": "array",
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "gamma"
+                          ],
+                          "properties": {
+                            "gamma": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[shape, scale]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "weibull"
+                          ],
+                          "properties": {
+                            "weibull": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[shape, scale]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "beta"
+                          ],
+                          "properties": {
+                            "beta": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 4,
+                              "maxItems": 4,
+                              "description": "[alpha, beta, min, max]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "erlang"
+                          ],
+                          "properties": {
+                            "erlang": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[k, mean], k a whole number ≥ 1"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "empirical"
+                          ],
+                          "properties": {
+                            "empirical": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 1,
+                              "description": "Observed values, drawn back at random"
+                            },
+                            "smooth": {
+                              "type": "boolean",
+                              "description": "Draw along straight lines between the sorted values"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "output": {
+                      "type": "string",
+                      "description": "Where each pick goes, as an \"item\" load."
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Bins the port holds at once. Default 2."
+                    }
+                  }
+                }
+              }
+            }
           }
         ]
       },

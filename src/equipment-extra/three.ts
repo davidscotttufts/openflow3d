@@ -7,6 +7,7 @@ import { type BuildContext, type EquipmentRenderer, registerRenderer } from '../
 import { applyYawPitch, boxMatrix, unitBox } from '../three/geometry.js';
 import { instanced, shadow } from '../three/handling.js';
 import { StackerCrane } from './stacker.js';
+import { CubeGrid } from './cubegrid.js';
 
 const BOX = unitBox();
 
@@ -72,7 +73,54 @@ export const stackerRenderer: EquipmentRenderer = (node, ctx: BuildContext) => {
   return { object: shadow(g as Object3D), update };
 };
 
+// ---------------------------------------------------------------- cube grid
+
+/** The grid's frame (posts at the cell corners, rails on top), a pick station at each port, and the robots driving on the rails. */
+export const cubeGridRenderer: EquipmentRenderer = (node, ctx: BuildContext) => {
+  if (!(node instanceof CubeGrid)) return null;
+  const g = node;
+  const t = ctx.theme;
+  const o = root('cubegrid', g);
+  const c = g.cellSize;
+  const W = g.columns * c;
+  const D = g.rows * c;
+  const top = g.top;
+  const posts = [];
+  for (let i = 0; i <= g.columns; i++) for (let j = 0; j <= g.rows; j++) posts.push(boxMatrix(i * c - 0.02, 0, j * c - 0.02, i * c + 0.02, top - 0.06, j * c + 0.02));
+  const rails = [];
+  for (let j = 0; j <= g.rows; j++) rails.push(boxMatrix(0, top - 0.08, j * c - 0.03, W, top - 0.02, j * c + 0.03));
+  for (let i = 0; i <= g.columns; i++) rails.push(boxMatrix(i * c - 0.03, top - 0.08, 0, i * c + 0.03, top - 0.02, D));
+  o.add(instanced(posts, ctx.material(t.frame, { metalness: 0.5, roughness: 0.4 })), instanced(rails, ctx.material(t.upright, { metalness: 0.4, roughness: 0.5 })));
+  // Ports: a pick station in the port's cell, its top at the bin's height.
+  const station = ctx.material(t.station, { roughness: 0.7 });
+  const ports = g.ports.map((p) => {
+    const [x, z] = g.cellXZ(p.x, p.z);
+    return boxMatrix(x - c * 0.45, 0, z - c * 0.45, x + c * 0.45, 0.78, z + c * 0.45);
+  });
+  if (ports.length) o.add(instanced(ports, station));
+  // Robots: a body and a lid, moved every frame.
+  const body = ctx.material(t.shuttle, { metalness: 0.3, roughness: 0.4 });
+  const lid = ctx.material(t.beam, { roughness: 0.5 });
+  const robots = g.robots.map((_, i) => {
+    const r = new Group();
+    r.name = `cubegrid:${g.id}:robot:${i}`;
+    r.add(box(body, -c * 0.45, 0, -c * 0.45, c * 0.45, 0.4, c * 0.45), box(lid, -c * 0.4, 0.4, -c * 0.4, c * 0.4, 0.46, c * 0.4));
+    o.add(r);
+    return r;
+  });
+  const update = (n: FlowNode) => {
+    const grid = n as CubeGrid;
+    robots.forEach((r, i) => {
+      const [x, z] = grid.robotCell(i);
+      const [lx, lz] = grid.cellXZ(x, z);
+      r.position.set(lx, grid.top, lz);
+    });
+  };
+  update(g);
+  return { object: shadow(o as Object3D), update };
+};
+
 /** The renderers of openflow3d/equipment-extra, for a view's `renderers` option (importing this entry registers them anyway). */
-export const equipmentExtraRenderers: EquipmentRenderer[] = [stackerRenderer];
+export const equipmentExtraRenderers: EquipmentRenderer[] = [stackerRenderer, cubeGridRenderer];
 
 for (const r of equipmentExtraRenderers) registerRenderer(r);

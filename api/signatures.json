@@ -13329,6 +13329,99 @@
     "bozerWhite": [
       "(T: number, b: number, handlingTime: number) => { single: number; dual: number; }"
     ],
+    "CubeGrid": [
+      "new (sim: Simulation, opts: CubeGridOptions) => CubeGrid",
+      "accept: () => void",
+      "backlog: () => { what: string; count: number; served: number; }",
+      "binHeight: number",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: () => boolean",
+      "cellSize: number",
+      "cellXZ: (x: number, z: number) => [number, number]",
+      "checkPart: (part: string, index: number) => string | null",
+      "columns: number",
+      "depth: number",
+      "down: boolean",
+      "drive: (ax: number, az: number, bx: number, bz: number) => number",
+      "frame: Frame",
+      "handleTime: number",
+      "id: string",
+      "outlets: () => readonly FlowNode[]",
+      "placement: \"random\" | \"port\"",
+      "ports: Port[]",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "request: () => void",
+      "requests: number[]",
+      "robotCell: (i: number, now?: number) => [number, number]",
+      "robots: Robot[]",
+      "rows: number",
+      "setPartDown: (_part: string, index: number, down: boolean) => void",
+      "setPortOutput: (k: number, output: FlowNode | undefined) => void",
+      "sim: Simulation",
+      "speed: number",
+      "stacks: Load[][]",
+      "stored: number",
+      "top: number"
+    ],
+    "cubeGridJsonSchema": [
+      "additionalProperties: boolean",
+      "description: string",
+      "properties: { type: { const: string; }; id: { readonly type: \"string\"; }; position: { description: string; type: string; items: { type: string; }; minItems: number; maxItems: number; }; yaw: { type: string; description: string; }; columns: { type: string; minimum: number; description: string; }; rows: { type: string; minimum: number; description: string; }; depth: { type: string; minimum: number; description: string; }; cellSize: { [x: string]: string | number; type: string; description: string; }; binHeight: { [x: string]: string | number; type: string; description: string; }; robots: { type: string; minimum: number; description: string; }; speed: { [x: string]: string | number; type: string; description: string; }; handleTime: { [x: string]: string | number; type: string; description: string; }; fill: { type: string; minimum: number; exclusiveMaximum: number; description: string; }; zipf: { [x: string]: string | number; type: string; description: string; }; placement: { enum: string[]; description: string; }; requestInterval: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; ports: { type: string; minItems: number; description: string; items: { type: string; required: string[]; additionalProperties: boolean; properties: { at: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; pickTime: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; output: { type: string; description: string; }; capacity: { type: string; minimum: number; description: string; }; }; }; }; }",
+      "required: string[]",
+      "type: string"
+    ],
+    "cubeGridKind": [
+      "NodeKind"
+    ],
+    "CubeGridOptions": [
+      "binHeight?: number",
+      "cellSize?: number",
+      "columns?: number",
+      "depth?: number",
+      "fill?: number",
+      "handleTime?: number",
+      "id: string",
+      "placement?: \"random\" | \"port\"",
+      "ports?: CubePortOptions[]",
+      "position: Vec3",
+      "requestInterval?: (rng: Rng) => number",
+      "robots?: number",
+      "rows?: number",
+      "speed?: number",
+      "yaw?: number",
+      "zipf?: number"
+    ],
+    "CubeGridSpec": [
+      "binHeight?: number",
+      "cellSize?: number",
+      "columns?: number",
+      "depth?: number",
+      "fill?: number",
+      "handleTime?: number",
+      "id: string",
+      "placement?: \"random\" | \"port\"",
+      "ports?: CubePortSpec[]",
+      "position: Point",
+      "requestInterval?: Dist",
+      "robots?: number",
+      "rows?: number",
+      "speed?: number",
+      "type: \"cubegrid\"",
+      "yaw?: number",
+      "zipf?: number"
+    ],
+    "CubePortOptions": [
+      "at: [number, number]",
+      "capacity?: number",
+      "output?: FlowNode",
+      "pickTime?: (rng: Rng) => number"
+    ],
+    "CubePortSpec": [
+      "at: [number, number]",
+      "capacity?: number",
+      "output?: string",
+      "pickTime?: Dist"
+    ],
     "equipmentExtraNodeSchemas": [
       "object[]"
     ],
@@ -13449,6 +13542,9 @@
     ]
   },
   "./equipment-extra/three": {
+    "cubeGridRenderer": [
+      "EquipmentRenderer"
+    ],
     "equipmentExtraRenderers": [
       "EquipmentRenderer[]"
     ],

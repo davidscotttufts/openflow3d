@@ -16,6 +16,7 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | (code only) | `Buffer` | A waiting area with no travel time |
 | (code only) | `VerticalLift` | A vertical conveyor between levels |
 | `stacker` | `StackerCrane` | Unit-load stacker crane, one per aisle, from `openflow3d/equipment-extra` (experimental; [equipment-extra.md](equipment-extra.md)) |
+| `cubegrid` | `CubeGrid` | Cube-grid storage: stacked bins, robots on top, ports at the edge, from `openflow3d/equipment-extra` (experimental) |
 
 Constructors check their numbers: a speed, time, capacity or position that is
 negative, zero where that makes no sense, or not finite throws an error naming

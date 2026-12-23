@@ -2155,6 +2155,13 @@
   "./network/worker": {},
   "./equipment-extra": {
     "bozerWhite": "function",
+    "CubeGrid": "class",
+    "cubeGridJsonSchema": "const",
+    "cubeGridKind": "const",
+    "CubeGridOptions": "interface",
+    "CubeGridSpec": "interface",
+    "CubePortOptions": "interface",
+    "CubePortSpec": "interface",
     "equipmentExtraNodeSchemas": "const",
     "EXTRA_TYPES": "const",
     "registerEquipmentExtra": "function",
@@ -2167,6 +2174,7 @@
     "StackerSpec": "interface"
   },
   "./equipment-extra/three": {
+    "cubeGridRenderer": "const",
     "equipmentExtraRenderers": "const",
     "stackerRenderer": "const"
   },

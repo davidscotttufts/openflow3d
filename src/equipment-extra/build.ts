@@ -7,8 +7,9 @@ import type { Simulation } from '../core/simulation.js';
 import { loadInit } from '../scenario/assemble.js';
 import type { NodeKind, NodeKindBuild } from '../scenario/kinds.js';
 import type { LoadSpec } from '../scenario/spec.js';
-import type { StackerSpec } from './spec.js';
+import type { CubeGridSpec, StackerSpec } from './spec.js';
 import { StackerCrane } from './stacker.js';
+import { CubeGrid } from './cubegrid.js';
 
 /** What the core is told about a "stacker" besides its checks. */
 export const stackerMeta = {
@@ -51,4 +52,40 @@ export function buildStacker(sim: Simulation, raw: Record<string, unknown>, b: N
     crane.fill(count, (i) => (n.assignment === 'class' ? { ...base, data: { ...base.data, class: i < sa * count ? 'A' : i < (sa + sb) * count ? 'B' : 'C' } } : base));
   }
   return crane;
+}
+
+/** What the core is told about a "cubegrid" besides its checks. */
+export const cubeGridMeta = {
+  type: 'cubegrid',
+  parts: (n: Record<string, unknown>) => ['robot', typeof n.robots === 'number' ? n.robots : 4],
+  records: { counters: ['delivered', 'returned', 'picks'], stats: ['dig', 'stack', 'cycle', 'travel', 'wait'] },
+} satisfies Omit<NodeKind, 'check' | 'build'>;
+
+export function buildCubeGrid(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): CubeGrid {
+  const n = raw as unknown as CubeGridSpec;
+  const iv = n.requestInterval;
+  const grid = new CubeGrid(sim, {
+    id: n.id,
+    position: vec3(...n.position),
+    yaw: (n.yaw ?? 0) * DEG,
+    columns: n.columns,
+    rows: n.rows,
+    depth: n.depth,
+    cellSize: n.cellSize,
+    binHeight: n.binHeight,
+    robots: n.robots,
+    speed: n.speed,
+    handleTime: n.handleTime,
+    fill: n.fill,
+    zipf: n.zipf,
+    placement: n.placement,
+    requestInterval: iv === undefined ? undefined : (rng) => sample(iv as Dist, rng),
+    ports: n.ports?.map((p) => ({ at: p.at, capacity: p.capacity, pickTime: p.pickTime === undefined ? undefined : (rng) => sample(p.pickTime as Dist, rng) })),
+  });
+  b.later(() => {
+    n.ports?.forEach((p, k) => {
+      if (p.output) grid.setPortOutput(k, b.node(p.output));
+    });
+  });
+  return grid;
 }

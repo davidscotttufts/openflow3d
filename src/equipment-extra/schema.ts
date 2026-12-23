@@ -42,8 +42,50 @@ export const stackerJsonSchema = {
   },
 };
 
+/** The "cubegrid" node: cube-grid storage (experimental). */
+export const cubeGridJsonSchema = {
+  type: 'object',
+  description: 'Cube-grid storage: bins stacked in columns under a grid, robots on top that dig for a bin and lower it into a port at the edge, where it is picked from (openflow3d/equipment-extra, experimental).',
+  required: ['type', 'id', 'position'],
+  additionalProperties: false,
+  properties: {
+    type: { const: 'cubegrid' },
+    id: filled,
+    position: { ...point, description: "The grid's corner at floor level; columns run along local +x, rows along +z." },
+    yaw: { type: 'number', description: 'Degrees.' },
+    columns: int('Cells along x. Default 10.'),
+    rows: int('Cells along z. Default 8.'),
+    depth: int('Bins a stack holds. Default 8.'),
+    cellSize: num('Metres from one cell to the next. Default 0.7.', 0, true),
+    binHeight: num('Metres per bin in a stack. Default 0.33.', 0, true),
+    robots: int('Robots on the grid. Default 4.'),
+    speed: num('Robot speed on the grid, m/s, along x then z. Default 3.', 0, true),
+    handleTime: num('Seconds to lift a bin out of a stack or lower one onto a stack or into a port. Default 4.'),
+    fill: { type: 'number', minimum: 0, exclusiveMaximum: 1, description: "Share of the grid's places filled with bins at the start; below 1, to leave room to dig. Default 0.85." },
+    zipf: num('Zipf exponent of bin popularity: 0 asks for every bin alike, 1 is a long tail. Default 1.'),
+    placement: { enum: ['port', 'random'], description: 'Where a picked bin goes back on top: a random stack with room ("random", default) or the stack with room nearest its port ("port").' },
+    requestInterval: { ...dist, description: 'Seconds between requests for a bin. Leave out for none.' },
+    ports: {
+      type: 'array',
+      minItems: 1,
+      description: 'Where bins are picked from. Default: one port at [-1, 0].',
+      items: {
+        type: 'object',
+        required: ['at'],
+        additionalProperties: false,
+        properties: {
+          at: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2, description: 'The cell [column, row], just outside the grid beside it.' },
+          pickTime: { ...dist, description: 'Seconds to pick from a bin. Default 20.' },
+          output: { type: 'string', description: 'Where each pick goes, as an "item" load.' },
+          capacity: int('Bins the port holds at once. Default 2.'),
+        },
+      },
+    },
+  },
+};
+
 /** The node schemas openflow3d/equipment-extra adds, in order. */
-export const equipmentExtraNodeSchemas: object[] = [stackerJsonSchema];
+export const equipmentExtraNodeSchemas: object[] = [stackerJsonSchema, cubeGridJsonSchema];
 
 /** The scenario schema with the openflow3d/equipment-extra nodes among the node types. */
 export function scenarioExtraJsonSchema(): object {
