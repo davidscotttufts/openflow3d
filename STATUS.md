@@ -1,6 +1,6 @@
 # Status
 
-Where openflow3d stands, December 22, 2026 (main at 513f44a, release 1.0.0-rc.8; 1.0.0-rc.9 is being prepared). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 22, 2026 (main at 9c6e841, release 1.0.0-rc.8; 1.0.0-rc.9 is being prepared). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
@@ -15,7 +15,7 @@ Where openflow3d stands, December 22, 2026 (main at 513f44a, release 1.0.0-rc.8;
   - On the command line: `studio` and `batch` (with a `Dockerfile`), `usd`, `import-ifc`, `compose`, `merge`, `capacity`, `plan-capacity`, `export-aas`, `export-ngsi-ld`, `import-aas`, `import-ngsi-ld`, `bundle`, `live-bridge`, `opcua-browse`, `fleet-control`, `emulate`, `cosim`, `stock-scan`, `energy` and `delay-impact`. The MCP server has 27 tools (20 in rc.8).
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and publishing the assistant benchmark's rates. The benchmark has had one real run (on rc.8) and two rounds of fixes to ambiguous tasks and to checks that stayed quiet (#270, #276); the published rates wait for a rerun on rc.9.
 - **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Thirteen rounds have run. Rounds 10 to 12 are fixed on main (#183–#209, #219–#227, #239, #240). Round 13 graded main 81bae89 for rc.9 in seven areas (engine, data and interop, operations, live data and control, 3D view, AI, and release readiness); see the table below.
-- **Tests:** 3,693 in 344 files on main (counted with `vitest list`, December 22); rc.8 had 1,923 in 186 files. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Tests:** 3,758 in 350 files on main (counted with `vitest list`, December 22); rc.8 had 1,923 in 186 files. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
 - **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. Since rc.8 they changed with the fairer defaults (#182: separate random streams, merges that take turns, aisles in turn, grids that untangle), round 10's equipment fixes (#183), round 11's double-deep fix (#207, no bundled example has a double-deep aisle) and the cited default figures (#251: ten library defaults and four figures of the example site that lay outside every published range). Proofs made with rc.8 for scenarios with a divert, a merge, a pick release or a fleet no longer verify, and say why.
 
 ## Grading rounds
@@ -51,15 +51,15 @@ Sizes on main, December 22, 2026 (`node scripts/build-standalone.mjs`). Five bun
 | Bundle | Size (gzipped) | Budget | Headroom |
 |---|---|---|---|
 | `openflow3d.js` | 308.2 KiB | 310 KiB | 1.8 KiB |
-| `openflow3d-tools.js` | 39.1 KiB | 40 KiB | 0.9 KiB |
-| `openflow3d-editor.js` | 26.0 KiB | 28 KiB | 2.0 KiB |
-| `scene.js` | 271.5 KiB | 285 KiB | 13.5 KiB |
-| `scene-evidence.js` | 274.7 KiB | 287 KiB | 12.3 KiB |
-| `scene-cameras.js` | 286.4 KiB | 298 KiB | 11.6 KiB |
+| `openflow3d-tools.js` | 39.4 KiB | 40 KiB | 0.6 KiB |
+| `openflow3d-editor.js` | 26.3 KiB | 28 KiB | 1.7 KiB |
+| `scene.js` | 271.6 KiB | 285 KiB | 13.4 KiB |
+| `scene-evidence.js` | 274.8 KiB | 287 KiB | 12.2 KiB |
+| `scene-cameras.js` | 286.5 KiB | 298 KiB | 11.5 KiB |
 | `scene-cinema.js` | 349.5 KiB | 358 KiB | 8.5 KiB |
 | `scene-operations.js` | 312.2 KiB | 330 KiB | 17.8 KiB |
-| `scene-operations-cinema.js` | 388.2 KiB | 405 KiB | 16.8 KiB |
-| `openwop-viewer.js` | 280.8 KiB | 285 KiB | 4.2 KiB |
+| `scene-operations-cinema.js` | 388.3 KiB | 405 KiB | 16.7 KiB |
+| `openwop-viewer.js` | 280.9 KiB | 285 KiB | 4.1 KiB |
 | `mcp-app.js` | 282.8 KiB | 285 KiB | 2.2 KiB |
 | `view.js` | 282.8 KiB | 285 KiB | 2.2 KiB |
 | `worker.js` | 72.4 KiB | 80 KiB | 7.6 KiB |

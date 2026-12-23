@@ -20,10 +20,29 @@ export interface EditorStrings {
   grid: string;
   snap: string;
   fit: string;
+  zoomIn: string;
+  zoomOut: string;
+  /** The toggle that shows the layout in a 3D orbit view while editing (editing waits). */
+  look: string;
+  /** Announced when the 3D look starts. */
+  looking: string;
   load: string;
   exportJson: string;
   run: string;
   edit: string;
+  /** Running: the controls of the view. */
+  play: string;
+  pause: string;
+  speed: string;
+  /** Name of the simulation clock. */
+  time: string;
+  /** Starts the run again from time 0 (a run only goes forward). */
+  restart: string;
+  /** Name of the group of view buttons, and the buttons. */
+  viewGroup: string;
+  viewPlan: string;
+  view3D: string;
+  viewWalk: string;
   items: string;
   properties: string;
   problems: string;
@@ -54,7 +73,7 @@ export interface EditorStrings {
 export const defaultEditorStrings: EditorStrings = {
   canvasLabel: 'Layout plan',
   keyboardHelp:
-    'Tab to a piece in the item list to select it. Arrow keys move the selection one grid step (Shift: ten). R turns it 15°, Shift+R 90°. Delete removes it. Ctrl or Cmd+D duplicates it. Ctrl or Cmd+Z undoes, Shift+Ctrl or Cmd+Z (or Ctrl+Y) redoes. Escape clears the selection or stops drawing. + and − zoom; Shift+arrows pan when nothing is selected.',
+    'Tab to a piece in the item list to select it. Arrow keys move the selection one grid step (Shift: ten). R turns it 15°, Shift+R 90°. Delete removes it. Ctrl or Cmd+D duplicates it. Ctrl or Cmd+Z undoes, Shift+Ctrl or Cmd+Z (or Ctrl+Y) redoes. Escape clears the selection or stops drawing. + and − zoom, F fits the layout, V turns the 3D look on and off; Shift+arrows pan when nothing is selected.',
   toolbar: 'Layout tools',
   palette: 'Equipment',
   select: 'Select',
@@ -68,10 +87,23 @@ export const defaultEditorStrings: EditorStrings = {
   grid: 'Grid (m)',
   snap: 'Snap',
   fit: 'Fit',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  look: '3D look',
+  looking: 'The layout in 3D: drag to turn it, scroll to zoom. Editing waits; Escape or 3D look returns to the plan.',
   load: 'Open scenario',
   exportJson: 'Export JSON',
   run: 'Run',
   edit: 'Back to editing',
+  play: 'Play',
+  pause: 'Pause',
+  speed: 'Speed',
+  time: 'Time',
+  restart: 'Restart',
+  viewGroup: 'View',
+  viewPlan: 'Plan',
+  view3D: '3D',
+  viewWalk: 'Walk',
   items: 'Items',
   properties: 'Properties',
   problems: 'Problems',
