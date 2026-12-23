@@ -270,7 +270,7 @@ unloaded and loaded again, see [operations](operations.md).
 
 ## Failures
 
-`failures(sim)` takes equipment out of service by hand, on a schedule or at random. Targets are node ids, or parts such as `"<aisle>/shuttle/<level>"` (see each piece of equipment above).
+`failures(sim)` takes equipment out of service by hand, on a schedule or at random. Targets are node ids, or parts such as `"<aisle>/shuttle/<level>"` (see each piece of equipment above). In a scenario, a source, a crew or a sink can't be a target (each would be counted as failing but change nothing): fail the track a source feeds or a sink is fed by, or a station.
 
 ```ts
 const f = failures(sim);
