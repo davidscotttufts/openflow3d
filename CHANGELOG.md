@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Publishing: a release candidate goes to npm's `latest` dist-tag instead of `next` when the repository variable `NPM_PRERELEASE_TAG` is `latest` (only `next` and `latest` are accepted).
 ## 1.0.0-rc.9 (22 December 2026)
 
 ### Results change
