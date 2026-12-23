@@ -46,10 +46,10 @@ pick station to the goods-to-person example: does it help?". Claude picks the ma
 one by name, such as `/import-layout`.
 
 In your own project, copy the skills you want into its `.claude/skills/` (or into `~/.claude/skills/` for every
-project), install the library (`npm i openflow3d@next`), and add the MCP server:
+project), install the library (`npm i openflow3d@latest`), and add the MCP server:
 
 ```sh
-claude mcp add --scope project openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
+claude mcp add --scope project openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp
 ```
 
 The published package can lag the repository; for the full tool set, point the server at a clone:

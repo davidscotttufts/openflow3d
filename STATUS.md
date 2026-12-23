@@ -1,22 +1,22 @@
 # Status
 
-Where openflow3d stands, December 22, 2026 (main at 9c6e841, release 1.0.0-rc.8; 1.0.0-rc.9 is being prepared). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 22, 2026 (main at dde708e, release 1.0.0-rc.9). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
-- **Release:** 1.0 release candidate. 1.0.0-rc.8 (December 16) is the current release, on npm under both `next` and `latest`. Everything below marked "on main" comes with 1.0.0-rc.9, which is next: the regrade of main (round 13) is done, its live-data fixes are merged (#273) and the rest are in review (#272, #274, #275, and the benchmark's round 2 in #276).
+- **Release:** 1.0 release candidate. 1.0.0-rc.9 (December 22) is the current release, published to the `latest` tag when `v1.0.0-rc.9` is pushed (the repository variable `NPM_PRERELEASE_TAG` sends release candidates there; `next` stays at rc.8 until it is moved). rc.9 has everything below, with round 13's fixes (#272–#275, #278, #280) and the benchmark's three rounds (#270, #276, #279). What changes results since rc.8 is listed under "Results change" in the CHANGELOG.
 - **New in rc.7 and rc.8:** delivery routes (`openflow3d/delivery`), a load conservation check, a resource-state recorder and `<GanttChart>`; films of a simulation (`openflow3d/cinema`, experimental) and a full belt that carries its ideal rate (#146).
-- **On main since rc.8, entry points:** every one is experimental, opt-in, outside `openflow3d.js`, and leaves the scenario format unchanged.
+- **New in rc.9, entry points:** every one is experimental, opt-in, outside `openflow3d.js`, and leaves the scenario format unchanged.
   - Running a site: `openflow3d/operations` (booked trucks, yards, doors, person-to-goods picking, waves, forklifts with drivers and batteries, an activity log, forecasts, why-late, try-changes, the delayed-truck what-if, screens in `openflow3d/operations/react`, labels and heat in `openflow3d/operations/three`, `LiveSite` for a live warehouse event feed, stock scans against the book).
   - Live data and control: `openflow3d/live` (`LiveConveyor`, mirror and shadow from PLC states), `openflow3d/live/node` (read-only Modbus TCP, OPC UA PubSub and an OPC UA client; a webhook and a CSV drop folder), `openflow3d/emulate` (the model plays the plant for control code under test), `openflow3d/fleet-control` (VDA 5050 orders to simulated vehicles, off by default), `openflow3d/cosim` and `openflow3d/cosim/node` (co-simulation on FMI 3.0 lines, the topple check).
   - Viewing and sharing: `openflow3d/editor` (with `/three` and `/react`), `openflow3d/xr`, `openflow3d/share` (and the `openflow3d-share` relay), `openflow3d/cameras`, `openflow3d/splat`, `openflow3d/photoreal`, `openflow3d/usd` (animated OpenUSD), and `WorkerTimeline` in `openflow3d/worker` (the live view's simulation in a worker).
   - Modelling and planning: `openflow3d/compose` (fragments with ports, three-way merge), `openflow3d/sd` (system dynamics), `openflow3d/kinematics` (six-axis arms), `openflow3d/network` and `openflow3d/network/worker` (capacity curves, demand forecasts), `openflow3d/energy` (electricity and CO₂), `openflow3d/ifc` (building import), `openflow3d/interop` (AAS and NGSI-LD), `openflow3d/bundle` (signed and encrypted model bundles, server-run mode), `openflow3d/assistant` and `openflow3d/assistant/react` (an assistant panel with your own model).
   - In existing entry points: gamma, Weibull, beta, Erlang and empirical distributions; a Sankey diagram (`flowSankey`, `<FlowSankey>`); masks, depth and randomisation in `openflow3d/synth`; cited default figures with low and high presets (docs/defaults.md).
   - On the command line: `studio` and `batch` (with a `Dockerfile`), `usd`, `import-ifc`, `compose`, `merge`, `capacity`, `plan-capacity`, `export-aas`, `export-ngsi-ld`, `import-aas`, `import-ngsi-ld`, `bundle`, `live-bridge`, `opcua-browse`, `fleet-control`, `emulate`, `cosim`, `stock-scan`, `energy` and `delay-impact`. The MCP server has 27 tools (20 in rc.8).
-- **AI roadmap:** phases 0–6 are implemented. One item stays open: checking the MCP Apps view in two real hosts. The assistant benchmark's rates are published (docs/ai.md, "Results"): after one real run on rc.8 and three rounds of fixes (#270, #276, #279), the final run on main 2e41da8 had Sonnet 5.5 87 of 87 correct (29 tasks; stopped at its cost limit) and Haiku 5.5 88 of 90 correct, 1 flagged, 1 silent.
-- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Thirteen rounds have run. Rounds 10 to 12 are fixed on main (#183–#209, #219–#227, #239, #240). Round 13 graded main 81bae89 for rc.9 in seven areas (engine, data and interop, operations, live data and control, 3D view, AI, and release readiness); see the table below.
-- **Tests:** 3,758 in 350 files on main (counted with `vitest list`, December 22); rc.8 had 1,923 in 186 files. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
-- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. Since rc.8 they changed with the fairer defaults (#182: separate random streams, merges that take turns, aisles in turn, grids that untangle), round 10's equipment fixes (#183), round 11's double-deep fix (#207, no bundled example has a double-deep aisle) and the cited default figures (#251: ten library defaults and four figures of the example site that lay outside every published range). Proofs made with rc.8 for scenarios with a divert, a merge, a pick release or a fleet no longer verify, and say why.
+- **AI roadmap:** phases 0–6 are implemented. One item stays open: checking the MCP Apps view in two real hosts. Claude Desktop 19.56994.1 passed all 12 checks on 22 December 2026; a second host is not yet checked (docs/ai.md, "3D in the chat"). The assistant benchmark's rates are published (docs/ai.md, "Results"): after one real run on rc.8 and three rounds of fixes (#270, #276, #279), the final run on main 2e41da8 had Sonnet 5.5 87 of 87 correct (29 tasks; stopped at its cost limit) and Haiku 5.5 88 of 90 correct, 1 flagged, 1 silent.
+- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Thirteen rounds have run. Rounds 10 to 13 are fixed in rc.9 (#183–#209, #219–#227, #239, #240, #272–#275). Round 13 graded main 81bae89 for rc.9 in seven areas (engine, data and interop, operations, live data and control, 3D view, AI, and release readiness); see the table below.
+- **Tests:** 3,770 in 350 files in rc.9 (counted with `vitest list`, December 22); rc.8 had 1,923 in 186 files. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. Since rc.8 they changed with the fairer defaults (#182: separate random streams, merges that take turns, aisles in turn, grids that untangle), round 10's equipment fixes (#183), round 11's double-deep fix (#207, no bundled example has a double-deep aisle) and the cited default figures (#251: ten library defaults and four figures of the example site that lay outside every published range). Proofs made with rc.8 for scenarios with a divert, a merge, a pick release or a fleet no longer verify, and say why; nor do those whose evidence gains a line from the new sanity checks or the `connected` check's longer text. The full list is under "Results change" in the CHANGELOG's rc.9 section.
 
 ## Grading rounds
 
@@ -28,7 +28,7 @@ Where openflow3d stands, December 22, 2026 (main at 9c6e841, release 1.0.0-rc.8;
 | 10 | main 7e9015a | #183–#185, #187–#202 |
 | 11 | main after round 10 | #203–#209 |
 | 12 | main with the features of #210–#217 | #218–#227, #239, #240 |
-| 13 | main 81bae89, before rc.9 | #273 (live data and control); #272 (3D view), #274 (engine and data), #275 (operations, network and AI) in review |
+| 13 | main 81bae89, before rc.9 | #272 (3D view), #273 (live data and control), #274 (engine and data), #275 (operations, network and AI), #278 and #280 (release readiness) |
 
 Round 13's grades: engine A or B on every feature; data and interop A to C (event-log column choice and the IFC clash check were C, fixed in #274); operations A to C (the network example was stale, fixed in #275); live data and control A to C (fleet write-back's subset rule and `LiveSite` with a finished truck at a door were C, fixed in #273); 3D view A or B; AI A to C (the schema's descriptions and an MCP docs claim were C, fixed in #275); release readiness A to D (the roadmap ticks were D, the publish workflow's draft release, the docs checks and this file C). What it left open is in [TODO.md](TODO.md).
 
@@ -46,13 +46,13 @@ Round 13's grades: engine A or B on every feature; data and interop A to C (even
 
 ## Bundle sizes
 
-Sizes on main, December 22, 2026 (`node scripts/build-standalone.mjs`). Five bundles are within about 2 KiB of their budgets, so the next feature that lands in one of them needs trims or a decision: `openflow3d.js`, `openflow3d-tools.js`, `openflow3d-editor.js`, `live-worker.js` and `bundle-page.js`; `view.js` and `mcp-app.js` have 2.2 KiB left.
+Sizes in rc.9, December 22, 2026 (`node scripts/build-standalone.mjs`). Five bundles are within about 2 KiB of their budgets, so the next feature that lands in one of them needs trims or a decision: `openflow3d.js`, `openflow3d-tools.js`, `openflow3d-editor.js`, `live-worker.js` and `bundle-page.js`; `view.js` and `mcp-app.js` have 2.1 KiB left.
 
 | Bundle | Size (gzipped) | Budget | Headroom |
 |---|---|---|---|
-| `openflow3d.js` | 308.2 KiB | 310 KiB | 1.8 KiB |
-| `openflow3d-tools.js` | 39.4 KiB | 40 KiB | 0.6 KiB |
-| `openflow3d-editor.js` | 26.3 KiB | 28 KiB | 1.7 KiB |
+| `openflow3d.js` | 308.3 KiB | 310 KiB | 1.7 KiB |
+| `openflow3d-tools.js` | 39.5 KiB | 40 KiB | 0.5 KiB |
+| `openflow3d-editor.js` | 27.6 KiB | 28 KiB | 0.4 KiB |
 | `scene.js` | 271.6 KiB | 285 KiB | 13.4 KiB |
 | `scene-evidence.js` | 274.8 KiB | 287 KiB | 12.2 KiB |
 | `scene-cameras.js` | 286.5 KiB | 298 KiB | 11.5 KiB |
@@ -60,10 +60,10 @@ Sizes on main, December 22, 2026 (`node scripts/build-standalone.mjs`). Five bun
 | `scene-operations.js` | 312.2 KiB | 330 KiB | 17.8 KiB |
 | `scene-operations-cinema.js` | 388.3 KiB | 405 KiB | 16.7 KiB |
 | `openwop-viewer.js` | 280.9 KiB | 285 KiB | 4.1 KiB |
-| `mcp-app.js` | 282.8 KiB | 285 KiB | 2.2 KiB |
-| `view.js` | 282.8 KiB | 285 KiB | 2.2 KiB |
-| `worker.js` | 72.4 KiB | 80 KiB | 7.6 KiB |
-| `live-worker.js` | 78.5 KiB | 80 KiB | 1.5 KiB |
+| `mcp-app.js` | 282.9 KiB | 285 KiB | 2.1 KiB |
+| `view.js` | 282.9 KiB | 285 KiB | 2.1 KiB |
+| `worker.js` | 72.5 KiB | 80 KiB | 7.5 KiB |
+| `live-worker.js` | 78.6 KiB | 80 KiB | 1.4 KiB |
 | `bundle-page.js` | 6.4 KiB | 7.5 KiB | 1.1 KiB |
 
 Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Pages built with `--cinema` load `scene-cinema.js`, with `--operations` `scene-operations.js` (or `scene-operations-cinema.js` with both), and with `--cameras` `scene-cameras.js`. A page made with `build --bundle` starts with `bundle-page.js`, the lock screen that checks and opens the bundle. `live-worker.js` is fetched on demand by `WorkerTimeline`. None carries the scenario validator: `openflow3d build` validates a scenario before it writes the page. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision; #234 then took 2 KiB out of it with the same surface.

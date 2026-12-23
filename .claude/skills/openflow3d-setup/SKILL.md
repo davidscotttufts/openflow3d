@@ -13,10 +13,10 @@ looked at, and the MCP server connected. Work through the steps in order and sto
 | Situation | Use |
 |---|---|
 | Changing openflow3d, or wanting every feature in its docs | **Clone** (this repo). The published package can lag `main` |
-| Only building scenarios and pages in your own project | **npm**: `npm i openflow3d@next three` (`@next` is the current prerelease; plain `openflow3d` may be older) |
+| Only building scenarios and pages in your own project | **npm**: `npm i openflow3d@latest three` (`@latest` is the newest release candidate, 1.0.0-rc.9) |
 
 Check what npm has before relying on a feature from the docs: `npm view openflow3d dist-tags` and
-`npm view openflow3d@next bin exports --json`. 1.0.0-rc.8 has `openflow3d/ai`, `openflow3d-env` and all 20
+`npm view openflow3d@latest bin exports --json`. 1.0.0-rc.9 has `openflow3d/ai`, `openflow3d-env` and all 27
 MCP tools; for anything newer, use a clone.
 
 ## 1. Install and build (clone)
@@ -39,7 +39,7 @@ node bin/openflow3d.mjs run examples/scenarios/goods-to-person.json --duration 1
 node bin/openflow3d.mjs run examples/scenarios/goods-to-person.json --duration 1800   # same numbers: determinism
 ```
 
-From npm instead: `npx -p openflow3d@next openflow3d validate my.json` (same subcommands).
+From npm instead: `npx -p openflow3d@latest openflow3d validate my.json` (same subcommands).
 
 ## 3. Build the page and look at it
 
@@ -68,7 +68,7 @@ Elsewhere:
 # your own project, using a clone of openflow3d (full tool set):
 claude mcp add --scope project openflow3d -- node /path/to/openflow3d/bin/openflow3d-mcp.mjs
 # or the published package:
-claude mcp add --scope project openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
+claude mcp add --scope project openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp
 ```
 
 Other MCP clients: a stdio server with command `node` and args `["/path/to/openflow3d/bin/openflow3d-mcp.mjs"]`.

@@ -4,24 +4,22 @@ openflow3d ships an [MCP](https://modelcontextprotocol.io) server, so an AI
 assistant (Claude Code, Claude Desktop, Copilot, Cursor and others) can write,
 check, run and size scenarios for you:
 
-The tools below are in openflow3d 1.0.0-rc.8, on npm (`openflow3d@next` is always
-the newest release candidate), except the seven marked *(next release)*:
-`energy_report`, `delay_impact`, `compose_scenario`, `merge_scenarios`,
-`capacity_curve`, `camera_coverage` and `stock_scan` are on GitHub `main` only
-until the next release:
+Every tool below is in openflow3d 1.0.0-rc.9, on npm (`openflow3d@latest`). The seven that rc.8 did not have (`energy_report`,
+`delay_impact`, `compose_scenario`, `merge_scenarios`, `capacity_curve`,
+`camera_coverage` and `stock_scan`) ship in rc.9:
 
 ```sh
-claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
+claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp
 ```
 
-For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
+For other clients, the command is `npx -y -p openflow3d@latest openflow3d-mcp`
 (stdio transport). From a clone of GitHub `main` (`npm ci && npm run build`), it
-is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`, with every tool below; changes
-since rc.8 are under "Unreleased" in the [CHANGELOG](../CHANGELOG.md).
+is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.9 are under
+"Unreleased" in the [CHANGELOG](../CHANGELOG.md).
 
 | Tool | What it does |
 |---|---|
-| `scenario_schema` | The scenario JSON Schema, to write scenarios from. On `main` (next release), every property has a description with its unit and default (seconds, metres, m/s, degrees from +x toward +z) |
+| `scenario_schema` | The scenario JSON Schema, to write scenarios from. Since rc.9, every property has a description with its unit and default (seconds, metres, m/s, degrees from +x toward +z) |
 | `validate_scenario` | Problems with exact JSON paths and "did you mean" hints |
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed and duration (the call's, else the first variant's), with % changes against the first. The result gives the `seed`, `duration`, `warmup` and `streams` used (`streams` by variant name when they differ), and `warnings` names each variant whose own `seed` or `duration` was not used |
@@ -41,13 +39,13 @@ since rc.8 are under "Unreleased" in the [CHANGELOG](../CHANGELOG.md).
 | `list_equipment` | OpenEBF equipment records in a library (default: the generic library of planning estimates), by class, in summary or in full (see [equipment-records.md](equipment-records.md)) |
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
-| `energy_report` *(next release)* | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
-| `delay_impact` *(next release)* | What a late truck does, before it happens: the site as it is and with one booked truck `delay` seconds late (or coming at `arrives`), in pairs of runs with the same luck. A plain-language `summary`, each door's time with a truck at it and the trucks that waited, work waits by crew and fleet, orders that slip, every later departure with its chance of leaving late, which truck held up which, and the smallest change tried that brings the schedule back (see [operations.md](operations.md#a-truck-running-late)). Needs an operations file |
-| `compose_scenario` *(next release)* | One ordinary scenario from a site file: fragments with named ports, placed (`at`, `rotate`) under their own id prefix and joined port to port (`site` inline, or `sitePath`, its fragment files read beside it). Errors name the problem: an unknown fragment or port, ports that don't meet, ids used twice, fragments in a loop (see [compose.md](compose.md)). Experimental |
-| `merge_scenarios` *(next release)* | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
-| `capacity_curve` *(next release)* | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
-| `camera_coverage` *(next release)* | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage)) |
-| `stock_scan` *(next release)* | An inventory scan export (scanning robot, drone, RFID portal or handheld count; CSV or JSON text) against the book stock, place by place: counts of each status, location, item and unit accuracy, the places to look at most serious first, and the rows not used with their lines. The book is the simulated site's stock at `now`, or `book`, a warehouse system's export; `map` says the columns and the location pattern (see [stock-scan.md](stock-scan.md)) |
+| `energy_report` | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
+| `delay_impact` | What a late truck does, before it happens: the site as it is and with one booked truck `delay` seconds late (or coming at `arrives`), in pairs of runs with the same luck. A plain-language `summary`, each door's time with a truck at it and the trucks that waited, work waits by crew and fleet, orders that slip, every later departure with its chance of leaving late, which truck held up which, and the smallest change tried that brings the schedule back (see [operations.md](operations.md#a-truck-running-late)). Needs an operations file |
+| `compose_scenario` | One ordinary scenario from a site file: fragments with named ports, placed (`at`, `rotate`) under their own id prefix and joined port to port (`site` inline, or `sitePath`, its fragment files read beside it). Errors name the problem: an unknown fragment or port, ports that don't meet, ids used twice, fragments in a loop (see [compose.md](compose.md)). Experimental |
+| `merge_scenarios` | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
+| `capacity_curve` | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
+| `camera_coverage` | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage)) |
+| `stock_scan` | An inventory scan export (scanning robot, drone, RFID portal or handheld count; CSV or JSON text) against the book stock, place by place: counts of each status, location, item and unit accuracy, the places to look at most serious first, and the rows not used with their lines. The book is the simulated site's stock at `now`, or `book`, a warehouse system's export; `map` says the columns and the location pattern (see [stock-scan.md](stock-scan.md)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of
 `compare_scenarios`, take an [operations file](operations.md) beside it, as
@@ -224,8 +222,12 @@ again changes nothing, and an error result clears the view and says so. It asks 
 `ui/notifications/size-changed`, sized from its content: 3:5 of the frame's
 width for the 3D view (320–720 px), or more if the panels over it reach
 further down. It asks again when the width or the panels change. Its handshake is tested against a mock host
-in jsdom (the 3D mount stubbed); it has not been tested in a real MCP Apps
-host by the test suite.
+in jsdom (the 3D mount stubbed); real hosts are checked by hand:
+
+| Host | Version | Date | Result |
+|---|---|---|---|
+| Claude Desktop | 19.56994.1 | 22 December 2026 | Passed all 12 checks: the view in the chat, the assistant didn't recreate it, play and pause, speed, seek, plan view, heat map, sizing and resizing, a new scene replacing the old, an error clearing the view, the browser link, no server errors |
+| A second host | | | Not yet checked |
 
 **What the assistant reads, and a link for every host.** The scene is in the
 result's `structuredContent`, for the view. The text is a one-line summary, a

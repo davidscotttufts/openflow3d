@@ -14,7 +14,7 @@ openflow3d draws everything with built-in shapes; **model slots** swap them for 
 - within budget: loads under 1,000 triangles (no or one small texture), equipment under 50,000, the whole
   scene under 1-2 million and 100 MB of GPU texture memory.
 
-The CLI does the main work (from a clone after `npm run build`; from npm as `npx -p openflow3d@next openflow3d ...`):
+The CLI does the main work (from a clone after `npm run build`; from npm as `npx -p openflow3d@latest openflow3d ...`):
 
 | Command | Does |
 |---|---|

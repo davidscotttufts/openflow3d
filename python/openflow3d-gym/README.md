@@ -12,7 +12,7 @@ one round trip and episodes are exactly repeatable for a given seed.
 It needs Python 3.10 or later and Node. Install both packages in your project's folder:
 
 ```sh
-npm install openflow3d@next                    # the simulator and openflow3d-env
+npm install openflow3d@latest                    # the simulator and openflow3d-env
 pip install openflow3d-gym                     # this package
 pip install "openflow3d-gym[pettingzoo]"       # with multi-agent support
 ```
