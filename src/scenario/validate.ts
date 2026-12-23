@@ -59,6 +59,9 @@ const KNOWN: Record<string, string[]> = {
  * A few layout problems only show when the equipment is built: `buildScenario`
  * reports those as a ScenarioError with the path to the node.
  */
+/** A value as text for the checks: never throws (String() does on an object whose toString isn't a function). */
+const str = (v: unknown): string => { try { return String(v); } catch { return ''; } };
+
 export function validateScenario(input: unknown): ScenarioIssue[] {
   const issues: ScenarioIssue[] = [];
   const err = (path: string, message: string) => issues.push({ path, message });
@@ -215,7 +218,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (typeof n.id !== 'string' || !n.id) return err(`${p}.id`, 'must be a non-empty string');
     if (n.id.includes('/')) err(`${p}.id`, 'must not contain "/"');
     if (ids.has(n.id)) err(`${p}.id`, `duplicate id "${n.id}"`);
-    ids.set(n.id, String(n.type));
+    ids.set(n.id, str(n.type));
     if (n.type === 'aisle') {
       levelsOf.set(n.id, isNum(n.levels) ? n.levels : 8);
       liftsOf.set(n.id, isNum(n.lifts) ? n.lifts : 1);
@@ -303,7 +306,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   s.nodes.forEach((n, i) => {
     const p = `nodes[${i}]`;
     if (!isObj(n)) return;
-    const pk = POLICY_KIND[String(n.type)];
+    const pk = POLICY_KIND[str(n.type)];
     if (pk) checkPolicy(n.policy, pk, `${p}.policy`);
     switch (n.type) {
       case 'track': {
@@ -505,7 +508,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         break;
       case 'fleet': {
         unknownKeys(n, 'fleet', p);
-        if (n.kind !== undefined && !['amr', 'agv', 'forklift'].includes(String(n.kind))) err(`${p}.kind`, 'must be "amr", "agv" or "forklift"');
+        if (n.kind !== undefined && !['amr', 'agv', 'forklift'].includes(str(n.kind))) err(`${p}.kind`, 'must be "amr", "agv" or "forklift"');
         if (n.vehicles === undefined) err(`${p}.vehicles`, 'is required');
         positive(n, 'vehicles', p, { int: true, min: 1, max: L.maxVehicles });
         for (const k of ['speed', 'handlingTime', 'patience']) positive(n, k, p, k === 'speed' ? {} : { min: 0 });
@@ -719,14 +722,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else if (typeof k[kinds[0]!] !== 'string') err(`${p}.${kinds[0]}`, 'must be a string');
         else if (kinds[0] === 'utilisation') {
           const at = `${p}.utilisation`;
-          const [id = '', part, idx, ...rest] = String(k.utilisation).split('/');
+          const [id = '', part, idx, ...rest] = str(k.utilisation).split('/');
           const before = issues.length;
           ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew', ...nodeKinds().map((k) => k.type)]);
           if (part !== undefined && issues.length === before) {
             // Only aisles, fleets and crews have parts; one that doesn't exist would read 0.
             const t = ids.get(id);
             const n = t === 'aisle' ? (part === 'shuttle' ? levelsOf : part === 'lift' ? liftsOf : null)?.get(id) : `${t}/${part}` === 'fleet/vehicle' || (nodeKind(t) && partsOf.get(id)?.[0] === part) ? partsOf.get(id)![1] : `${t}/${part}` === 'crew/person' ? crewSize.get(id) : undefined;
-            if (n === undefined || rest.length) err(at, `${t} "${id}" has no part "${String(k.utilisation).slice(id.length + 1)}"`);
+            if (n === undefined || rest.length) err(at, `${t} "${id}" has no part "${str(k.utilisation).slice(id.length + 1)}"`);
             else if (!/^\d+$/.test(idx ?? '') || +idx! >= n) err(at, `"${id}" has ${part}s 0–${n - 1}`);
           }
         }
