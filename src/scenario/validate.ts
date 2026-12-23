@@ -7,6 +7,7 @@ import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
+import { nodeKind, nodeKinds } from './kinds.js';
 import { buildPath } from './build-path.js';
 
 export { ScenarioError, type ScenarioIssue };
@@ -25,6 +26,8 @@ const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
+/** Types defined in openflow3d/equipment-extra, for a better message when it isn't loaded. */
+const EXTRA_TYPES = ['stacker', 'cubegrid', 'tugger'];
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
@@ -245,6 +248,15 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         ids.set(pid, 'port');
       }
     }
+    const k = nodeKind(n.type);
+    if (k) {
+      for (const [sid, t] of k.ids?.(n) ?? []) {
+        if (ids.has(sid)) err(`${p}.id`, `"${sid}" (part of "${n.id}") is already an id`);
+        ids.set(sid, t);
+      }
+      const pt = k.parts?.(n);
+      if (pt) partsOf.set(n.id, pt);
+    }
   });
   const ref = (v: unknown, path: string, types?: string[]) => {
     if (typeof v !== 'string') return err(path, 'must be a node id');
@@ -252,7 +264,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (!t) return err(path, `unknown node "${v}"${suggest(v, [...ids.keys()])}`);
     if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}`);
   };
-  const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
+  const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock', ...nodeKinds().flatMap((k) => k.targets ?? [])];
   const out = (o: Obj, key: string, path: string) => {
     if (o[key] !== undefined) ref(o[key], `${path}.${key}`, flowTargets);
   };
@@ -587,8 +599,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         }
         if (n.mode === 'outbound' && (n.output !== undefined || n.load !== undefined)) err(p, 'an outbound dock takes loads; output and load are for inbound docks');
         break;
-      default:
-        err(`${p}.type`, `must be one of ${NODE_TYPES.join(', ')}${typeof n.type === 'string' ? suggest(n.type, NODE_TYPES) : ''}`);
+      default: {
+        const k = nodeKind(n.type);
+        if (k) k.check(n, p, { err, ref, flowTargets });
+        else if (EXTRA_TYPES.includes(n.type as string)) err(`${p}.type`, `"${n.type}" is in openflow3d/equipment-extra: import it before validating or building`);
+        else err(`${p}.type`, `must be one of ${NODE_TYPES.join(', ')}${typeof n.type === 'string' ? suggest(n.type, NODE_TYPES) : ''}`);
+      }
     }
   });
 
@@ -707,11 +723,11 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           const at = `${p}.utilisation`;
           const [id = '', part, idx, ...rest] = String(k.utilisation).split('/');
           const before = issues.length;
-          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew']);
+          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew', ...nodeKinds().map((k) => k.type)]);
           if (part !== undefined && issues.length === before) {
             // Only aisles, fleets and crews have parts; one that doesn't exist would read 0.
             const t = ids.get(id);
-            const n = t === 'aisle' ? (part === 'shuttle' ? levelsOf : part === 'lift' ? liftsOf : null)?.get(id) : `${t}/${part}` === 'fleet/vehicle' ? partsOf.get(id)![1] : `${t}/${part}` === 'crew/person' ? crewSize.get(id) : undefined;
+            const n = t === 'aisle' ? (part === 'shuttle' ? levelsOf : part === 'lift' ? liftsOf : null)?.get(id) : `${t}/${part}` === 'fleet/vehicle' || (nodeKind(t) && partsOf.get(id)?.[0] === part) ? partsOf.get(id)![1] : `${t}/${part}` === 'crew/person' ? crewSize.get(id) : undefined;
             if (n === undefined || rest.length) err(at, `${t} "${id}" has no part "${String(k.utilisation).slice(id.length + 1)}"`);
             else if (!/^\d+$/.test(idx ?? '') || +idx! >= n) err(at, `"${id}" has ${part}s 0–${n - 1}`);
           }

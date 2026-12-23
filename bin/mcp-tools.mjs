@@ -35,6 +35,8 @@ import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
+// Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
+import '../dist/equipment-extra/index.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { checkStockScan } from '../dist/operations/stock-scan.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';

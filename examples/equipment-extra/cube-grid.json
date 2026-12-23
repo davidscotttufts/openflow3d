@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schema/scenario-extra-v1.json",
+  "version": 1,
+  "name": "Cube-grid storage: robots dig for bins and bring them to two ports",
+  "description": "Invented figures. A 12 × 8 grid of stacks eight bins deep, 85% full; six robots fetch bins, digging out the ones above, and lower them into two ports where a person picks one item from each. Picked bins go back on top of a stack, so the popular ones stay near the top. Needs openflow3d/equipment-extra.",
+  "seed": 1,
+  "duration": 7200,
+  "nodes": [
+    {
+      "type": "cubegrid",
+      "id": "grid",
+      "position": [0, 0, 0],
+      "columns": 12,
+      "rows": 8,
+      "depth": 8,
+      "robots": 6,
+      "speed": 3,
+      "handleTime": 4,
+      "fill": 0.85,
+      "zipf": 1,
+      "requestInterval": { "exp": 20 },
+      "ports": [
+        { "at": [-1, 2], "pickTime": { "uniform": [10, 20] }, "output": "pack1" },
+        { "at": [-1, 5], "pickTime": { "uniform": [10, 20] }, "output": "pack2" }
+      ]
+    },
+    { "type": "track", "id": "pack1", "path": { "start": [-0.35, 0.8, 1.75], "heading": 180, "segments": [{ "straight": 4 }] }, "speed": 0.5, "exits": ["packing"] },
+    { "type": "track", "id": "pack2", "path": { "start": [-0.35, 0.8, 3.85], "heading": 180, "segments": [{ "straight": 4 }] }, "speed": 0.5, "exits": ["packing"] },
+    { "type": "sink", "id": "packing" }
+  ],
+  "kpis": [
+    { "name": "Bins delivered per hour", "rate": "grid.delivered" },
+    { "name": "Bins dug out per fetch", "mean": "grid.dig" },
+    { "name": "Robot cycle (s)", "mean": "grid.cycle" },
+    { "name": "Request to port (s)", "mean": "grid.wait" },
+    { "name": "Robots busy", "utilisation": "grid" }
+  ]
+}

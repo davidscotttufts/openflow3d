@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { Simulation, buildScenario, type ScenarioSpec } from '../../../src/core/index.js';
 import { FlowMonitor, sanityChecks } from '../../../src/ai/index.js';
 import { TASKS } from '../../../bench/agents/tasks.js';
+// Stacker cranes, cube-grid storage and tugger trains: the examples under examples/equipment-extra use them.
+import '../../../src/equipment-extra/index.js';
 
 const NAMES = ['station outputs', 'fleet traffic', 'fleet lockups', 'station places'];
 
