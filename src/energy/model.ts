@@ -45,6 +45,17 @@ export type VehicleEnergyKind = 'vehicle.robot' | 'vehicle.forklift';
 /** Every vehicle kind a fleet can be given, in the order docs list them. */
 export const VEHICLE_ENERGY_KINDS: readonly VehicleEnergyKind[] = ['vehicle.robot', 'vehicle.forklift'];
 
+/**
+ * The equipment of openflow3d/equipment-extra (experimental), each with its own
+ * cited default figures (`EXTRA_ENERGY_FIGURES`): `stacker` (a stacker crane),
+ * `cubegrid` (each cube-grid robot) and `tugger` (each tugger train). Reports
+ * count them under `other`, with `extraKind` on each piece of equipment.
+ */
+export type ExtraEnergyKind = 'stacker' | 'cubegrid' | 'tugger';
+
+/** Every extra kind, in the order docs list them. */
+export const EXTRA_ENERGY_KINDS: readonly ExtraEnergyKind[] = ['stacker', 'cubegrid', 'tugger'];
+
 /** A model as given: figures by kind and by equipment, each overriding the default figures field by field. */
 export interface EnergyModel {
   /** Figures for every piece of equipment of a kind. */
@@ -55,6 +66,13 @@ export interface EnergyModel {
    * vehicles don't use `kinds.vehicle`; `equipment` still wins over both.
    */
   vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>;
+  /**
+   * Figures for every stacker crane, cube-grid robot or tugger train
+   * (openflow3d/equipment-extra), over that kind's defaults
+   * (`EXTRA_ENERGY_FIGURES`); `kinds.other` doesn't apply to them, and
+   * `equipment` still wins.
+   */
+  extraKinds?: Partial<Record<ExtraEnergyKind, PowerFigures>>;
   /**
    * Figures for one piece of equipment, by its id: a node id ("pick1", "aisle1": all its shuttles and lifts)
    * or one part, spelled as a failure target ("aisle1/lift/0", "amr/vehicle/2", "crew/person/0").
@@ -110,6 +128,18 @@ export const VEHICLE_ENERGY_FIGURES: Readonly<Record<VehicleEnergyKind, Readonly
   'vehicle.forklift': Object.freeze({ busy: 7000, travel: 7000, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, batteryKWh: 24, chargeEfficiency: 0.85 }),
 });
 
+/**
+ * The default figures of each extra kind (docs/defaults.md gives the source of
+ * each). Rounded, generic, and for a first look only. Their busy watts hold the
+ * whole draw while working (a crane's travel and lift, a robot's driving and
+ * lifting, a train's round), so their per-load figures are 0.
+ */
+export const EXTRA_ENERGY_FIGURES: Readonly<Record<ExtraEnergyKind, Readonly<Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>>>>> = Object.freeze({
+  stacker: Object.freeze({ busy: 6000, travel: 0, idle: 500, standby: 50, perLoad: 0, perMetre: 0, perLift: 0 }),
+  cubegrid: Object.freeze({ busy: 150, travel: 0, idle: 74, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 }),
+  tugger: Object.freeze({ busy: 3000, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 }),
+});
+
 /** Figures with every field set, as the meter uses them. */
 export type ResolvedFigures = Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>> & { batteryKWh: number; chargeEfficiency: number };
 
@@ -147,8 +177,8 @@ function checkFigures(f: unknown, path: string, kind: EnergyKind | undefined, ou
 /** Problems with an energy model given as plain data; empty when it is fine. */
 export function validateEnergyModel(model: unknown): EnergyIssue[] {
   const out: EnergyIssue[] = [];
-  if (!isObject(model)) return [{ path: '$', message: `an energy model must be an object, { kinds?, equipment?, vehicleKinds? }, got ${typeName(model)}` }];
-  for (const k of Object.keys(model)) if (k !== 'kinds' && k !== 'equipment' && k !== 'vehicleKinds') out.push({ path: `$.${k}`, message: `is not part of an energy model${near(k, ['kinds', 'equipment', 'vehicleKinds'])}; it has kinds, equipment and vehicleKinds` });
+  if (!isObject(model)) return [{ path: '$', message: `an energy model must be an object, { kinds?, equipment?, vehicleKinds?, extraKinds? }, got ${typeName(model)}` }];
+  for (const k of Object.keys(model)) if (k !== 'kinds' && k !== 'equipment' && k !== 'vehicleKinds' && k !== 'extraKinds') out.push({ path: `$.${k}`, message: `is not part of an energy model${near(k, ['kinds', 'equipment', 'vehicleKinds', 'extraKinds'])}; it has kinds, equipment, vehicleKinds and extraKinds` });
   if (model.kinds !== undefined) {
     if (!isObject(model.kinds)) out.push({ path: '$.kinds', message: `must be an object of figures by kind, got ${typeName(model.kinds)}` });
     else
@@ -164,6 +194,15 @@ export function validateEnergyModel(model: unknown): EnergyIssue[] {
         const at = `$.vehicleKinds[${JSON.stringify(k)}]`;
         if (!(VEHICLE_ENERGY_KINDS as readonly string[]).includes(k)) out.push({ path: at, message: `is not a vehicle kind${near(k, VEHICLE_ENERGY_KINDS)}; vehicle kinds are ${VEHICLE_ENERGY_KINDS.join(', ')}` });
         else checkFigures(f, at, 'vehicle', out);
+      }
+  }
+  if (model.extraKinds !== undefined) {
+    if (!isObject(model.extraKinds)) out.push({ path: '$.extraKinds', message: `must be an object of figures by extra kind (${EXTRA_ENERGY_KINDS.join(', ')}), got ${typeName(model.extraKinds)}` });
+    else
+      for (const [k, f] of Object.entries(model.extraKinds)) {
+        const at = `$.extraKinds.${k}`;
+        if (!(EXTRA_ENERGY_KINDS as readonly string[]).includes(k)) out.push({ path: at, message: `is not an extra kind${near(k, EXTRA_ENERGY_KINDS)}; extra kinds are ${EXTRA_ENERGY_KINDS.join(', ')}` });
+        else checkFigures(f, at, 'other', out);
       }
   }
   if (model.equipment !== undefined) {
@@ -195,13 +234,13 @@ export function assertEnergyModel(model: unknown): EnergyModel {
  * The figures one piece of equipment uses: the default for its kind, then the kind's, its node's and its own.
  * A vehicle of a fleet given a vehicle kind starts from that kind's defaults and figures instead.
  */
-export function figuresFor(model: EnergyModel, kind: EnergyKind, node: string, key: string, vehicleKind?: VehicleEnergyKind): ResolvedFigures {
-  const d = vehicleKind ? VEHICLE_ENERGY_FIGURES[vehicleKind] : DEFAULT_ENERGY_FIGURES[kind];
+export function figuresFor(model: EnergyModel, kind: EnergyKind, node: string, key: string, vehicleKind?: VehicleEnergyKind, extraKind?: ExtraEnergyKind): ResolvedFigures {
+  const d = vehicleKind ? VEHICLE_ENERGY_FIGURES[vehicleKind] : extraKind ? EXTRA_ENERGY_FIGURES[extraKind] : DEFAULT_ENERGY_FIGURES[kind];
   return {
     batteryKWh: DEFAULT_ENERGY_FIGURES.vehicle.batteryKWh as number,
     chargeEfficiency: DEFAULT_ENERGY_FIGURES.vehicle.chargeEfficiency as number,
     ...d,
-    ...(vehicleKind ? model.vehicleKinds?.[vehicleKind] : model.kinds?.[kind]),
+    ...(vehicleKind ? model.vehicleKinds?.[vehicleKind] : extraKind ? model.extraKinds?.[extraKind] : model.kinds?.[kind]),
     ...(node !== key ? model.equipment?.[node] : undefined),
     ...model.equipment?.[key],
   } as ResolvedFigures;

@@ -11,6 +11,7 @@ import type { CubeGridSpec, StackerSpec, TuggerSpec } from './spec.js';
 import { TuggerTrain } from './tugger.js';
 import { StackerCrane } from './stacker.js';
 import { CubeGrid } from './cubegrid.js';
+import { cubeGridLive, stackerLive, tuggerLive } from './live.js';
 
 /** What the core is told about a "stacker" besides its checks. */
 export const stackerMeta = {
@@ -18,6 +19,7 @@ export const stackerMeta = {
   targets: ['stacker'],
   parts: () => ['crane', 1],
   records: { counters: ['stored', 'retrieved'], stats: ['cycle.single', 'cycle.dual', 'wait'] },
+  live: stackerLive,
 } satisfies Omit<NodeKind, 'check' | 'build'>;
 
 export function buildStacker(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): StackerCrane {
@@ -60,6 +62,7 @@ export const cubeGridMeta = {
   type: 'cubegrid',
   parts: (n: Record<string, unknown>) => ['robot', typeof n.robots === 'number' ? n.robots : 4],
   records: { counters: ['delivered', 'returned', 'picks'], stats: ['dig', 'stack', 'cycle', 'travel', 'wait'] },
+  live: cubeGridLive,
 } satisfies Omit<NodeKind, 'check' | 'build'>;
 
 export function buildCubeGrid(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): CubeGrid {
@@ -97,6 +100,7 @@ export const tuggerMeta = {
   targets: ['tugger'],
   parts: (n: Record<string, unknown>) => ['train', typeof n.trains === 'number' ? n.trains : 1],
   records: { counters: ['departures', 'late', 'delivered', 'picked', 'returned'], stats: ['cycle', 'leadTime', 'depotWait', 'ride', 'load'] },
+  live: tuggerLive,
 } satisfies Omit<NodeKind, 'check' | 'build'>;
 
 export function buildTugger(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): TuggerTrain {

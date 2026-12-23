@@ -102,6 +102,8 @@ interface Port {
  * `<id>.picks`. Each robot is `<id>/robot/<i>`.
  */
 export class CubeGrid implements FlowNode, BusySource, FailableParts {
+  /** Its kind in the energy model (openflow3d/energy): "cubegrid". */
+  readonly energyKind = 'cubegrid';
   readonly id: string;
   readonly frame: Frame;
   readonly columns: number;

@@ -41,13 +41,23 @@ const { T, b } = crane.rackShape();
 console.log(sim.metrics.count('asrs.retrieved'), sim.metrics.stat('asrs.cycle.dual').mean, bozerWhite(T, b, crane.handlingTime).dual);
 ```
 
-The command line (`openflow3d validate`, `check`, `run`, `build`) and the MCP
-server load it themselves. `openflow3d build` gives a page with such nodes its
-own script, `scene-extra.js` (scene.js plus these builders and renderers); a
-page that also carries a proof, equipment records, cameras, a film or an
-operations file is refused for now. Without the entry, the validator says where
-the type comes from: `nodes[2].type: "stacker" is in
-openflow3d/equipment-extra: import it before validating or building`.
+The command line (`openflow3d validate`, `check`, `run`, `build`, `batch` and
+`studio`, with their worker threads) and the MCP server load it themselves.
+Without the entry, the validator says where the type comes from:
+`nodes[2].type: "stacker" is in openflow3d/equipment-extra: import it before
+validating or building`.
+
+## Where it works
+
+| Where | With these nodes |
+|---|---|
+| `openflow3d build` pages | Their own script, `scene-extra.js`: scene.js with the evidence panel and the equipment card, plus these builders and renderers. So a page may carry a proof (`--proof`) or equipment records. A page with cameras, a film or an operations file is refused, naming which: their scripts have no room for these nodes yet. |
+| Background worker (`WorkerTimeline`) and pooled runs (`ScenarioPool`) | The ready-made `openflow3d/standalone/worker-extra.js` does both jobs with these nodes registered (worker.js and live-worker.js stay as they were); `workerScriptFor(scenario, 'run' \| 'live')` from `openflow3d/worker` names the script a scenario needs. In your own worker script, import `openflow3d/equipment-extra` before `serveRuns()` or `serveLive()`. A `WorkerTimeline` carries the crane's carriage, the robots and the trains to the drawn nodes (through the kind's `live`, `NodeKindLive`), so they move as in the main thread's own run; the main thread must import the entry (and `/three`) too. The plain workers name `worker-extra.js` when given such a scenario. |
+| `openflow3d batch` and `openflow3d studio` | Run them in their worker threads like any other node. |
+| MCP `scenario_schema` | `{ "file": "scenario-extra" }` gives `schema/scenario-extra-v1.json` with the server's descriptions. |
+| MCP `show_scenario`, the hosted viewer (view.js), the MCP Apps view (mcp-app.js) and the OpenWOP viewer | Not drawn: those scripts are within 2 KiB of their budgets, and these nodes take about 10 KiB. They refuse such a scenario with a message naming `openflow3d/equipment-extra` and `openflow3d build` (or `build_scene_page`); `show_scenario` gives no link and says so in `linkProblem`. |
+| Energy (`openflow3d/energy`) | Each crane, robot and train is metered with figures of its own (`EXTRA_ENERGY_FIGURES`, `EXTRA_ENERGY_PRESETS`; sources in [defaults](defaults.md)), reported under `other` with `extraKind` (see [energy](energy.md), "Extra kinds"). |
+| Not yet | The global `openflow3d.js` and `openflow3d-tools.js` (both within 1.5 KiB of their budgets), the layout editor's palette (`openflow3d-editor.js`, 0.4 KiB of room), the in-page assistant's `scenario_schema`, and the capacity-curve workers (`openflow3d capacity --workers`). |
 
 The JSON Schema with these nodes is `schema/scenario-extra-v1.json` (the core
 schema, `schema/scenario-v1.json`, is unchanged). Point a scenario's `$schema`

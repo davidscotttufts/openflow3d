@@ -7,7 +7,7 @@ import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
-import { nodeKind, nodeKinds } from './kinds.js';
+import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
 import { buildPath } from './build-path.js';
 
 export { ScenarioError, type ScenarioIssue };
@@ -26,8 +26,6 @@ const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
-/** Types defined in openflow3d/equipment-extra, for a better message when it isn't loaded. */
-const EXTRA_TYPES = ['stacker', 'cubegrid', 'tugger'];
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
@@ -602,7 +600,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       default: {
         const k = nodeKind(n.type);
         if (k) k.check(n, p, { err, ref, flowTargets });
-        else if (EXTRA_TYPES.includes(n.type as string)) err(`${p}.type`, `"${n.type}" is in openflow3d/equipment-extra: import it before validating or building`);
+        else if (EXTRA_NODE_TYPES.includes(n.type as string)) err(`${p}.type`, `"${n.type}" is in openflow3d/equipment-extra: import it before validating or building`);
         else err(`${p}.type`, `must be one of ${NODE_TYPES.join(', ')}${typeof n.type === 'string' ? suggest(n.type, NODE_TYPES) : ''}`);
       }
     }

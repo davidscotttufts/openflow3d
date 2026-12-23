@@ -6,6 +6,7 @@ import { VERSION } from '../core/index.js';
 import { validateOperations } from '../operations/validate.js';
 import { validateScenario } from '../scenario/validate.js';
 import { LINK_LIMITS, LinkError, decodeSceneLink, overLinkBudget } from './link.js';
+import { extraRefusal } from './extra-refusal.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
 import { siteParts } from './site-parts.js';
@@ -32,6 +33,11 @@ export async function showFromLink(hash: string = location.hash): Promise<'shown
     link = await decodeSceneLink(hash);
   } catch (e) {
     say(e instanceof LinkError && e.code === 'empty' ? `${HELP} This link has none.` : e instanceof Error ? e.message : String(e), 'error');
+    return 'error';
+  }
+  const extra = extraRefusal(link.scenario);
+  if (extra) {
+    say(extra, 'error');
     return 'error';
   }
   // Every check the engine makes of a scenario, its limits included, before anything runs.

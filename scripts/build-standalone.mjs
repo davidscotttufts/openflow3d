@@ -33,6 +33,8 @@ const entries = [
   ['src/standalone/view.ts', 'view.js', undefined],
   ['src/standalone/worker.ts', 'worker.js', undefined],
   ['src/standalone/live-worker.ts', 'live-worker.js', undefined],
+  // Both workers' jobs for scenarios with openflow3d/equipment-extra nodes: worker.js and live-worker.js plus those node types.
+  ['src/standalone/worker-extra.ts', 'worker-extra.js', undefined],
   // The lock screen of pages built from a signed bundle (`openflow3d build --bundle`): WebCrypto only, no engine.
   ['src/standalone/bundle-page.ts', 'bundle-page.js', undefined],
 ];

@@ -23,6 +23,8 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pairResults, summarizeResults, validateScenario } from '../dist/core/index.js';
 import { validateOperations } from '../dist/operations/validate.js';
+// Stacker cranes, cube-grid storage and tugger trains (experimental), as `openflow3d run` has them.
+import '../dist/equipment-extra/index.js';
 import { BATCH_LIMITS, defaultParallel, seedsOf } from './batch.mjs';
 import { buildScenePage } from './build-scene.mjs';
 import { ToolPool } from './mcp-pool.mjs';

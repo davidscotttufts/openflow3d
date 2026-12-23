@@ -4,6 +4,7 @@ import { checkDuration, checkSeed, checkWarmup } from '../scenario/options.js';
 import { assertScenario } from '../scenario/validate.js';
 import { runMeasured } from '../scenario/warmup.js';
 import type { RunReply, RunRequest } from './protocol.js';
+import { workerError } from './scripts.js';
 
 /** Run one request (what a worker does with each message). Never throws. */
 export function handleRun(req: RunRequest): RunReply {
@@ -27,7 +28,7 @@ export function handleRun(req: RunRequest): RunReply {
     };
     return { of3dRun: 1, id: req.id, ok: true, result };
   } catch (e) {
-    return { of3dRun: 1, id: req.id, ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { of3dRun: 1, id: req.id, ok: false, error: workerError(e instanceof Error ? e.message : String(e)) };
   }
 }
 

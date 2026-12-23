@@ -1040,6 +1040,7 @@
       "build: (sim: Simulation, node: Record<string, unknown>, b: NodeKindBuild) => FlowNode",
       "check: (node: Record<string, unknown>, path: string, c: NodeKindCheck) => void",
       "ids?: (node: Record<string, unknown>) => [string, string][]",
+      "live?: (node: FlowNode) => NodeKindLive | null",
       "parts?: (node: Record<string, unknown>) => [string, number]",
       "records?: { counters: string[]; stats: string[]; }",
       "targets?: string[]",
@@ -1054,6 +1055,11 @@
       "err: (path: string, message: string) => void",
       "flowTargets: string[]",
       "ref: (id: unknown, path: string, types?: string[]) => void"
+    ],
+    "NodeKindLive": [
+      "bind: (node: FlowNode) => (a: Float64Array | null, b: Float64Array, o: number, alpha: number) => void",
+      "size: number",
+      "write: (node: FlowNode, f: Float64Array, o: number) => void"
     ],
     "NodeSpec": [
       "TrackSpec | StationSpec | CrewSpec | AisleSpec | SourceSpec | SinkSpec | SorterSpec | WorkstationSpec | FleetSpec | PalletizerSpec | DepalletizerSpec | DockSpec"
@@ -3514,6 +3520,9 @@
       "postMessage: (m: unknown) => void",
       "terminate: () => void"
     ],
+    "workerScriptFor": [
+      "(scenario: unknown, use?: \"run\" | \"live\") => \"worker.js\" | \"live-worker.js\" | \"worker-extra.js\""
+    ],
     "WorkerTimeline": [
       "new (scenario: unknown, opts: WorkerTimelineOptions) => WorkerTimeline",
       "checkpoints: number[]",
@@ -3922,7 +3931,7 @@
     ],
     "ProofCheck": [
       "detail: string",
-      "kind: \"reference\" | \"static\" | \"run\" | \"external\"",
+      "kind: \"run\" | \"reference\" | \"static\" | \"external\"",
       "name: string",
       "seeds?: number[]",
       "status: CheckStatus",
@@ -5952,6 +5961,7 @@
       "carbon?: HourlyFigure",
       "currency?: string",
       "equipment?: Record<string, PowerFigures>",
+      "extraKinds?: Partial<Record<ExtraEnergyKind, PowerFigures>>",
       "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
@@ -5979,6 +5989,7 @@
     ],
     "EnergyModel": [
       "equipment?: Record<string, PowerFigures>",
+      "extraKinds?: Partial<Record<ExtraEnergyKind, PowerFigures>>",
       "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
       "vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>"
     ],
@@ -6063,6 +6074,7 @@
     "EquipmentEnergy": [
       "batteryDrainKWh?: number",
       "byState: EnergyByState",
+      "extraKind?: ExtraEnergyKind",
       "fromBatteryKWh?: number",
       "id: string",
       "kWh: number",
@@ -6073,6 +6085,18 @@
       "node: string",
       "seconds: Record<Mode, number>",
       "vehicleKind?: VehicleEnergyKind"
+    ],
+    "EXTRA_ENERGY_FIGURES": [
+      "Readonly<Record<ExtraEnergyKind, Readonly<Required<Omit<PowerFigures, \"batteryKWh\" | \"chargeEfficiency\">>>>>"
+    ],
+    "EXTRA_ENERGY_KINDS": [
+      "readonly ExtraEnergyKind[]"
+    ],
+    "EXTRA_ENERGY_PRESETS": [
+      "Readonly<Record<EnergyEnd, Readonly<{ extraKinds: Readonly<Record<ExtraEnergyKind, Figures>>; }>>>"
+    ],
+    "ExtraEnergyKind": [
+      "\"stacker\" | \"cubegrid\" | \"tugger\""
     ],
     "HourlyFigure": [
       "number | readonly number[]"
@@ -10287,7 +10311,7 @@
       "live: boolean",
       "majorVersion: string",
       "mapId: string",
-      "mode: \"dry-run\" | \"live\"",
+      "mode: \"live\" | \"dry-run\"",
       "newOrder: (serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
       "resume: () => SendResult[]",
       "safetySummary: () => string",
@@ -10317,7 +10341,7 @@
       "limits?: FleetControlLimits",
       "majorVersion?: string",
       "mapId: string",
-      "mode?: \"dry-run\" | \"live\"",
+      "mode?: \"live\" | \"dry-run\"",
       "now?: () => number",
       "onAlarm?: (alarm: FleetAlarm) => void",
       "onAudit?: (entry: AuditEntry) => void",
@@ -13343,6 +13367,7 @@
       "depth: number",
       "down: boolean",
       "drive: (ax: number, az: number, bx: number, bz: number) => number",
+      "energyKind: \"cubegrid\"",
       "frame: Frame",
       "handleTime: number",
       "id: string",
@@ -13453,6 +13478,7 @@
       "checkPart: (part: string, index: number) => string | null",
       "down: boolean",
       "dual: boolean",
+      "energyKind: \"stacker\"",
       "fill: (count: number, make?: (i: number) => LoadInit) => Load[]",
       "frame: Frame",
       "handlingTime: number",
@@ -13612,6 +13638,7 @@
       "depot: Load[]",
       "depotCapacity: number",
       "down: boolean",
+      "energyKind: \"tugger\"",
       "frame: Frame",
       "handoffs: () => { to: FlowNode; x: number; z: number; }[]",
       "id: string",

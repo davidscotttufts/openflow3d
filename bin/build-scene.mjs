@@ -265,10 +265,14 @@ export function buildScenePage(o) {
   // or equipment records takes the runtime with the evidence panel and the equipment card.
   // A page with cameras takes the runtime with the evidence panel and the cameras.
   let runtimeFile = data.operations ? (data.cinema ? 'scene-operations-cinema.js' : 'scene-operations.js') : data.cinema ? 'scene-cinema.js' : data.cameras ? 'scene-cameras.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
-  // Stacker cranes, cube-grid storage and tugger trains (openflow3d/equipment-extra) are drawn by scene-extra.js only.
+  // Stacker cranes, cube-grid storage and tugger trains (openflow3d/equipment-extra) are drawn by scene-extra.js only,
+  // which has the evidence panel and the equipment card too (a proof, equipment records).
   const extra = [...new Set(o.scenario.nodes.filter((n) => EXTRA_TYPES.includes(n.type)).map((n) => n.type))];
   if (extra.length) {
-    if (runtimeFile !== 'scene.js') throw new Error(`a page with ${extra.join(', ')} nodes (openflow3d/equipment-extra, experimental) can't yet carry a proof, equipment records, cameras, a film or an operations file`);
+    if (runtimeFile !== 'scene.js' && runtimeFile !== 'scene-evidence.js') {
+      const what = [data.operations && 'an operations file (--operations)', data.cinema && 'a film (--cinema)', data.cameras && 'cameras (--cameras)'].filter(Boolean);
+      throw new Error(`a page with ${extra.join(', ')} nodes (openflow3d/equipment-extra, experimental) can't yet carry ${what.join(', ')}: their page scripts have no room for these nodes. Leave ${what.length > 1 ? 'those' : 'it'} out (a proof and equipment records are fine), or show the scenario with openflow3d.js and openflow3d/equipment-extra/three in a page of your own`);
+    }
     runtimeFile = 'scene-extra.js';
   }
   const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);

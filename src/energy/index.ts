@@ -8,6 +8,8 @@ export {
   ENERGY_KINDS,
   VEHICLE_ENERGY_FIGURES,
   VEHICLE_ENERGY_KINDS,
+  EXTRA_ENERGY_FIGURES,
+  EXTRA_ENERGY_KINDS,
   EnergyModelError,
   assertEnergyModel,
   validateEnergyModel,
@@ -17,6 +19,7 @@ export {
   type HourlyFigure,
   type PowerFigures,
   type VehicleEnergyKind,
+  type ExtraEnergyKind,
 } from './model.js';
 export {
   BATTERY_MISMATCH,
@@ -33,4 +36,4 @@ export {
   type RecordEnergyOptions,
 } from './meter.js';
 export { compareEnergy, energyCSV, energyFigures, energyOfScenario, replicateEnergy, type EnergyRun, type EnergyRunOptions } from './run.js';
-export { ENERGY_PRESETS, VEHICLE_ENERGY_PRESETS, energyModelAt, energyRange, type EnergyEnd, type EnergyRange } from './presets.js';
+export { ENERGY_PRESETS, VEHICLE_ENERGY_PRESETS, EXTRA_ENERGY_PRESETS, energyModelAt, energyRange, type EnergyEnd, type EnergyRange } from './presets.js';

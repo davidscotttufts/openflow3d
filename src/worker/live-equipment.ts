@@ -13,6 +13,7 @@ import { Fleet, type Vehicle, type VehicleState } from '../core/equipment/fleet.
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { WorkstationPort } from '../core/equipment/workstation.js';
+import { nodeKinds } from '../scenario/kinds.js';
 
 /** What the main thread offers the parts it puts state on. */
 export interface EquipmentContext {
@@ -330,6 +331,11 @@ function partsOf(node: FlowNode, index: Map<string, number>): Part[] {
   if (node instanceof StorageAisle) parts.push(aislePart(node));
   if (node instanceof TruckDock) parts.push(dockPart);
   if (node instanceof WorkstationPort && node.role === 'source') parts.push(pickingPart);
+  // Registered node types (openflow3d/equipment-extra) say what moves themselves.
+  for (const k of nodeKinds()) {
+    const p = k.live?.(node);
+    if (p) parts.push({ size: p.size, write: (nd, _sim, f, o) => p.write(nd, f, o), bind: (nd) => p.bind(nd) });
+  }
   // Tracks have only the generic parts (held loads, blocked, running): their belts are drawn still.
   return parts;
 }

@@ -3,3 +3,4 @@ export { handleRun, serveRuns } from './run.js';
 export type { RunRequest, RunResult, RunReply } from './protocol.js';
 export { WorkerTimeline, type WorkerTimelineOptions, type LiveInfo } from './live.js';
 export { serveLive, type LiveScope } from './live-serve.js';
+export { workerScriptFor } from './scripts.js';
