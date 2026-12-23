@@ -221,7 +221,7 @@ it is slightly worse (+4.6 s and +5.5 s in system, both significant).
 **Corridor, reserve.** The trained weights `[-0.211, -0.208, -3.876, -1.068]`
 deliver about 3% more than the rule: more on 23 of the 30 seeds, less on seven. The rule delivers 65–73 loads/h on each of the 30 seeds: the fleet's
 lockup rescue (see `traffic` in [equipment](equipment.md)) gets it going again
-every time. Mean time in system also falls, from 1206 s to 605 s, but don't
+every time. (On some seeds, seed 3 of `examples/onnx/corridor.json` for one, a lockup happens once before the rescue clears it, and the scenario's sanity checks warn about it with "fleet lockups"; that warning is right, and a layout with passing places or one-way lanes would not need the rescue.) Mean time in system also falls, from 1206 s to 605 s, but don't
 read that as a win: it counts delivered loads only. The corridor is overloaded
 (demand is about 118 loads/h), so a throughput objective can leave some
 pickups full while it serves others.

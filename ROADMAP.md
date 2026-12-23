@@ -373,6 +373,18 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 - [x] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows (#255; see "Release evidence" below), the Scorecard workflow with its badge and docs/threat-model.md are done. Some Scorecard checks (Branch-Protection, Code-Review) wait on repository settings that only the maintainer can change (docs/threat-model.md, "CI and the repository")
 - [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies and the assistant benchmark's results are in the repository, the rest waits for a pilot site)
 
+### Wave 5: what really happened on the floor
+
+*Why: a review of operational digital twins (December 2026) found that buyers want to see the movement and the figures they already record (location tags, area KPIs, building sensors) on the 3D floor, and compare them with the plan. openflow3d mirrors controllers, warehouse events, vehicles and cameras, but keeps no history of where things went and reads nothing from tracking systems or buildings.*
+
+Order: tracks first (5.1 and 5.2 are one feature), then areas, then building systems. Each is experimental, in its own entry point or file, with no change to the scenario format.
+
+- [ ] 5.1 Tracks from a location system: positions of people, forklifts, tuggers and carts from real-time location tags, read from a generic JSON message over MQTT or WebSocket and from the open omlox hub format, beside `LiveFleet`'s VDA 5050 vehicles; a mapping from tag ids to people and vehicles; a card per tag (status, kind, battery, last seen) with follow; tracks recorded to a file with a JSON Schema, replayed on the timeline, and checked for gaps, jumps and stale tags
+- [ ] 5.2 Paths and heat maps from tracks: spaghetti diagrams and occupancy and dwell heat maps from recorded tracks over a chosen time window (a from–to range on the timeline), per tag, kind or area; distance travelled, waiting time and utilisation from movement; the same views from a simulation run, so planned and real flow can be shown side by side and compared with figures
+- [ ] 5.3 Areas with live figures: areas drawn on the plan (polygons, in a file with a JSON Schema), each with figures from any feed (OEE, scrap, yield, first-time pass, counts), coloured by the chosen figure, with a history chart, a "last updated" age and thresholds; time in each area from tracks (5.1)
+- [ ] 5.4 Building systems and rules: door, heating and cooling, lighting and weather readings from MQTT or the controller bridges, shown in the 3D view; simple rules that join them over time ("a dock door open longer than n minutes while the heating runs") into alerts with an estimated energy cost from `openflow3d/energy`
+- [ ] 5.5 Layers and the building: a bar of layers to switch on and off (equipment, areas, tracks, paths, heat maps, labels, warehouse and yard data), a see-through building mode (colour, solid, transparent), a distance-measuring tool, and the site placed at real coordinates with a simple surroundings layer
+
 ## Later and ideas
 
 - [x] Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 (`LiveFleet`, `connectMqtt`); conveyor and PLC states (`LiveConveyor`, `openflow3d/live`)
