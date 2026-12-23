@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 23, 2026 (1.0.0-rc.9). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 22, 2026 (1.0.0-rc.9). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 

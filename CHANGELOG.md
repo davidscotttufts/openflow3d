@@ -4,7 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
-## 1.0.0-rc.9 (23 December 2026)
+## 1.0.0-rc.9 (22 December 2026)
 
 ### Results change
 

@@ -176,7 +176,7 @@ Status: v0.9.0. The stress page (`stress.html?loops=200&per=100`) draws 20,000 m
 
 *Why: a dependable API others can build on.*
 
-Status: 1.0.0-rc.9 is the current release candidate (23 December 2026), published under the `next` dist-tag; `latest` points at 1.0.0-rc.8 until the maintainer moves it. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing); a release candidate goes to `next` only, and the maintainer moves `latest`.
+Status: 1.0.0-rc.9 is the current release candidate (22 December 2026), published under the `next` dist-tag; `latest` points at 1.0.0-rc.8 until the maintainer moves it. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing); a release candidate goes to `next` only, and the maintainer moves `latest`.
 
 - [x] API freeze and semantic versioning: the policy is in [docs/api.md](docs/api.md), every export is listed in `api/exports.json`, and CI checks it
 - [x] Documentation site with live examples: `npm run docs` builds `site/docs/` and the examples gallery
@@ -304,7 +304,7 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 A review of what the leading simulation and digital-twin products offer (December 2026) found the features openflow3d lacks, the ones it has only in part, and the ones built but not yet proven outside tests. This plan closes each of them, in five waves. The usual rules hold: additions only to the API and scenario format until 1.0, new features in their own entry, results of existing models unchanged unless shown wrong, tests that fail without the change, and an independent grading round to close each wave. 1.0 waits until wave 1 has real evidence.
 
 ### Wave 0: ship what is built
-Status (23 December 2026): rounds 12 and 13 are graded and their fixes merged; rc.9 releases them.
+Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; rc.9 releases them.
 
 - [x] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if (#239, #240)
 - [x] Release 1.0.0-rc.9 with everything on `main`: the regrade of main (round 13) is done and its fixes are merged; the release commit sets the version, and `v1.0.0-rc.9` is tagged after it merges
