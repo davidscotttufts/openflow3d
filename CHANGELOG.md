@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Assistant benchmark results published.** The final run (22 December 2026, main 2e41da8): Sonnet 5.5 87 of 87 correct on 29 tasks (stopped at its cost limit before `palletizer`), Haiku 5.5 88 of 90 correct, 1 flagged, 1 silent; the silent one is a fault of the `shared-crew` band, kept as run and listed for the next round. Reports and JSON in `bench/agents/published/` (docs/ai.md, "Results"). No library change.
 - **Last fixes before rc.9.**
   - `LiveConveyor` takes seq 0 as a restart only when its `t` is no older than the last message's: a late or replayed first message is out of order, so it no longer rewinds a conveyor's state or lets delayed seq 1..N in again.
   - Fleet write-back: refusing a field named `__proto__` or `constructor` gives the plain reason ("fleet-control sends only …"), not text read from an Object method.

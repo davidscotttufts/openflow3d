@@ -20,10 +20,18 @@ Open work for openflow3d, as of December 22, 2026. The current state is in [STAT
 
 ## Assistant benchmark
 
+Next benchmark round (each changes a task, so the published rates of 22 December 2026 stay as run until the next paid run):
+
+- [ ] `shared-crew`: "mean crew work per tote" counts walking to a task as work, because a person's busy time includes walking. A crew that walks home between totes (`returnHome: true`, a fair reading of the prompt) measures 49.2 s against the 43–48 s band (seeds 1–30; the reference gives 45.2 s), so the final run graded a correct Haiku attempt silent. Grade work only (busy time less walking time, or work counted at the crew stations), keep the band around 45 s so 30 s and 60 s still fail, regrade the published scenarios with `bench/agents/regrade.ts`, and correct the comment above the task in `bench/agents/tasks.ts` ("walking is not counted")
+- [ ] A sanity check, or a sharper "keeping up" detail, for pick stations placed one after another on a release loop: loads released to one station are worked at every station they pass (Haiku, `gtp-multi-line` try 1: 578 totes released, each worked at all three stations). It was flagged by "keeping up", but nothing named the cause
+
+Done:
+
 - [x] Round 1: ambiguous tasks fixed, station-output and fleet-traffic checks (#270)
-- [~] Round 2: the crew band, a fleet-lockups check, run-time warnings to the model, lane and exit text in the schema (#276, in review). Offline regrade of the round 1 run: silent 3 → 0
-- [ ] The maintainer reruns the paid benchmark on rc.9 with their own key (`npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10`; at least `three-packers`, `two-pickers`, `amr-shuttle-run`, `fleet-sizing`, `amr-breakdown` and `single-forklift`), then review each `silent` and `flagged` attempt, fix what is the benchmark's or the library's fault, and repeat until nearly every attempt is `correct` or `caught`
-- [ ] Publish the rates with their intervals and the JSON file that recorded them (ROADMAP v1.x phase 4, v1.z wave 1)
+- [x] Round 2: the crew band, a fleet-lockups check, run-time warnings to the model, lane and exit text in the schema (#276)
+- [x] Round 3: station-places check, spur hint, KPI and capacity text in the schema (#279)
+- [x] The final paid run, by the maintainer with their own key, on main 2e41da8 (22 December 2026): Sonnet 5.5 87 of 87 correct (stopped at its cost limit before `palletizer`), Haiku 5.5 88 of 90 correct, 1 flagged, 1 silent
+- [x] Publish the rates with their intervals and the JSON files that recorded them (docs/ai.md, "Results"; `bench/agents/published/`)
 
 ## Left open by round 13
 
@@ -60,7 +68,7 @@ Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.
 ## Needs the maintainer, or hardware and people the project doesn't have
 
 - [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP v1.x phase 4, v1.z wave 1)
-- [ ] Rerun the paid assistant benchmark (above)
+- [x] Rerun the paid assistant benchmark (above)
 - [ ] Correct the pending publisher for `openflow3d-gym` on pypi.org (project `openflow3d-gym`, owner `davidscotttufts`, repository `openflow3d`, workflow `publish-gym.yml`, no environment); then rerun the failed upload of the `gym-v0.1.0` tag and check https://pypi.org/project/openflow3d-gym/
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
   - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
