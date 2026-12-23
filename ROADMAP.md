@@ -308,7 +308,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 
 - [x] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if (#239, #240)
 - [x] Release 1.0.0-rc.9 with everything on `main`: the regrade of main (round 13) is done and its fixes are merged; the release commit sets the version, and `v1.0.0-rc.9` is tagged after it merges
-- [ ] Publish `openflow3d-gym` to PyPI: the package and `publish-gym.yml` are ready (#181); PyPI refused the upload until its pending publisher is corrected by the maintainer
+- [x] Publish `openflow3d-gym` to PyPI: 0.1.1 on 23 December 2026 (`pip install openflow3d-gym`), from the protected `pypi-publish` environment with Trusted Publishing (#181, #305)
 - [x] Headroom in the main bundle: move rarely used code into entries loaded on demand (#234; `openflow3d.js` 308.2 of 310 KiB, and every v1.z feature since is in an entry of its own, outside it)
 
 ### Wave 1: prove what exists

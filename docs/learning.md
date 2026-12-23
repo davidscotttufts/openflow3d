@@ -94,7 +94,7 @@ and `kpis()` gives the KPIs of both files. From Python, pass `operations=`.
 `openflow3d-env` serves environments as JSON lines over stdio, and one process
 can hold many environments. The Python package `openflow3d-gym` (in
 `python/openflow3d-gym`) wraps it as a Gymnasium environment and a PettingZoo
-parallel environment. It passes `gymnasium.utils.env_checker.check_env` and
+parallel environment; install it with `pip install openflow3d-gym` (on PyPI since 0.1.1). It passes `gymnasium.utils.env_checker.check_env` and
 `pettingzoo.test.parallel_api_test`, which run in CI.
 
 A line the server can't use (not JSON, `null`, a number, a list, `params`
