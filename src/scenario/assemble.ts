@@ -28,6 +28,7 @@ import type { Track } from '../core/track.js';
 import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError } from './error.js';
 import { buildPath } from './build-path.js';
+import { nodeKind } from './kinds.js';
 
 /** What building a scenario gives back. */
 export interface BuiltScenario {
@@ -266,6 +267,13 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
         }));
         out.equipment.push(dk);
         break;
+      }
+      default: {
+        // A type registered from outside the core (openflow3d/equipment-extra).
+        const raw = n as unknown as Record<string, unknown>;
+        const k = nodeKind(raw.type);
+        if (!k) throw new Error(`unknown node type "${String(raw.type)}"`);
+        nodes.set(raw.id as string, k.build(sim, raw, { node: (id) => nodes.get(id), set: (id, x) => nodes.set(id, x), later: (fn) => later.push(wherever(fn)) }));
       }
     }
   });
