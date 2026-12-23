@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 23, 2026 (1.0.0-rc.10). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 23, 2026 (1.0.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -9,13 +9,13 @@ Open work for openflow3d, as of December 23, 2026 (1.0.0-rc.10). The current sta
 - [x] Round 11: every finding fixed (#203–#209)
 - [x] Round 12, with the features of #210–#217: every finding fixed (#218–#227, #239, #240)
 - [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
+- [x] Round 14 (main 3a64c9b, rc.10, before 1.0.0): four areas graded (engine B+, operations and live data B, 3D view B, AI and docs A−), every real bug fixed (#304, #310); the minor findings are under "After 1.0"
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.0.0-rc.10 release (the maintainer)
+## After the 1.0.0 release (the maintainer)
 
-- [ ] Approve the publish run for `v1.0.0-rc.10` (Actions → Publish → Review deployments → `npm-publish`); it publishes to npm under `latest` and makes a draft GitHub release with the package, its provenance, GitHub's attestation and the SBOM
-- [ ] Publish that draft GitHub release, so its files are public (SECURITY.md, "Verifying a release"); releases are immutable once published
-- [ ] `next` still points at 1.0.0-rc.8: move it (`npm dist-tag add openflow3d@1.0.0-rc.10 next`, needs an npm login) or leave it; the docs install `@latest`
+- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.0.0; the docs install `@latest`
+- [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
 
 ## Assistant benchmark
 
