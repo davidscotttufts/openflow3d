@@ -7,6 +7,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **`WorkerTimeline`: a seek to a time already on show no longer jumps ahead.** When a seek found a snapshot of that time already here, it showed it at once without asking the worker for anything; if the worker was still running toward a target sent before the seek, enough later snapshots pushed the shown one out and the view jumped past the seek (the rc.10 publish run caught it once: 32.34 s shown after a seek to 30 s). The shown snapshot now stays until the next frame or seek (`test/worker-live.test.ts`).
 - `openflow3d --help`, plan-capacity: the `--hours` line no longer stops mid-sentence ("without its own `hours` column").
 
+- **`openflow3d-gym` 0.1.1**, the first release on PyPI (0.1.0 was tagged but never reached PyPI). The package is unchanged from 0.1.0; it is built with the hash-pinned tools and published from the protected `pypi-publish` environment.
 ## 1.0.0-rc.10 (23 December 2026)
 
 ### Results change
