@@ -1,6 +1,7 @@
 import type { Simulation } from '../core/simulation.js';
 import type { BuiltScenario } from './build.js';
 import type { ScenarioIssue } from './validate.js';
+import { nodeKind } from './kinds.js';
 
 /** Counter suffixes the built-in equipment records, as "<id>.<suffix>". */
 const COUNTERS = [
@@ -71,9 +72,13 @@ export function validateKpis(sim: Simulation, built: BuiltScenario): ScenarioIss
   const knownStats = [...GLOBAL_STATS, ...stats];
   for (const id of ids) {
     // A node of a known type records only its own names; one of another (or no) type may record any.
-    const own = BY_TYPE[typeOf.get(id) ?? ''];
+    const rec = nodeKind(typeOf.get(id))?.records;
+    const own = BY_TYPE[typeOf.get(id) ?? ''] ?? (rec && [...rec.counters, ...rec.stats]);
     for (const c of COUNTERS) if (!own || own.includes(c)) knownCounters.push(`${id}.${c}`);
     for (const s of STATS) if (!own || own.includes(s)) knownStats.push(`${id}.${s}`);
+    // A registered type's own names (openflow3d/equipment-extra).
+    for (const c of rec?.counters ?? []) knownCounters.push(`${id}.${c}`);
+    for (const s of rec?.stats ?? []) knownStats.push(`${id}.${s}`);
   }
   const cset = new Set(knownCounters);
   const sset = new Set(knownStats);
@@ -102,7 +107,8 @@ export function validateKpis(sim: Simulation, built: BuiltScenario): ScenarioIss
     // What this node's type records, plus the run-wide names under the same id
     // ("orders.completed" is recorded by the run, not by the demand node "orders").
     const global = (wantStat ? GLOBAL_STATS : GLOBAL_COUNTERS).filter((g) => g.startsWith(`${id}.`));
-    const typed = BY_TYPE[typeOf.get(id) ?? '']?.filter((x) => (wantStat ? STATS : COUNTERS).includes(x)).map((x) => `${id}.${x}`).concat(global);
+    const rec = nodeKind(typeOf.get(id))?.records;
+    const typed = (rec ? (wantStat ? rec.stats : rec.counters) : BY_TYPE[typeOf.get(id) ?? '']?.filter((x) => (wantStat ? STATS : COUNTERS).includes(x)))?.map((x) => `${id}.${x}`).concat(global);
     const near = typed?.length ? typed : ids.has(id) ? pool.filter((p) => p.startsWith(`${id}.`)) : pool;
     issues.push({ path, message: `KPI "${k.name}" reads ${wantStat ? 'statistic' : 'counter'} "${name}", which nothing records${suggest(name, near)}; it will read 0` });
   });

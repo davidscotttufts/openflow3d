@@ -11,6 +11,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModelOptions, checkModelSlots, inspectGltf } from '../dist/assets/index.js';
 import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
+// Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
+import { EXTRA_TYPES } from '../dist/equipment-extra/index.js';
 import { assertCinema, cinemaFiles, modelCredit } from '../dist/cinema/script.js';
 import { buildOperations } from '../dist/operations/build.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -262,7 +264,13 @@ export function buildScenePage(o) {
   // A page with a cinema script takes the cinema runtime (which has the evidence panel too); one with a proof
   // or equipment records takes the runtime with the evidence panel and the equipment card.
   // A page with cameras takes the runtime with the evidence panel and the cameras.
-  const runtimeFile = data.operations ? (data.cinema ? 'scene-operations-cinema.js' : 'scene-operations.js') : data.cinema ? 'scene-cinema.js' : data.cameras ? 'scene-cameras.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
+  let runtimeFile = data.operations ? (data.cinema ? 'scene-operations-cinema.js' : 'scene-operations.js') : data.cinema ? 'scene-cinema.js' : data.cameras ? 'scene-cameras.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
+  // Stacker cranes, cube-grid storage and tugger trains (openflow3d/equipment-extra) are drawn by scene-extra.js only.
+  const extra = [...new Set(o.scenario.nodes.filter((n) => EXTRA_TYPES.includes(n.type)).map((n) => n.type))];
+  if (extra.length) {
+    if (runtimeFile !== 'scene.js') throw new Error(`a page with ${extra.join(', ')} nodes (openflow3d/equipment-extra, experimental) can't yet carry a proof, equipment records, cameras, a film or an operations file`);
+    runtimeFile = 'scene-extra.js';
+  }
   const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);
   if (!existsSync(runtimePath)) throw new Error(`dist/standalone/${runtimeFile} is missing: run npm run build`);
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);

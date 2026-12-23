@@ -44,6 +44,7 @@ const pages = [
   ['docs/energy.md', 'energy.html', 'Energy and CO₂'],
   ['docs/system-dynamics.md', 'system-dynamics.html', 'System dynamics'],
   ['docs/kinematics.md', 'kinematics.html', 'Robot arms: kinematics and move times'],
+  ['docs/equipment-extra.md', 'equipment-extra.html', 'Stacker cranes, cube-grid storage and tugger trains'],
   ['docs/network.md', 'network.html', 'Capacity curves for network planning'],
   ['docs/defaults.md', 'defaults.html', 'Default figures and their sources'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],

@@ -160,6 +160,14 @@
       "types": "./dist/network/worker.d.ts",
       "import": "./dist/network/worker.js"
     },
+    "./equipment-extra": {
+      "types": "./dist/equipment-extra/index.d.ts",
+      "import": "./dist/equipment-extra/index.js"
+    },
+    "./equipment-extra/three": {
+      "types": "./dist/equipment-extra/three.d.ts",
+      "import": "./dist/equipment-extra/three.js"
+    },
     "./kinematics": {
       "types": "./dist/kinematics/index.d.ts",
       "import": "./dist/kinematics/index.js"
@@ -193,11 +201,15 @@
     "./dist/core/learned.js",
     "./dist/operations/worker.js",
     "./dist/network/worker.js",
+    "./dist/equipment-extra/index.js",
+    "./dist/equipment-extra/three.js",
     "./dist/standalone/*",
     "./src/core/policies.ts",
     "./src/core/learned.ts",
     "./src/operations/worker.ts",
-    "./src/network/worker.ts"
+    "./src/network/worker.ts",
+    "./src/equipment-extra/index.ts",
+    "./src/equipment-extra/three.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",

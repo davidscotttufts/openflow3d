@@ -8,6 +8,7 @@ export {
   type Rider,
   type BuildContext,
   defaultRenderers,
+  registerRenderer,
   trackRenderer,
   storageRenderer,
   stationRenderer,

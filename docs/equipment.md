@@ -15,6 +15,7 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
 | (code only) | `Buffer` | A waiting area with no travel time |
 | (code only) | `VerticalLift` | A vertical conveyor between levels |
+| `stacker` | `StackerCrane` | Unit-load stacker crane, one per aisle, from `openflow3d/equipment-extra` (experimental; [equipment-extra.md](equipment-extra.md)) |
 
 Constructors check their numbers: a speed, time, capacity or position that is
 negative, zero where that makes no sense, or not finite throws an error naming
@@ -338,7 +339,9 @@ A custom component is a class that implements `FlowNode` (`canAccept`, `accept`,
 
 Routes by destination are cached. Built-in equipment re-plans them whenever its `down` changes, however it is set (`node.down = true` works like `failures(sim).set(id, true)` for routing). A custom node that changes its own `down` should call `sim.invalidateRoutes()`.
 
-To draw it, add an `EquipmentRenderer` through the view's `renderers` option.
+To draw it, add an `EquipmentRenderer` through the view's `renderers` option, or register it for every view with `registerRenderer(r)` (`openflow3d/three`).
+
+To make it a scenario node type, register it with `registerNodeKind({ type, check, build })` (experimental): `check(node, path, c)` reports problems through `c.err(path, message)` and checks references with `c.ref`, and `build(sim, node, b)` returns the node, using `b.later` for connections. The validator and the builder ask the registry about any type they don't know; `openflow3d/equipment-extra` adds its node types this way ([equipment-extra.md](equipment-extra.md)).
 
 ## Collision checks
 

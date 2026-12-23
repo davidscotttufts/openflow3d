@@ -400,6 +400,14 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
         const d = Math.hypot(s.x - x, s.y - y, s.z - z);
         if (d > 0.1) gaps.push(`${e.id} starts ${past(d, 0.1)} m from the end of ${t.id}`);
       }
+      // Equipment that takes loads at a point of its own (a stacker crane's P/D input, openflow3d/equipment-extra).
+      const intake = (e as { inputPoint?: [number, number]; frame?: Frame }).inputPoint;
+      if (intake && (e as { frame?: Frame }).frame) {
+        handovers++;
+        const o = toWorld((e as unknown as { frame: Frame }).frame, intake[0], 0, intake[1], at);
+        const d = Math.hypot(o.x - x, o.z - z);
+        if (d > 3) gaps.push(`${e.id} takes loads ${past(d, 3)} m from the end of ${t.id}`);
+      }
       if (!(e instanceof Station)) continue;
       handovers++;
       const o = e.frame.origin;
@@ -418,7 +426,7 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
     if (n instanceof Track || !(out instanceof Track) || !frame?.origin) continue;
     outputs++;
     const local: [number, number] =
-      n instanceof StorageAisle ? [-(1.2 + 0.7 * (n.queueCapacity - 1)), 0] : n instanceof TruckDock ? (n['opts'].unloadTo ?? [1.4, 0]) : [0, 0];
+      n instanceof StorageAisle ? [-(1.2 + 0.7 * (n.queueCapacity - 1)), 0] : n instanceof TruckDock ? (n['opts'].unloadTo ?? [1.4, 0]) : ((n as { outputPoint?: [number, number] }).outputPoint ?? [0, 0]);
     const o = toWorld(frame, local[0], 0, local[1], at);
     const s = out.path.pointAt(0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
     const d = Math.hypot(s.x - o.x, s.z - o.z);
@@ -439,6 +447,20 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
         handovers ? 'Every track and station a conveyor feeds starts at that conveyor\'s end.' : '',
         outputs ? 'Every track a station, aisle or dock puts loads on starts where it hands them over.' : '',
       ].filter(Boolean).join(' '),
+    });
+
+  // Requests that pile up in equipment that serves them (a stacker crane's retrievals, openflow3d/equipment-extra):
+  // demand above what it can do, or asking for stock that isn't there.
+  const piled: string[] = [];
+  for (const n of sim.nodes) {
+    const b = (n as { backlog?: () => { what: string; count: number; served: number } }).backlog?.();
+    if (b && b.count > Math.max(10, 0.05 * b.served)) piled.push(`${n.id} has ${b.count} ${b.what} waiting (${b.served} served)`);
+  }
+  if (piled.length)
+    out.push({
+      name: 'requests waiting',
+      status: 'warn',
+      detail: `${piled.join('; ')} at the end of the run: requests come faster than the equipment serves them, or ask for stock it doesn't hold. Lower the request rate, add equipment, or check its stock.`,
     });
 
   // Every sink receives something, except one fed only by a sorter's reject

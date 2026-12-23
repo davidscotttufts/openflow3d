@@ -1033,6 +1033,28 @@
     "newObb": [
       "() => Obb"
     ],
+    "nodeKind": [
+      "(type: unknown) => NodeKind | undefined"
+    ],
+    "NodeKind": [
+      "build: (sim: Simulation, node: Record<string, unknown>, b: NodeKindBuild) => FlowNode",
+      "check: (node: Record<string, unknown>, path: string, c: NodeKindCheck) => void",
+      "ids?: (node: Record<string, unknown>) => [string, string][]",
+      "parts?: (node: Record<string, unknown>) => [string, number]",
+      "records?: { counters: string[]; stats: string[]; }",
+      "targets?: string[]",
+      "type: string"
+    ],
+    "NodeKindBuild": [
+      "later: (fn: () => void) => void",
+      "node: (id: string) => FlowNode | undefined",
+      "set: (id: string, node: FlowNode) => void"
+    ],
+    "NodeKindCheck": [
+      "err: (path: string, message: string) => void",
+      "flowTargets: string[]",
+      "ref: (id: unknown, path: string, types?: string[]) => void"
+    ],
     "NodeSpec": [
       "TrackSpec | StationSpec | CrewSpec | AisleSpec | SourceSpec | SinkSpec | SorterSpec | WorkstationSpec | FleetSpec | PalletizerSpec | DepalletizerSpec | DockSpec"
     ],
@@ -1299,6 +1321,9 @@
       "maxSegments?: number",
       "nodes?: readonly string[]",
       "since?: number"
+    ],
+    "registerNodeKind": [
+      "(kind: NodeKind) => void"
     ],
     "registerPolicy": [
       "(name: string, kind: PolicyKind, make: (params: Record<string, unknown>) => object, description?: string) => void"
@@ -2759,6 +2784,9 @@
     ],
     "rectProfile": [
       "(width: number, bottom: number, top: number, offset?: number) => [number, number][]"
+    ],
+    "registerRenderer": [
+      "(r: EquipmentRenderer) => void"
     ],
     "RenderHookOptions": [
       "duration?: number",
@@ -13297,6 +13325,137 @@
     ]
   },
   "./network/worker": {},
+  "./equipment-extra": {
+    "bozerWhite": [
+      "(T: number, b: number, handlingTime: number) => { single: number; dual: number; }"
+    ],
+    "equipmentExtraNodeSchemas": [
+      "object[]"
+    ],
+    "EXTRA_TYPES": [
+      "readonly string[]"
+    ],
+    "registerEquipmentExtra": [
+      "() => void"
+    ],
+    "scenarioExtraJsonSchema": [
+      "() => object"
+    ],
+    "StackerAssignment": [
+      "\"random\" | \"closest\" | \"class\""
+    ],
+    "StackerCrane": [
+      "new (sim: Simulation, opts: StackerCraneOptions) => StackerCrane",
+      "accept: (load: Load) => void",
+      "assignment: StackerAssignment",
+      "backlog: () => { what: string; count: number; served: number; }",
+      "bayPitch: number",
+      "bayX: (bay: number) => number",
+      "bays: number",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: () => boolean",
+      "carriage: (now?: number) => { x: number; y: number; }",
+      "carried: Load",
+      "checkPart: (part: string, index: number) => string | null",
+      "down: boolean",
+      "dual: boolean",
+      "fill: (count: number, make?: (i: number) => LoadInit) => Load[]",
+      "frame: Frame",
+      "handlingTime: number",
+      "id: string",
+      "input: Load[]",
+      "inputCapacity: number",
+      "inputPoint: [number, number]",
+      "levelHeight: number",
+      "levelY: (level: number) => number",
+      "levels: number",
+      "liftSpeed: number",
+      "occupied: number",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "outputCapacity: number",
+      "outputPoint: [number, number]",
+      "outputQueue: Load[]",
+      "pdHeight: number",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "rackShape: () => { T: number; b: number; }",
+      "requestRetrieval: () => void",
+      "requests: number[]",
+      "setPartDown: (_part: string, _index: number, down: boolean) => void",
+      "sim: Simulation",
+      "slotCount: number",
+      "slots: Load[]",
+      "step: () => void",
+      "stored: number",
+      "travel: (xa: number, ya: number, xb: number, yb: number) => number",
+      "travelSpeed: number",
+      "utilisation: (now?: number) => number",
+      "where: (slot: number) => { bay: number; level: number; side: number; }"
+    ],
+    "StackerCraneOptions": [
+      "assignment?: StackerAssignment",
+      "bayPitch?: number",
+      "bays?: number",
+      "classDemand?: [number, number]",
+      "classShares?: [number, number]",
+      "dual?: boolean",
+      "handlingTime?: number",
+      "id: string",
+      "inputCapacity?: number",
+      "levelHeight?: number",
+      "levels?: number",
+      "liftSpeed?: number",
+      "output?: FlowNode",
+      "outputCapacity?: number",
+      "pdHeight?: number",
+      "position: Vec3",
+      "retrieveInterval?: (rng: Rng) => number",
+      "travelSpeed?: number",
+      "yaw?: number"
+    ],
+    "stackerJsonSchema": [
+      "additionalProperties: boolean",
+      "description: string",
+      "properties: { type: { const: string; }; id: { readonly type: \"string\"; }; position: { description: string; type: string; items: { type: string; }; minItems: number; maxItems: number; }; yaw: { type: string; description: string; }; bays: { type: string; minimum: number; description: string; }; levels: { type: string; minimum: number; description: string; }; bayPitch: { [x: string]: string | number; type: string; description: string; }; levelHeight: { [x: string]: string | number; type: string; description: string; }; pdHeight: { [x: string]: string | number; type: string; description: string; }; travelSpeed: { [x: string]: string | number; type: string; description: string; }; liftSpeed: { [x: string]: string | number; type: string; description: string; }; handlingTime: { [x: string]: string | number; type: string; description: string; }; assignment: { enum: string[]; description: string; }; classShares: { type: string; items: { type: string; minimum: number; maximum: number; }; minItems: number; maxItems: number; description: string; }; classDemand: { type: string; items: { type: string; minimum: number; maximum: number; }; minItems: number; maxItems: number; description: string; }; dual: { type: string; description: string; }; retrieveInterval: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; output: { type: string; description: string; }; inputCapacity: { type: string; minimum: number; description: string; }; outputCapacity: { type: string; minimum: number; description: string; }; fill: { type: string; description: string; additionalProperties: boolean; properties: { count: { type: string; minimum: number; description: string; }; share: { type: string; minimum: number; maximum: number; }; load: { type: string; additionalProperties: boolean; properties: { kind: { type: string; }; length: { type: string; exclusiveMinimum: number; }; width: { type: string; exclusiveMinimum: number; }; height: { type: string; exclusiveMinimum: number; }; dest: { oneOf: ({ type: string; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; }; minItems: number; })[]; description: string; }; color: { oneOf: ({ type: string; pattern: string; } | { type: string; pattern?: undefined; })[]; }; data: { type: string; }; }; }; }; }; }",
+      "required: string[]",
+      "type: string"
+    ],
+    "stackerKind": [
+      "NodeKind"
+    ],
+    "StackerSpec": [
+      "assignment?: \"random\" | \"closest\" | \"class\"",
+      "bayPitch?: number",
+      "bays?: number",
+      "classDemand?: [number, number]",
+      "classShares?: [number, number]",
+      "dual?: boolean",
+      "fill?: { count?: number; share?: number; load?: LoadSpec; }",
+      "handlingTime?: number",
+      "id: string",
+      "inputCapacity?: number",
+      "levelHeight?: number",
+      "levels?: number",
+      "liftSpeed?: number",
+      "output?: string",
+      "outputCapacity?: number",
+      "pdHeight?: number",
+      "position: Point",
+      "retrieveInterval?: Dist",
+      "travelSpeed?: number",
+      "type: \"stacker\"",
+      "yaw?: number"
+    ]
+  },
+  "./equipment-extra/three": {
+    "equipmentExtraRenderers": [
+      "EquipmentRenderer[]"
+    ],
+    "stackerRenderer": [
+      "EquipmentRenderer"
+    ]
+  },
   "./kinematics": {
     "ArmFile": [
       "$schema?: string",

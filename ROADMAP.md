@@ -325,7 +325,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged or
 
 ### Wave 2: close the engineering gaps
 - [x] More distributions: gamma, Weibull, beta, Erlang and empirical, in fitting too (#231)
-- [ ] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas (planned; not started)
+- [~] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas: stacker cranes are done (`openflow3d/equipment-extra`, experimental; Bozer–White single and dual command); cube-grid storage and tugger trains are next
 - [x] Submodels: scenario fragments with namespaced ids and ports; merging two people's edits with conflict reports (`openflow3d/compose`, #230)
 - [x] A Sankey flow diagram fed from the event log (`flowSankey`, `<FlowSankey>`, #229)
 - [x] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing (`openflow3d/sd`, #233)
