@@ -3,6 +3,7 @@
 **A whole warehouse, simulated and rendered live in a browser tab.**
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/davidscotttufts/openflow3d/badge)](https://scorecard.dev/viewer/?uri=github.com/davidscotttufts/openflow3d)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18628/badge)](https://www.bestpractices.dev/projects/18628)
 
 [![A fulfilment centre simulated live, in four shots: eight shuttle aisles and ten pick stations on one loop; a mixed crew of men and women of different heights and builds, with humanoid robots; robot arms building pallets while a forklift works; trailers backed onto the docks](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
 
