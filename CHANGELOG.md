@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **A training course and a certification quiz** (docs/course/, on the docs site under "Training course"): ten short lessons built from the scenario cookbook, from a first scenario through validation, seeds and replications, comparing designs, sizing, proofs, the 3D view, operations and live data to the assistant tools. Each has a goal, code that `npm run check:docs` runs (it now runs `docs/course/*.md` too, from the repository's root; `DOCS_VERBOSE=1` prints what each page logs), an exercise and its answer with the code that checks it. The 22-question quiz (`docs/course/quiz.json`) is marked in the page, offline, with nothing sent or kept; `test/course-quiz.test.ts` works every figure in its key out again by running the scenarios, and checks every other answer against the page it comes from. No library change.
+
 ## 1.0.0-rc.9 (22 December 2026)
 
 ### Results change

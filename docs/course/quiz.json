@@ -1,0 +1,224 @@
+{
+  "quiz": 1,
+  "title": "openflow3d certification quiz",
+  "pass": 17,
+  "about": "22 questions on the ten lessons of the training course. Multiple-choice questions have one right option; for a number, run what the question says and give the figure. The key is checked against the engine and the docs by test/course-quiz.test.ts, so it cannot drift from what the library does. Your answers stay in your browser: nothing is sent or kept.",
+  "questions": [
+    {
+      "id": "seeds-repeat",
+      "lesson": "01-first-scenario.md",
+      "type": "choice",
+      "text": "What makes two runs of the same scenario give exactly the same figures?",
+      "options": ["Running them on the same machine", "The same scenario, seed and duration", "A small time step (dt)", "Running them from the command line rather than in code"],
+      "answer": 1,
+      "why": "The seed fixes every random number. The same scenario, seed and duration give the same run, frame for frame, on any machine.",
+      "evidence": { "file": "docs/tutorial.md", "text": "the same code and seed always give the same run" }
+    },
+    {
+      "id": "spur-packed",
+      "lesson": "01-first-scenario.md",
+      "type": "number",
+      "text": "Run `npx openflow3d run docs/cookbook/spur-station.json` (seed 1, one hour, as in the file). What is \"Packed / h\"?",
+      "answer": 94,
+      "why": "The pack station takes about half the 180 cartons an hour: 94 on seed 1.",
+      "check": { "run": "spur-station", "kpi": "Packed / h" }
+    },
+    {
+      "id": "merge-seed2",
+      "lesson": "01-first-scenario.md",
+      "type": "number",
+      "text": "Run `npx openflow3d run docs/cookbook/merge.json --seed 2`. What is \"Out / h\"?",
+      "answer": 294,
+      "why": "Another seed is another, equally likely, hour: the figure differs from seed 1's.",
+      "check": { "run": "merge", "seed": 2, "kpi": "Out / h" }
+    },
+    {
+      "id": "validate-typo",
+      "lesson": "02-validate-and-check.md",
+      "type": "choice",
+      "text": "In spur-station.json, the exits of `main1` are changed to `[\"spur\", \"mian2\"]`. What does `validateScenario` say about `nodes[1].exits[1]`?",
+      "options": ["unknown node \"mian2\" (did you mean \"main2\"?)", "Nothing: the file is valid", "exits must be an array of strings", "main1 has no route to ship"],
+      "answer": 0,
+      "why": "Validation names the JSON path of the problem and suggests the nearest id.",
+      "check": { "validate": "spur-station", "set": [{ "node": "main1", "field": "exits", "value": ["spur", "mian2"] }] }
+    },
+    {
+      "id": "reachable-cut",
+      "lesson": "02-validate-and-check.md",
+      "type": "choice",
+      "text": "In spur-station.json, `main1`'s exits become just `[\"spur\"]`, so nothing leads to `ship`. The file still validates. What status does the static check \"reachable\" give?",
+      "options": ["pass", "warn", "fail"],
+      "answer": 2,
+      "why": "Loads sent to a destination nothing leads to are a failure, named with the source, the entry and the destination.",
+      "check": { "reachable": "spur-station", "set": [{ "node": "main1", "field": "exits", "value": ["spur"] }] }
+    },
+    {
+      "id": "track-end",
+      "lesson": "02-validate-and-check.md",
+      "type": "choice",
+      "text": "A station sits 10 m along a 40 m conveyor that lists it in its exits. What happens?",
+      "options": ["Loads stop at the station as they pass it", "Loads are handed on only at the end of the track, so the station is not really connected: cut the line at the station and add a spur", "The conveyor is shortened to 10 m", "The scenario fails to validate"],
+      "answer": 1,
+      "why": "A track hands loads on at its end; `openflow3d check` warns (\"connected\") when a fed station is more than 3 m from the end.",
+      "evidence": { "file": "docs/cookbook/README.md", "text": "A track hands loads on at its end." }
+    },
+    {
+      "id": "divert-created",
+      "lesson": "02-validate-and-check.md",
+      "type": "number",
+      "text": "Run `npx openflow3d run docs/cookbook/divert.json`. Its last line counts loads. How many loads were created?",
+      "answer": 301,
+      "why": "Created = left + in the system: the conservation count every run ends with.",
+      "check": { "conservation": "divert", "read": "created" }
+    },
+    {
+      "id": "replicate-mean",
+      "lesson": "03-seeds-and-replications.md",
+      "type": "number",
+      "text": "`replicateScenario(spur, { seeds: [1, 2, 3, 4, 5] })` for spur-station.json: what is the mean of \"Packed / h\", to one decimal?",
+      "answer": 94.6,
+      "tolerance": 0.05,
+      "why": "The mean of 94, 101, 93 and the next two seeds' figures.",
+      "check": { "replicate": "spur-station", "seeds": [1, 2, 3, 4, 5], "kpi": "Packed / h" }
+    },
+    {
+      "id": "more-seeds",
+      "lesson": "03-seeds-and-replications.md",
+      "type": "choice",
+      "text": "You go from 5 seeds to 20. Roughly what happens to the half-width of a KPI's 95% confidence interval?",
+      "options": ["It stays the same", "It halves (it shrinks roughly as 1/√n)", "It falls to a quarter", "It grows, because there is more variation"],
+      "answer": 1,
+      "why": "Four times the seeds is √4 = 2 times narrower, roughly.",
+      "evidence": { "file": "docs/course/03-seeds-and-replications.md", "text": "roughly as 1/√n" }
+    },
+    {
+      "id": "paired-spans-zero",
+      "lesson": "04-comparing-designs.md",
+      "type": "choice",
+      "text": "A paired comparison over five seeds gives a difference of +0.8 ± 1.3 cartons an hour. What can you say?",
+      "options": ["The variant is better", "The variant is worse", "The interval spans 0, so the difference may be luck", "Five seeds are always enough"],
+      "answer": 2,
+      "why": "A difference is real at the 95% level only when its interval excludes 0.",
+      "evidence": { "file": "docs/course/04-comparing-designs.md", "text": "one whose\ninterval spans 0 may be luck" }
+    },
+    {
+      "id": "pack2-faster",
+      "lesson": "04-comparing-designs.md",
+      "type": "number",
+      "text": "In stations-along-line.json, set `pack2`'s `processTime` to 35 and run seed 1 for the file's two hours. What is \"pack2 busy\", to two decimals?",
+      "answer": 0.72,
+      "tolerance": 0.005,
+      "why": "From 0.90 as it is: lesson 4's table.",
+      "check": { "run": "stations-along-line", "set": [{ "node": "pack2", "field": "processTime", "value": 35 }], "kpi": "pack2 busy" }
+    },
+    {
+      "id": "size-300",
+      "lesson": "05-sizing.md",
+      "type": "number",
+      "text": "`npx openflow3d size --demand 300 --process 40`: how many stations?",
+      "answer": 5,
+      "why": "The arithmetic says 4; the simulation needs one more because work does not arrive evenly.",
+      "check": { "size": { "demandPerHour": 300, "processTime": 40 }, "read": "stations" }
+    },
+    {
+      "id": "size-500",
+      "lesson": "05-sizing.md",
+      "type": "number",
+      "text": "`npx openflow3d size --demand 500 --process 30`: how many stations?",
+      "answer": 6,
+      "why": "500 × 30 s is 4.2 stations' worth of work, 4.9 at the 85% allowed, so the arithmetic says 5; the simulation needs 6.",
+      "check": { "size": { "demandPerHour": 500, "processTime": 30 }, "read": "stations" }
+    },
+    {
+      "id": "size-leaves-out",
+      "lesson": "05-sizing.md",
+      "type": "choice",
+      "text": "Which of these does `openflow3d size` take into account?",
+      "options": ["Shifts and breaks", "Breakdowns", "Work arriving unevenly (queues)", "What happens upstream and downstream"],
+      "answer": 2,
+      "why": "It simulates random arrivals and queues at the stations; it does not model shifts, breaks, breakdowns, replenishment, or what happens upstream and downstream.",
+      "evidence": { "file": "docs/sizing.md", "text": "does not model shifts, breaks, breakdowns" }
+    },
+    {
+      "id": "prove-divert",
+      "lesson": "06-proofs.md",
+      "type": "choice",
+      "text": "`proveScenario` on divert.json with seeds 1–3: what is the verdict?",
+      "options": ["pass", "warn", "fail"],
+      "answer": 0,
+      "why": "Every check passes on every seed, and the KPIs are within ±10%.",
+      "check": { "prove": "divert", "seeds": [1, 2, 3] }
+    },
+    {
+      "id": "prove-spur-3",
+      "lesson": "06-proofs.md",
+      "type": "choice",
+      "text": "`proveScenario` on spur-station.json with seeds 1–3 gives `warn`. Which check warns?",
+      "options": ["loads conserved", "precision: the intervals are wider than ±10% of the means", "reachable", "Little's law"],
+      "answer": 1,
+      "why": "Three seeds are too few for ±10%; with ten, precision passes (and another check warns: lesson 6's exercise).",
+      "check": { "prove": "spur-station", "seeds": [1, 2, 3], "read": "warned" },
+      "values": ["loads conserved", "precision", "reachable", "Little's law"]
+    },
+    {
+      "id": "digest",
+      "lesson": "06-proofs.md",
+      "type": "choice",
+      "text": "Someone edits a KPI in a proof and recomputes its digest. What catches it?",
+      "options": ["Nothing: the digest is a signature", "verifyProof re-running the reference run and the seeds", "The file's size", "Nothing can"],
+      "answer": 1,
+      "why": "The digest catches accidents only; the re-run catches the rest. To sign, use a signed bundle.",
+      "evidence": { "file": "docs/proof.md", "text": "The digest is not a signature." }
+    },
+    {
+      "id": "busiest",
+      "lesson": "07-3d-view.md",
+      "type": "choice",
+      "text": "Ask `explain_bottleneck` about stations-along-line.json (seed 1). Which part is busiest?",
+      "options": ["pack1", "pack2", "pack3", "main1"],
+      "answer": 1,
+      "why": "pack2 is busy 90% of the time and the bottleneck 73% of it.",
+      "check": { "bottleneck": "stations-along-line" }
+    },
+    {
+      "id": "heat-source",
+      "lesson": "07-3d-view.md",
+      "type": "choice",
+      "text": "Where do the 3D view's heat map and bottleneck labels get their figures?",
+      "options": ["From a separate 3D model", "From `monitor(sim)`: moving averages of utilisation and congestion", "From the KPIs at the end of the run", "From the GPU"],
+      "answer": 1,
+      "why": "The view draws from the simulation itself; the moving average follows the moment, the KPI the whole run.",
+      "evidence": { "file": "docs/course/07-3d-view.md", "text": "The heat map and the bottleneck labels read `monitor(sim)`" }
+    },
+    {
+      "id": "delay-same-luck",
+      "lesson": "08-operations.md",
+      "type": "choice",
+      "text": "How does `delayImpact` tell what one late truck changes?",
+      "options": ["It runs the day once and guesses", "It runs the day twice, as it is and with the truck late, with the same luck", "It asks the yard system", "It moves every later truck by the same delay"],
+      "answer": 1,
+      "why": "The same luck on both sides means the difference is the delay, not chance.",
+      "evidence": { "file": "docs/course/08-operations.md", "text": "runs the day twice with the same\nluck" }
+    },
+    {
+      "id": "live-bad-input",
+      "lesson": "09-live-data.md",
+      "type": "choice",
+      "text": "A vehicle sends a VDA 5050 message older than the last one heard from it. What does `LiveFleet` do?",
+      "options": ["Throws an error", "Shows the vehicle at the older position", "Drops it and counts it in `<id>.outOfOrder`", "Stops listening to that vehicle"],
+      "answer": 2,
+      "why": "Bad input is dropped and counted, never thrown.",
+      "evidence": { "file": "docs/live.md", "text": "Bad input is dropped and counted, never thrown" }
+    },
+    {
+      "id": "assistant-accept",
+      "lesson": "10-assistant-tools.md",
+      "type": "choice",
+      "text": "The assistant panel's model proposes a new scenario. When does the page change?",
+      "options": ["At once", "When the user accepts it (and Undo takes it back)", "After the next run", "Never: the panel only answers questions"],
+      "answer": 1,
+      "why": "Nothing is applied without the user's accept.",
+      "evidence": { "file": "docs/assistant.md", "text": "Nothing is applied without the user's accept" }
+    }
+  ]
+}
