@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 22, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 22, 2026 (1.0.0-rc.9). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -8,15 +8,14 @@ Open work for openflow3d, as of December 22, 2026. The current state is in [STAT
 - [x] Round 10 (main 7e9015a): every area graded, every finding fixed (#183–#185, #187–#202)
 - [x] Round 11: every finding fixed (#203–#209)
 - [x] Round 12, with the features of #210–#217: every finding fixed (#218–#227, #239, #240)
-- [~] Round 13 (main 81bae89, before rc.9): seven areas graded. Live data and control fixed (#273); the 3D view (#272), engine and data (#274) and operations, network and AI (#275) are in review. What it left open is below
+- [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## Release 1.0.0-rc.9
+## After the 1.0.0-rc.9 release (the maintainer)
 
-- [ ] Merge #272, #274, #275 and #276, then this file's and STATUS.md's figures again if they moved (tests, bundle sizes)
-- [ ] CHANGELOG: one entry each where merges left two ("Proofs remember their random streams" is listed twice, the second adding "divert"; #272 removes the other two pairs), and a "Results change" section that lists every change to default results since rc.8 (#182, #183, #207, #251) with what to set to keep the old figures
-- [ ] Set the version and the CHANGELOG date, update README ("On main, not yet on npm" becomes "in 1.0.0-rc.9"; the MCP tool count note), STATUS and this file, then push the tag `v1.0.0-rc.9`, which runs `publish.yml` (to `next`). Approved once; any later release needs a new approval
-- [ ] Publish the draft GitHub release that `publish.yml` makes, so its SBOM is public (SECURITY.md, "Verifying a release"). Then move `latest` if wanted: `npm dist-tag add openflow3d@1.0.0-rc.9 latest`
+- [ ] Push the tag `v1.0.0-rc.9` on the merge commit; `publish.yml` publishes to npm under `latest` (the repository variable `NPM_PRERELEASE_TAG` is `latest`) and makes a draft GitHub release with the SBOM
+- [ ] Publish that draft GitHub release, so its SBOM is public (SECURITY.md, "Verifying a release")
+- [ ] `next` still points at 1.0.0-rc.8: move it to rc.9 (`npm dist-tag add openflow3d@1.0.0-rc.9 next`, needs an npm login) or leave it; the docs install `@latest`
 
 ## Assistant benchmark
 
@@ -37,11 +36,9 @@ Done:
 
 Release readiness (`release` area):
 
-- [ ] A missing `three` gives a raw `ERR_MODULE_NOT_FOUND`, also from the CLI (`openflow3d usd`), and from importing `openflow3d/{three,synth,cinema,xr,splat,photoreal,cameras,usd,operations/three,editor/three}`; it should say "needs the optional peer three: npm install three". The container image (`Dockerfile`, `npm ci --omit=dev`) has no `three`, so its `usd` command fails this way; docs/cameras.md says the USD export "runs in Node", true only with three installed
+- [ ] A missing `three` still gives a raw `ERR_MODULE_NOT_FOUND` from importing `openflow3d/{three,synth,cinema,xr,splat,photoreal,cameras,usd,operations/three,editor/three}` (the CLI's `openflow3d usd` names it since #278). The container image (`Dockerfile`, `npm ci --omit=dev`) has no `three`, so its `usd` command fails; docs/cameras.md says the USD export "runs in Node", true only with three installed
 - [ ] `check:docs` runs only ```` ```ts run ```` blocks: 22 of 59 docs pages and every docs/cookbook page have none, and their plain ```` ```ts ```` blocks are never type-checked (how docs/cinema.md's import of an internal name got through). A typecheck-only block kind, or a typecheck of every block with the declarations it needs
-- [ ] Shipped source maps (`dist/**/*.js.map`) point at `src/`, which is not in the package, and carry no `sourcesContent`: ship `src/`, inline the sources, or leave the maps out
-- [ ] `openflow3d <command> --help` is refused as an unknown option; it should print that command's part of the help
-- [ ] `openflow3d --help`, plan-capacity: "--hours: operating hours of a period without its own" stops short; it should end "without its own `hours` column". #275 edits the same line, so fix it after #275 merges
+- [ ] `openflow3d --help`, plan-capacity: "--hours: operating hours of a period without its own" stops short; it should end "without its own `hours` column"
 
 Other areas, left as they are on purpose (each PR says why):
 
@@ -67,7 +64,7 @@ Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.
 
 ## Needs the maintainer, or hardware and people the project doesn't have
 
-- [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP v1.x phase 4, v1.z wave 1)
+- [ ] Check the MCP Apps view in a second real MCP Apps host and add it to the table in docs/ai.md (Claude Desktop 19.56994.1 passed on 22 December 2026; ROADMAP v1.x phase 4, v1.z wave 1)
 - [x] Rerun the paid assistant benchmark (above)
 - [ ] Correct the pending publisher for `openflow3d-gym` on pypi.org (project `openflow3d-gym`, owner `davidscotttufts`, repository `openflow3d`, workflow `publish-gym.yml`, no environment); then rerun the failed upload of the `gym-v0.1.0` tag and check https://pypi.org/project/openflow3d-gym/
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):

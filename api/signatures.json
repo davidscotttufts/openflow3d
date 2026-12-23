@@ -2203,7 +2203,7 @@
       "\"idle\" | \"toPickup\" | \"loading\" | \"toDropoff\" | \"unloading\" | \"parking\""
     ],
     "VERSION": [
-      "\"1.0.0-rc.8\""
+      "\"1.0.0-rc.9\""
     ],
     "VerticalLift": [
       "new (sim: Simulation, opts: VerticalLiftOptions) => VerticalLift",
@@ -3884,7 +3884,7 @@
       "verdict: ProofStatus"
     ],
     "PROOF_ENGINE": [
-      "\"1.0.0-rc.8\""
+      "\"1.0.0-rc.9\""
     ],
     "PROOF_FORMAT": [
       "\"openflow3d.proof/1\""
