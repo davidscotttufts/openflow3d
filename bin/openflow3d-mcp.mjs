@@ -82,12 +82,12 @@ function showScenarioText(out, ui) {
   const { summary, linkProblem, overBudget, linkTitleCut } = out;
   const link = out.link && linkTitleCut ? `${out.link}\n(${linkTitleCut})` : out.link;
   if (overBudget)
-    return `${summary}\n\nThis scenario is too big for a link or for the view in the chat (${linkProblem}) Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
+    return `${summary}\n\nThis scenario can't be shown in the chat or given as a link (${linkProblem}) Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
   if (ui)
     return `${summary}\n\nThe user sees this scenario as an interactive 3D simulation in the chat: an MCP Apps view running the openflow3d engine. Don't recreate it in an artifact or code.${link ? ` To open it full-size in a browser or share it: ${link}` : ''}`;
   if (link)
     return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here. Give them this link: it opens the scenario as an interactive 3D simulation running the openflow3d engine in their browser.\n${link}\nFor a local file that works offline, call build_scene_page. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
-  return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here, and this scenario is too large for a link (${linkProblem}). Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
+  return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here, and this scenario can't be given as a link (${linkProblem}). Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
 }
 
 /** Shape a tool's output as a CallToolResult. */

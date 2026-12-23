@@ -314,3 +314,21 @@ describe('the example', () => {
     expect(shipped).toBeLessThan(48 * 130 * 1.1);
   }, 60_000);
 });
+
+describe('sd: initial values that depend on themselves (round 14)', () => {
+  it('validateSdModel lists them, as the run would fail on them', async () => {
+    const { validateSdModel, runSd } = await import('../src/sd/index.js');
+    const time = { start: 0, stop: 3, dt: 1 };
+    const cases: [unknown, string][] = [
+      [{ version: 1, time, stocks: { s: { initial: 't', inflows: ['f'] }, t: { initial: 's' } }, flows: { f: '1' } }, 's → t → s'],
+      [{ version: 1, time, stocks: { s: { initial: 's+1', inflows: ['f'] } }, flows: { f: '1' } }, 's → s'],
+      [{ version: 1, time, stocks: { s: { initial: 'a', inflows: ['f'] } }, flows: { f: '1' }, auxiliaries: { a: 's*2+1' } }, 's → a → s'],
+    ];
+    for (const [m, ring] of cases) {
+      expect(validateSdModel(m)).toEqual([{ path: 'stocks.s.initial', message: expect.stringContaining(`depends on itself when the model starts: ${ring}`) }]);
+      expect(() => runSd(m as never)).toThrow();
+    }
+    // A stock whose flow reads it is fine: the flow is worked out after the start.
+    expect(validateSdModel({ version: 1, time, stocks: { s: { initial: 'a', inflows: ['f'] } }, flows: { f: 's*0.1' }, auxiliaries: { a: '3' } })).toEqual([]);
+  });
+});
