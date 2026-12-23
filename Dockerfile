@@ -11,7 +11,7 @@
 # (.dockerignore keeps .env, .npmrc and keys out of the build).
 # The base image is pinned by digest (node:24-slim); Dependabot keeps it current.
 
-FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -21,7 +21,7 @@ RUN npm run build \
  && npm pack --pack-destination /pack \
  && mv /pack/openflow3d-*.tgz /pack/openflow3d.tgz
 
-FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 LABEL org.opencontainers.image.title="openflow3d" \
       org.opencontainers.image.description="Deterministic 3D material-flow simulation: the openflow3d command line, for batch replications" \
       org.opencontainers.image.licenses="Apache-2.0" \
