@@ -331,12 +331,28 @@ function assertMap(map: unknown, who: string): ScanMap {
   return (map ?? {}) as ScanMap;
 }
 
+/**
+ * The {…} parts of a location pattern, each from a "{" to the next "}", as /\{([^}]*)\}/g finds them,
+ * in time linear in the pattern's length (that search took time growing with the square of a
+ * pattern's length when it had many "{" and no "}").
+ */
+function partsOf(pattern: string): { start: number; end: number; inner: string }[] {
+  const out: { start: number; end: number; inner: string }[] = [];
+  for (let i = pattern.indexOf('{'); i >= 0; ) {
+    const j = pattern.indexOf('}', i + 1);
+    if (j < 0) break; // no "}" after this "{", so none after any later one
+    out.push({ start: i, end: j + 1, inner: pattern.slice(i + 1, j) });
+    i = pattern.indexOf('{', j + 1);
+  }
+  return out;
+}
+
 function patternProblem(pattern: string): string | undefined {
   const seen = new Set<string>();
-  for (const m of pattern.matchAll(/\{([^}]*)\}/g)) {
-    const [name, width] = m[1]!.split(':');
-    if (!TOKENS.includes(name as Token)) return `{${m[1]}} is not a part of a location (parts: ${TOKENS.map((t) => `{${t}}`).join(', ')})`;
-    if (width !== undefined && !/^[1-9]\d?$/.test(width)) return `{${m[1]}}: the width after ":" must be a whole number of digits, 1 to 99`;
+  for (const m of partsOf(pattern)) {
+    const [name, width] = m.inner.split(':');
+    if (!TOKENS.includes(name as Token)) return `{${m.inner}} is not a part of a location (parts: ${TOKENS.map((t) => `{${t}}`).join(', ')})`;
+    if (width !== undefined && !/^[1-9]\d?$/.test(width)) return `{${m.inner}}: the width after ":" must be a whole number of digits, 1 to 99`;
     if (seen.has(name!)) return `{${name}} is there twice`;
     seen.add(name!);
   }
@@ -383,10 +399,11 @@ function placeCodes(l: ScanLocations = {}, aisles: readonly ScanAisle[]): PlaceC
   let source = '';
   let last = 0;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  for (const m of pattern.matchAll(/\{([^}]*)\}/g)) {
-    const [name, width] = m[1]!.split(':') as [Token, string | undefined];
-    source += esc(pattern.slice(last, m.index));
-    last = m.index! + m[0].length;
+  const parts = partsOf(pattern);
+  for (const m of parts) {
+    const [name, width] = m.inner.split(':') as [Token, string | undefined];
+    source += esc(pattern.slice(last, m.start));
+    last = m.end;
     source += name === 'aisle' ? '(.+?)' : name === 'side' ? '([A-Za-z]+)' : '(\\d+)';
     order.push(name);
     if (width) widths[name] = Number(width);
@@ -464,7 +481,13 @@ function placeCodes(l: ScanLocations = {}, aisles: readonly ScanAisle[]): PlaceC
         side: sideCode[side],
         deep: pad('deep', deep + first.deep),
       };
-      return pattern.replace(/\{([^}]*)\}/g, (_, x: string) => part[x.split(':')[0] as Token]);
+      let out = '';
+      let at = 0;
+      for (const m of parts) {
+        out += pattern.slice(at, m.start) + part[m.inner.split(':')[0] as Token];
+        at = m.end;
+      }
+      return out + pattern.slice(at);
     },
   };
 }

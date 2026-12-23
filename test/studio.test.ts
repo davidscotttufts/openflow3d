@@ -8,7 +8,7 @@ import { distFresh } from './helpers/dist.js';
 import { runNode } from './helpers/spawn.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
-const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, readdirSync, copyFileSync } = await mod('node:fs');
+const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, readdirSync, copyFileSync, chmodSync, unlinkSync } = await mod('node:fs');
 const { tmpdir } = await mod('node:os');
 const { join } = await mod('node:path');
 const { request } = await mod('node:http');
@@ -129,6 +129,22 @@ describe.skipIf(!built)('openflow3d studio', () => {
     expect(by['yard-operations.json'].kind).toBe('operations');
     expect(by['yard.json'].operations).toBe('yard-operations.json');
     expect(by['crew.json'].operations).toBeUndefined();
+  });
+
+  // An unexpected error (here a file the studio may not read) is logged, not sent: its text names the full path on this computer.
+  it.skipIf(process.getuid?.() === 0)('an unexpected error is not sent to the page', async () => {
+    writeFileSync(join(root, 'locked.json'), '{}');
+    chmodSync(join(root, 'locked.json'), 0o000);
+    try {
+      const r = await call('GET', `/api/file?path=${encodeURIComponent('locked.json')}`);
+      expect(r.status).toBe(500);
+      const body = await r.text();
+      expect(body).not.toContain(root);
+      expect(body).not.toMatch(/EACCES/);
+      expect(JSON.parse(body).error).toMatch(/unexpected error; its terminal has the details/);
+    } finally {
+      unlinkSync(join(root, 'locked.json'));
+    }
   });
 
   it('refuses paths that leave the folder: "..", absolute, back-slashes, links out, folders that link out', async () => {

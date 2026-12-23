@@ -143,7 +143,7 @@ function isJsonList(text: string): boolean {
 }
 
 /** Seconds as a plain number (also 1e3, .5, -2). */
-const SECONDS = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const SECONDS = /^[+-]?(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 /** Numbers at or above this are taken as Unix epoch seconds (after 2001-09-09) and rebased like dates. */
 const EPOCH = 1e9;
 /** Numbers at or above this are taken as Unix epoch milliseconds (after 2001-09-09). */

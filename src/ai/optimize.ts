@@ -39,7 +39,13 @@ function assertSafeValue(v: unknown, where: string, depth = 0): void {
   }
 }
 
+/** The longest variable path read: far over any real one, and short enough that reading one stays quick. */
+const MAX_PATH = 1000;
+
 function parsePath(path: string): (string | number | { id: string })[] {
+  // The pattern below takes time growing with the square of the length of some malformed paths
+  // (many "[id=" with no "]"), so a path from a model or a file is bounded first.
+  if (path.length > MAX_PATH) throw new Error(`Bad path "${path.slice(0, 40)}…": it is ${path.length} characters; at most ${MAX_PATH}`);
   const out: (string | number | { id: string })[] = [];
   // Bare keys, [index], ["quoted key"] (as diffScenarios writes keys with
   // dots or brackets), [id=x] and [id="quoted id"].

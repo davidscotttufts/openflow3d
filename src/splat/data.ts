@@ -61,7 +61,7 @@ const sigmoid = (v: number) => 1 / (1 + Math.exp(-v));
 
 /** The format from a file name's extension, or undefined. */
 export function formatFromName(name: string | undefined): SplatFormat | undefined {
-  const m = /\.([a-z0-9]+)(?:[?#].*)?$/i.exec(name ?? '');
+  const m = /\.([a-z0-9]+)(?:[?#][\s\S]*)?$/i.exec(name ?? '');
   const ext = m?.[1]?.toLowerCase();
   return SPLAT_FORMATS.includes(ext as SplatFormat) ? (ext as SplatFormat) : undefined;
 }

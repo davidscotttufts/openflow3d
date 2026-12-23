@@ -249,9 +249,10 @@ export class PickArea implements FlowNode {
       if (!p || !ok(p.aisle, this.aisles) || !ok(p.bay, this.bays) || !ok(p.side, 2) || !ok(p.level, this.levels)) throw new RangeError(`"${this.id}": locate("${sku}") gave ${JSON.stringify(p)}, which is no place in this area`);
       return p;
     }
-    const digits = /(\d+)\D*$/.exec(sku);
+    // The last run of digits (/(\d+)\D*$/ took time growing with the square of a long code's length).
+    const runs = sku.match(/\d+/g);
     let n: number;
-    if (digits) n = Math.max(0, Number(digits[1]) - 1);
+    if (runs) n = Math.max(0, Number(runs[runs.length - 1]) - 1);
     else {
       n = 0;
       for (let i = 0; i < sku.length; i++) n = (n * 31 + sku.charCodeAt(i)) % 2147483647;

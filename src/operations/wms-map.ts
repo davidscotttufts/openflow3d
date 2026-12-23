@@ -114,7 +114,7 @@ export function fromSite(raw: Record<string, unknown>, map: WmsMap): Record<stri
       continue;
     }
     if (typeof v === 'string') v = v.trim();
-    if ((NUMBERS.has(f) || f === 't') && typeof v === 'string' && /^-?(\d+\.?\d*|\.\d+)$/.test(v)) v = Number(v);
+    if ((NUMBERS.has(f) || f === 't') && typeof v === 'string' && /^-?(\d+(?:\.\d*)?|\.\d+)$/.test(v)) v = Number(v);
     else if (!NUMBERS.has(f) && f !== 't' && typeof v === 'number') v = String(v);
     if (f === 'kind' && typeof v === 'string' && map.kinds && Object.hasOwn(map.kinds, v)) v = map.kinds[v];
     const list = LISTS[f];
