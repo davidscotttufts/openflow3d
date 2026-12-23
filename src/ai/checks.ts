@@ -464,7 +464,9 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
   // demand above what it can do, or asking for stock that isn't there.
   const piled: string[] = [];
   for (const n of sim.nodes) {
-    const b = (n as { backlog?: () => { what: string; count: number; served: number } }).backlog?.();
+    // Only a backlog() method counts: some core and operations nodes keep a `backlog` array instead.
+    const fn = (n as { backlog?: unknown }).backlog;
+    const b = typeof fn === 'function' ? (fn.call(n) as { what: string; count: number; served: number } | undefined) : undefined;
     if (b && b.count > Math.max(10, 0.05 * b.served)) piled.push(`${n.id} has ${b.count} ${b.what} waiting (${b.served} served)`);
   }
   if (piled.length)

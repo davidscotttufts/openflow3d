@@ -2,7 +2,7 @@
 // formulas (docs/equipment-extra.md), its scenario node (checks with JSON paths), its
 // sanity checks and its 3D view.
 import { describe, expect, it, vi } from 'vitest';
-import { Simulation, Source, buildScenario, runScenario, validateKpis, validateScenario, vec3 } from '../src/core/index.js';
+import { Simulation, Sink, Source, buildScenario, runScenario, validateKpis, validateScenario, vec3 } from '../src/core/index.js';
 import { FlowMonitor, sanityChecks } from '../src/ai/index.js';
 import { StackerCrane, bozerWhite } from '../src/equipment-extra/index.js';
 import { defaultRenderers, defaultTheme, materialCache } from '../src/three/index.js';
@@ -195,6 +195,16 @@ describe('the "stacker" scenario node', () => {
     expect(checks.find((c) => c.name === 'requests waiting')?.detail).toMatch(/^asrs has \d+ retrieval requests waiting/);
     expect(checks.find((c) => c.name === 'connected')?.detail).toMatch(/asrs takes loads 1\d\.\d m from the end of infeed/);
   }, 60_000);
+
+  it('"requests waiting" ignores a node whose backlog is an array, not a method (a pick area, demand)', () => {
+    const sim = new Simulation({ seed: 1 });
+    const sink = new Sink(sim, { id: 'out' });
+    (sink as unknown as { backlog: unknown[] }).backlog = [1, 2, 3];
+    const monitor = new FlowMonitor(sim);
+    sim.run(10);
+    expect(() => sanityChecks(sim, monitor, {})).not.toThrow();
+    expect(sanityChecks(sim, monitor, {}).find((c) => c.name === 'requests waiting')).toBeUndefined();
+  });
 });
 
 describe('stackerRenderer', () => {
