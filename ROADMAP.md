@@ -231,7 +231,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Interactive 3D playback inside the chat (MCP Apps view, checked against a mock host)
 - [ ] Check the MCP Apps view in two real hosts
 - [x] Built-in sanity checks (conservation, Little's law, queueing references)
-- [ ] A published benchmark of assistant-built scenarios: success and silent-failure rates per release
+- [x] A published benchmark of assistant-built scenarios: success and silent-failure rates per release (first published 22 December 2026, docs/ai.md, "Results")
 
 ### Phase 5: live twin, calibration and alarms
 - [x] Start a simulation from observed state: vehicles, queues, storage contents (`startFromState`)
@@ -312,7 +312,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged or
 - [x] Headroom in the main bundle: move rarely used code into entries loaded on demand (#234; `openflow3d.js` 308.2 of 310 KiB, and every v1.z feature since is in an entry of its own, outside it)
 
 ### Wave 1: prove what exists
-- [~] Run the assistant benchmark on current models and publish silent-failure rates with intervals: a first real run on 1.0.0-rc.8, and two rounds of fixes to ambiguous tasks and to checks that stayed quiet (#270, and round 2 in review); the published rates wait for a rerun on rc.9 (docs/ai.md)
+- [x] Run the assistant benchmark on current models and publish silent-failure rates with intervals: a first real run on 1.0.0-rc.8, three rounds of fixes (#270, #276, #279) and a final run on main 2e41da8, published with its JSON files (docs/ai.md, "Results"; Sonnet 5.5 0 silent of 87, Haiku 5.5 1 silent of 90, a fault of the benchmark that the next round fixes)
 - [ ] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table (planned; needs the maintainer)
 - [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates (planned; needs a headset. Built and tested against a fake WebXR device)
 - [~] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only: two open logs done (BPI Challenge 2019 and a warehouse picking data set, docs/real-data.md, #250, #257); the anonymised site log is planned and needs a pilot site
@@ -371,7 +371,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged or
 ### Wave 4: around the code
 - [~] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy is done (docs/support.md, SECURITY.md, #255); the course and quiz are planned
 - [~] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows are done (#255; see "Release evidence" below); the Scorecard and a threat model are planned
-- [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies are in the repository, the rest waits for the benchmark rerun and a pilot site)
+- [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies and the assistant benchmark's results are in the repository, the rest waits for a pilot site)
 
 ## Later and ideas
 

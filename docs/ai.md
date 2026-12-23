@@ -315,6 +315,85 @@ In your own code the same building blocks are `capacitySweep`,
 
 ## Assistant benchmark
 
+### Results
+
+The final run, 22 December 2026, on `main` at 2e41da8 (the engine still
+reports 1.0.0-rc.8; rc.9 was not yet tagged). Both models ran with adaptive
+thinking at effort `medium`, up to 16,000 output tokens a turn, 3 tries per
+task, up to 8 tool calls per attempt, graded on seeds 1, 2 and 3. An attempt is
+**silent** when its scenario is valid and runs with no sanity check failing or
+warning, yet misses an expectation: the numbers are wrong and nothing says so.
+The other outcomes are defined in the table further down. Intervals are 95%
+Wilson intervals, clustered by task.
+
+`claude-sonnet-5-5`: 29 tasks × 3 tries = 87 attempts. The run stopped at
+its $4.60 limit before the last task, so `palletizer` was not run, and these
+rates cover 29 of the 30 tasks. Cost $4.43, of which $0.05 went on the one
+`palletizer` attempt cut short.
+
+| Outcome | Attempts | Rate (95% interval) |
+|---|---|---|
+| correct | 87 | 100.0% (88.3%–100.0%) |
+| caught | 0 | 0.0% (0.0%–11.7%) |
+| flagged | 0 | 0.0% (0.0%–11.7%) |
+| **silent** | 0 | 0.0% (0.0%–11.7%) |
+
+`claude-haiku-5-5`: 30 tasks × 3 tries = 90 attempts. Cost $0.52.
+
+| Outcome | Attempts | Rate (95% interval) |
+|---|---|---|
+| correct | 88 | 97.8% (92.3%–99.4%) |
+| caught | 0 | 0.0% (0.0%–11.4%) |
+| flagged | 1 | 1.1% (0.2%–6.0%) |
+| **silent** | 1 | 1.1% (0.2%–6.0%) |
+
+Costs are estimates from the token counts at the prices the run recorded
+($2 / $10 per million input / output tokens for Sonnet, $0.10 / $0.50 for
+Haiku). The reports and the JSON files that recorded them, with every
+attempt's submitted scenario and tool calls, are in
+[`bench/agents/published/`](../bench/agents/published/), beside those of the
+first run. Nothing in them was edited.
+
+The two Haiku attempts that were not correct:
+
+- `gtp-multi-line`, try 1, **flagged**: a real modelling mistake. The model put
+  the three pick stations one after another on the loop, so every tote was
+  worked at all three (578 totes released, 580, 576 and 573 worked at the
+  three stations on seed 1). It completed 146 orders/h (band 170–225, about
+  200 expected) and picked 292 lines/h (band 340–450). "keeping up" warned on
+  every seed, and `explain_bottleneck` had told the model the run was not
+  keeping up; it used its 8 tool calls and handed in anyway.
+- `shared-crew`, try 1, **silent**: a fault of the benchmark, not of the
+  model. The scenario is right: 45 s of work, 57.5 totes/h (band 52–68), each
+  person 0.39 busy. The check "mean crew work per tote" (people's busy time
+  over totes processed, 43–48 s) gave 49.1 s. Round 2 set that band on the
+  belief that a person's busy time is station work only. It is not: walking
+  to a task counts as busy. The reference's people wait where they finished,
+  so they rarely walk, and it gives 45.2 s (sd 0.10 s for a mean of 3 seeds,
+  45.1–45.6 s per seed over seeds 1–30). This scenario sets `returnHome: true`,
+  which the prompt neither asks for nor rules out. Each tote that finds its
+  person at home then adds the walk out: 8 m at 1.2 m/s, 6.7 s. It averages
+  49.2 s over seeds 1–30 (sd 0.16 s for a mean of 3, 48.7–49.8 s per seed),
+  and 45.3 s with `returnHome` removed. The published count keeps it as
+  silent, since the task can't change after the run. The fix waits for the
+  next round (TODO.md).
+
+Round history. Each rerun repeated only the tasks the round before it changed,
+so the counts are not rates and the rows are not comparable as rates.
+
+| Run | Engine commit | Attempts per model | Sonnet silent | Haiku silent | Changed before it |
+|---|---|---|---|---|---|
+| First full run | ee6f956 | 90 (30 tasks) | 6 | 4 | — |
+| Rerun 1 | with #270 | 30 (10 tasks) | 1 | 2 | Round 1 ([#270](https://github.com/davidscotttufts/openflow3d/pull/270)): ambiguous prompts fixed, one band corrected, station-output and fleet-traffic checks |
+| Rerun 2 | 6c037d0 | 18 (6 tasks) | 0 | 1 | Round 2 ([#276](https://github.com/davidscotttufts/openflow3d/pull/276)): crew band, fleet-lockups check, run-time warnings returned to the model |
+| Final run | 2e41da8 | 87 / 90 (29 / 30 tasks) | 0 | 1 | Round 3 ([#279](https://github.com/davidscotttufts/openflow3d/pull/279)): station-places check, spur hint, KPI and capacity text in the schema |
+
+The first full run had Sonnet 74 correct, 3 caught, 7 flagged and 6 silent of
+90 ($4.40), and Haiku 70, 3, 13 and 4 ($0.47). What each round changed, and
+why, is under "Round 1 changes" to "Round 3 changes" below.
+
+### How it works
+
 How often does an assistant build the scenario it was asked for, and how
 often does it build a wrong one that runs cleanly? `bench/agents` measures
 both. It has 30 tasks, each a plain-language request such as "two pickers
@@ -468,6 +547,9 @@ behind most flagged attempts.
 | Task | Change | Why |
 |---|---|---|
 | `shared-crew` | The per-person busy floor goes from 0.35 to 0.30. A new check, mean crew work per tote, is the people's busy time over the run divided by the totes processed at crew stations, and must be 43–48 s. | A person's busy share is station work only (walking is not counted), so it moves with the arrivals drawn: 120 in 2 h is Poisson, so the mean of 3 seeds has a 5.3% sd. Theory is 0.375, and 0.35 was 1.3 sd below it, so a correct scenario whose sources drew 111 arrivals missed it. 0.30 is 3.8 sd below. Work per tote is 45 s whatever the arrivals, so it catches 30 s or 60 s of work. At 60 s each person is 0.5 busy, which the busy band alone lets through. |
+
+Correction from the final run: walking to a task does count as a person's busy
+time, so the work-per-tote check also counts that walk. See "Results" above.
 
 Changes to what every user sees, not only the benchmark:
 
