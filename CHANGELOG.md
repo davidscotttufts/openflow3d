@@ -4,6 +4,16 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.0.0 (23 December 2026)
+
+The first stable release. The core API (`openflow3d`, `openflow3d/three`, `openflow3d/react`, `openflow3d/worker` and the other entry points docs/api.md lists as stable) and the scenario format (`schema/scenario-v1.json`) now follow semantic versioning: a breaking change needs 2.0. Entry points marked **Experimental (v1.x)** in docs/api.md may still change in a minor release, with a note here. Since rc.10: round 14's fixes (four independent graders of rc.10; #304, #310), a check that every import from openflow3d in the docs names a real export (#309), and wave 5 on the roadmap (#306).
+
+### Results change
+
+None for valid scenarios: the example scenarios' KPIs (the golden snapshot) are the same as in rc.10. Two kinds of scenario that passed the check before are now refused, because they did not do what they said: two order streams given the same `id` (their counters and releases silently added up), and a failure whose target is a crew or a sink (it was counted but changed nothing). A proof made with rc.10 still verifies; its report notes the engine that wrote it.
+
+### Changes
+
 - **System dynamics: starting values that depend on themselves are caught when the model is checked.** `validateSdModel` and `compileSd` now report a stock whose initial value loops back to itself (directly, through other stocks, or through auxiliaries), with the loop, at `stocks.<name>.initial`; before, the model passed the check and the run failed.
 - Docs and messages: two links to headings that did not exist are fixed (`cameras.md` coverage, `react.md`'s `GanttChart` heading, now "Resource states over time: `GanttChart`"); `show_scenario` no longer calls a scenario that can't be linked (one using `openflow3d/equipment-extra`) "too large"; `openflow3d bundle` with no subcommand says "see openflow3d --help" once; the quiz explains why 20 seeds narrow the interval a little more than half.
 - **Scenario check: order stream ids.** A demand's `id` must be a non-empty string (`"id": 5` passed and then crashed `validate` and `run`), and two order streams may not be given the same id; before, they silently added up their counters and releases. Order streams without an id still share the `"orders"` counters, as before.
