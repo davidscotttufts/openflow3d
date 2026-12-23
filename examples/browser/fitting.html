@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: fitting distributions to an event log</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1080px; padding: 18px 20px 40px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #fff4d6; color: #7a5200; border-radius: 4px; padding: 3px 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; background: #fafbfc; border: 1px solid var(--line); border-radius: 6px; }
+  svg text { font-size: 11px; fill: #444; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+  tr.best td { font-weight: 600; background: #eef3fa; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; overflow: auto; max-height: 180px; margin: 0; }
+  select, button { font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 4px 0; font-size: 13px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .warn { border-left: 4px solid #d1242f; background: #fff1f0; padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
+  .ok { border-left: 4px solid #1a7f37; background: #effaf2; padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<p><a href="gallery.html">← Examples</a></p>
+<h1>Fitting distributions to an event log</h1>
+<p><span class="tag">invented data</span> An invented packing line wrote this event log: totes arrive at a packing station and are packed. <code>openflow3d/data</code> reads the CSV (<code>readEventLog</code>), takes the times between arrivals and the packing times (<code>interarrivals</code>, <code>durations</code>), and fits every family it knows (<code>fitDistribution(samples, { families: 'all' })</code>): exponential, normal, lognormal, uniform, triangular, gamma, Weibull, beta, Erlang and empirical. The best fit by AIC is what a scenario would use.</p>
+<p>
+  <label>Samples <select id="what">
+    <option value="pack">Packing time at the station (s)</option>
+    <option value="gaps">Time between arrivals (s)</option>
+    <option value="gaps-batched">Time between arrivals, with batches logged together (s)</option>
+  </select></label>
+  <label>Events <select id="n"><option>100</option><option selected>600</option><option>3000</option><option>12</option></select></label>
+</p>
+<div id="warnings" aria-live="polite"></div>
+<div class="grid">
+  <figure style="margin:0">
+    <svg id="hist" role="img" aria-labelledby="hist-desc"><desc id="hist-desc">A histogram of the samples, with the density of the best fit and the second best drawn over it.</desc></svg>
+    <ul class="legend" id="legend"></ul>
+  </figure>
+  <div>
+    <table id="fits" aria-label="Every family tried, best first"></table>
+    <p class="note">AIC: lower is better. KS D: the largest gap between the samples' and the fit's cumulative curves. The p-value is optimistic, as the parameters come from the same samples. Empirical has no likelihood, so no AIC.</p>
+  </div>
+</div>
+<h2>The event log (first lines)</h2>
+<pre id="csv"></pre>
+<p class="note">The log is made in this page from a seeded generator (gamma packing times, lognormal gaps); nothing is downloaded. See <a href="docs/real-data.html">Fitting real data</a> and <a href="docs/distributions.html">Distributions</a>.</p>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

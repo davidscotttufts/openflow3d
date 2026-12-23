@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: a long-range trend driving the floor (system dynamics)</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1080px; padding: 18px 20px 40px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #fff4d6; color: #7a5200; border-radius: 4px; padding: 3px 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; background: #fafbfc; border: 1px solid var(--line); border-radius: 6px; }
+  svg text { font-size: 11px; fill: #444; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+  select, button { font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 4px 0; font-size: 13px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<p><a href="gallery.html">← Examples</a></p>
+<h1>A long-range trend driving the floor (system dynamics)</h1>
+<p><span class="tag">invented data</span> A stock-and-flow model (<code>openflow3d/sd</code>) and a simulation on one clock. The model says demand grows 1.5% a day with a weekly pattern, and that pickers are hired after a delay once a gap opens. Every simulated hour, <code>attachSd</code> sets the packing hall's <b>arrival rate</b> and its crew's <b>headcount</b> from the model; the simulation feeds back what was shipped and the queue on the conveyors, which the model uses to decide how many people it wants.</p>
+<p>
+  <label>Hiring <select id="delay">
+    <option value="14" selected>openings filled after 14 days on average</option>
+    <option value="5">openings filled after 5 days on average</option>
+    <option value="none">no hiring at all</option>
+  </select></label>
+  <label>Weeks <select id="weeks"><option>2</option><option selected>4</option><option>8</option></select></label>
+  <button id="go" type="button">Run</button>
+  <span id="status" class="note" aria-live="polite"></span>
+</p>
+<div class="grid">
+  <figure style="margin:0">
+    <figcaption><b>Orders an hour</b>: what comes in (set by the model) against what the floor ships (measured by the simulation)</figcaption>
+    <svg id="orders" role="img" aria-labelledby="orders-desc"><desc id="orders-desc">The model's order rate each hour and the hall's shipped loads per hour, by day.</desc></svg>
+    <ul class="legend" id="orders-legend"></ul>
+  </figure>
+  <figure style="margin:0">
+    <figcaption><b>Pickers</b>: wanted by the model against on the payroll (the crew's headcount)</figcaption>
+    <svg id="staff" role="img" aria-labelledby="staff-desc"><desc id="staff-desc">Pickers wanted and pickers on the payroll, by day.</desc></svg>
+    <ul class="legend" id="staff-legend"></ul>
+  </figure>
+</div>
+<h2>Week by week</h2>
+<table id="weekly"></table>
+<p class="note">The model (<code>examples/sd/demand-and-hiring.sd.json</code>) and the hall (<code>examples/sd/packing-hall.json</code>) are the repository's example files; every figure in them is an assumption. The simulation runs here, in this page, a few hours at a time. See <a href="docs/system-dynamics.html">System dynamics</a>.</p>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

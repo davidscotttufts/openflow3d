@@ -33,23 +33,38 @@ const pages = [
   ['photoreal', 'photoreal.html'],
   ['splat', 'splat.html'],
   ['stock-scan', 'stock-scan.html'],
+  ['energy', 'energy.html'],
+  ['system-dynamics', 'system-dynamics.html'],
+  ['network', 'network.html'],
+  ['compose', 'compose.html'],
+  ['fitting', 'fitting.html'],
+  ['operations', 'operations.html', { OPERATIONS_WORKER: 'operations-worker' }],
+  ['bundle', 'bundle.html'],
+  ['delivery', 'delivery.html'],
 ];
-for (const [name, file] of pages) {
+// Options both a page and the workers it carries are bundled with.
+const common = {
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  target: 'es2022',
+  write: false,
+  legalComments: 'none',
+  // Data files a page imports (examples/browser/data-files.d.ts): JSON lines and CSV as text.
+  loader: { '.jsonl': 'text', '.csv': 'text' },
+};
+for (const [name, file, workers = {}] of pages) {
+  // A worker a page starts is bundled into the page as text (a constant the page declares), so the page stays one file.
+  const define = { ...common.define };
+  for (const [constant, worker] of Object.entries(workers)) {
+    const w = await build({ ...common, entryPoints: [join(root, `examples/browser/${worker}.ts`)] });
+    define[constant] = JSON.stringify(w.outputFiles[0].text);
+  }
   // .tsx when the page has one (React pages), else .ts.
   const tsx = join(root, `examples/browser/${name}.tsx`);
-  const result = await build({
-    entryPoints: [existsSync(tsx) ? tsx : join(root, `examples/browser/${name}.ts`)],
-    jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    bundle: true,
-    format: 'esm',
-    minify: true,
-    target: 'es2022',
-    write: false,
-    legalComments: 'none',
-    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines and CSV as text.
-    loader: { '.jsonl': 'text', '.csv': 'text' },
-  });
+  const result = await build({ ...common, define, entryPoints: [existsSync(tsx) ? tsx : join(root, `examples/browser/${name}.ts`)] });
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(join(root, `examples/browser/${name}.html`), 'utf8').replace('/*__DEMO__*/', () => js);
   writeFileSync(join(out, file), html);
