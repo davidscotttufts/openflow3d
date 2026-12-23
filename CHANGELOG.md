@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Security: an OpenSSF Scorecard workflow (`.github/workflows/scorecard.yml`, actions pinned by SHA, results published for the README badge and uploaded to code scanning) and a threat model (docs/threat-model.md, linked from SECURITY.md) covering every surface, with its residual risks; a test checks the workflow's pins and permissions and that every file the threat model names exists. SECURITY.md now says `ModbusClient` writes only when made with `allowWrite: true`.
+
 ## 1.0.0-rc.9 (22 December 2026)
 
 ### Results change

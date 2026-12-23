@@ -62,6 +62,15 @@ above Low), the CHANGELOG names the fixed version, and you are credited unless
 you prefer not to be. If a vulnerability is being exploited, a mitigation may
 be published before the fix.
 
+## Threat model
+
+[docs/threat-model.md](docs/threat-model.md) goes through each surface below
+(untrusted scenarios and links, the MCP server, live data and the bridges,
+fleet write-back, bundles, shared viewing, the studio, the assistant panel,
+optional peer packages, the release path and CI): what is at stake, where
+the trust boundaries are, the threats, the code and tests that stop them,
+and the risks left to whoever deploys openflow3d.
+
 ## Scope
 
 In scope:
@@ -152,7 +161,9 @@ is granted per job (only the publish job gets an OIDC token for npm; only the
 job that attaches the SBOM can write to the repository, and it runs no
 project code), and no workflow uses `pull_request_target`.
 `node scripts/check-workflows.mjs` checks this, and CI runs it on every pull
-request.
+request. The OpenSSF Scorecard (`.github/workflows/scorecard.yml`) checks
+these practices from outside on every push to main and weekly; its score is
+public at scorecard.dev and in the README badge.
 
 ## Scene links and the hosted viewer
 
@@ -340,9 +351,10 @@ or reachable from, a plant network.
   MQTT are checked as the PubSub bridge checks fields, and what cannot be
   read is counted, never thrown.
 - **It writes.** `ModbusClient` in this entry point, used by the example
-  control program and the tests, can send write requests (function codes 5,
-  6, 15 and 16) to any Modbus TCP server it is given. Use it only against the
-  emulator. The live bridges of `openflow3d/live/node` stay read-only.
+  control program and the tests, reads only unless made with
+  `allowWrite: true` (fixed when it is made); then it can send write requests
+  (function codes 5, 6, 15 and 16) to any Modbus TCP server it is given. Use
+  that only against the emulator. The live bridges of `openflow3d/live/node` stay read-only.
 
 ## The local servers
 
