@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **`openflow3d-gym` 0.1.1**, the first release on PyPI (0.1.0 was tagged but never reached PyPI). The package is unchanged from 0.1.0; it is built with the hash-pinned tools and published from the protected `pypi-publish` environment.
 ## 1.0.0-rc.10 (23 December 2026)
 
 ### Results change
