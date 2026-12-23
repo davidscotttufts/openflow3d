@@ -48,6 +48,8 @@ Other areas, left as they are on purpose (each PR says why):
 
 ## After 1.0
 
+- [ ] `LiveSite.planAgainstActual()`: use the loads the feed reports unloaded and loaded (and departures) for the work done up to `now`, and forecast from the site as it is, as `forecastTrucks` does; today it uses only the real arrival times (documented)
+
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
 - [ ] A "blocked divert" counter on `Track` (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
