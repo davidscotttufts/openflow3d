@@ -12,19 +12,24 @@ import type { StationSpec } from '../src/core/index.js';
 
 /** A stand-in FlowView: records what the editor asks of it. */
 function fakeViews() {
-  const made: { opts: FlowViewOptions; view: EditorView; disposed: boolean; modes: string[] }[] = [];
+  const made: { opts: FlowViewOptions; view: EditorView; disposed: boolean; modes: string[]; frame: (() => void) | null; orbit: Set<() => void> }[] = [];
   const createView = (opts: FlowViewOptions): EditorView => {
     // Views share one canvas: the old one must be gone first (its dispose puts back the canvas style the new one sets).
     if (made.some((r) => !r.disposed)) throw new Error('a view was made while another was still live');
-    const rec = { opts, view: null as unknown as EditorView, disposed: false, modes: [] as string[] };
+    const rec = { opts, view: null as unknown as EditorView, disposed: false, modes: [] as string[], frame: null as (() => void) | null, orbit: new Set<() => void>() };
     const v3 = () => ({ x: 0, y: 50, z: 0, set(x: number, y: number, z: number) { Object.assign(this, { x, y, z }); } });
     rec.view = {
       plan: { left: -1, right: 1, top: 1, bottom: -1, zoom: 1, position: v3(), lookAt() {}, updateProjectionMatrix() {} },
-      controls: { target: v3() },
+      controls: { target: v3(), update() {}, addEventListener: (_: string, f: () => void) => rec.orbit.add(f), removeEventListener: (_: string, f: () => void) => rec.orbit.delete(f) },
       renderAt() {},
-      setView(m: string) { rec.modes.push(m); },
+      setView(this: { view: string }, m: string) { rec.modes.push(m); this.view = m; },
       dispose() { rec.disposed = true; },
-      play() {},
+      play(this: { playing: boolean }) { this.playing = true; },
+      pause(this: { playing: boolean }) { this.playing = false; },
+      on(_: string, fn: () => void) { rec.frame = fn; return () => (rec.frame = null); },
+      playing: !!opts.autoplay,
+      speed: 1,
+      view: 'orbit',
       time: 0,
     } as unknown as EditorView;
     made.push(rec);
@@ -70,6 +75,15 @@ describe('layout editor in a page', () => {
     const e = mount();
     e.model.select('track-1');
     e.model.setField('track-1', 'speed', -1);
+    const axe = (await import('axe-core')).default;
+    const result = await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }, rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
+    expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`)).toEqual([]);
+  });
+
+  it('has no axe-core violations while running, with the run controls showing', async () => {
+    const { createView } = fakeViews();
+    const e = mount({ createView, preview: true });
+    e.run();
     const axe = (await import('axe-core')).default;
     const result = await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }, rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`)).toEqual([]);
@@ -281,6 +295,149 @@ describe('layout editor in a page', () => {
     e.dispose();
     expect(made[3]!.disposed).toBe(true);
     expect(host.children).toHaveLength(0);
+  });
+
+  it('view controls: zoom buttons, Fit and 3D look are named, reachable and show their keys', () => {
+    const { made, createView } = fakeViews();
+    const e = mount({ createView, preview: true });
+    const zin = q<HTMLButtonElement>('[aria-label="Zoom in"]');
+    const zout = q<HTMLButtonElement>('[aria-label="Zoom out"]');
+    const look = byText('3D look') as HTMLButtonElement;
+    for (const b of [zin, zout, byText('Fit'), look]) {
+      expect(b.tagName).toBe('BUTTON');
+      expect(b.tabIndex).toBe(0);
+      expect(b.disabled).toBe(false);
+      expect(b.closest('[role=toolbar]')).not.toBeNull();
+    }
+    expect(zin.title).toBe('Zoom in (+)');
+    expect(zout.title).toBe('Zoom out (−)');
+    expect(byText('Fit').title).toBe('Fit (F)');
+    expect(look.title).toBe('3D look (V)');
+    expect(look.getAttribute('aria-pressed')).toBe('false');
+    // The zoom buttons zoom the plan about its middle, and the 3D plan follows.
+    const s0 = e.viewport.scale;
+    fireEvent.click(zin);
+    expect(e.viewport.scale).toBeCloseTo(s0 * 1.25, 9);
+    expect(made[0]!.view.plan.right).toBeCloseTo(e.viewport.halfSize()[0], 9);
+    fireEvent.click(zout);
+    fireEvent.click(zout);
+    expect(e.viewport.scale).toBeCloseTo(s0 * 0.8, 9);
+    // F fits again.
+    key('f');
+    expect(e.viewport.scale).toBeCloseTo(s0, 9);
+  });
+
+  it('3D look: the preview turns to an orbit view, the plan and edit tools wait, and it comes back to the plan', () => {
+    const { made, createView } = fakeViews();
+    const e = mount({ createView, preview: true });
+    const look = byText('3D look') as HTMLButtonElement;
+    fireEvent.click(look);
+    expect(made[0]!.modes).toEqual(['plan', 'orbit']);
+    expect(look.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('.of3d-ed')!.hasAttribute('data-look')).toBe(true);
+    expect(live()).toMatch(/^The layout in 3D/);
+    for (const name of ['Select', 'Draw track', 'Fit', 'Open scenario']) expect((byText(name) as HTMLButtonElement).disabled).toBe(true);
+    expect(q<HTMLButtonElement>('[aria-label="Zoom in"]').disabled).toBe(true);
+    expect(q('.of3d-ed-pal').hasAttribute('inert')).toBe(true);
+    expect(q('.of3d-ed-side').hasAttribute('inert')).toBe(true);
+    // The orbit redraws the paused view as it moves.
+    expect(made[0]!.orbit.size).toBe(1);
+    // Edit keys wait; nothing moves or goes.
+    e.model.select('in');
+    key('Delete');
+    expect(e.model.node('in')).toBeDefined();
+    // Escape (or V, or the button) returns to the plan, also from the 3D view after a drag on it (the stage keeps focus).
+    expect(q('.of3d-ed-stage').tabIndex).toBe(-1);
+    fireEvent.keyDown(q('.of3d-ed-stage'), { key: 'Escape' });
+    expect(made[0]!.modes).toEqual(['plan', 'orbit', 'plan']);
+    expect(look.getAttribute('aria-pressed')).toBe('false');
+    expect(made[0]!.orbit.size).toBe(0);
+    expect((byText('Fit') as HTMLButtonElement).disabled).toBe(false);
+    expect(q('.of3d-ed-pal').hasAttribute('inert')).toBe(false);
+    key('v');
+    expect(made[0]!.modes.at(-1)).toBe('orbit');
+    // Run leaves the 3D look first.
+    expect(e.run()).toBe(true);
+    expect(made[0]!.modes.at(-1)).toBe('plan');
+    expect(host.querySelector('.of3d-ed')!.hasAttribute('data-look')).toBe(false);
+  });
+
+  it('3D look needs the 3D view under the plan', () => {
+    mount({ preview: false });
+    const look = byText('3D look') as HTMLButtonElement;
+    expect(look.disabled).toBe(true);
+    key('v');
+    expect(look.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('running: play and pause, speed, clock, restart and the view switch drive the view', () => {
+    const { made, createView } = fakeViews();
+    const e = mount({ createView, preview: true });
+    e.run();
+    const v = made[1]!.view as EditorView & { playing: boolean; speed: number; time: number; view: string };
+    const play = byText('Pause');
+    expect(play.title).toBe('Play / Pause (Space)');
+    fireEvent.click(play);
+    expect(v.playing).toBe(false);
+    expect(play.textContent).toBe('Play');
+    fireEvent.click(play);
+    expect(v.playing).toBe(true);
+    expect(play.textContent).toBe('Pause');
+    const speed = q<HTMLSelectElement>('select');
+    expect(speed.closest('label')!.textContent).toMatch(/^Speed/);
+    fireEvent.change(speed, { target: { value: '20' } });
+    expect(v.speed).toBe(20);
+    // The view's own keys change it too: the controls follow its frames.
+    v.speed = 100;
+    v.time = 3725;
+    made[1]!.frame!();
+    expect(speed.value).toBe('100');
+    expect(q('[role=timer]').textContent).toBe('01:02:05');
+    expect(q('[role=timer]').getAttribute('aria-label')).toBe('Time');
+    const group = q('[role=group][aria-label=View]');
+    const [plan, orbit, walk] = [...group.querySelectorAll('button')];
+    expect([plan, orbit, walk].map((b) => b!.textContent)).toEqual(['Plan', '3D', 'Walk']);
+    expect(plan!.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(orbit!);
+    expect(made[1]!.modes.at(-1)).toBe('orbit');
+    expect(orbit!.getAttribute('aria-pressed')).toBe('true');
+    expect(plan!.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(walk!);
+    expect(made[1]!.modes.at(-1)).toBe('walk');
+    // Restart builds the run again from 0, keeping the view and the speed.
+    fireEvent.click(byText('Restart'));
+    expect(made[1]!.disposed).toBe(true);
+    expect(made[1]!.frame).toBeNull();
+    expect(made).toHaveLength(3);
+    expect(made[2]!.modes).toEqual(['plan', 'walk']);
+    expect((made[2]!.view as unknown as { speed: number }).speed).toBe(100);
+    expect(q('[role=timer]').textContent).toBe('00:00:00');
+    // The run controls show only while running.
+    fireEvent.click(byText('Back to editing'));
+    expect(getComputedStyle(byText('Restart')).display).toBe('none');
+  });
+
+  it('running with reduced motion starts paused', () => {
+    const { made, createView } = fakeViews();
+    const e = mount({ createView, preview: true, viewOptions: { reducedMotion: true } });
+    e.run();
+    expect(made[1]!.opts).toMatchObject({ autoplay: false, keyboard: true });
+    expect(byText('Play')).toBeDefined();
+  });
+
+  it('view controls take their text from the strings', () => {
+    const { createView } = fakeViews();
+    const e = mount({ createView, preview: true, strings: { zoomIn: 'Vergrößern', look: '3D-Ansicht', play: 'Abspielen', pause: 'Anhalten', restart: 'Neu starten', viewGroup: 'Ansicht', viewPlan: 'Grundriss', viewWalk: 'Gehen', speed: 'Tempo', time: 'Zeit' } });
+    expect(q('[aria-label="Vergrößern"]').title).toBe('Vergrößern (+)');
+    expect(byText('3D-Ansicht')).toBeDefined();
+    e.run();
+    expect(byText('Anhalten')).toBeDefined();
+    expect(byText('Neu starten')).toBeDefined();
+    expect(byText('Grundriss')).toBeDefined();
+    expect(byText('Gehen')).toBeDefined();
+    expect(q('[role=group][aria-label=Ansicht]')).toBeDefined();
+    expect(q('select').closest('label')!.textContent).toMatch(/^Tempo/);
+    expect(q('[role=timer]').getAttribute('aria-label')).toBe('Zeit');
   });
 
   it('exports JSON, loads a model, and calls onChange', () => {

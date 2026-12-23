@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Layout editor: view controls.** While editing, the toolbar has Zoom in, Zoom out, Fit (F) and a 3D look toggle (V) that shows the layout in an orbit view while editing waits; while running, Play/Pause, speed, the clock, Restart (a live run only goes forward) and Plan, 3D or Walk. A run starts paused under reduced motion. New `EditorStrings` entries only; the editor bundle stays within its budget. (docs/editor.md, "View controls".)
 - **Last fixes before rc.9.**
   - `LiveConveyor` takes seq 0 as a restart only when its `t` is no older than the last message's: a late or replayed first message is out of order, so it no longer rewinds a conveyor's state or lets delayed seq 1..N in again.
   - Fleet write-back: refusing a field named `__proto__` or `constructor` gives the plain reason ("fleet-control sends only …"), not text read from an Object method.

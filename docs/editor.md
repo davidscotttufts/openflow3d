@@ -53,7 +53,7 @@ The [example page](../editor.html) is the editor on one offline page (`examples/
 
 ## What it shows
 
-- A toolbar: Select or Draw track, Undo and Redo, Duplicate, Turn, Delete, the grid size and snapping, Fit, Open scenario, Export JSON, and Run.
+- A toolbar: Select or Draw track, Undo and Redo, Duplicate, Turn, Delete, the grid size and snapping, the view controls (Zoom out, Zoom in, Fit and 3D look; see [View controls](#view-controls)), Open scenario, Export JSON, and Run.
 - A palette with every kind of node the scenario format has: track, source, sink, station, storage aisle, workstation, sorter, palletizer, depalletizer, dock, fleet and crew.
 - The plan: the 3D view seen from straight above (an orthographic camera), with the grid and each item drawn over it. Items with errors are outlined in red, items with warnings in amber. A diamond marks a divert (a track with more than one exit), a square a merge (more than one thing leads into it). Dashed lines show links that the layout does not show by touching, such as a station's output.
 - An item list (every node; Tab to it and press Enter to select one), a properties panel for the selected item, and the problems.
@@ -83,8 +83,35 @@ Everything except drawing a free-form track works without a mouse. The plan (the
 | Escape | Stop drawing, or clear the selection |
 | Enter | Finish the track being drawn |
 | + / − | Zoom in or out |
+| F | Fit: show the whole layout |
+| V | 3D look on or off (Escape also ends it) |
 
 With the keyboard, a palette button places its item in the middle of the view (the Track button places a straight 5 m track; a Source needs a track selected, which it then feeds). The track's ends, its exits and every other field are then in the properties panel. Actions are announced through a live region ("station-1 at x 6, z 2", "track-1 leads into track-2"). The buttons, fields and lists follow the rest of the UI ([accessibility.md](accessibility.md)): every control has a name, toggles use `aria-pressed`, the selected item in the list has `aria-current`, a field with an error has `aria-invalid` and is described by the message. `test/editor-dom.test.tsx` runs axe-core over the editor.
+
+## View controls
+
+While editing, the toolbar has:
+
+| Button | Key | What it does |
+|---|---|---|
+| Zoom out (−) | − | Zoom out about the middle of the plan |
+| Zoom in (+) | + | Zoom in about the middle of the plan |
+| Fit | F | Show the whole layout |
+| 3D look | V | Show the layout in an orbit 3D view: drag to turn it, scroll to zoom. The plan drawing is put away and editing waits (the tools are disabled, the palette and side panel cannot be used) until 3D look is pressed again, or V or Escape. Then the plan comes back as it was |
+
+3D look uses the 3D view under the plan, so it needs `preview` (the default) and a layout that builds; otherwise the button is disabled. Each button has a name and a tooltip with its key, and Tab reaches them in the toolbar.
+
+When running, the toolbar has the controls of the view instead:
+
+| Control | Key (with the 3D view focused) | What it does |
+|---|---|---|
+| Play / Pause | Space or K | Play or pause the run |
+| Speed | + / − | 1× to 500× simulated seconds per second |
+| Time | | The simulation clock, hh:mm:ss |
+| Restart | | Start the run again from time 0, keeping the view and the speed |
+| Plan, 3D, Walk | 2, 1, 4 | Top-down plan, a free orbit view, or walk the floor at eye height (arrows or W, A, S, D; the 3D view takes focus) |
+
+The run plays the edited scenario as a live simulation, which only goes forward, so there is no seek bar: Restart builds the run again from the start. The view's other keys (comma and full stop step ten seconds forward or back, N and P select loads, 3 rides a selected load) work as in any `FlowView`. The run starts playing unless the reader asks for reduced motion (`prefers-reduced-motion`, or `viewOptions.reducedMotion`), in which case it starts paused and Play starts it. All the text of these controls is in `EditorStrings` (`zoomIn`, `zoomOut`, `look`, `looking`, `play`, `pause`, `speed`, `time`, `restart`, `viewGroup`, `viewPlan`, `view3D`, `viewWalk`).
 
 ## Properties and problems
 
@@ -98,7 +125,7 @@ Problems update as you edit. Each is tied to its item and, where there is one, t
 
 ## Run
 
-Run builds the edited scenario and plays it in the same place, in the same plan view (keys 1–4 switch views as usual in a `FlowView`). The palette and panels hide; Back to editing returns. Run refuses while there are errors, says how many, and moves to the problems.
+Run builds the edited scenario and plays it in the same place, starting in the same plan view. The palette and panels hide, and the toolbar shows the run controls ([View controls](#view-controls)): play and pause, speed, the clock, Restart, and Plan, 3D or Walk. Back to editing returns. Run refuses while there are errors, says how many, and moves to the problems.
 
 ## The model
 

@@ -8,7 +8,8 @@ import { WebGLRenderer } from 'three';
 import { Simulation } from '../core/simulation.js';
 import { buildScenario } from '../scenario/build.js';
 import type { NodeSpec, Point } from '../scenario/spec.js';
-import { FlowView, type FlowViewOptions } from '../three/view.js';
+import { clock } from '../three/strings.js';
+import { FlowView, type FlowViewOptions, type ViewMode } from '../three/view.js';
 import { type FieldSpec, fieldText, parseField } from './fields.js';
 import { type XZ, dist, tracePath } from './geometry.js';
 import { type EditorIssue, type Hit, LayoutModel, type LayoutModelOptions, TrackDraft } from './model.js';
@@ -16,8 +17,14 @@ import { PALETTE_KINDS, type PaletteKind } from './palette.js';
 import { type EditorStrings, editorStrings } from './strings.js';
 import { Viewport } from './viewport.js';
 
-/** What the editor needs of a FlowView (a fake one will do in tests). */
+/**
+ * What the editor needs of a FlowView (a fake one will do in tests). When the
+ * view also has `pause`, `playing`, `speed`, `view` and `on` (a FlowView does),
+ * the run controls use them.
+ */
 export type EditorView = Pick<FlowView, 'plan' | 'controls' | 'renderAt' | 'setView' | 'dispose' | 'play' | 'time'>;
+/** The view as the run controls use it: the extra parts are there on a FlowView. */
+type Ctl = EditorView & Partial<Pick<FlowView, 'pause' | 'playing' | 'speed' | 'view' | 'on'>>;
 
 /** Options of `mountLayoutEditor`. */
 export interface LayoutEditorOptions extends LayoutModelOptions {
@@ -95,6 +102,9 @@ const CSS = `
 .of3d-ed-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .of3d-ed[data-mode=run] .of3d-ed-pal,.of3d-ed[data-mode=run] .of3d-ed-side,.of3d-ed[data-mode=run] .of3d-ed-stage>svg,.of3d-ed[data-mode=run] [data-edit]{display:none}
 .of3d-ed[data-mode=run] .of3d-ed-main{grid-template-columns:1fr}
+.of3d-ed:not([data-mode=run]) [data-run],.of3d-ed[data-look] .of3d-ed-stage>svg{display:none}
+.of3d-ed[data-look] .of3d-ed-pal,.of3d-ed[data-look] .of3d-ed-side{opacity:.5}
+.of3d-ed-time{font-variant-numeric:tabular-nums}
 `;
 
 const KIND_MARK: Record<string, string> = { source: 'S', sink: 'K', crew: 'C' };
@@ -153,7 +163,11 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   snapInput.checked = model.snap;
   snapLabel.append(snapInput, ` ${t.snap}`);
   snapInput.addEventListener('change', () => (model.snap = snapInput.checked));
-  const fitBtn = button(t.fit, () => fit(), { 'data-edit': '' });
+  const tip = (label: string, k: string) => ({ 'aria-label': label, title: `${label} (${k})` });
+  const zoomInBtn = button('+', () => zoomKey(1.25), { ...tip(t.zoomIn, '+'), 'data-edit': '' });
+  const zoomOutBtn = button('−', () => zoomKey(0.8), { ...tip(t.zoomOut, '−'), 'data-edit': '' });
+  const fitBtn = button(t.fit, () => fit(), { title: `${t.fit} (F)`, 'data-edit': '' });
+  const lookBtn = button(t.look, () => look(!state.look), { title: `${t.look} (V)`, 'aria-pressed': 'false', 'data-edit': '' });
   const fileInput = el('input', { type: 'file', accept: '.json,application/json', class: 'of3d-ed-sr', tabindex: '-1', 'aria-hidden': 'true' });
   const loadBtn = button(t.load, () => fileInput.click(), { 'data-edit': '' });
   fileInput.addEventListener('change', async () => {
@@ -169,7 +183,34 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   const exportBtn = button(t.exportJson, () => exportJson(), { 'data-edit': '' });
   const runBtn = button(t.run, () => (state.mode === 'run' ? edit() : run()));
   const sep = () => el('span', { class: 'of3d-ed-sep', 'aria-hidden': 'true', 'data-edit': '' });
-  bar.append(selectBtn, drawBtn, sep(), undoBtn, redoBtn, sep(), dupBtn, turnBtn, delBtn, sep(), gridLabel, snapLabel, fitBtn, sep(), loadBtn, fileInput, exportBtn, sep(), runBtn);
+  // Running: play or pause, speed, the clock, restart, and the view (the FlowView's own keys, when it has focus, do the same).
+  const ctl = () => (state.mode === 'run' ? (state.view as Ctl | null) : null);
+  const playBtn = button(t.pause, () => {
+    const v = ctl();
+    if (v) v.playing === false ? v.play() : v.pause?.();
+    syncRun();
+  }, { title: `${t.play} / ${t.pause} (Space)`, 'data-run': '' });
+  const speedLabel = el('label', { 'data-run': '', title: `${t.speed} (+ −)` }, `${t.speed} `);
+  const speedSel = el('select');
+  for (const x of [1, 2, 5, 10, 20, 50, 100, 200, 500]) speedSel.append(el('option', { value: String(x) }, `${x}×`));
+  speedLabel.append(speedSel);
+  speedSel.addEventListener('change', () => {
+    const v = ctl();
+    if (v) v.speed = Number(speedSel.value);
+  });
+  const timeEl = el('span', { role: 'timer', class: 'of3d-ed-time', 'aria-label': t.time, 'data-run': '' }, clock(0));
+  const restartBtn = button(t.restart, () => restart(), { 'data-run': '' });
+  const viewGrp = el('span', { role: 'group', 'aria-label': t.viewGroup, 'data-run': '' });
+  const viewBtns = ([['plan', t.viewPlan, '2'], ['orbit', t.view3D, '1'], ['walk', t.viewWalk, '4']] as const).map(([m, label, k]) => {
+    const b = button(label, () => {
+      ctl()?.setView(m);
+      if (m === 'walk') state.renderer?.domElement.focus();
+      syncRun();
+    }, { title: `${label} (${k})`, 'aria-pressed': 'false', 'data-view': m });
+    viewGrp.append(b);
+    return b;
+  });
+  bar.append(selectBtn, drawBtn, sep(), undoBtn, redoBtn, sep(), dupBtn, turnBtn, delBtn, sep(), gridLabel, snapLabel, sep(), zoomOutBtn, zoomInBtn, fitBtn, lookBtn, sep(), loadBtn, fileInput, exportBtn, sep(), runBtn, playBtn, speedLabel, timeEl, restartBtn, viewGrp);
 
   const main = el('div', { class: 'of3d-ed-main' });
   const pal = el('section', { class: 'of3d-ed-pal', 'aria-labelledby': `${uid}-pal` });
@@ -179,7 +220,8 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     b.addEventListener('dragstart', (e) => e.dataTransfer?.setData('application/x-openflow3d-kind', kind));
     pal.append(b);
   }
-  const stage = el('div', { class: 'of3d-ed-stage' });
+  // Focusable, so a drag on the 3D view keeps the keys (Escape ends the 3D look) in the editor.
+  const stage = el('div', { class: 'of3d-ed-stage', tabindex: '-1' });
   const svg = doc.createElementNS(SVG, 'svg');
   svg.setAttribute('role', 'application');
   svg.setAttribute('tabindex', '0');
@@ -220,6 +262,9 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   // ------------------------------------------------------------ state
   const state = {
     mode: 'edit' as 'edit' | 'run',
+    look: false,
+    raf: 0,
+    offFrame: null as (() => void) | null,
     tool: 'select' as 'select' | 'track',
     view: null as EditorView | null,
     renderer: null as WebGLRenderer | null,
@@ -245,7 +290,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   const renderer = () => (state.renderer ??= new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }));
   const syncCamera = () => {
     const v = state.view;
-    if (!v || state.mode !== 'edit') return;
+    if (!v || state.mode !== 'edit' || state.look) return;
     const [hw, hh] = vp.halfSize();
     const cam = v.plan;
     Object.assign(cam, { left: -hw, right: hw, top: hh, bottom: -hh, zoom: 1 });
@@ -270,15 +315,73 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     if (!sim) return false;
     // Each view it makes draws on the one renderer (one WebGL context however often the layout changes).
     // The old view goes first: on dispose it gives the shared canvas back the style it found, which the new view then sets again.
-    state.view?.dispose();
-    state.view = null;
-    const next = makeView({ ...options.viewOptions, container: stage, source: sim, autoplay, keyboard: autoplay, tooltip: autoplay, ...(!options.createView && { renderer: renderer() }) });
+    look(false);
+    dropView();
+    const run = autoplay;
+    // Running starts playing unless the reader asked for reduced motion (as a FlowView does).
+    if (run) autoplay = !(options.viewOptions?.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const next = makeView({ ...options.viewOptions, container: stage, source: sim, autoplay, keyboard: run, tooltip: run, ...(!options.createView && { renderer: renderer() }) });
     state.view = next;
     next.setView('plan');
+    if (run) state.offFrame = (next as Ctl).on?.('frame', syncRun as never) ?? null;
     // The SVG stays on top of the canvas.
     stage.append(svg);
     syncCamera();
     return true;
+  };
+  const dropView = () => {
+    state.offFrame?.();
+    state.offFrame = null;
+    state.view?.dispose();
+    state.view = null;
+  };
+  /** Keep the run controls in step with the view (its keys change it too). */
+  const syncRun = () => {
+    const v = ctl();
+    if (!v) return;
+    const label = v.playing === false ? t.play : t.pause;
+    if (playBtn.textContent !== label) playBtn.textContent = label;
+    const c = clock(v.time);
+    if (timeEl.textContent !== c) timeEl.textContent = c;
+    if (v.speed !== undefined && doc.activeElement !== speedSel) speedSel.value = String(v.speed);
+    for (const b of viewBtns) b.setAttribute('aria-pressed', String(b.dataset.view === (v.view ?? 'plan')));
+  };
+  /** Start the run again from time 0, in the same view (a run only goes forward, so going back means building it again). */
+  const restart = () => {
+    const v = ctl();
+    if (!v) return;
+    const { view: m, speed } = v;
+    if (!showView(true)) return;
+    const n = state.view as Ctl;
+    if (speed !== undefined) n.speed = speed;
+    if (m && m !== 'plan') n.setView(m as ViewMode);
+    syncRun();
+  };
+  /** The 3D look while editing: the preview in an orbit view, the plan and the tools put away until it ends. */
+  const orbitFrame = () => {
+    state.raf ||= requestAnimationFrame(() => {
+      state.raf = 0;
+      const v = state.view;
+      if (!state.look || !v) return;
+      v.controls.update(); // goes on (through 'change') while the orbit eases out
+      v.renderAt(v.time);
+    });
+  };
+  const look = (on: boolean) => {
+    const v = state.view;
+    if (on === state.look || (on && (!v || state.mode !== 'edit'))) return;
+    state.look = on;
+    state.draft = null;
+    root.toggleAttribute('data-look', on);
+    for (const x of [pal, side]) x.toggleAttribute('inert', on);
+    if (v) {
+      if (on) v.controls.addEventListener('change', orbitFrame);
+      else v.controls.removeEventListener('change', orbitFrame);
+      v.setView(on ? 'orbit' : 'plan');
+    }
+    if (on) announce(t.looking);
+    syncCamera();
+    redraw();
   };
   const refreshPreview = () => {
     if (!preview || state.mode !== 'edit' || state.disposed) return;
@@ -542,6 +645,11 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     undoBtn.title = model.undoLabel ?? '';
     redoBtn.title = model.redoLabel ?? '';
     for (const b of [dupBtn, turnBtn, delBtn]) b.disabled = !model.selection;
+    const lk = state.look;
+    if (lk) for (const b of [selectBtn, drawBtn, undoBtn, redoBtn, dupBtn, turnBtn, delBtn, gridInput, snapInput, zoomInBtn, zoomOutBtn, fitBtn, loadBtn]) b.disabled = true;
+    else for (const b of [selectBtn, drawBtn, gridInput, snapInput, zoomInBtn, zoomOutBtn, fitBtn, loadBtn]) b.disabled = false;
+    lookBtn.disabled = !state.view;
+    lookBtn.setAttribute('aria-pressed', String(lk));
     selectBtn.setAttribute('aria-pressed', String(state.tool === 'select'));
     drawBtn.setAttribute('aria-pressed', String(state.tool === 'track'));
     runBtn.textContent = state.mode === 'run' ? t.edit : t.run;
@@ -659,14 +767,14 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     state.previewDoc = null;
     announce(t.running);
     drawBar();
+    syncRun();
     return true;
   };
   const edit = () => {
     if (state.mode === 'edit') return;
     state.mode = 'edit';
     root.dataset.mode = 'edit';
-    state.view?.dispose();
-    state.view = null;
+    dropView();
     state.previewDoc = null;
     refreshPreview();
     redraw();
@@ -824,7 +932,9 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     const k = e.key;
     const sel = model.selection;
     let done = true;
-    if (mod && (k === 'z' || k === 'Z')) e.shiftKey ? redo() : undo();
+    if (!mod && (k === 'v' || k === 'V' || (state.look && k === 'Escape'))) look(!state.look);
+    else if (state.look) done = false;
+    else if (mod && (k === 'z' || k === 'Z')) e.shiftKey ? redo() : undo();
     else if (mod && (k === 'y' || k === 'Y')) redo();
     else if (mod && (k === 'd' || k === 'D')) sel ? guard(() => model.duplicate(sel)) : (done = false);
     else if (mod) done = false;
@@ -853,6 +963,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     } else if (k === 'Enter' && state.draft) finishDraft();
     else if (k === '+' || k === '=') zoomKey(1.25);
     else if (k === '-' || k === '_') zoomKey(0.8);
+    else if (k === 'f' || k === 'F') fit();
     else done = false;
     if (done) e.preventDefault();
   };
@@ -893,8 +1004,9 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
       off();
       ro?.disconnect();
       root.removeEventListener('keydown', onKey);
-      state.view?.dispose();
-      state.view = null;
+      look(false);
+      cancelAnimationFrame(state.raf);
+      dropView();
       if (state.renderer) {
         state.renderer.dispose();
         state.renderer.domElement.remove();
