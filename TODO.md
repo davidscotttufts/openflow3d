@@ -66,7 +66,6 @@ Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.
 
 - [ ] Check the MCP Apps view in a second real MCP Apps host and add it to the table in docs/ai.md (Claude Desktop 19.56994.1 passed on 22 December 2026; ROADMAP v1.x phase 4, v1.z wave 1)
 - [x] Rerun the paid assistant benchmark (above)
-- [ ] Correct the pending publisher for `openflow3d-gym` on pypi.org (project `openflow3d-gym`, owner `davidscotttufts`, repository `openflow3d`, workflow `publish-gym.yml`, no environment); then rerun the failed upload of the `gym-v0.1.0` tag and check https://pypi.org/project/openflow3d-gym/
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
   - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
   - a VR headset, for XR (tested against a fake WebXR device only)
