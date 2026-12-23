@@ -308,7 +308,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 
 - [x] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if (#239, #240)
 - [x] Release 1.0.0-rc.9 with everything on `main`: the regrade of main (round 13) is done and its fixes are merged; the release commit sets the version, and `v1.0.0-rc.9` is tagged after it merges
-- [ ] Publish `openflow3d-gym` to PyPI: the package and `publish-gym.yml` are ready (#181); PyPI refused the upload until its pending publisher is corrected by the maintainer
+- [x] Publish `openflow3d-gym` to PyPI: 0.1.1 on 23 December 2026 (`pip install openflow3d-gym`), from the protected `pypi-publish` environment with Trusted Publishing (#181, #305)
 - [x] Headroom in the main bundle: move rarely used code into entries loaded on demand (#234; `openflow3d.js` 308.2 of 310 KiB, and every v1.z feature since is in an entry of its own, outside it)
 
 ### Wave 1: prove what exists
@@ -372,6 +372,18 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 - [x] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy (docs/support.md, SECURITY.md, #255); ten lessons from a first scenario to the assistant tools, each with code that `check:docs` runs, an exercise and its checked answer (docs/course/); a 22-question quiz on the docs site, marked in the browser with nothing sent, whose key a test works out again from the engine and the docs (`test/course-quiz.test.ts`)
 - [x] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows (#255; see "Release evidence" below), the Scorecard workflow with its badge and docs/threat-model.md are done. Some Scorecard checks (Branch-Protection, Code-Review) wait on repository settings that only the maintainer can change (docs/threat-model.md, "CI and the repository")
 - [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies and the assistant benchmark's results are in the repository, the rest waits for a pilot site)
+
+### Wave 5: what really happened on the floor
+
+*Why: a review of operational digital twins (December 2026) found that buyers want to see the movement and the figures they already record (location tags, area KPIs, building sensors) on the 3D floor, and compare them with the plan. openflow3d mirrors controllers, warehouse events, vehicles and cameras, but keeps no history of where things went and reads nothing from tracking systems or buildings.*
+
+Order: tracks first (5.1 and 5.2 are one feature), then areas, then building systems. Each is experimental, in its own entry point or file, with no change to the scenario format.
+
+- [ ] 5.1 Tracks from a location system: positions of people, forklifts, tuggers and carts from real-time location tags, read from a generic JSON message over MQTT or WebSocket and from the open omlox hub format, beside `LiveFleet`'s VDA 5050 vehicles; a mapping from tag ids to people and vehicles; a card per tag (status, kind, battery, last seen) with follow; tracks recorded to a file with a JSON Schema, replayed on the timeline, and checked for gaps, jumps and stale tags
+- [ ] 5.2 Paths and heat maps from tracks: spaghetti diagrams and occupancy and dwell heat maps from recorded tracks over a chosen time window (a from–to range on the timeline), per tag, kind or area; distance travelled, waiting time and utilisation from movement; the same views from a simulation run, so planned and real flow can be shown side by side and compared with figures
+- [ ] 5.3 Areas with live figures: areas drawn on the plan (polygons, in a file with a JSON Schema), each with figures from any feed (OEE, scrap, yield, first-time pass, counts), coloured by the chosen figure, with a history chart, a "last updated" age and thresholds; time in each area from tracks (5.1)
+- [ ] 5.4 Building systems and rules: door, heating and cooling, lighting and weather readings from MQTT or the controller bridges, shown in the 3D view; simple rules that join them over time ("a dock door open longer than n minutes while the heating runs") into alerts with an estimated energy cost from `openflow3d/energy`
+- [ ] 5.5 Layers and the building: a bar of layers to switch on and off (equipment, areas, tracks, paths, heat maps, labels, warehouse and yard data), a see-through building mode (colour, solid, transparent), a distance-measuring tool, and the site placed at real coordinates with a simple surroundings layer
 
 ## Later and ideas
 

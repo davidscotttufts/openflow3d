@@ -261,7 +261,8 @@ Usage:
                            [--csv plan.csv] [--json]
                                for each period of a demand forecast (period, volume, hours, mix:<kind> columns), the
                                fewest people that keep up and meet the service level, from the curve (or one run at
-                               the forecast's volumes); --hours: operating hours of a period without its own;
+                               the forecast's volumes); --hours: operating hours of a period without its own
+                               \`hours\` column;
                                a --curve made from another scenario or operations file is refused unless
                                --allow-mismatch (then it is used with a warning)
   openflow3d cosim <scenario.json> --model cosim.json [--seed n] [--port n | --xml modelDescription.xml]

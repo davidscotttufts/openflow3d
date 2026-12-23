@@ -19,11 +19,10 @@ describe('validate: order stream ids (round 14)', () => {
     expect(problems(withDemand([{ ...d0, id: '' }]))).toEqual(['demand[0].id: must be a non-empty string']);
   });
 
-  it('refuses two order streams with one id, or two without one, whose counters would add up', () => {
+  it('refuses two order streams given one id, whose counters would add up; streams without an id share "orders" as before', () => {
     expect(problems(withDemand([{ ...d0, id: 'a' }, { ...d0, id: 'a' }]))).toEqual([expect.stringMatching(/^demand\[1\]\.id: demand\[0\] already has the id "a"/)]);
-    expect(problems(withDemand([d0, d0]))).toEqual([expect.stringMatching(/^demand\[1\]: demand\[0\] already has the id "orders" \(the id of an order stream without one\)/)]);
-    expect(problems(withDemand([d0, { ...d0, id: 'orders' }]))).toHaveLength(1);
     expect(problems(withDemand([{ ...d0, id: 'a' }, { ...d0, id: 'b' }]))).toEqual([]);
+    expect(problems(withDemand([d0, d0]))).toEqual([]);
   });
 });
 

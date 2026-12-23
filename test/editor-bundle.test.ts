@@ -27,7 +27,7 @@ describe('what openflow3d-editor.js takes from the OpenFlow3D global', () => {
     const { build } = await mod('esbuild');
     const r = await build({ entryPoints: [`${root}src/standalone/editor.ts`], bundle: true, format: 'iife', write: false, metafile: true, logLevel: 'silent', plugins: [tools.shareGlobalPlugin(root, tools.EDITOR_SHARE)], absWorkingDir: root });
     const need = tools.neededFromGlobal(r.metafile, root);
-    expect(need).toEqual(['DEG', 'FlowView', 'Path', 'SCENARIO_LIMITS', 'ScenarioError', 'Simulation', '_three.WebGLRenderer', 'buildScenario', 'clock', 'validateScenario']);
+    expect(need).toEqual(['DEG', 'FlowView', 'Path', 'SCENARIO_LIMITS', 'ScenarioError', 'Simulation', '_three.WebGLRenderer', 'buildScenario', 'clock', 'nodeKind', 'validateScenario']);
     const provided = await tools.globalNames(build, root, [tools.toolsOutPlugin]);
     expect(tools.missingFromGlobal(r.metafile, root, provided)).toEqual([]);
     // Its own code and the schema are bundled; nothing else of the library is.
