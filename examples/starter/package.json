@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "openflow3d": "latest",
-    "three": "^0.180.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "vite": "^7.0.0",
