@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: a building's capacity curve for network planning</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1080px; padding: 18px 20px 40px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #fff4d6; color: #7a5200; border-radius: 4px; padding: 3px 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; background: #fafbfc; border: 1px solid var(--line); border-radius: 6px; }
+  svg text { font-size: 11px; fill: #444; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+  select, button { font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 4px 0; font-size: 13px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<p><a href="gallery.html">← Examples</a></p>
+<h1>A building's capacity curve, for network planning</h1>
+<p><span class="tag">invented data</span> A network-planning tool decides which building handles how much volume. For that it needs each building's <b>capacity curve</b>: at each volume and staffing level, how much gets done, how fast, and at what cost. <code>openflow3d/network</code> runs the scenario over a grid of volumes and headcounts and writes the result as a <b>facility capacity file</b> (JSON or CSV) any tool can read. The site is the invented person-to-goods example: pickers walk five rack aisles and send each order to a packing station.</p>
+<p>
+  <label>Curve <select id="which">
+    <option value="file">the example's file (3 seeds × 4 hours a point)</option>
+    <option value="live">make a small one here (1 seed × 1 hour a point)</option>
+  </select></label>
+  <button id="json" type="button">Download JSON</button>
+  <button id="csv" type="button">Download CSV</button>
+  <span id="status" class="note" aria-live="polite"></span>
+</p>
+<p class="note" id="meta"></p>
+<div class="grid">
+  <figure style="margin:0">
+    <figcaption><b>Orders done per hour</b> against orders offered, by number of pickers (hollow: misses the service level)</figcaption>
+    <svg id="throughput" role="img" aria-labelledby="throughput-desc"><desc id="throughput-desc">Throughput against offered volume for each staffing option; the dashed line is keeping up.</desc></svg>
+    <ul class="legend" id="legend"></ul>
+  </figure>
+  <figure style="margin:0">
+    <figcaption><b>Cost per order</b> with the fewest pickers that meet service</figcaption>
+    <svg id="cost" role="img" aria-labelledby="cost-desc"><desc id="cost-desc">Cost per order of the envelope, by volume; the costs are inputs, not results.</desc></svg>
+  </figure>
+</div>
+<h2>Bands a network model reads</h2>
+<table id="bands"></table>
+<h2>A week's staffing from a demand forecast</h2>
+<p class="note"><code>planCapacity</code> reads the planning tool's forecast (<code>examples/network/forecast.csv</code>, invented) and picks, for each period, the fewest pickers that meet the service level on the curve.</p>
+<table id="plan"></table>
+<p class="note">The labour and fixed costs (28 and 150 EUR an hour) are made-up inputs: openflow3d doesn't know what labour costs. See <a href="docs/network.html">Capacity curves for network planning</a>.</p>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

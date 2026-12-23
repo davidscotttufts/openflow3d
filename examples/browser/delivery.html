@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: rehandles in a multi-stop delivery load</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; top: 0; right: 0; bottom: 0; left: 420px; background: #eef1f4; }
+  .panel { position: fixed; top: 0; left: 0; bottom: 0; width: 420px; overflow: auto; padding: 14px 16px 30px; border-right: 1px solid var(--line); background: #fff; }
+  @media (max-width: 760px) { #view { left: 0; top: 55%; } .panel { width: 100%; bottom: 45%; border-right: 0; border-bottom: 1px solid var(--line); } }
+  h1 { font-size: 17px; margin: 0 0 6px; } h2 { font-size: 14px; margin: 14px 0 4px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 10px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #fff4d6; color: #7a5200; border-radius: 4px; padding: 3px 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 5px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+  tr.now td { font-weight: 600; background: #eef3fa; }
+  button, select { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  #say { min-height: 3em; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<div id="view" aria-label="3D view of the trailer's pallets, cases coloured by stop"></div>
+<div class="panel" role="region" aria-label="Delivery stops">
+  <p><a href="gallery.html">← Examples</a></p>
+  <h1>Rehandles in a multi-stop delivery load</h1>
+  <p><span class="tag">invented data</span> <span class="tag" style="background:#e9f1ff;color:#1f4fa0">openflow3d/delivery · experimental</span></p>
+  <p>An invented truck with three compartments, 10 pallets and 504 cases for 6 stops. At each stop the cases for that stop come off; any case for a later stop sitting on top of them has to come off and go back: a <b>rehandle</b>. <code>simulateDelivery</code> unloads the plan stop by stop; <code>improveLoadPlan</code> restacks pallets and swaps floor places to cut rehandles.</p>
+  <p>
+    <label>Plan <select id="plan"><option value="as">as loaded</option><option value="better">improved (improveLoadPlan)</option></select></label>
+  </p>
+  <p>
+    <button id="prev" type="button">← Stop</button>
+    <button id="next" type="button">Stop →</button>
+    <button id="reset" type="button">Loaded</button>
+  </p>
+  <p id="say" aria-live="polite"></p>
+  <table id="stops"></table>
+  <p class="note" id="legend"></p>
+  <p class="note">Glowing: coming off at this stop. Red: moved off and put back. The plan is <code>docs/cookbook/delivery/plan.json</code>, made by a seeded script. See <a href="docs/delivery.html">Delivery routes and rehandles</a>.</p>
+</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: energy and CO₂ of a site</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1080px; padding: 18px 20px 40px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #fff4d6; color: #7a5200; border-radius: 4px; padding: 3px 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; background: #fafbfc; border: 1px solid var(--line); border-radius: 6px; }
+  svg text { font-size: 11px; fill: #444; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+  select { font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 4px 0; font-size: 13px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 10px 0; }
+  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .kpi b { display: block; font-size: 20px; } .kpi span { color: var(--muted); font-size: 12px; }
+  .warn { border-left: 4px solid #9a6700; background: #fff8e6; padding: 6px 10px; border-radius: 4px; }
+  #gantt { overflow-x: auto; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<p><a href="gallery.html">← Examples</a></p>
+<h1>Energy and CO₂ of a site</h1>
+<p><span class="tag">invented data</span> Half an hour of the example distribution centre (trucks, a depalletizer, a sorter, palletizers and a forklift fleet), metered by <code>openflow3d/energy</code>. The meter only reads what the engine records (busy, travel, idle and standby time, metres driven, loads moved), so the run's results don't change. <code>energyRange</code> runs it three times with the same seed: at the low end of the published ranges, with the defaults, and at the high end, so the energy is a band, not one number.</p>
+<p>
+  <label>The forklift fleet counts as <select id="kind">
+    <option value="vehicle">a generic vehicle (the default figures)</option>
+    <option value="vehicle.forklift" selected>battery forklifts (vehicle.forklift)</option>
+    <option value="vehicle.robot">small robots (vehicle.robot)</option>
+  </select></label>
+  <label>Grid <select id="carbon">
+    <option value="50">50 g CO₂/kWh (mostly low-carbon)</option>
+    <option value="250" selected>250 g CO₂/kWh</option>
+    <option value="450">450 g CO₂/kWh (mostly fossil)</option>
+  </select></label>
+</p>
+<p id="status" class="note" aria-live="polite">Running…</p>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+  <figure style="margin:0">
+    <figcaption><b>Power over the half hour</b> (mean kW each 5 minutes)</figcaption>
+    <svg id="curve" role="img" aria-labelledby="curve-desc"><desc id="curve-desc">Mean power each five minutes with the default figures, with the band from the low to the high figures shaded.</desc></svg>
+    <ul class="legend" id="legend"></ul>
+  </figure>
+  <div>
+    <b>kWh by kind of equipment</b>
+    <table id="kinds"></table>
+    <p class="note" id="defaults"></p>
+  </div>
+</div>
+<h2>What the forklifts did (the states the meter prices)</h2>
+<p class="note">A Gantt chart of each forklift's states from <code>recordStates</code> (<code>openflow3d</code>) over the same run: watts apply for the time in each state, joules for each metre and each lift.</p>
+<div id="gantt"></div>
+<p class="note">Every figure is a rounded assumption for a first look, not a measurement of any product; replace them with your equipment's own. See <a href="docs/energy.html">Energy and CO₂</a> and <a href="docs/defaults.html">the default figures and their sources</a>.</p>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

@@ -153,7 +153,8 @@ img { max-width:100%; }
 @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } aside { position:static; max-height:none; border-right:0; border-bottom:1px solid var(--line); } main { padding:20px; } }
 .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px; margin-top:20px; }
 .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; display:flex; flex-direction:column; gap:6px; }
-.card h2 { margin:0; padding:0; border:0; font-size:18px; } .card p { margin:0; color:var(--muted); font-size:14px; flex:1; }
+.card h2, .card h3 { margin:0; padding:0; border:0; font-size:18px; } .card p { margin:0; color:var(--muted); font-size:14px; flex:1; }
+.card.featured { grid-column:1 / -1; border:2px solid var(--accent); background:var(--soft); } .card.featured h3 { font-size:21px; }
 .card .tags { font-size:12px; color:var(--muted); } .card a.open { font-weight:600; }
 `;
 
@@ -187,34 +188,70 @@ for (const [src, html, name] of pages) {
   console.log(`site/docs/${html}`);
 }
 
-// Examples gallery.
-const examples = [
-  ['film.html', 'The film: from the yard to the trailer', 'A 102-second film of one simulation: a truck docks, the building opens, orders are picked, palletized and wrapped, and a forklift loads the trailer.', 'Video · openflow3d/cinema'],
-  ['cinema.html', 'The same film, live', 'The distribution centre of the film running in your browser: play, seek, jump to a shot, ask “what if”, or take the camera yourself.', 'openflow3d/cinema · experimental'],
-  ['index.html', 'Fulfilment centre', 'The flagship: 8 shuttle aisles, 10 pick stations on one loop, a sorter, forklifts and trucks, over 6,000 loads live. Break an aisle, find the bottlenecks, or run a capacity sweep in Web Workers.', 'Scenario JSON · workers · capacity sweep'],
-  ['goods-to-person.html', 'Goods-to-person', 'Storage aisle with shuttles and lifts, a loop conveyor and pick stations. Click a tote to follow it; try the ride view.', 'FlowView · React-free'],
-  ['distribution-centre.html', 'Distribution centre', 'Inbound trucks, depalletizing, a tilt-tray sorter, palletizers, a forklift fleet and outbound trucks: one offline page.', 'Scenario JSON · openflow3d build'],
-  ['scene.html', 'Failures and heat map', 'The goods-to-person scenario with shuttle and lift failures, sample 3D models and the utilisation heat map.', 'Models · failures · heat'],
-  ['stress.html?loops=200&per=100', 'Stress test: 20,000 loads', '200 conveyor loops with 100 loads each, with the profiling overlay. Static equipment is batched.', 'Performance'],
-  ['xr.html', 'VR and AR walkthrough', 'Stand in a goods-to-person site in a VR headset: teleport, snap turn, point at totes and machines, ride along; or put it on a real table in AR. Says plainly when the browser has no WebXR.', 'openflow3d/xr · experimental'],
-  ['cameras.html', 'Camera views', 'An invented site with security, tracking, inspection and vehicle cameras: click one to see what it sees, show every camera in a grid, and tint the floor with what they cover, blind spots behind the racks included. One camera has a stand-in live video (the twin re-rendered): switch, blend, split, check and line it up.', 'openflow3d/cameras · experimental'],
-  ['react.html', 'React UI kit', '<OpenFlowView> with the control bar, KPI panel, load inspector and scenario sliders.', 'openflow3d/react'],
-  ['r3f.html', 'react-three-fiber', 'The simulation as a component inside an r3f <Canvas>.', 'openflow3d/r3f'],
-  ['editor.html', 'Layout editor', 'Place equipment from a palette, draw and join conveyor tracks on a grid, set properties with live checks, export the scenario JSON, and run it in the same view.', 'openflow3d/editor · experimental'],
-  ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
-  ['live-conveyor.html', 'Live conveyor and PLC states', 'Five minutes of recorded PLC data from an invented parcel hub, played into the model: a jam, a station fault, photo-eyes, scans and diverter decisions. Mirror the plant, or run beside it and watch the drift alarms.', 'openflow3d/live · experimental'],
-  ['sankey.html', 'Where loads went (Sankey diagram)', 'One hour of the distribution centre as a Sankey diagram from its load histories: by piece of equipment, kind of equipment or zone, for one kind of load or from a later minute, with small flows put together.', 'openflow3d/data · openflow3d/react'],
-  ['fleet-control.html', 'Fleet write-back (VDA 5050)', 'The distribution centre\'s forklift decisions sent as VDA 5050 orders to two simulated vehicles in the page, whose state comes back into the view. Dry run or live to the simulated vehicles; stop everything, or press a vehicle\'s emergency stop and watch the watchdog hold it.', 'openflow3d/fleet-control · experimental'],
-  ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
+// Examples gallery, in sections. Each card: [href, title, text, tags]; a fifth item 'docs' makes it a card that links to a docs page (no live page).
+const featured = ['cameras.html', 'Camera views', 'An invented site with security, tracking, inspection and vehicle cameras. Click a camera to see what it sees, show every camera in a grid, and tint the floor with what they cover, blind spots behind the racks included. One camera has a stand-in live video (the twin re-rendered): switch between Simulation, Live, Blend and Split, check the error, and line it up.', 'openflow3d/cameras · experimental'];
+const sections = [
+  ['Viewing and films', [
+    ['index.html', 'Fulfilment centre', 'The flagship: 8 shuttle aisles, 10 pick stations on one loop, a sorter, forklifts and trucks, over 6,000 loads live. Break an aisle, find the bottlenecks, or run a capacity sweep in Web Workers.', 'Scenario JSON · workers · capacity sweep'],
+    ['film.html', 'The film: from the yard to the trailer', 'A 102-second film of one simulation: a truck docks, the building opens, orders are picked, palletized and wrapped, and a forklift loads the trailer.', 'Video · openflow3d/cinema'],
+    ['cinema.html', 'The same film, live', 'The distribution centre of the film running in your browser: play, seek, jump to a shot, ask “what if”, or take the camera yourself.', 'openflow3d/cinema · experimental'],
+    ['goods-to-person.html', 'Goods-to-person', 'Storage aisle with shuttles and lifts, a loop conveyor and pick stations. Click a tote to follow it; try the ride view.', 'FlowView · React-free'],
+    ['distribution-centre.html', 'Distribution centre', 'Inbound trucks, depalletizing, a tilt-tray sorter, palletizers, a forklift fleet and outbound trucks: one offline page.', 'Scenario JSON · openflow3d build'],
+    ['scene.html', 'Failures and heat map', 'The goods-to-person scenario with shuttle and lift failures, sample 3D models and the utilisation heat map.', 'Models · failures · heat'],
+    ['xr.html', 'VR and AR walkthrough', 'Stand in a goods-to-person site in a VR headset: teleport, snap turn, point at totes and machines, ride along; or put it on a real table in AR. Says plainly when the browser has no WebXR.', 'openflow3d/xr · experimental'],
+    ['photoreal.html', 'Photoreal stills and a short film', 'Path-traced stills of the live view, and a two-second film, rendered in your browser (the path tracer is bundled into the page). Needs WebGL 2 and a capable graphics card; a still takes seconds to minutes.', 'openflow3d/photoreal · experimental'],
+    ['splat.html', 'Splat backdrop of the building', 'A Gaussian-splat “capture” of a hall behind the goods-to-person layout, lined up from picked points with each point’s error shown. The hall is invented and made in the page; the splat renderer is bundled in. Needs WebGL 2.', 'openflow3d/splat · experimental'],
+    ['kinematics.html', 'Robot arm kinematics', 'An invented six-axis arm moving totes between two conveyors: inverse kinematics at each point, joint moves timed by the slowest joint, trapezoid or S-curve profiles, and the trajectory as CSV.', 'openflow3d/kinematics · experimental'],
+    ['synth.html', 'Synthetic camera data', 'Frames of the goods-to-person site with randomised lights, materials, camera and distractor boxes, each as its picture, its semantic classes and its depth: training data for vision models.', 'openflow3d/synth'],
+    ['stress.html?loops=200&per=100', 'Stress test: 20,000 loads', '200 conveyor loops with 100 loads each, with the profiling overlay. Static equipment is batched.', 'Performance'],
+    ['stress-worker.html', 'Stress test in a Web Worker', 'The same kind of load with the simulation in a worker and only positions sent to the page, so drawing never waits for the model.', 'openflow3d/worker · Performance'],
+  ]],
+  ['Operations', [
+    ['operations.html', 'Operations screens', 'Three invented sites: a door board and truck lists that follow the 3D view, plan against actual, a shift handover page to print, order progress by wave, and a staffing chart whose bars you drag to see what a change of hours would do.', 'openflow3d/operations · operations/react · experimental'],
+    ['delay.html', 'A truck running late, side by side', 'The same day twice, as it is and with one truck 45 minutes late, in two linked 3D views with a door board each, and what moves: departures, waiting work and orders that slip. Can look for a fix.', 'openflow3d/operations · experimental'],
+    ['stock-scan.html', 'A stock scan against the book', 'An invented scanning-robot export over the goods-to-person rack: each place coloured by how scan and book compare, in 3D and on a scan view, and a what-if run from the scanned stock.', 'openflow3d/operations · experimental'],
+    ['delivery.html', 'Rehandles in a multi-stop delivery', 'An invented truck of 504 cases for six stops, unloaded stop by stop in 3D: cases for later stops that have to come off and go back, pallet moves, fill; then the same with the plan improved.', 'openflow3d/delivery · experimental'],
+    ['sankey.html', 'Where loads went (Sankey diagram)', 'One hour of the distribution centre as a Sankey diagram from its load histories: by piece of equipment, kind of equipment or zone, for one kind of load or from a later minute, with small flows put together.', 'openflow3d/data · openflow3d/react'],
+  ]],
+  ['Live data and plant control', [
+    ['live-conveyor.html', 'Live conveyor and PLC states', 'Five minutes of recorded PLC data from an invented parcel hub, played into the model: a jam, a station fault, photo-eyes, scans and diverter decisions. Mirror the plant, or run beside it and watch the drift alarms.', 'openflow3d/live · experimental'],
+    ['live-site.html', 'A site kept up by an event feed', 'Four hours of invented yard, warehouse and labour events replayed into a live site: the door board and truck lists as the feed tells it, with the trucks’ forecast run again every half hour.', 'openflow3d/operations · experimental'],
+    ['fleet-control.html', 'Fleet write-back (VDA 5050)', 'The distribution centre\'s forklift decisions sent as VDA 5050 orders to two simulated vehicles in the page, whose state comes back into the view. Dry run or live to the simulated vehicles; stop everything, or press a vehicle\'s emergency stop and watch the watchdog hold it.', 'openflow3d/fleet-control · experimental'],
+    ['docs/emulate.html', 'Plant emulation for virtual commissioning', 'The simulation plays the plant for a PLC or soft PLC over Modbus TCP or OPC UA PubSub, in lockstep, with injected faults and test cases that pass or fail. It opens a network port, so it runs in Node, not in a page.', 'openflow3d/emulate · experimental · Node', 'docs'],
+    ['docs/cosim.html', 'Co-simulation and physics checks', 'Step the simulation in lockstep with other tools (FMI-style participants, a Python tank model in the example) and check transfers with a physics model. Runs in Node.', 'openflow3d/cosim · experimental · Node', 'docs'],
+  ]],
+  ['Data and planning', [
+    ['energy.html', 'Energy and CO₂', 'Half an hour of the distribution centre metered: kWh, peak power, Wh per case and kg CO₂, each as a band from the low to the high published figures; the forklifts as generic vehicles, battery forklifts or small robots; and a Gantt chart of their states.', 'openflow3d/energy · experimental'],
+    ['network.html', 'Capacity curve for network planning', 'A site’s capacity at each volume and headcount, drawn from its facility capacity file (JSON or CSV, ready for a network-planning tool), or a small one made in the page; then a week’s staffing from a demand forecast.', 'openflow3d/network · experimental'],
+    ['system-dynamics.html', 'A long-range trend driving the floor', 'A stock-and-flow model of growing demand and delayed hiring sets a packing hall’s arrival rate and headcount every simulated hour, and reads back what was shipped, for two to eight weeks.', 'openflow3d/sd · experimental'],
+    ['fitting.html', 'Fitting distributions to an event log', 'An invented event log read as CSV, cut into gaps and process times and fitted with every family (gamma, Weibull, lognormal, Erlang and more), ranked by AIC, with the warnings for too few samples and for gaps that are mostly 0.', 'openflow3d/data'],
+  ]],
+  ['Building, sharing and integration', [
+    ['editor.html', 'Layout editor', 'Place equipment from a palette, draw and join conveyor tracks on a grid, set properties with live checks, export the scenario JSON, and run it in the same view.', 'openflow3d/editor · experimental'],
+    ['compose.html', 'A site from fragments, and merged edits', 'Three fragment files joined by their ports into one scenario that runs in 3D; then two people’s edits merged field by field, the one conflict shown with both values, and either side kept. Download 30 s of it as animated USDZ.', 'openflow3d/compose · experimental'],
+    ['bundle.html', 'Signed, encrypted model bundle', 'The page makes a key pair in your browser, signs and encrypts a model into one file, and opens copies of it: as sent, with one character changed, with the title changed, signed by another key, and with the wrong key. Only the first opens.', 'openflow3d/bundle · experimental'],
+    ['share.html', 'Watching together', 'Two viewers of one simulation in one page, sharing time, camera and presenter over a BroadcastChannel; open the page in another tab to join. Across machines it needs a relay server of your own (see the docs).', 'openflow3d/share · experimental'],
+    ['assistant.html', 'Assistant panel', 'An assistant beside the 3D view that answers questions and runs what-ifs with the library’s tools. Here it talks to a pretend model in the page, with no network and no key; a real model needs a proxy you run, which holds the key.', 'openflow3d/assistant · experimental'],
+    ['react.html', 'React UI kit', '<OpenFlowView> with the control bar, KPI panel, load inspector and scenario sliders.', 'openflow3d/react'],
+    ['r3f.html', 'react-three-fiber', 'The simulation as a component inside an r3f <Canvas>.', 'openflow3d/r3f'],
+    ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
+    ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
+    ['docs/usd-webgpu.html', 'OpenUSD export', 'A scenario and its run written as one OpenUSD stage with time samples, for USD viewers and 3D tools, from the command line, in Node or in a page. Try it live: the “site from fragments” example has an export button.', 'openflow3d/usd', 'docs'],
+    ['docs/ifc.html', 'Building import from IFC', 'A building’s walls, columns, doors, spaces and racks read from an IFC file, as a plan to lay out against and a 3D backdrop. Needs the optional web-ifc package; the example runs in Node.', 'openflow3d/ifc · experimental · Node', 'docs'],
+  ]],
 ];
-const cards = examples
-  .map(([href, title, text, tags]) => `<article class="card"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="tags">${esc(tags)}</div><a class="open" href="${esc(href)}">Open example<span class="skip"> ${esc(title)}</span> →</a></article>`)
-  .join('\n');
+const card = ([href, title, text, tags, kind], extra = '') =>
+  `<article class="card${extra}"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="tags">${esc(tags)}</div><a class="open" href="${esc(href)}">${kind === 'docs' ? 'Read the docs' : 'Open example'}<span class="skip"> ${esc(title)}</span> →</a></article>`;
+const count = sections.reduce((n, [, cards]) => n + cards.length, 1);
+const toc = sections.map(([name]) => [name.toLowerCase().replace(/[^a-z]+/g, '-'), name]);
 const gallery = shell({
   title: 'Examples',
   current: '',
   base: 'docs/',
-  body: `<h1>Examples</h1><p>Every example except the film runs live in the browser with no server. Sources are in <a href="${REPO}/tree/main/examples">examples/</a>. With the canvas focused, press S for a spoken summary, or see the <a href="docs/accessibility.html">keyboard controls</a>.</p><div class="cards">${cards}</div>`,
+  toc: [['featured', 'Camera views'], ...toc],
+  body: `<h1>Examples</h1><p>${count} examples. Every live example runs in the browser with no server and no network; the few marked Node link to their docs instead. Sources are in <a href="${REPO}/tree/main/examples">examples/</a>. With a 3D view focused, press S for a spoken summary, or see the <a href="docs/accessibility.html">keyboard controls</a>.</p>
+<h2 id="featured">New: camera views</h2><div class="cards">${card(featured, ' featured')}</div>
+${sections.map(([name, cards], i) => `<h2 id="${toc[i][0]}">${esc(name)}</h2><div class="cards">${cards.map((c) => card(c)).join('\n')}</div>`).join('\n')}`,
 }).replace(`href="docs/../gallery.html"`, `href="gallery.html" aria-current="page"`).replace(/href="docs\/\.\.\//g, 'href="');
 writeFileSync(join(root, 'site/gallery.html'), gallery);
 console.log('site/gallery.html');
