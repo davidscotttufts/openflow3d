@@ -45,6 +45,8 @@ Other areas, left as they are on purpose (each PR says why):
 
 ## After 1.0
 
+- [ ] ROADMAP v1.z wave 5 (tracks from location systems, paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
+
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
 - [ ] A missing `three` gives the runtime's own `ERR_MODULE_NOT_FOUND` from the entry points that draw (a static import fails before openflow3d code runs; a worded message needs a small wrapper module per entry point). Documented in docs/api.md under the entry-point table; the CLI's `usd` already names it
