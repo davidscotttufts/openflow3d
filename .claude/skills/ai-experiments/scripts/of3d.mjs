@@ -20,6 +20,6 @@ export async function openflow3d(sub = '') {
       }
       if (dirname(dir) === dir) break;
     }
-    throw new Error(`cannot import ${spec} (${first.message}). In the openflow3d repo run \`npm run build\`; in your own project \`npm i openflow3d@next\`.`);
+    throw new Error(`cannot import ${spec} (${first.message}). In the openflow3d repo run \`npm run build\`; in your own project \`npm i openflow3d@latest\`.`);
   }
 }

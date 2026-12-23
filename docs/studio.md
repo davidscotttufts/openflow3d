@@ -14,7 +14,7 @@ Both use the built library (`npm run build` in a clone) and nothing beyond the N
 ## The studio
 
 ```sh
-npx -p openflow3d@next openflow3d studio my-plant/
+npx -p openflow3d@latest openflow3d studio my-plant/
 # openflow3d studio: /home/me/my-plant
 # Open http://127.0.0.1:53817/#token=Vb2…
 ```

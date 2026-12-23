@@ -134,8 +134,8 @@ describe('agent harness: everything it names exists', () => {
       for (const line of commands(doc)) {
         for (const m of line.matchAll(/npm run ([\w:-]+)/g)) expect(pkg.scripts[m[1]!], `${doc}: npm run ${m[1]}`).toBeDefined();
         for (const m of line.matchAll(/(?:node|python3?|-P|npx vitest run)\s+(?:-I\s+)?([\w.${}/-]+\.(?:mjs|js|py|ts))/g)) if (!m[1]!.startsWith('/path/to/')) expect(pathExists(m[1]!, doc), `${doc}: ${m[1]} (in "${line}")`).toBe(true);
-        for (const m of line.matchAll(/npx -y -p openflow3d@next (openflow3d[\w-]*)|npx -p openflow3d@next (openflow3d[\w-]*)/g)) expect(pkg.bin[m[1] ?? m[2]!], `${doc}: bin ${m[1] ?? m[2]}`).toBeDefined();
-        const cli = /(?:node bin\/openflow3d\.mjs|npx -p openflow3d@next openflow3d|^openflow3d)\s+([a-z]+)(.*)$/.exec(line);
+        for (const m of line.matchAll(/npx -y -p openflow3d@latest (openflow3d[\w-]*)|npx -p openflow3d@latest (openflow3d[\w-]*)/g)) expect(pkg.bin[m[1] ?? m[2]!], `${doc}: bin ${m[1] ?? m[2]}`).toBeDefined();
+        const cli = /(?:node bin\/openflow3d\.mjs|npx -p openflow3d@latest openflow3d|^openflow3d)\s+([a-z]+)(.*)$/.exec(line);
         if (cli && !cli[1]!.startsWith('-')) {
           expect(subcommands.has(cli[1]!), `${doc}: openflow3d ${cli[1]} (in "${line}")`).toBe(true);
           for (const f of cli[2]!.matchAll(/\s--([a-z0-9-]+)/g)) expect(cliFlags.has(f[1]!), `${doc}: openflow3d ${cli[1]} --${f[1]} (in "${line}")`).toBe(true);

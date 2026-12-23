@@ -61,7 +61,7 @@ function chrome() {
 
 const bin = cli();
 if (!bin) {
-  console.error('Cannot find the openflow3d CLI (bin/openflow3d.mjs): run from the openflow3d repo, or `npm i openflow3d@next` in your project.');
+  console.error('Cannot find the openflow3d CLI (bin/openflow3d.mjs): run from the openflow3d repo, or `npm i openflow3d@latest` in your project.');
   process.exit(1);
 }
 const browser = chrome();

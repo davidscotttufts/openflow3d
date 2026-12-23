@@ -176,7 +176,7 @@ Status: v0.9.0. The stress page (`stress.html?loops=200&per=100`) draws 20,000 m
 
 *Why: a dependable API others can build on.*
 
-Status: 1.0.0-rc.8 is the current release candidate, on npm under both the `latest` and `next` dist-tags. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing); a release candidate goes to `next` only, and the maintainer moves `latest`.
+Status: 1.0.0-rc.9 is the current release candidate (22 December 2026), published under the `latest` dist-tag (the repository variable `NPM_PRERELEASE_TAG` sends release candidates there). Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing); a release candidate goes to `next` only, and the maintainer moves `latest`.
 
 - [x] API freeze and semantic versioning: the policy is in [docs/api.md](docs/api.md), every export is listed in `api/exports.json`, and CI checks it
 - [x] Documentation site with live examples: `npm run docs` builds `site/docs/` and the examples gallery
@@ -229,9 +229,9 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Stateless MCP spec (`server/discover`, per-request versions; older clients still served)
 - [x] Long runs as tasks (MCP tasks extension), a Node worker pool
 - [x] Interactive 3D playback inside the chat (MCP Apps view, checked against a mock host)
-- [ ] Check the MCP Apps view in two real hosts
+- [~] Check the MCP Apps view in two real hosts: Claude Desktop 19.56994.1 passed on 22 December 2026; a second host not yet checked (docs/ai.md, "3D in the chat")
 - [x] Built-in sanity checks (conservation, Little's law, queueing references)
-- [ ] A published benchmark of assistant-built scenarios: success and silent-failure rates per release
+- [x] A published benchmark of assistant-built scenarios: success and silent-failure rates per release (first published 22 December 2026, docs/ai.md, "Results")
 
 ### Phase 5: live twin, calibration and alarms
 - [x] Start a simulation from observed state: vehicles, queues, storage contents (`startFromState`)
@@ -304,16 +304,16 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 A review of what the leading simulation and digital-twin products offer (December 2026) found the features openflow3d lacks, the ones it has only in part, and the ones built but not yet proven outside tests. This plan closes each of them, in five waves. The usual rules hold: additions only to the API and scenario format until 1.0, new features in their own entry, results of existing models unchanged unless shown wrong, tests that fail without the change, and an independent grading round to close each wave. 1.0 waits until wave 1 has real evidence.
 
 ### Wave 0: ship what is built
-Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged or in review; rc.9 is next.
+Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; rc.9 releases them.
 
 - [x] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if (#239, #240)
-- [~] Release 1.0.0-rc.9 with everything on `main`: the regrade of main (round 13) is done and its fixes are merged or in review; the version, tag and publish come next
+- [x] Release 1.0.0-rc.9 with everything on `main`: the regrade of main (round 13) is done and its fixes are merged; the release commit sets the version, and `v1.0.0-rc.9` is tagged after it merges
 - [ ] Publish `openflow3d-gym` to PyPI: the package and `publish-gym.yml` are ready (#181); PyPI refused the upload until its pending publisher is corrected by the maintainer
 - [x] Headroom in the main bundle: move rarely used code into entries loaded on demand (#234; `openflow3d.js` 308.2 of 310 KiB, and every v1.z feature since is in an entry of its own, outside it)
 
 ### Wave 1: prove what exists
-- [~] Run the assistant benchmark on current models and publish silent-failure rates with intervals: a first real run on 1.0.0-rc.8, and two rounds of fixes to ambiguous tasks and to checks that stayed quiet (#270, and round 2 in review); the published rates wait for a rerun on rc.9 (docs/ai.md)
-- [ ] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table (planned; needs the maintainer)
+- [x] Run the assistant benchmark on current models and publish silent-failure rates with intervals: a first real run on 1.0.0-rc.8, three rounds of fixes (#270, #276, #279) and a final run on main 2e41da8, published with its JSON files (docs/ai.md, "Results"; Sonnet 5.5 0 silent of 87, Haiku 5.5 1 silent of 90, a fault of the benchmark that the next round fixes)
+- [~] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table: Claude Desktop 19.56994.1 passed on 22 December 2026; a second host not yet checked (the table is in docs/ai.md, "3D in the chat")
 - [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates (planned; needs a headset. Built and tested against a fake WebXR device)
 - [~] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only: two open logs done (BPI Challenge 2019 and a warehouse picking data set, docs/real-data.md, #250, #257); the anonymised site log is planned and needs a pilot site
 - [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench (planned; needs an IP-reachable PLC or soft PLC and a recorded site feed. Tested today against simulated PLCs)
@@ -371,7 +371,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged or
 ### Wave 4: around the code
 - [~] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy is done (docs/support.md, SECURITY.md, #255); the course and quiz are planned
 - [~] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows are done (#255; see "Release evidence" below); the Scorecard and a threat model are planned
-- [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies are in the repository, the rest waits for the benchmark rerun and a pilot site)
+- [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies and the assistant benchmark's results are in the repository, the rest waits for a pilot site)
 
 ## Later and ideas
 

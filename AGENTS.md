@@ -12,7 +12,7 @@ forklifts), docks, palletizers and walking crews. A plant is described as **scen
 (`schema/scenario-v1.json`), simulated headless or in a Web Worker, and drawn with three.js. The
 same scenario and seed always give the same run.
 
-The npm package is `openflow3d` (prerelease tag `@next`). It ships four binaries:
+The npm package is `openflow3d` (`@latest` is the newest release candidate, 1.0.0-rc.9). It ships four binaries:
 
 | Binary | File | What it does |
 |---|---|---|
@@ -104,7 +104,7 @@ node bin/openflow3d.mjs models add load:tote tote.glb --models models.json --uni
 node bin/openflow3d.mjs assets inspect examples/assets/*.glb
 ```
 
-From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p openflow3d@next openflow3d validate s.json`).
+From npm instead of a clone, prefix with `npx -p openflow3d@latest` (e.g. `npx -p openflow3d@latest openflow3d validate s.json`).
 
 ## Invariants (do not break these)
 

@@ -4,7 +4,7 @@
 
 | Version | Security fixes |
 |---|---|
-| 1.0.0 release candidates: the newest one (`npm install openflow3d@next`) | Yes |
+| 1.0.0 release candidates: the newest one (`npm install openflow3d@latest`) | Yes |
 | Older 1.0.0 release candidates | No: update to the newest |
 | 0.x | No |
 
@@ -109,7 +109,7 @@ repository, commit and workflow run built it. To check the packages a project
 installed, in that project:
 
 ```sh
-npm install openflow3d@next
+npm install openflow3d@latest
 npm audit signatures
 ```
 

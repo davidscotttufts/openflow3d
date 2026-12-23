@@ -23,6 +23,7 @@ import {
   type ModelBundle,
   type SigningKeys,
 } from '../src/bundle/index.js';
+import { VERSION } from '../src/core/index.js';
 import { ed25519Sign, importPrivateKey } from '../src/bundle/crypto.js';
 import { fromB64url, toB64url } from '../src/bundle/format.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
@@ -97,7 +98,7 @@ describe('round trips', () => {
     expect(key).toBeUndefined();
     expect(bundle.format).toBe(BUNDLE_FORMAT);
     expect(bundle.payload.encryption).toBe('none');
-    expect(bundle.meta).toMatchObject({ title: 'Yard model', author: 'A. Maker', version: '3.1', engine: '1.0.0-rc.8' });
+    expect(bundle.meta).toMatchObject({ title: 'Yard model', author: 'A. Maker', version: '3.1', engine: VERSION });
     expect(bundle.meta.files.map((f) => [f.name, f.kind])).toEqual([
       ['yard.json', 'scenario'],
       ['yard-ops.json', 'operations'],
