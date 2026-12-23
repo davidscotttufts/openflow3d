@@ -330,7 +330,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 - [x] A Sankey flow diagram fed from the event log (`flowSankey`, `<FlowSankey>`, #229)
 - [x] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing (`openflow3d/sd`, #233)
 - [x] Robot-arm move times from 6-axis kinematics with joint limits; trajectories exported as CSV (`openflow3d/kinematics`, #237)
-- [~] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats: IFC is done (`openflow3d/ifc`, #252); OpenUSD layout import and the conversion routes are planned
+- [x] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats (`openflow3d/ifc`, #252; `openflow3d/usd/import`, experimental, and the routes in docs/import.md)
 - [x] Animated OpenUSD export (time-sampled), frame-exact (`openflow3d/usd`, #244)
 - [x] Path-traced stills and films for presentations; WebGPU tested on real hardware (`openflow3d/photoreal`, #258; WebGPU on an Apple M5, #180. The path tracer itself is not yet tried on a real GPU)
 - [x] A Gaussian-splat backdrop of the real building, aligned to the layout (`openflow3d/splat`, #260)

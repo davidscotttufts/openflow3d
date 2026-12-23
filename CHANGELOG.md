@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **OpenUSD layout import (experimental): `openflow3d/usd/import` and `openflow3d import-usd`.** `importUsd` reads a USDA layer, or a USDZ package with a USDA root layer, with a small strict parser and no new dependency (and no three.js): the scenario nodes its prims carry (`openflow3d:node`) with their types and positions, walls, columns and racks as plan obstacles in `importIfc`'s `building` shape, the static meshes as a backdrop `backdropGlb` writes, and every problem with its prim path. References, payloads, sublayers, inherits and variants are followed only inside the file, the package, or the layers the caller passes; size, depth, prim and layer limits; `__proto__`-style keys refused. Binary USDC is refused with the `usdcat` command that converts it. The animated exporter now tags each node's prim with its type and position (`openflow3d:type`, `openflow3d:position`), and with the new `scenario: true` (`usd --embed-scenario`) writes the scenario into the stage, so `import-usd --scenario` gives it back node for node (a node prim moved in a USD tool moves its node). Conversion routes for DWG, STEP, JT, meshes and USDC are in docs/import.md. No result changes. (docs/usd-webgpu.md, "Importing an OpenUSD layout".)
+
 ## 1.0.0-rc.9 (22 December 2026)
 
 ### Results change

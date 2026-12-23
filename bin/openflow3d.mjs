@@ -183,12 +183,14 @@ Usage:
                                writes JUnit XML for CI. A test tool: never point it at a plant's network
   openflow3d usd <scenario.json> --animate -o <film.usdz|film.usda> [--start s] [--end s] [--fps 30]
                   [--include layout,loads,equipment] [--state-colors] [--precision 6|full] [--max-mb 256] [--seed n] [--estimate]
+                  [--embed-scenario]
                                an animated OpenUSD stage of the run: the layout once, and every load, vehicle, aisle
                                shuttle and lift with a time sample per frame (frame k is simulation time start + k / fps;
                                default 0 to 60 s at 30 fps); loads are hidden before they enter and after they leave;
                                --state-colors: vehicles, shuttles and lifts coloured by what they are doing; --precision:
                                decimal places (0 to 12) or full; a file over --max-mb MiB is refused; --estimate prints the
-                               size it would have and writes nothing (docs/usd-webgpu.md)
+                               size it would have and writes nothing; --embed-scenario writes the scenario into the stage,
+                               so import-usd rebuilds it (docs/usd-webgpu.md)
   openflow3d opcua-browse opc.tcp://host:4840 [--root nodeId] [--depth n] [--max n] [--standard] [OPC UA connection options] [--json]
                                list an OPC UA server's nodes (from the Objects folder, 3 levels) with each variable's data type,
                                value and node id, for a bridge map's "opcuaNode" points; read-only; needs node-opcua
@@ -330,6 +332,12 @@ Usage:
                                a building model (IFC2x3 or IFC4) as a layout: walls, columns and racks as obstacles,
                                doors (dock doors marked), spaces as named zones, storeys; --backdrop writes the building
                                in 3D; needs the optional package web-ifc (docs/ifc.md)
+  openflow3d import-usd <layout.usda|layout.usdz> -o <layout.json> [--scenario scenario.json] [--backdrop backdrop.glb]
+                   [--max-triangles n] [--max-mb n]
+                               an OpenUSD layout (experimental): the scenario nodes its prims carry (openflow3d:node), walls,
+                               columns and racks as obstacles, and every problem with its prim path; --scenario writes the
+                               scenario a stage from usd --embed-scenario carries; --backdrop writes the static meshes in 3D.
+                               Binary .usdc is not read: convert it with usdcat (docs/usd-webgpu.md)
   openflow3d assets inspect <model.glb>... [--json]
                                size, bounds, units and up-axis guess, base and origin, and the models.json fix
   openflow3d models add <slot> <model.glb> [--models models.json] [--scenario s.json] [--scale n | --units mm|cm|in|m] [--up y|z]
@@ -346,7 +354,7 @@ openflow3d <command> --help (or -h) prints that command's usage alone.`;
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'opcua-browse', 'fleet-control', 'emulate', 'cosim', 'stock-scan'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'import-usd', 'opcua-browse', 'fleet-control', 'emulate', 'cosim', 'stock-scan'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -375,7 +383,7 @@ if (args.includes('--help') || args.includes('-h')) {
   await new Promise(() => {});
 }
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'embed-scenario', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
@@ -441,11 +449,12 @@ const FOR = {
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
-  usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate'],
+  usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate', 'embed-scenario'],
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target', 'cameras', 'include-sensitive-cameras'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'import-ifc': ['out', 'backdrop', 'max-triangles', 'origin', 'max-mb', 'max-seconds'],
+  'import-usd': ['out', 'scenario', 'backdrop', 'max-triangles', 'max-mb'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
   'models add': ['models', 'scenario', 'scale', 'units', 'up'],
@@ -844,10 +853,10 @@ switch (cmd) {
       const dxfOnly = ['scale', 'conveyor-layer', 'station-layer', 'ids'].filter((k) => flags[k] !== undefined);
       if (dxfOnly.length) fail(`${f}: ${dxfOnly.map((k) => `--${k}`).join(', ')} ${dxfOnly.length === 1 ? 'reads' : 'read'} a DXF drawing; a JSON layout is in metres, so scale its points and name its pieces in the file`);
       layout = read(f);
-      // A layout from import-ifc carries the building beside it: the scenario is made from its conveyors and stations.
+      // A layout from import-ifc or import-usd carries the building (and import-usd's the nodes) beside it: the scenario is made from its conveyors and stations.
       if (layout && typeof layout === 'object' && !Array.isArray(layout) && 'building' in layout) {
-        const { building, ...rest } = layout;
-        if (!rest.conveyors?.length && !rest.stations?.length) fail(`${f}: no conveyors or stations yet: it holds a building from import-ifc; add conveyors and stations to it first`);
+        const { building, nodes, ...rest } = layout;
+        if (!rest.conveyors?.length && !rest.stations?.length) fail(`${f}: no conveyors or stations yet: it holds a building from ${nodes ? 'import-usd' : 'import-ifc'}; add conveyors and stations to it first`);
         layout = rest;
       }
     }
@@ -2311,6 +2320,18 @@ switch (cmd) {
     await importIfcCommand({ file: files[0], flags, fail, num });
     break;
   }
+  case 'import-usd': {
+    const syntax = 'import-usd <layout.usda|layout.usdz> -o <layout.json> [--scenario scenario.json] [--backdrop backdrop.glb]';
+    if (files.length !== 1) usage(`give one USD file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.out) usage('give -o <layout.json> for the layout', syntax);
+    if (!/\.usd[az]?$/i.test(files[0]) && !/\.usdc$/i.test(files[0])) usage(`${files[0]} is not a .usda, .usdz or .usd file`, syntax);
+    if (flags.backdrop !== undefined && !/\.glb$/i.test(flags.backdrop)) fail(`--backdrop writes a binary glTF: give a .glb file, not ${flags.backdrop}`);
+    if (flags.scenario !== undefined && !/\.json$/i.test(flags.scenario)) fail(`--scenario writes a scenario: give a .json file, not ${flags.scenario}`);
+    noClobber([['the USD file', files[0]]], [['-o', flags.out], ['--backdrop', flags.backdrop], ['--scenario', flags.scenario]]);
+    const { importUsdCommand } = await import('./import-usd.mjs');
+    importUsdCommand({ file: files[0], flags, fail, num });
+    break;
+  }
   case 'live-bridge': {
     const syntax = 'live-bridge --map bridge.json [--scenario s.json [--controller-map tags.json] [--mode shadow|mirror]] [--duration s] [-o messages.jsonl]';
     if (files.length) usage(`takes no file arguments (got ${files.join(' ')}); give the bridge map with --map`, syntax);
@@ -2366,7 +2387,7 @@ switch (cmd) {
     break;
   }
   case 'usd': {
-    const syntax = 'usd <scenario.json> --animate -o <film.usdz|film.usda> [--start s] [--end s] [--fps 30] [--include layout,loads,equipment] [--state-colors] [--precision 6|full] [--max-mb 256] [--estimate]';
+    const syntax = 'usd <scenario.json> --animate -o <film.usdz|film.usda> [--start s] [--end s] [--fps 30] [--include layout,loads,equipment] [--state-colors] [--precision 6|full] [--max-mb 256] [--estimate] [--embed-scenario]';
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
     // The still layout is exportUSDZ(view.scene) in a page (it needs the drawn scene); here it is the animated stage.
     if (!flags.animate) usage('give --animate: from the command line the export is the animated stage (for a still snapshot of a page, use exportUSDZ(view.scene))', syntax);
@@ -2409,7 +2430,7 @@ switch (cmd) {
       if (!DECIMAL.test(flags['max-mb']) || !(v > 0)) fail(`--max-mb must be a number of MiB > 0, not "${flags['max-mb']}"`);
       maxBytes = v * 1024 * 1024;
     }
-    const opts = { start, end, fps, include, precision, maxBytes, seed: num('seed'), states: !!flags['state-colors'] };
+    const opts = { start, end, fps, include, precision, maxBytes, seed: num('seed'), states: !!flags['state-colors'], scenario: flags['embed-scenario'] ? true : undefined };
     for (const k of Object.keys(opts)) if (opts[k] === undefined) delete opts[k];
     // Loaded here: it needs three.js, which the other commands don't (without it, an install hint).
     const { importNeedingThree } = await import('./need-three.mjs');
