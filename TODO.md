@@ -42,7 +42,6 @@ Other areas, left as they are on purpose (each PR says why):
 
 - [ ] `handover` writes its HTML to stdout without `-o` (kept for redirects); `stock-scan --now` takes seconds only (it has its own parser)
 - [ ] LiveConveyor accepts negative and fractional `counter` values: bridge maps use `counter` for signed or scaled analog values, so they stay; a separate analog field would let counters be checked
-- [ ] `examples/onnx/corridor.json` (a shared two-way corridor) locks up once on seed 3, not on seed 1 that the example checks use; with #276 the new fleet-lockups check would warn there, correctly
 
 ## After 1.0
 
