@@ -2,7 +2,8 @@ name: Publish
 
 # Publishes openflow3d to npm when a maintainer pushes a tag vX.Y.Z (or
 # vX.Y.Z-pre.N) that matches package.json, after `npm run check` passes.
-# Pre-releases go to the `next` dist-tag, releases to `latest`.
+# Pre-releases go to the `next` dist-tag (or `latest` when the repository
+# variable NPM_PRERELEASE_TAG is `latest`), releases to `latest`.
 #
 # Auth is npm Trusted Publishing (OIDC): no token secret. The publish is
 # idempotent: a re-pushed tag whose version is already on npm is skipped.
@@ -56,11 +57,16 @@ jobs:
       # setup-node writes an .npmrc whose _authToken line holds a placeholder
       # token; npm would use it instead of OIDC. Keep only the registry line.
       - name: Publish to npm (skip if already published)
+        env:
+          PRERELEASE_TAG: ${{ vars.NPM_PRERELEASE_TAG }}
         run: |
           : "${NPM_CONFIG_USERCONFIG:?expected setup-node to set NPM_CONFIG_USERCONFIG}"
           printf 'registry=https://registry.npmjs.org/\n' > "$NPM_CONFIG_USERCONFIG"
           VER=$(node -p "require('./package.json').version")
-          case "$VER" in *-*) TAG=next ;; *) TAG=latest ;; esac
+          # A pre-release goes to `next`, or to `latest` when the repository
+          # variable NPM_PRERELEASE_TAG says so (only these two are accepted).
+          case "${PRERELEASE_TAG:-next}" in next|latest) ;; *) echo "NPM_PRERELEASE_TAG must be next or latest, got '$PRERELEASE_TAG'"; exit 1 ;; esac
+          case "$VER" in *-*) TAG=${PRERELEASE_TAG:-next} ;; *) TAG=latest ;; esac
           if npm view "openflow3d@$VER" version >/dev/null 2>&1; then
             echo "openflow3d@$VER is already on npm: skipping."
           else

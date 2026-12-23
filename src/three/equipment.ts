@@ -511,6 +511,14 @@ export const verticalLiftRenderer: EquipmentRenderer = (node, ctx) => {
 
 export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRenderer, storageRenderer, stationRenderer, verticalLiftRenderer, ...handlingRenderers];
 
+/**
+ * Add a renderer to `defaultRenderers`, after the model-slot one, so every view draws with it
+ * (experimental; `openflow3d/equipment-extra/three` registers its own on import). Adding one twice does nothing.
+ */
+export function registerRenderer(r: EquipmentRenderer): void {
+  if (!defaultRenderers.includes(r)) defaultRenderers.splice(1, 0, r);
+}
+
 /** A cache of standard materials keyed by colour and options. */
 export function materialCache(): BuildContext['material'] & { dispose(): void; owns(m: unknown): boolean } {
   const cache = new Map<string, Material>();
