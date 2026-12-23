@@ -81,6 +81,7 @@ const pages = [
   ['CONTRIBUTING.md', 'contributing.html', 'Contributing'],
   ['docs/support.md', 'support.html', 'Support'],
   ['SECURITY.md', 'security.html', 'Security and verifying releases'],
+  ['docs/threat-model.md', 'threat-model.html', 'Threat model'],
 ];
 const known = new Map(pages.map(([src, html]) => [src, html]));
 for (const f of readdirSync(join(root, 'docs'))) if (f.endsWith('.md') && !known.has(`docs/${f}`)) console.warn(`docs/${f} is not in the docs site menu`);

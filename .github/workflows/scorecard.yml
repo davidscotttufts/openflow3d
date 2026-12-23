@@ -1,0 +1,65 @@
+name: Scorecard
+
+# OpenSSF Scorecard (https://scorecard.dev): checks the repository's
+# supply-chain practices (pinned actions, token permissions, branch
+# protection, signed releases and more), uploads the findings to the
+# Security tab as SARIF and publishes the score, which the README badge
+# shows. Follows ossf/scorecard-action's own setup. When results are
+# published, the Scorecard API accepts them only from a workflow with no
+# top-level env or defaults, no workflow-level write permission, id-token:
+# write on the Scorecard job alone, and in that job only the actions used
+# here (no run steps); test/security-evidence.test.ts checks this file.
+
+on:
+  # For the Branch-Protection check: runs when a branch protection rule changes.
+  branch_protection_rule:
+  # Weekly, so the Maintained check and the score stay current.
+  schedule:
+    - cron: '27 4 * * 1'
+  push:
+    branches: [main]
+
+# Read only for every job; the Scorecard job adds the two writes it needs.
+permissions: read-all
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    # publish_results works only from the default branch.
+    if: github.event.repository.default_branch == github.ref_name
+    permissions:
+      # Upload the SARIF results to code scanning (the Security tab).
+      security-events: write
+      # An OIDC token that proves to the Scorecard API which workflow made the results (publish_results).
+      id-token: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          # The default GITHUB_TOKEN reads repository rulesets. Classic branch
+          # protection is read only with an extra token (repo_token, see
+          # docs/threat-model.md, "CI and the repository"); none is set here.
+          # Publish to the OpenSSF REST API, for the badge and scorecard.dev.
+          publish_results: true
+
+      - name: Keep the results as an artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SARIF file
+          path: results.sarif
+          retention-days: 5
+
+      - name: Upload the results to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: results.sarif
