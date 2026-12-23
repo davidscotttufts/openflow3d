@@ -48,6 +48,14 @@ Other areas, left as they are on purpose (each PR says why):
 
 ## After 1.0
 
+- [ ] Round 14 minor findings, for 1.0.x:
+  - a static warning when an order stream's `skus.count` is above the SKUs stocked in its `release.from` aisles (orders for unstocked SKUs never finish);
+  - `run --csv` should add an end-of-run row (it writes only at multiples of `every`);
+  - `check`: warn on an inbound dock with no `output`, and on a station or track that leads to itself;
+  - a `mean` KPI with no samples reads 0: document it, or give no value;
+  - a sorter with too many carriers is caught only at build time;
+  - LiveSite: refuse a departure before its arrival and `loaded` progress at an inbound door; retry a drop-folder file after a read error
+
 - [ ] `LiveSite.planAgainstActual()`: use the loads the feed reports unloaded and loaded (and departures) for the work done up to `now`, and forecast from the site as it is, as `forecastTrucks` does; today it uses only the real arrival times (documented)
 
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
