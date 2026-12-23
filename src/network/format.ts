@@ -195,11 +195,14 @@ function fromCsv(text: string): CapacityCurveFile {
   const issues: string[] = [];
   let i = 0;
   for (; i < lines.length && (lines[i]!.startsWith('#') || !lines[i]!.trim()); i++) {
-    const m = /^#\s*([a-z0-9_]+):\s*(.*)$/.exec(lines[i]!);
-    if (!m) continue;
+    // The value is the rest of the line, its leading space trimmed; a line break in it is no metadata line.
+    // (One pattern, \s*(.*)$, took time growing with the square of the spaces before a stray line break.)
+    const m = /^#\s*([a-z0-9_]+):([\s\S]*)$/.exec(lines[i]!);
+    const value = m?.[2]!.trimStart();
+    if (!m || /[\n\r\u2028\u2029]/.test(value!)) continue;
     let v: unknown;
     try {
-      v = JSON.parse(m[2]!);
+      v = JSON.parse(value!);
     } catch {
       issues.push(`line ${i + 1}: the value of ${m[1]} is not JSON`);
       continue;

@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Code-scanning fixes (CodeQL).** No result changes; the public API is unchanged.
+  - **Slow patterns on crafted input (ReDoS):** readers of user and network input that took time growing with the square of a crafted input's length now take linear time: event-log and site-export times (`readEventLog`, `fromSite`, `moment`), capacity-curve CSV metadata, stock-scan location patterns, pick-area SKU numbers, splat file names; optimisation variable paths are limited to 1,000 characters. `test/regex-time.test.ts` times each crafted input and checks ordinary inputs read as before.
+  - **The studio no longer sends unexpected errors to the page:** a file-system error names the full path on the computer, so it is logged in the terminal and the page gets a plain message (`test/studio.test.ts`).
+
 - **Supply-chain hardening, from the OpenSSF Scorecard.** No library change and no result changes.
   - **Vulnerabilities:** vitest 3 → 4 (dev only), which drops the vulnerable `tinypool` and `@vitest/mocker` (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr, GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8); `npm audit` reports none.
   - **Static analysis:** a CodeQL workflow (`.github/workflows/codeql.yml`) analyses the TypeScript, the Python gym and the workflows on every pull request, every push to main and weekly.

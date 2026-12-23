@@ -54,7 +54,7 @@ export type Moment = { date: number; zone?: number } | { clock: number } | { sec
 
 /** Read a time, or say what is wrong with it. A date without an offset is read as it stands, whatever the zone of this computer. */
 export function moment(s: string): Moment | string {
-  if (/^(\d+\.?\d*|\.\d+)$/.test(s)) return Number(s) >= 1e9 ? { date: Number(s) * 1000 } : { seconds: Number(s) };
+  if (/^(\d+(?:\.\d*)?|\.\d+)$/.test(s)) return Number(s) >= 1e9 ? { date: Number(s) * 1000 } : { seconds: Number(s) };
   const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);
   if (clock) {
     const [h, m, sec] = [Number(clock[1]), Number(clock[2]), Number(clock[3] ?? 0)];

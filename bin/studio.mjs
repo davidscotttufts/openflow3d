@@ -519,8 +519,10 @@ export async function startStudio(options = {}) {
       return res.end(req.method === 'HEAD' ? undefined : readFileSync(file));
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
+      // An unexpected error stays in the terminal: its text (a file system error names the full path
+      // on this computer, say) is not sent to the page. The studio's own refusals are sent as they are.
       if (status === 500) log(`error: ${e instanceof Error ? e.message : String(e)}`);
-      if (!res.headersSent) json(res, status, { error: e instanceof Error ? e.message : String(e) });
+      if (!res.headersSent) json(res, status, { error: e instanceof HttpError ? e.message : 'the studio hit an unexpected error; its terminal has the details' });
       else res.end();
     }
   });
