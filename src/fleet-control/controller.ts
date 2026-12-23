@@ -169,6 +169,8 @@ interface VehicleRecord {
   raised: Set<FleetAlarmKind>;
   /** Its state headerId fell (it restarted): at clearHold() the order it no longer reports is forgotten. */
   restarted: boolean;
+  /** The order a cancelOrder was sent for: once the vehicle reports no order and stands still, it is finished with it. */
+  cancelled: string | null;
 }
 
 const OPTION_KEYS = ['transport', 'enabled', 'mode', 'vehicles', 'mapId', 'geofence', 'interfaceName', 'majorVersion', 'limits', 'watchdog', 'confirm', 'now', 'timestamp', 'onAlarm', 'onAudit', 'auditLimit', 'orderIdPrefix'];
@@ -290,6 +292,7 @@ export class FleetController {
         pausedByStop: false,
         raised: new Set(),
         restarted: false,
+        cancelled: null,
       });
     });
     // Geofence.
@@ -501,8 +504,9 @@ export class FleetController {
   private finished(v: VehicleRecord): boolean {
     const s = v.state;
     if (!s) return false;
-    // The vehicle has not taken our last order yet: it is not finished with it.
-    if (v.orderId !== null && s.orderId !== v.orderId) return false;
+    // The vehicle has not taken our last order yet: it is not finished with it. Unless that order was
+    // cancelled and the vehicle reports none (the order was lost on the way, or the cancel took it away).
+    if (v.orderId !== null && s.orderId !== v.orderId && !(v.cancelled === v.orderId && !s.orderId)) return false;
     if (Array.isArray(s.nodeStates) && s.nodeStates.length > 0) return false;
     if (Array.isArray(s.actionStates) && s.actionStates.some((a) => a && a.actionStatus !== 'FINISHED' && a.actionStatus !== 'FAILED')) return false;
     return s.driving !== true;
@@ -633,7 +637,7 @@ export class FleetController {
     } else {
       if (v.usedOrderIds.has(order.orderId)) return this.suppress(v, serialNumber, 'order', `order id "${order.orderId}" was used before for this vehicle`, ids);
       if (order.orderUpdateId !== 0) return this.suppress(v, serialNumber, 'order', `a new order starts at orderUpdateId 0, got ${order.orderUpdateId}`, ids);
-      if (v.orderId !== null && !this.finished(v)) return this.suppress(v, serialNumber, 'order', `busy: the vehicle has not finished order "${v.orderId}" (update it, or cancel it first)`, ids);
+      if (v.orderId !== null && !this.finished(v)) return this.suppress(v, serialNumber, 'order', `busy: the vehicle has not finished order "${v.orderId}" (update it, or send cancelOrder and wait until the vehicle reports no order)`, ids);
     }
     if (order.nodes.length > this.limits.maxNodes) return this.suppress(v, serialNumber, 'order', `too long: ${order.nodes.length} nodes, over limits.maxNodes ${this.limits.maxNodes}`, ids);
     const base = releasedCount(order);
@@ -758,6 +762,7 @@ export class FleetController {
 
   private instant(v: VehicleRecord, types: FleetInstantAction[], why: string): SendResult {
     v.headerIds.instantActions++;
+    if (types.includes('cancelOrder') && v.orderId !== null) v.cancelled = v.orderId;
     const message: Vda5050InstantActions = {
       headerId: v.headerIds.instantActions,
       timestamp: this.stamp(),
