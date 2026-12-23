@@ -3700,6 +3700,558 @@
                 }
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Tugger (milk-run) trains: tugs pulling trailers round a closed route, leaving the depot (the first route point) on a timetable or when full, standing at every stop to drop the loads for it and pick up what waits there (openflow3d/equipment-extra, experimental). Loads handed to it wait at the depot.",
+            "required": [
+              "type",
+              "id",
+              "route",
+              "stops"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "tugger",
+                "description": "\"tugger\"."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "route": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "The route on the floor, [x, z] points in metres, closed back to the first, which is the depot."
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "m/s. Default 1.5."
+              },
+              "trains": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Trains on the route. Default 1."
+              },
+              "trailers": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Trailers each tug pulls. Default 3."
+              },
+              "trailerCapacity": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Loads per trailer. Default 4."
+              },
+              "dwell": {
+                "description": "Seconds a train stands at each stop. Default 30.",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "const"
+                    ],
+                    "properties": {
+                      "const": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Always this value."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "uniform"
+                    ],
+                    "properties": {
+                      "uniform": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[min, max]: any value between, equally likely."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "exp"
+                    ],
+                    "properties": {
+                      "exp": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "normal"
+                    ],
+                    "properties": {
+                      "normal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[mean, sd]; draws below 0 become 0."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "triangular"
+                    ],
+                    "properties": {
+                      "triangular": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "[min, mode, max]."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "lognormal"
+                    ],
+                    "properties": {
+                      "lognormal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[mean, sd] of the value itself (not of its log); mean > 0."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "choice"
+                    ],
+                    "properties": {
+                      "choice": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "gamma"
+                    ],
+                    "properties": {
+                      "gamma": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "weibull"
+                    ],
+                    "properties": {
+                      "weibull": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "beta"
+                    ],
+                    "properties": {
+                      "beta": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[alpha, beta, min, max]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "erlang"
+                    ],
+                    "properties": {
+                      "erlang": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[k, mean], k a whole number ≥ 1"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "empirical"
+                    ],
+                    "properties": {
+                      "empirical": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "description": "Observed values, drawn back at random"
+                      },
+                      "smooth": {
+                        "type": "boolean",
+                        "description": "Draw along straight lines between the sorted values"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "departure": {
+                "enum": [
+                  "timetable",
+                  "full"
+                ],
+                "description": "\"timetable\" (default): a train leaves every interval seconds, late if none is back; \"full\": a train leaves once full, or after interval if it has a load."
+              },
+              "interval": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds between departures (timetable), or the longest a train with loads waits to fill. Default 600."
+              },
+              "depotCapacity": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Loads that can wait at the depot. Default 50."
+              },
+              "returnTo": {
+                "type": "string",
+                "description": "Where loads brought back from the stops go, at the depot."
+              },
+              "stops": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The stations on the route, each at a route point.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "at"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Unique on the route; loads with data.stop set to it are dropped here. Default \"stop<k>\"."
+                    },
+                    "at": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "The route point it stands at, 1 or more (0 is the depot)."
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Share of the loads without a stop (or a dest that is a stop output) that are for it. Default 1."
+                    },
+                    "output": {
+                      "type": "string",
+                      "description": "Where dropped loads go."
+                    },
+                    "pickInterval": {
+                      "description": "Seconds between loads waiting here to go back. Leave out for none.",
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "const"
+                          ],
+                          "properties": {
+                            "const": {
+                              "type": "number",
+                              "minimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "uniform"
+                          ],
+                          "properties": {
+                            "uniform": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "exp"
+                          ],
+                          "properties": {
+                            "exp": {
+                              "type": "number",
+                              "minimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "normal"
+                          ],
+                          "properties": {
+                            "normal": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "triangular"
+                          ],
+                          "properties": {
+                            "triangular": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 3,
+                              "maxItems": 3
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "lognormal"
+                          ],
+                          "properties": {
+                            "lognormal": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "choice"
+                          ],
+                          "properties": {
+                            "choice": {
+                              "type": "array",
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "gamma"
+                          ],
+                          "properties": {
+                            "gamma": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[shape, scale]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "weibull"
+                          ],
+                          "properties": {
+                            "weibull": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[shape, scale]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "beta"
+                          ],
+                          "properties": {
+                            "beta": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 4,
+                              "maxItems": 4,
+                              "description": "[alpha, beta, min, max]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "erlang"
+                          ],
+                          "properties": {
+                            "erlang": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[k, mean], k a whole number ≥ 1"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "empirical"
+                          ],
+                          "properties": {
+                            "empirical": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 1,
+                              "description": "Observed values, drawn back at random"
+                            },
+                            "smooth": {
+                              "type": "boolean",
+                              "description": "Draw along straight lines between the sorted values"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "pickCapacity": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Loads that can wait here to go back. Default 20."
+                    }
+                  }
+                }
+              }
+            }
           }
         ]
       },

@@ -84,8 +84,48 @@ export const cubeGridJsonSchema = {
   },
 };
 
+/** The "tugger" node: tugger (milk-run) trains (experimental). */
+export const tuggerJsonSchema = {
+  type: 'object',
+  description: 'Tugger (milk-run) trains: tugs pulling trailers round a closed route, leaving the depot (the first route point) on a timetable or when full, standing at every stop to drop the loads for it and pick up what waits there (openflow3d/equipment-extra, experimental). Loads handed to it wait at the depot.',
+  required: ['type', 'id', 'route', 'stops'],
+  additionalProperties: false,
+  properties: {
+    type: { const: 'tugger' },
+    id: filled,
+    route: { type: 'array', minItems: 2, items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, description: 'The route on the floor, [x, z] points in metres, closed back to the first, which is the depot.' },
+    speed: num('m/s. Default 1.5.', 0, true),
+    trains: int('Trains on the route. Default 1.'),
+    trailers: int('Trailers each tug pulls. Default 3.'),
+    trailerCapacity: int('Loads per trailer. Default 4.'),
+    dwell: { ...dist, description: 'Seconds a train stands at each stop. Default 30.' },
+    departure: { enum: ['timetable', 'full'], description: '"timetable" (default): a train leaves every interval seconds, late if none is back; "full": a train leaves once full, or after interval if it has a load.' },
+    interval: num('Seconds between departures (timetable), or the longest a train with loads waits to fill. Default 600.'),
+    depotCapacity: int('Loads that can wait at the depot. Default 50.'),
+    returnTo: { type: 'string', description: 'Where loads brought back from the stops go, at the depot.' },
+    stops: {
+      type: 'array',
+      minItems: 1,
+      description: 'The stations on the route, each at a route point.',
+      items: {
+        type: 'object',
+        required: ['at'],
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', minLength: 1, description: 'Unique on the route; loads with data.stop set to it are dropped here. Default "stop<k>".' },
+          at: int('The route point it stands at, 1 or more (0 is the depot).'),
+          share: num('Share of the loads without a stop (or a dest that is a stop output) that are for it. Default 1.'),
+          output: { type: 'string', description: 'Where dropped loads go.' },
+          pickInterval: { ...dist, description: 'Seconds between loads waiting here to go back. Leave out for none.' },
+          pickCapacity: int('Loads that can wait here to go back. Default 20.'),
+        },
+      },
+    },
+  },
+};
+
 /** The node schemas openflow3d/equipment-extra adds, in order. */
-export const equipmentExtraNodeSchemas: object[] = [stackerJsonSchema, cubeGridJsonSchema];
+export const equipmentExtraNodeSchemas: object[] = [stackerJsonSchema, cubeGridJsonSchema, tuggerJsonSchema];
 
 /** The scenario schema with the openflow3d/equipment-extra nodes among the node types. */
 export function scenarioExtraJsonSchema(): object {

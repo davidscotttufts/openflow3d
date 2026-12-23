@@ -2171,12 +2171,21 @@
     "StackerCraneOptions": "interface",
     "stackerJsonSchema": "const",
     "stackerKind": "const",
-    "StackerSpec": "interface"
+    "StackerSpec": "interface",
+    "tuggerJsonSchema": "const",
+    "tuggerKind": "const",
+    "tuggerLoad": "function",
+    "TuggerOptions": "interface",
+    "TuggerSpec": "interface",
+    "TuggerStopOptions": "interface",
+    "TuggerStopSpec": "interface",
+    "TuggerTrain": "class"
   },
   "./equipment-extra/three": {
     "cubeGridRenderer": "const",
     "equipmentExtraRenderers": "const",
-    "stackerRenderer": "const"
+    "stackerRenderer": "const",
+    "tuggerRenderer": "const"
   },
   "./kinematics": {
     "ArmFile": "interface",

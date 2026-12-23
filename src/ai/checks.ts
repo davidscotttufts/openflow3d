@@ -432,6 +432,17 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
     const d = Math.hypot(s.x - o.x, s.z - o.z);
     if (d > 3) gaps.push(`${out.id} starts ${past(d, 3)} m from ${n.id}, which puts loads on it`);
   }
+  // Equipment that hands loads on at several places of its own (a tugger train's stops, openflow3d/equipment-extra).
+  for (const n of sim.nodes) {
+    const hs = (n as { handoffs?: () => { to: unknown; x: number; z: number }[] }).handoffs?.() ?? [];
+    for (const h of hs) {
+      if (!(h.to instanceof Track)) continue;
+      outputs++;
+      const s = h.to.path.pointAt(0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+      const d = Math.hypot(s.x - h.x, s.z - h.z);
+      if (d > 3) gaps.push(`${h.to.id} starts ${past(d, 3)} m from where ${n.id} puts loads on it`);
+    }
+  }
   if (gaps.length)
     out.push({
       name: 'connected',

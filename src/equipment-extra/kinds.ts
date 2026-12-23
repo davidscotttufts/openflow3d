@@ -1,7 +1,8 @@
+import { SCENARIO_LIMITS } from '../scenario/limits.js';
 // The scenario node types of openflow3d/equipment-extra: their checks (with
 // JSON paths) and how each is built (build.ts). index.ts registers them with the core.
 import type { NodeKind } from '../scenario/kinds.js';
-import { buildCubeGrid, buildStacker, cubeGridMeta, stackerMeta } from './build.js';
+import { buildCubeGrid, buildStacker, buildTugger, cubeGridMeta, stackerMeta, tuggerMeta } from './build.js';
 import { checker } from './check.js';
 
 const STACKER_KEYS = ['type', 'id', 'position', 'yaw', 'bays', 'levels', 'bayPitch', 'levelHeight', 'pdHeight', 'travelSpeed', 'liftSpeed', 'handlingTime', 'assignment', 'classShares', 'classDemand', 'dual', 'retrieveInterval', 'output', 'inputCapacity', 'outputCapacity', 'fill'];
@@ -78,4 +79,46 @@ export const cubeGridKind: NodeKind = {
     }
   },
   build: buildCubeGrid,
+};
+
+const TUGGER_KEYS = ['type', 'id', 'route', 'speed', 'trains', 'trailers', 'trailerCapacity', 'dwell', 'departure', 'interval', 'depotCapacity', 'returnTo', 'stops'];
+const STOP_KEYS = ['id', 'at', 'share', 'output', 'pickInterval', 'pickCapacity'];
+
+/** The tugger train node ("tugger"). */
+export const tuggerKind: NodeKind = {
+  ...tuggerMeta,
+  check(n, p, c) {
+    const k = checker(n, p, c, TUGGER_KEYS);
+    const r = n.route;
+    const okRoute = Array.isArray(r) && r.length >= 2 && r.every((q) => Array.isArray(q) && q.length === 2 && q.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= SCENARIO_LIMITS.maxExtent));
+    if (!okRoute) k.err(`${p}.route`, 'must be at least two [x, z] points in metres (the first is the depot; the route closes back to it)');
+    else if (!(r as number[][]).some((q, i) => i > 0 && (q[0] !== (r as number[][])[0]![0] || q[1] !== (r as number[][])[0]![1]))) k.err(`${p}.route`, 'has no length: every point is the depot');
+    k.num('speed', { above: true });
+    for (const f of ['trains', 'trailers', 'trailerCapacity']) k.num(f, { int: true, min: 1, max: 1000 });
+    k.num('depotCapacity', { int: true, min: 1, max: 100000 });
+    k.num('interval');
+    k.dist('dwell');
+    k.oneOf('departure', ['timetable', 'full']);
+    k.out('returnTo');
+    const stops = n.stops;
+    if (!Array.isArray(stops) || !stops.length) return k.err(`${p}.stops`, 'must be a non-empty list of { at, id?, share?, output?, pickInterval?, pickCapacity? }');
+    const points = okRoute ? (r as unknown[]).length : Infinity;
+    const ids = new Set<string>();
+    stops.forEach((s: unknown, j: number) => {
+      const at = `${p}.stops[${j}]`;
+      if (!s || typeof s !== 'object' || Array.isArray(s)) return k.err(at, 'must be { at, id?, share?, output?, pickInterval?, pickCapacity? }');
+      const o = s as Record<string, unknown>;
+      for (const key of Object.keys(o)) if (!STOP_KEYS.includes(key)) k.err(`${at}.${key}`, `unknown field (expected ${STOP_KEYS.join(', ')})`);
+      if (!(Number.isInteger(o.at) && (o.at as number) >= 1 && (o.at as number) < points)) k.err(`${at}.at`, `must be a route point from 1 to ${Number.isFinite(points) ? points - 1 : 'the last'} (0 is the depot)`);
+      const id = o.id === undefined ? `stop${j}` : o.id;
+      if (typeof id !== 'string' || !id) k.err(`${at}.id`, 'must be a non-empty string');
+      else if (ids.has(id)) k.err(`${at}.id`, `another stop is already called "${id}"`);
+      else ids.add(id);
+      k.numIn(o, 'share', at);
+      k.numIn(o, 'pickCapacity', at, { int: true, min: 1, max: 100000 });
+      k.dist('pickInterval', o, at);
+      k.out('output', o, at);
+    });
+  },
+  build: buildTugger,
 };

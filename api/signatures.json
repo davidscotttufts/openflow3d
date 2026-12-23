@@ -13539,6 +13539,102 @@
       "travelSpeed?: number",
       "type: \"stacker\"",
       "yaw?: number"
+    ],
+    "tuggerJsonSchema": [
+      "additionalProperties: boolean",
+      "description: string",
+      "properties: { type: { const: string; }; id: { readonly type: \"string\"; }; route: { type: string; minItems: number; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; speed: { [x: string]: string | number; type: string; description: string; }; trains: { type: string; minimum: number; description: string; }; trailers: { type: string; minimum: number; description: string; }; trailerCapacity: { type: string; minimum: number; description: string; }; dwell: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; departure: { enum: string[]; description: string; }; interval: { [x: string]: string | number; type: string; description: string; }; depotCapacity: { type: string; minimum: number; description: string; }; returnTo: { type: string; description: string; }; stops: { type: string; minItems: number; description: string; items: { type: string; required: string[]; additionalProperties: boolean; properties: { id: { type: string; minLength: number; description: string; }; at: { type: string; minimum: number; description: string; }; share: { [x: string]: string | number; type: string; description: string; }; output: { type: string; description: string; }; pickInterval: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; pickCapacity: { type: string; minimum: number; description: string; }; }; }; }; }",
+      "required: string[]",
+      "type: string"
+    ],
+    "tuggerKind": [
+      "NodeKind"
+    ],
+    "tuggerLoad": [
+      "(stop: string, extra?: LoadInit) => LoadInit"
+    ],
+    "TuggerOptions": [
+      "departure?: \"full\" | \"timetable\"",
+      "depotCapacity?: number",
+      "dwell?: (rng: Rng) => number",
+      "id: string",
+      "interval?: number",
+      "returnTo?: FlowNode",
+      "route: [number, number][]",
+      "speed?: number",
+      "stops: TuggerStopOptions[]",
+      "trailerCapacity?: number",
+      "trailers?: number",
+      "trains?: number"
+    ],
+    "TuggerSpec": [
+      "departure?: \"full\" | \"timetable\"",
+      "depotCapacity?: number",
+      "dwell?: Dist",
+      "id: string",
+      "interval?: number",
+      "returnTo?: string",
+      "route: [number, number][]",
+      "speed?: number",
+      "stops: TuggerStopSpec[]",
+      "trailerCapacity?: number",
+      "trailers?: number",
+      "trains?: number",
+      "type: \"tugger\""
+    ],
+    "TuggerStopOptions": [
+      "at: number",
+      "id?: string",
+      "output?: FlowNode",
+      "pickCapacity?: number",
+      "pickInterval?: (rng: Rng) => number",
+      "share?: number"
+    ],
+    "TuggerStopSpec": [
+      "at: number",
+      "id?: string",
+      "output?: string",
+      "pickCapacity?: number",
+      "pickInterval?: Dist",
+      "share?: number"
+    ],
+    "TuggerTrain": [
+      "new (sim: Simulation, opts: TuggerOptions) => TuggerTrain",
+      "accept: (load: Load) => void",
+      "along: number[]",
+      "back: Load[]",
+      "backlog: () => { what: string; count: number; served: number; }",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: () => boolean",
+      "capacity: number",
+      "checkPart: (part: string, index: number) => string | null",
+      "departure: \"full\" | \"timetable\"",
+      "depot: Load[]",
+      "depotCapacity: number",
+      "down: boolean",
+      "frame: Frame",
+      "handoffs: () => { to: FlowNode; x: number; z: number; }[]",
+      "id: string",
+      "inputPoint: [number, number]",
+      "interval: number",
+      "length: number",
+      "meanAboard: (now?: number) => number",
+      "outlets: () => readonly FlowNode[]",
+      "pointAt: (s: number) => [number, number]",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "returnTo?: FlowNode",
+      "roundTime: (dwell: number) => number",
+      "route: [number, number][]",
+      "setPartDown: (_part: string, index: number, down: boolean) => void",
+      "sim: Simulation",
+      "speed: number",
+      "step: () => void",
+      "stops: Stop[]",
+      "trailerCapacity: number",
+      "trailerOffset: (k: number) => number",
+      "trailers: number",
+      "trainAt: (i: number, now?: number) => number",
+      "trains: Train[]"
     ]
   },
   "./equipment-extra/three": {
@@ -13549,6 +13645,9 @@
       "EquipmentRenderer[]"
     ],
     "stackerRenderer": [
+      "EquipmentRenderer"
+    ],
+    "tuggerRenderer": [
       "EquipmentRenderer"
     ]
   },

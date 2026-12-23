@@ -3,7 +3,7 @@
 // checks) and the renderers. Used by src/standalone/scene-extra.ts.
 import { registerNodeKind } from '../scenario/kinds.js';
 import { registerRenderer } from '../three/equipment.js';
-import { buildCubeGrid, buildStacker, cubeGridMeta, stackerMeta } from './build.js';
+import { buildCubeGrid, buildStacker, buildTugger, cubeGridMeta, stackerMeta, tuggerMeta } from './build.js';
 import { equipmentExtraRenderers } from './three.js';
 
 const unchecked = () => {};
@@ -12,5 +12,6 @@ const unchecked = () => {};
 export function registerEquipmentExtraPages(): void {
   registerNodeKind({ ...stackerMeta, check: unchecked, build: buildStacker });
   registerNodeKind({ ...cubeGridMeta, check: unchecked, build: buildCubeGrid });
+  registerNodeKind({ ...tuggerMeta, check: unchecked, build: buildTugger });
   for (const r of equipmentExtraRenderers) registerRenderer(r);
 }

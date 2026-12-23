@@ -7,7 +7,8 @@ import type { Simulation } from '../core/simulation.js';
 import { loadInit } from '../scenario/assemble.js';
 import type { NodeKind, NodeKindBuild } from '../scenario/kinds.js';
 import type { LoadSpec } from '../scenario/spec.js';
-import type { CubeGridSpec, StackerSpec } from './spec.js';
+import type { CubeGridSpec, StackerSpec, TuggerSpec } from './spec.js';
+import { TuggerTrain } from './tugger.js';
 import { StackerCrane } from './stacker.js';
 import { CubeGrid } from './cubegrid.js';
 
@@ -88,4 +89,38 @@ export function buildCubeGrid(sim: Simulation, raw: Record<string, unknown>, b: 
     });
   });
   return grid;
+}
+
+/** What the core is told about a "tugger" besides its checks. */
+export const tuggerMeta = {
+  type: 'tugger',
+  targets: ['tugger'],
+  parts: (n: Record<string, unknown>) => ['train', typeof n.trains === 'number' ? n.trains : 1],
+  records: { counters: ['departures', 'late', 'delivered', 'picked', 'returned'], stats: ['cycle', 'leadTime', 'depotWait', 'ride', 'load'] },
+} satisfies Omit<NodeKind, 'check' | 'build'>;
+
+export function buildTugger(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): TuggerTrain {
+  const n = raw as unknown as TuggerSpec;
+  const d = n.dwell;
+  const t = new TuggerTrain(sim, {
+    id: n.id,
+    route: n.route,
+    speed: n.speed,
+    trains: n.trains,
+    trailers: n.trailers,
+    trailerCapacity: n.trailerCapacity,
+    dwell: d === undefined ? undefined : (rng) => sample(d as Dist, rng),
+    departure: n.departure,
+    interval: n.interval,
+    depotCapacity: n.depotCapacity,
+    stops: n.stops.map((s) => ({ id: s.id, at: s.at, share: s.share, pickCapacity: s.pickCapacity, pickInterval: s.pickInterval === undefined ? undefined : (rng) => sample(s.pickInterval as Dist, rng) })),
+  });
+  b.later(() => {
+    if (n.returnTo) t.returnTo = b.node(n.returnTo);
+    n.stops.forEach((s) => {
+      if (s.output) t.stops.find((x) => x.id === (s.id ?? `stop${n.stops.indexOf(s)}`))!.output = b.node(s.output);
+    });
+    sim.invalidateRoutes();
+  });
+  return t;
 }

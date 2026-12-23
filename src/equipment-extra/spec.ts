@@ -95,3 +95,46 @@ export interface CubeGridSpec {
   /** Default: one port at [−1, 0]. */
   ports?: CubePortSpec[];
 }
+
+/** A station on a tugger route. */
+export interface TuggerStopSpec {
+  /** Unique on the route; loads with data.stop set to it are dropped here. Default "stop<k>". */
+  id?: string;
+  /** The route point it stands at (1 or more; 0 is the depot). */
+  at: number;
+  /** Share of the loads without a stop that are for it. Default 1. */
+  share?: number;
+  /** Where dropped loads go. */
+  output?: string;
+  /** Seconds between loads waiting here to go back. */
+  pickInterval?: Dist;
+  /** Default 20. */
+  pickCapacity?: number;
+}
+
+/** Tugger (milk-run) trains on a closed route (experimental). */
+export interface TuggerSpec {
+  type: 'tugger';
+  id: string;
+  /** [x, z] points in metres, closed back to the first, which is the depot. */
+  route: [number, number][];
+  /** m/s. Default 1.5. */
+  speed?: number;
+  /** Default 1. */
+  trains?: number;
+  /** Default 3. */
+  trailers?: number;
+  /** Default 4. */
+  trailerCapacity?: number;
+  /** Seconds at each stop. Default 30. */
+  dwell?: Dist;
+  /** "timetable" (default) or "full". */
+  departure?: 'timetable' | 'full';
+  /** Seconds. Default 600. */
+  interval?: number;
+  /** Default 50. */
+  depotCapacity?: number;
+  /** Where loads brought back go. */
+  returnTo?: string;
+  stops: TuggerStopSpec[];
+}

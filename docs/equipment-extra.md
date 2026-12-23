@@ -6,7 +6,9 @@ checked against a textbook cycle-time formula:
 - **stacker cranes** (`"stacker"`): a unit-load automated storage and retrieval
   system (AS/RS) with one crane per aisle;
 - **cube-grid storage** (`"cubegrid"`): bins stacked in columns under a grid,
-  with robots on top that dig for a bin and bring it to a port.
+  with robots on top that dig for a bin and bring it to a port;
+- **tugger trains** (`"tugger"`): milk-run trains of trailers on a fixed route,
+  leaving their depot on a timetable or when full.
 
 It is experimental (v1.x): names and options may change in a minor release,
 with a CHANGELOG note. The scenario format is unchanged: the new node types are
@@ -239,3 +241,95 @@ bottom of the stack, or put bins back at the bottom, fails these tests.
 `cubeGridRenderer` draws the frame (posts at the cell corners, rails on top), a
 pick station at each port and the robots, each a body with a lid, moving on the
 rails. Bins are drawn as loads in their stacks, on robots and in ports.
+
+## Tugger trains
+
+```json
+{ "type": "tugger", "id": "milkrun", "route": [[0, 0], [60, 0], [60, 40], [0, 40]],
+  "speed": 1.5, "trains": 1, "trailers": 3, "trailerCapacity": 4, "dwell": 30,
+  "departure": "timetable", "interval": 600, "returnTo": "empties",
+  "stops": [{ "id": "line1", "at": 1, "output": "use1", "pickInterval": { "exp": 400 } },
+            { "id": "line2", "at": 2, "output": "use2" }] }
+```
+
+A tug pulling `trailers` trailers of `trailerCapacity` loads each runs a closed
+`route` of `[x, z]` floor points at `speed`; the first point is the depot and the
+route closes back to it. Each stop stands at a route point (`at`, 1 or more) and
+every train stands at every stop for `dwell` seconds, whether it has anything for
+it or not: that is what makes it a milk run. Trains on the same route don't block
+each other (a simplification).
+
+- **Loads in.** Loads handed to the node (from a conveyor ending at the depot,
+  say) wait at the depot (up to `depotCapacity`) and board the train that will
+  leave next. A load goes to the stop named by its `data.stop`, else the stop
+  whose `output` is its `dest`, else one drawn by the stops' `share`.
+- **Departures.** `departure: "timetable"` sends a train every `interval` seconds
+  from `interval` on, loaded or not; if no train is back, the departure is late
+  (`<id>.late`) and the next train back leaves at once. `"full"` sends a train
+  once its trailers are full, or `interval` seconds after its first load boards.
+  Trains at the depot leave in the order they came back.
+- **At a stop.** The train drops the loads for the stop (they go to its `output`,
+  or leave the model), then picks up what waits there to go back:
+  `pickInterval` makes a load (an empty, say) wait at the stop every so often, up
+  to `pickCapacity`. Loads picked up go to `returnTo` at the depot, or leave the
+  model there.
+- **Figures.** Statistics `<id>.cycle` (depot to depot), `<id>.leadTime` (handed
+  in to dropped), `<id>.depotWait` (handed in to aboard), `<id>.ride` (aboard to
+  off) and `<id>.load` (loads aboard on leaving); counters `<id>.departures`,
+  `<id>.late`, `<id>.delivered`, `<id>.picked`, `<id>.returned`; utilisation
+  `<id>/train/<i>` (away from the depot), or `<id>`. `meanAboard()` is the
+  time-average of loads aboard. A failure of `<id>/train/<i>` lets the train finish
+  its round, then keeps it at the depot.
+- **Sanity checks.** `connected` checks that a conveyor feeding the node ends
+  within 3 m of the depot and that each stop's output track starts within 3 m of
+  its stop (and `returnTo` of the depot); `requests waiting` warns when loads pile
+  up at the depot.
+
+### The relations it is checked against
+
+These are the usual relations milk-run sizing works from: the round time and
+capacity follow from the route, the lead time from a fixed timetable met by
+random arrivals, and the last is Little's law (Little, J. D. C. (1961), "A proof
+for the queuing formula L = λW", *Operations Research* 9(3), 383–387). With route
+length `L`, speed `v`, `n` stops and dwell `d`:
+
+- **Round time** `C = L / v + n × d`.
+- **Capacity.** A train carries `Q = trailers × trailerCapacity`. On a timetable
+  with interval `I` and `N` trains, a train leaves every `max(I, C / N)` seconds,
+  so at most `Q × 3600 / max(I, C / N)` loads an hour are delivered; leaving when
+  full with one train, `Q × 3600 / C`.
+- **Lead time.** On a timetable with loads arriving at random and every load
+  leaving on the next train, a load waits `I / 2` on average for its departure,
+  then rides `s_k / v + (k − 1) × d` to stop `k`, `s_k` metres along the route. So
+  `E[lead] = I / 2 + Σ p_k (s_k / v + (k − 1) d)`, with `p_k` the share for stop `k`.
+- **Little's law over the route.** The mean number of loads aboard equals the
+  loads carried per second times the mean time aboard.
+
+`test/equipment-extra-tugger.test.ts` checks these on a 200 m loop (legs of 60,
+40, 60 and 40 m) at 1.5 m/s with three stops at 60, 100 and 160 m, 30 s dwell and
+three trailers of four:
+
+| Check | Expected | Simulated | Sample | Tolerance |
+|---|---|---|---|---|
+| Round time | 223.333 s | 223.333 s, every round (min = max) | 166 rounds | 10⁻⁶ s (deterministic) |
+| Lead time, `I` = 600 s, a load every 150 s on average | 401.11 s | 398.24 s | 2,699 loads | 3 standard errors (3.47 s each) |
+| Little's law, one train on a timetable | 6.633 aboard | 6.639 | 100,000 s | 1% |
+| Little's law, two trains, `I` = 300 s | 4.201 | 4.201 | 100,000 s | 1% |
+| Little's law, leaving when full | 4.032 | 4.032 | 100,000 s | 1% |
+| Little's law, with loads picked up at two stops | 7.733 | 7.738 | 100,000 s | 1% |
+| Capacity, `I` = 600 s | 72.0 /h | 71.7 /h | 50,000 s, saturated | within 2% below |
+| Capacity, two trains, `I` = 120 s | 360.0 /h | 358.8 /h | 50,000 s | within 2% below |
+| Capacity, one train, `I` = 120 s < `C` (late) | 193.4 /h | 193.0 /h | 50,000 s | within 2% below |
+| Capacity, three trains, `I` = 60 s < `C / 3` | 580.3 /h | 578.7 /h | 50,000 s | within 2% below |
+| Capacity, leaving when full | 193.4 /h | 193.5 /h | 50,000 s | within 2% |
+
+A model that skipped the dwell, cut the way back to the depot, left off the
+timetable, dropped loads at the wrong stop, or ignored a late departure fails
+these tests.
+
+### 3D
+
+`tuggerRenderer` paints the route on the floor, lays a pad at the depot and at
+each stop, and draws each train: a tug with a cab and its trailers, each trailer
+following the route behind the one in front. Loads ride on the trailers two
+abreast, and wait beside the depot and the stops.

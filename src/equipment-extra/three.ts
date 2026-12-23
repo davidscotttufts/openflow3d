@@ -8,6 +8,7 @@ import { applyYawPitch, boxMatrix, unitBox } from '../three/geometry.js';
 import { instanced, shadow } from '../three/handling.js';
 import { StackerCrane } from './stacker.js';
 import { CubeGrid } from './cubegrid.js';
+import { TuggerTrain } from './tugger.js';
 
 const BOX = unitBox();
 
@@ -120,7 +121,76 @@ export const cubeGridRenderer: EquipmentRenderer = (node, ctx: BuildContext) => 
   return { object: shadow(o as Object3D), update };
 };
 
+// ---------------------------------------------------------------- tugger train
+
+/** A box `len` long, `w` wide and `h` high, its base centred on (x, z), turned to `yaw`. */
+function laid(m: Material, x: number, z: number, yaw: number, len: number, w: number, y0: number, h: number): Group {
+  const g = new Group();
+  g.add(box(m, -len / 2, y0, -w / 2, len / 2, y0 + h, w / 2));
+  g.position.set(x, 0, z);
+  g.rotation.y = yaw;
+  return g;
+}
+
+/** The route as a painted floor line, the depot and stop pads, and each train: a tug and its trailers, following the route. */
+export const tuggerRenderer: EquipmentRenderer = (node, ctx: BuildContext) => {
+  if (!(node instanceof TuggerTrain)) return null;
+  const tg = node;
+  const t = ctx.theme;
+  const o = new Group();
+  o.name = `tugger:${tg.id}`;
+  const paint = ctx.material(t.station, { roughness: 0.9 });
+  const n = tg.route.length;
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = tg.route[i]!;
+    const [bx, bz] = tg.route[(i + 1) % n]!;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len > 0) o.add(laid(paint, (ax + bx) / 2, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), len, 0.12, 0, 0.005));
+  }
+  const pad = ctx.material(t.frame, { roughness: 0.8 });
+  const [dx, dz] = tg.route[0]!;
+  o.add(laid(pad, dx, dz, tg.frame.yaw, 3, 3, 0, 0.01));
+  for (const s of tg.stops) {
+    const [x, z] = tg.route[s.at]!;
+    o.add(laid(pad, x + 1.4, z, 0, 2, 2.6, 0, 0.01));
+  }
+  const tugM = ctx.material(t.shuttle, { metalness: 0.3, roughness: 0.4 });
+  const cab = ctx.material(t.lift, { metalness: 0.3 });
+  const deck = ctx.material(t.beam, { roughness: 0.6 });
+  const trailerLen = 0.7 * Math.ceil(tg.trailerCapacity / 2);
+  const trains = tg.trains.map((_, i) => {
+    const tug = new Group();
+    tug.name = `tugger:${tg.id}:train:${i}`;
+    tug.add(box(tugM, -0.7, 0.1, -0.45, 0.7, 0.7, 0.45), box(cab, -0.6, 0.7, -0.4, 0, 1.6, 0.4));
+    o.add(tug);
+    const trailers = Array.from({ length: tg.trailers }, (_, k) => {
+      const tr = new Group();
+      tr.name = `tugger:${tg.id}:train:${i}:trailer:${k}`;
+      tr.add(box(deck, -trailerLen / 2, 0.3, -0.55, trailerLen / 2, 0.45, 0.55));
+      o.add(tr);
+      return tr;
+    });
+    return { tug, trailers };
+  });
+  const place = (g: Group, s: number) => {
+    const [x, z] = tg.pointAt(s);
+    const [x2, z2] = tg.pointAt(s + 0.05);
+    g.position.set(x, 0, z);
+    g.rotation.y = Math.atan2(-(z2 - z), x2 - x);
+  };
+  const update = (nd: FlowNode) => {
+    const tt = nd as TuggerTrain;
+    trains.forEach(({ tug, trailers }, i) => {
+      const s = tt.trainAt(i);
+      place(tug, s);
+      trailers.forEach((tr, k) => place(tr, s - tt.trailerOffset(k)));
+    });
+  };
+  update(tg);
+  return { object: shadow(o as Object3D), update };
+};
+
 /** The renderers of openflow3d/equipment-extra, for a view's `renderers` option (importing this entry registers them anyway). */
-export const equipmentExtraRenderers: EquipmentRenderer[] = [stackerRenderer, cubeGridRenderer];
+export const equipmentExtraRenderers: EquipmentRenderer[] = [stackerRenderer, cubeGridRenderer, tuggerRenderer];
 
 for (const r of equipmentExtraRenderers) registerRenderer(r);
