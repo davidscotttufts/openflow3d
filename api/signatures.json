@@ -12801,6 +12801,7 @@
       "maxBytes?: number",
       "precision?: number | \"full\"",
       "renderers?: readonly EquipmentRenderer[]",
+      "scenario?: boolean",
       "seed?: number",
       "start?: number",
       "states?: boolean",
@@ -12829,6 +12830,91 @@
     ],
     "USDZ_ALIGN": [
       "64"
+    ]
+  },
+  "./usd/import": {
+    "importUsd": [
+      "(source: UsdSource, opts?: UsdImportOptions) => UsdImport"
+    ],
+    "USD_IMPORT_LIMITS": [
+      "maxBytes: number",
+      "maxDepth: 64",
+      "maxFiles: 10000",
+      "maxLayers: 64",
+      "maxPrims: 500000",
+      "maxTriangles: 1000000"
+    ],
+    "UsdBackdrop": [
+      "IfcBackdrop"
+    ],
+    "UsdBackdropKind": [
+      "\"stair\" | \"other\" | \"door\" | \"wall\" | \"roof\" | \"rack\" | \"beam\" | \"slab\" | \"column\" | \"window\""
+    ],
+    "UsdImport": [
+      "backdrop?: IfcBackdrop",
+      "counts: { prims: number; meshes: number; triangles: number; loads: number; animated: number; }",
+      "layout: UsdLayout",
+      "problems: UsdProblem[]",
+      "references: UsdReference[]",
+      "scenario?: ScenarioSpec",
+      "stage: UsdStageInfo"
+    ],
+    "UsdImportError": [
+      "new (message: string, code: \"format\" | \"usdc\" | \"version\" | \"syntax\" | \"limit\" | \"package\") => UsdImportError",
+      "code: \"version\" | \"format\" | \"usdc\" | \"syntax\" | \"limit\" | \"package\"",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "UsdImportOptions": [
+      "backdrop?: boolean",
+      "instancing?: boolean",
+      "layers?: Record<string, string | Uint8Array<ArrayBuffer>>",
+      "maxBytes?: number",
+      "maxDepth?: number",
+      "maxLayers?: number",
+      "maxPrims?: number",
+      "maxTriangles?: number",
+      "onWarning?: (message: string) => void"
+    ],
+    "UsdLayout": [
+      "building: BuildingPlan",
+      "conveyors: { id?: string; points: [number, number][]; speed?: number; }[]",
+      "nodes: UsdNode[]",
+      "stations: { id?: string; at: [number, number]; yaw?: number; processTime?: number; }[]"
+    ],
+    "UsdNode": [
+      "from: \"none\" | \"spec\" | \"position\" | \"geometry\"",
+      "id: string",
+      "plan?: [number, number]",
+      "position?: [number, number, number]",
+      "prims: string[]",
+      "type?: string"
+    ],
+    "UsdProblem": [
+      "message: string",
+      "path: string",
+      "severity: \"warning\" | \"error\""
+    ],
+    "UsdReference": [
+      "asset?: string",
+      "followed: boolean",
+      "kind: \"reference\" | \"payload\" | \"subLayer\" | \"inherit\" | \"specialize\"",
+      "prim: string",
+      "target?: string",
+      "why?: string"
+    ],
+    "UsdSource": [
+      "string | ArrayBuffer | Uint8Array<ArrayBuffer>"
+    ],
+    "UsdStageInfo": [
+      "defaultPrim?: string",
+      "format: \"usda\" | \"usdz\"",
+      "generator?: string",
+      "layers: string[]",
+      "metersPerUnit: number",
+      "upAxis: \"Y\" | \"Z\"",
+      "version: string"
     ]
   },
   "./bundle": {

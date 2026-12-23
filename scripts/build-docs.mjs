@@ -257,7 +257,7 @@ const sections = [
     ['r3f.html', 'react-three-fiber', 'The simulation as a component inside an r3f <Canvas>.', 'openflow3d/r3f'],
     ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
     ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
-    ['docs/usd-webgpu.html', 'OpenUSD export', 'A scenario and its run written as one OpenUSD stage with time samples, for USD viewers and 3D tools, from the command line, in Node or in a page. Try it live: the “site from fragments” example has an export button.', 'openflow3d/usd', 'docs'],
+    ['docs/usd-webgpu.html', 'OpenUSD export and import', 'A scenario and its run written as one OpenUSD stage with time samples, for USD viewers and 3D tools, from the command line, in Node or in a page; and an OpenUSD layout read back as a plan, nodes and backdrop. Try it live: the “site from fragments” example has an export button.', 'openflow3d/usd · openflow3d/usd/import', 'docs'],
     ['docs/ifc.html', 'Building import from IFC', 'A building’s walls, columns, doors, spaces and racks read from an IFC file, as a plan to lay out against and a 3D backdrop. Needs the optional web-ifc package; the example runs in Node.', 'openflow3d/ifc · experimental · Node', 'docs'],
   ]],
 ];

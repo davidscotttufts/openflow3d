@@ -143,6 +143,39 @@ with the walls, columns, racks, doors (dock doors marked), rooms and storeys
 beside it, and `--backdrop building.glb` the building in 3D. See
 [building import from IFC](ifc.md).
 
+## From an OpenUSD layout
+
+A layout in OpenUSD (`.usda`, or a `.usdz` package with a text root layer)
+gives the hall and anything tagged for openflow3d: `openflow3d import-usd
+hall.usda -o layout.json` writes a layout with walls, columns and racks as
+obstacles and the scenario nodes its prims carry beside it, `--backdrop
+hall.glb` its static meshes in 3D, and, for a stage written by `openflow3d usd
+--embed-scenario`, `--scenario s.json` the scenario itself. Binary `.usdc` is
+refused with the `usdcat` command that converts it. Experimental; see
+[importing an OpenUSD layout](usd-webgpu.md#importing-an-openusd-layout).
+
+## From other CAD formats
+
+openflow3d reads ASCII DXF (plans), IFC (buildings) and USDA/USDZ (3D
+layouts). Other formats go through one of those first, with common open tools:
+
+| You have | Convert to | With |
+|---|---|---|
+| DWG | DXF | LibreDWG: `dwg2dxf -o plan.dxf plan.dwg` (the newest DWG versions are only partly supported), or the drawing tool's own Save As, ASCII DXF |
+| Binary DXF | ASCII DXF | The drawing tool's Save As, ASCII DXF |
+| STEP, IGES (a mechanical model) | IFC or DXF | FreeCAD: open the file, select the parts, then File, Export as IFC (a building) or DXF (a plan) |
+| JT | STEP, then as above | Export STEP from the tool that wrote it: open-source JT readers are incomplete |
+| OBJ, glTF, FBX, STL (meshes) | USDA | Blender: File, Import, then File, Export, Universal Scene Description, as `.usda` (set metres and the up axis there) |
+| USDC, or a USDZ with a binary layer | USDA | OpenUSD's `usdcat in.usdc -o out.usda`, or `usdcat --flatten in.usdz -o out.usda` |
+| IFC you want as meshes elsewhere | OBJ, glTF | IfcOpenShell's `IfcConvert building.ifc building.glb` |
+| A planning tool's conveyor export (CSV, JSON) | `GraphSegment`s | A small adapter and `conveyorGraph` (below) |
+
+Check what came through with `openflow3d import --list-layers` (DXF), the
+counts `import-ifc` and `import-usd` print, and the backdrop in a page. Scale
+is the usual surprise: a DXF without `$INSUNITS` is read as metres (give
+`--scale`), and a USD stage without `metersPerUnit` as centimetres, USD's own
+default.
+
 ## From a planning tool's conveyor graph
 
 Planning and CAD tools often export conveyors as loose pieces: in any order,

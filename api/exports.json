@@ -2067,6 +2067,21 @@
     "UsdKind": "type",
     "USDZ_ALIGN": "const"
   },
+  "./usd/import": {
+    "importUsd": "function",
+    "USD_IMPORT_LIMITS": "const",
+    "UsdBackdrop": "type",
+    "UsdBackdropKind": "type",
+    "UsdImport": "interface",
+    "UsdImportError": "class",
+    "UsdImportOptions": "interface",
+    "UsdLayout": "interface",
+    "UsdNode": "interface",
+    "UsdProblem": "interface",
+    "UsdReference": "interface",
+    "UsdSource": "type",
+    "UsdStageInfo": "interface"
+  },
   "./bundle": {
     "BUNDLE_FILE_KINDS": "const",
     "BUNDLE_FORMAT": "const",

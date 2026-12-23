@@ -46,7 +46,7 @@ const split = (code) => {
   const body = code.replace(/^import [\s\S]*?from '[^']+';\s*$/gm, (m) => (imports.push(m), ''));
   return { imports, body };
 };
-const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr', 'editor', 'editor/three', 'editor/react', 'share', 'live', 'live/node', 'compose', 'sd', 'interop', 'kinematics', 'equipment-extra', 'network', 'bundle', 'usd', 'assistant', 'assistant/react', 'ifc', 'cameras', 'photoreal', 'splat', 'fleet-control', 'emulate', 'cosim', 'cosim/node'];
+const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr', 'editor', 'editor/three', 'editor/react', 'share', 'live', 'live/node', 'compose', 'sd', 'interop', 'kinematics', 'equipment-extra', 'network', 'bundle', 'usd', 'assistant', 'assistant/react', 'ifc', 'cameras', 'photoreal', 'splat', 'fleet-control', 'emulate', 'cosim', 'cosim/node', 'usd/import'];
 
 const dir = mkdtempSync(join(tmpdir(), 'of3d-snippets-'));
 let failed = 0;
@@ -77,7 +77,7 @@ try {
   // 2. Run every page headless against dist/.
   for (const [i, p] of pages.entries()) {
     const { imports, body } = split(p.code);
-    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(live\/node|[\w-]+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, `dist/${sub ?? 'core'}/index.js`)).href}'`);
+    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(live\/node|usd\/import|[\w-]+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, `dist/${sub ?? 'core'}/index.js`)).href}'`);
     const { code } = await transform(src, { loader: 'ts', format: 'esm', target: 'node20' });
     const file = join(dir, `page${i}.mjs`);
     writeFileSync(file, code);
