@@ -5,11 +5,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { replicateScenario, runScenario, staticChecks, validateScenario } from '../src/scenario/index.js';
+import { replicateScenario, staticChecks, validateScenario } from '../src/scenario/index.js';
 import { conservation } from '../src/ai/conservation.js';
 import { proveScenario } from '../src/ai/proof.js';
 import { sizeLine } from '../src/ai/sizing.js';
 import { runSimulationTool } from '../src/assistant/tools.js';
+import { breathe, runScenarioYielding } from './helpers/yielding.js';
 
 const root: string = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -71,9 +72,9 @@ function scenario(name: string, set: Edit[] = []): any {
 }
 
 /** What the engine says the answer is: a number, or a string to match against the right option. */
-function computeAnswer(c: Check): number | string {
+async function computeAnswer(c: Check): Promise<number | string> {
   if (c.run) {
-    const { sim, built } = runScenario(scenario(c.run, c.set), c.seed !== undefined ? { seed: c.seed } : {});
+    const { sim, built } = await runScenarioYielding(scenario(c.run, c.set), c.seed !== undefined ? { seed: c.seed } : {});
     if (c.counter) return sim.metrics.count(c.counter);
     const k = built.kpis.find((x) => x.name === c.kpi);
     if (!k) throw new Error(`no KPI "${c.kpi}" in ${c.run}.json`);
@@ -82,9 +83,10 @@ function computeAnswer(c: Check): number | string {
   if (c.validate) return validateScenario(scenario(c.validate, c.set))[0]?.message ?? 'Nothing: the file is valid';
   if (c.reachable) return staticChecks(scenario(c.reachable, c.set)).find((x) => x.name === 'reachable')!.status;
   if (c.conservation) {
-    const { sim } = runScenario(scenario(c.conservation, c.set));
+    const { sim } = await runScenarioYielding(scenario(c.conservation, c.set));
     return conservation(sim)[c.read as 'created' | 'left' | 'inSystem'];
   }
+  await breathe();
   if (c.replicate) {
     const r = replicateScenario(scenario(c.replicate, c.set), { seeds: c.seeds });
     return r.summary[r.kpis.indexOf(c.kpi!)]!.mean;
@@ -182,8 +184,8 @@ describe('certification quiz', () => {
   }
 
   for (const q of loadQuiz().questions.filter((x) => x.check)) {
-    it(`${q.id}: the key matches the engine`, () => {
-      const got = computeAnswer(q.check!);
+    it(`${q.id}: the key matches the engine`, async () => {
+      const got = await computeAnswer(q.check!);
       expect(keyMatches(q, got), `${q.id}: the engine gives ${JSON.stringify(got)}, the key says ${q.type === 'number' ? q.answer : JSON.stringify((q.values ?? q.options!)[q.answer])}`).toBe(true);
     }, 120_000);
   }
