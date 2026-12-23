@@ -48,6 +48,8 @@ Other areas, left as they are on purpose (each PR says why):
 
 ## After 1.0
 
+- [ ] ROADMAP v1.z wave 5 (tracks from location systems, paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
+
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
 - [ ] A "blocked divert" counter on `Track` (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
