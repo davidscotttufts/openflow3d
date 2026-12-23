@@ -132,10 +132,17 @@ describe('Dockerfile', () => {
   const lines = text.split('\n').filter((l: string) => l.trim() && !l.trim().startsWith('#'));
   const ignore: string[] = readFileSync(join(repo, '.dockerignore'), 'utf8').split('\n').map((l: string) => l.trim());
 
-  it('builds from a Node LTS slim image the CI tests, in two stages', () => {
+  it('builds from a Node LTS slim image the CI tests, pinned by digest, in two stages', () => {
     const from = lines.filter((l) => l.startsWith('FROM '));
-    expect(from).toEqual(['FROM node:${NODE_VERSION}-slim AS build', 'FROM node:${NODE_VERSION}-slim']);
-    const version = /^ARG NODE_VERSION=(\d+)$/m.exec(text)?.[1];
+    expect(from).toHaveLength(2);
+    const pin = /^FROM node:(\d+)-slim@(sha256:[0-9a-f]{64})( AS build)?$/;
+    const [a, b] = from.map((l) => pin.exec(l));
+    expect(a?.[3]).toBe(' AS build');
+    expect(b?.[3]).toBeUndefined();
+    // Both stages use the same image.
+    expect(b?.[1]).toBe(a?.[1]);
+    expect(b?.[2]).toBe(a?.[2]);
+    const version = a?.[1];
     expect(['22', '24']).toContain(version);
     // The CI matrix runs that version.
     expect(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8')).toMatch(new RegExp(`node: \\[[^\\]]*\\b${version}\\b`));

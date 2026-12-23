@@ -9,9 +9,9 @@
 # publish it; stage 2 installs only that package, with no dev dependencies,
 # and runs as the unprivileged "node" user. No secrets are needed or copied
 # (.dockerignore keeps .env, .npmrc and keys out of the build).
-ARG NODE_VERSION=24
+# The base image is pinned by digest (node:24-slim); Dependabot keeps it current.
 
-FROM node:${NODE_VERSION}-slim AS build
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -21,7 +21,7 @@ RUN npm run build \
  && npm pack --pack-destination /pack \
  && mv /pack/openflow3d-*.tgz /pack/openflow3d.tgz
 
-FROM node:${NODE_VERSION}-slim
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 LABEL org.opencontainers.image.title="openflow3d" \
       org.opencontainers.image.description="Deterministic 3D material-flow simulation: the openflow3d command line, for batch replications" \
       org.opencontainers.image.licenses="Apache-2.0" \

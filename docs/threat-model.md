@@ -310,9 +310,10 @@ in a worker or a process you can stop.
 ruleset and no protected deployment environment with a required reviewer
 (both are repository settings, below). The publish job runs `npm ci` and
 `npm run check` while it holds the OIDC token, so a compromised dev
-dependency (pinned by the lockfile's integrity hashes, but not updated by
-Dependabot, which watches the actions only) could publish in its name.
-`npm install -g npm@^11.5.1` takes the newest npm 11 at release time.
+dependency (pinned by the lockfile's integrity hashes; Dependabot proposes
+updates weekly and security fixes as they are published) could publish in
+its name. The publish job uses the npm that Node 24 ships, checked to be at
+least 11.5.1, rather than installing one.
 
 ## CI and the repository
 

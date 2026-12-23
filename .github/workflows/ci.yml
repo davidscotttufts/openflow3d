@@ -71,7 +71,7 @@ jobs:
       # A trained ONNX model in ONNX Runtime, decision by decision against the same weights as JSON.
       - name: ONNX model dispatches a fleet
         run: |
-          npm install --no-save --no-audit --no-fund onnxruntime-web@1.31
+          npm ci --prefix examples/onnx --no-audit --no-fund
           node examples/onnx/run.mjs
       # The StackBlitz starter, built against this commit's library (not the npm release).
       - name: Starter builds against this commit
@@ -79,7 +79,11 @@ jobs:
           npm pack --pack-destination "$RUNNER_TEMP"
           cp -R examples/starter "$RUNNER_TEMP/starter"
           cd "$RUNNER_TEMP/starter"
-          npm install --no-audit --no-fund "$RUNNER_TEMP"/openflow3d-*.tgz three@^0.180.0 vite@^7 typescript@^5.6
+          # The starter's own lockfile, then this commit's package in place of the
+          # npm release (openflow3d has no dependencies of its own to install).
+          npm ci --no-audit --no-fund
+          rm -rf node_modules/openflow3d && mkdir node_modules/openflow3d
+          tar -xzf "$RUNNER_TEMP"/openflow3d-*.tgz -C node_modules/openflow3d --strip-components=1
           npx tsc --noEmit -p .
           npx vite build
 
@@ -127,7 +131,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: pip install -e "python/openflow3d-gym[test]"
+      # Test dependencies pinned by hash (requirements-ci.txt, from requirements-ci.in
+      # with pip-compile --generate-hashes); the package itself adds no others.
+      - run: pip install --require-hashes -r python/openflow3d-gym/requirements-ci.txt
+      - run: pip install --no-deps -e python/openflow3d-gym
       - run: python -m pytest -q python/openflow3d-gym/tests
         env:
           OPENFLOW3D_ENV: ${{ github.workspace }}/bin/openflow3d-env.mjs

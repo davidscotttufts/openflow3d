@@ -12,7 +12,12 @@ name: Publish
 # published with --provenance, so npm records which workflow run built it
 # (`npm audit signatures` checks it), and the release job attaches the
 # package's SBOM (CycloneDX, scripts/sbom.mjs) to the GitHub release for the
-# tag, making the release if there is none yet.
+# tag, making the release if there is none yet, together with the package
+# exactly as npm serves it (.tgz), npm's signed SLSA provenance for it
+# (.npm-provenance.sigstore.json, and the same as .intoto.jsonl) and GitHub's
+# build-provenance attestation of that .tgz (.tgz.sigstore.json, checked with
+# `gh attestation verify`). Each job has only the permission it needs: publish
+# signs npm's provenance, attest signs GitHub's, release-sbom writes the release.
 #
 # One-time setup, before the first tag:
 #   npmjs.com → package openflow3d → Settings → Trusted Publisher →
@@ -42,7 +47,9 @@ jobs:
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run check
-      - run: npm install -g npm@^11.5.1 # Trusted Publishing needs npm >= 11.5.1; pinned to the 11 line
+      # Trusted Publishing needs npm >= 11.5.1; Node 24 ships it (no global install).
+      - name: npm is new enough for Trusted Publishing
+        run: node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)"
       # The SBOM (CycloneDX) of what the package installs, made before the
       # publish so a package that cannot be described is not published.
       - name: SBOM of the package
@@ -73,10 +80,74 @@ jobs:
             npm publish --access public --provenance --tag "$TAG"
           fi
 
+  npm-package:
+    # The package exactly as npm serves it and npm's signed provenance for it,
+    # checked against npm's recorded integrity. Read only; runs no project code.
+    # npm can take a while to show a new version, so this waits (up to two hours).
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch the npm package and its signed provenance
+        run: |
+          VER="${GITHUB_REF_NAME#v}"; OUT="$RUNNER_TEMP/npm-package"; mkdir -p "$OUT"
+          URL="https://registry.npmjs.org/-/npm/v1/attestations/openflow3d@$VER"
+          for i in $(seq 1 120); do
+            curl -fsS "$URL" -o "$RUNNER_TEMP/attestations.json" 2>/dev/null && break
+            echo "npm does not show the provenance of openflow3d@$VER yet ($i/120)"; sleep 60
+          done
+          test -s "$RUNNER_TEMP/attestations.json"
+          jq -ce '.attestations[] | select(.predicateType == "https://slsa.dev/provenance/v1") | .bundle' "$RUNNER_TEMP/attestations.json" > "$OUT/openflow3d-$VER.intoto.jsonl"
+          jq -e . "$OUT/openflow3d-$VER.intoto.jsonl" > "$OUT/openflow3d-$VER.npm-provenance.sigstore.json"
+          (cd "$OUT" && npm pack "openflow3d@$VER" --ignore-scripts --silent > /dev/null)
+          WANT=$(npm view "openflow3d@$VER" dist.integrity)
+          GOT="sha512-$(openssl dgst -sha512 -binary "$OUT/openflow3d-$VER.tgz" | base64 -w0)"
+          test "$WANT" = "$GOT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm-package/
+          if-no-files-found: error
+          retention-days: 90
+
+  attest:
+    # GitHub's signed build provenance for that .tgz (a sha256 subject, so
+    # `gh attestation verify openflow3d-<version>.tgz -R <this repository>`
+    # checks it). Signs only; cannot write to the repository.
+    needs: npm-package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign the attestation (Sigstore)
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: npm-package
+      - name: Attest the release's .tgz
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: npm-package/*.tgz
+      - name: Keep the attestation beside the .tgz name
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          mkdir -p attestation
+          cp "$BUNDLE" "attestation/openflow3d-${GITHUB_REF_NAME#v}.tgz.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attestation
+          path: attestation/
+          if-no-files-found: error
+          retention-days: 90
+
   release-sbom:
     # Only this job may write to the repository, and only to make the release
-    # and attach the SBOM; it runs no project code.
-    needs: publish
+    # and attach its files; it runs no project code and signs nothing.
+    needs: [publish, npm-package, attest]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -85,7 +156,15 @@ jobs:
         with:
           name: sbom
           path: sbom
-      - name: Attach the SBOM to the GitHub release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: attestation
+          path: release
+      - name: Attach the package, its provenance and the SBOM to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -94,6 +173,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             case "$TAG" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
             gh release create "$TAG" --verify-tag --draft $PRE --title "$TAG" \
-              --notes "openflow3d ${TAG#v}. Changes: CHANGELOG.md. Published to npm with provenance (check with npm audit signatures); the SBOM (CycloneDX) is attached. See SECURITY.md."
+              --notes "openflow3d ${TAG#v}. Changes: CHANGELOG.md. Published to npm with provenance (check with npm audit signatures). Attached: the package as npm serves it, its signed provenance (npm's and GitHub's) and the SBOM (CycloneDX). See SECURITY.md."
           fi
+          gh release upload "$TAG" release/* --clobber
           gh release upload "$TAG" sbom/*.cdx.json --clobber

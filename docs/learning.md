@@ -180,7 +180,7 @@ Chrome (checked by hand, 17 December 2026). It delivers 75.0 to 78.0 loads/h, wh
 the built-in rule delivers 67.3 to 70.5.
 
 ```sh
-npm run build && npm install --no-save onnxruntime-web
+npm run build && npm ci --prefix examples/onnx
 node examples/onnx/run.mjs
 ```
 

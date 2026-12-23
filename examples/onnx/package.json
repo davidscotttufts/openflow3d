@@ -1,0 +1,9 @@
+{
+  "name": "openflow3d-onnx-example",
+  "private": true,
+  "description": "Runtime for examples/onnx/run.mjs (npm ci --prefix examples/onnx); the example imports openflow3d from the repository's dist/.",
+  "type": "module",
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}
