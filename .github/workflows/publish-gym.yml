@@ -9,7 +9,7 @@ name: Publish gym
 # One-time setup, before the first tag:
 #   pypi.org → Your account → Publishing → Add a new pending publisher (GitHub):
 #     project openflow3d-gym, owner davidscotttufts, repository openflow3d,
-#     workflow publish-gym.yml, environment left empty
+#     workflow publish-gym.yml, environment left empty (or pypi-publish)
 
 on:
   push:
@@ -56,6 +56,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    # Protected environment: only gym-v* tags, and a maintainer approves each run.
+    environment: pypi-publish
     permissions:
       id-token: write # PyPI Trusted Publishing (OIDC)
     steps:

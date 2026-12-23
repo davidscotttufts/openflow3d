@@ -305,10 +305,11 @@ in a worker or a process you can stop.
 | T | Hidden dependencies | A CycloneDX SBOM made before the publish, attached to the draft GitHub release by a separate job that runs no project code; CI makes it on every pull request | `scripts/sbom.mjs`, `.github/workflows/publish.yml`, `.github/workflows/ci.yml`; `test/security-evidence.test.ts` |
 | T | Publishing to the wrong dist-tag | A release goes to `latest`, a release candidate to `next`, or to the dist-tag in the repository variable `NPM_PRERELEASE_TAG` (set to `latest` since rc.9), which may only be `next` or `latest`. Variables are not secrets; only maintainers can set them | `.github/workflows/publish.yml` |
 
-**Residual risk.** Anyone with write access to the repository can push a
-`v*` tag, and the publish job then publishes: the repository has no tag
-ruleset and no protected deployment environment with a required reviewer
-(both are repository settings, below). The publish job runs `npm ci` and
+**Residual risk.** The publish jobs run in protected environments
+(`npm-publish` for `v*` tags, `pypi-publish` for `gym-v*`) that a maintainer
+approves run by run, and a tag ruleset lets only maintainers create release
+tags and nobody move or delete them; these are repository settings, so an
+administrator can still change them. The publish job runs `npm ci` and
 `npm run check` while it holds the OIDC token, so a compromised dev
 dependency (pinned by the lockfile's integrity hashes; Dependabot proposes
 updates weekly and security fixes as they are published) could publish in
@@ -333,23 +334,28 @@ but a compromised dev dependency runs there. The project has one
 maintainer, who merges their own pull requests after the checks pass, so
 there is no second reviewer on a change.
 
-**For the maintainer: settings this repository does not have.** Scorecard
+**Repository settings (OpenSSF Scorecard).** Scorecard
 needs no secret and no setting: it runs with the default token, and code
-scanning accepts its SARIF on a public repository. Some checks will score
-low until the maintainer changes repository settings, which this project
-does not change from a pull request:
+scanning accepts its SARIF on a public repository. The repository settings
+behind its Branch-Protection check, set by the maintainer (rulesets, so the
+default token can read them; classic branch protection would need an extra
+token, `repo_token`):
 
-- **Branch-Protection** and **Code-Review:** `main` has no protection or
-  ruleset. A ruleset on `main` (pull requests required, checks required)
-  and on `v*` tags (only maintainers may create them) closes the tag
-  residual risk above, and the default token can read rulesets. Classic
-  branch protection would need an extra token (`repo_token`) to be read.
-- **A protected environment for the publish job** with a required reviewer
-  would make each npm publish wait for a person; npm's trusted publisher
-  can then be limited to that environment.
-- **Pinned-Dependencies** will also flag the `Dockerfile`'s base image by
-  tag and the `npm install -g` and `pip install` steps; **Fuzzing** and
-  **CII-Best-Practices** have nothing yet.
+- **`main`:** changes only through pull requests whose CI checks pass; no
+  force pushes, no deletion.
+- **Release tags (`v*`, `gym-v*`):** only maintainers create them; nobody
+  moves or deletes them.
+- **Protected environments for the publish jobs** (`npm-publish`,
+  `pypi-publish`): limited to their tags, with a required reviewer, so each
+  publish waits for a person; npm's and PyPI's trusted publishers can be
+  limited to them too.
+- **Immutable releases:** a published release's tag and files can't change.
+
+Checks that stay low for a one-maintainer project: **Code-Review** (needs a
+second person approving pull requests), **Contributors** (people from more
+than one organisation), **Maintained** (counts from 90 days after the
+repository was made) and **CII-Best-Practices** (the maintainer signs up at
+bestpractices.dev).
 
 ## Keeping this page true
 

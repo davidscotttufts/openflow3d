@@ -22,6 +22,9 @@ name: Publish
 # One-time setup, before the first tag:
 #   npmjs.com → package openflow3d → Settings → Trusted Publisher →
 #     GitHub Actions, repository davidscotttufts/openflow3d, workflow publish.yml
+#     (environment left empty, or npm-publish)
+#   GitHub → Settings → Environments → npm-publish: required reviewer, and
+#     deployment limited to tags matching v*
 
 on:
   push:
@@ -33,6 +36,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Protected environment: only v* tags may use it, and a maintainer approves
+    # each run before the job starts (and before it gets the OIDC token).
+    environment: npm-publish
     permissions:
       contents: read
       id-token: write # npm Trusted Publishing (OIDC) and provenance
