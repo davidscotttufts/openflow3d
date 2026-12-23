@@ -457,6 +457,23 @@ describe('LiveConveyor: order, duplicates and bad input', () => {
     expect(live.stats).toMatchObject({ applied: 3, outOfOrder: 2 });
   });
 
+  it('a restart whose seq 0 was lost, or named an unmapped tag, is still a restart: any lower seq with a newer t', () => {
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', map: MAP });
+    const m = (seq: number, t: number, state: number, tag = 'HUB1.CV04.STATE') => ({ source: 'a', seq, t, kind: 'state', tag, state });
+    for (let i = 0; i < 100; i++) live.apply(m(i, 1.7e9 + i, 1));
+    expect(failures(sim).isDown('main2')).toBe(false);
+    // The gateway restarts: its 0 names a tag the mapping does not know (or never arrives).
+    expect(live.apply(m(0, 1.7e9 + 200, 1, 'NOT.MAPPED'))).toBe('unknown');
+    // Its next messages carry a newer time: a restart, applied at once (not hidden for up to 1000 messages).
+    expect(live.apply(m(1, 1.7e9 + 201, 3))).toBe('applied');
+    expect(failures(sim).isDown('main2')).toBe(true);
+    for (let i = 2; i <= 10; i++) expect(live.apply(m(i, 1.7e9 + 200 + i, 3))).toBe('applied');
+    // A message from before the restart, late (a lower seq and an older t): out of order; the belt stays down.
+    expect(live.apply(m(5, 1.7e9 + 5, 1))).toBe('outOfOrder');
+    expect(failures(sim).isDown('main2')).toBe(true);
+  });
+
   it('a fall of exactly 1000 is out of order; of 1001, a restart', () => {
     const sim = hub();
     const live = new LiveConveyor(sim, { id: 'live', map: MAP });

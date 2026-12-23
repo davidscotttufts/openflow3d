@@ -26,7 +26,7 @@ export interface ControllerMessage {
   source: string;
   /** Sequence number: a whole number from 0, rising per source. */
   seq: number;
-  /** When it happened, in seconds (Unix time, or since the gateway started). */
+  /** When it happened, in seconds: Unix time, or another clock that does not go back when the gateway restarts (a lower `seq` with a newer `t` is a restart). */
   t: number;
   kind: ControllerMessageKind;
   /** A gateway tag name, looked up in the mapping file. */

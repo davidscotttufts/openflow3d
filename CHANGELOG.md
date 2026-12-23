@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **LiveConveyor: a gateway restart is seen even when its first message is lost.** A lower `seq` with a newer `t` now counts as a restart, not only a `seq` of 0; before, a restart whose 0 was lost (QoS 0) or named an unmapped tag left every later message out of order until `seq` passed the old value or fell by over 1000, so a fault could go unseen. A late message (an older `t`) is still out of order. `t` must be Unix time or another clock that does not go back on a restart; the docs no longer offer "since the gateway started".
 - **`openflow3d-gym` 0.1.1**, the first release on PyPI (0.1.0 was tagged but never reached PyPI). The package is unchanged from 0.1.0; it is built with the hash-pinned tools and published from the protected `pypi-publish` environment.
 ## 1.0.0-rc.10 (23 December 2026)
 
