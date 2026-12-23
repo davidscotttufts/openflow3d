@@ -18,6 +18,10 @@ Some tests run the built library (`dist/`, the CLI, the worker script). `npm run
 
 ## Ground rules
 
+- **Tests come with the change.**
+  - New functionality needs tests in `test/` (vitest) that exercise it; a bug fix needs a test that fails without the fix.
+  - Run `npm run check` before opening a pull request; CI runs the whole suite on Node 22 and 24 for every pull request, and a pull request is merged only when it passes.
+
 - **Determinism first.**
   - The same scenario and seed must give the same run, in any environment.
   - Use `sim.rng`. Never call `Math.random()` or `Date.now()` in the engine.
@@ -46,6 +50,7 @@ A built-in type also needs:
 ## Pull requests
 
 - Keep them focused.
+- Include the tests for the change (see "Tests come with the change" above).
 - Describe what changed and how you checked it, with a screenshot for anything visual.
 - CI must pass.
 
