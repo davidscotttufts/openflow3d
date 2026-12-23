@@ -7,6 +7,6 @@ import { extraTypesIn } from '../scenario/kinds.js';
 export function extraRefusal(scenario: unknown): string | null {
   const t = extraTypesIn(scenario);
   return t.length
-    ? `This scenario has ${t.join(', ')} nodes (openflow3d/equipment-extra, experimental), which this viewer doesn't draw. Make a page of it with \`openflow3d build\` or the MCP tool build_scene_page: such a page runs scene-extra.js, which does (https://github.com/davidscotttufts/openflow3d/blob/main/docs/equipment-extra.md).`
+    ? `This scenario has ${t.join(', ')} nodes (openflow3d/equipment-extra, experimental), which this viewer doesn't draw. Make a page of it with \`openflow3d build\` or the MCP tool build_scene_page: such a page runs scene-extra.js, which does; see docs/equipment-extra.md in the openflow3d docs.`
     : null;
 }
