@@ -37,7 +37,7 @@ Done:
 Release readiness (`release` area):
 
 - [ ] A missing `three` still gives a raw `ERR_MODULE_NOT_FOUND` from importing `openflow3d/{three,synth,cinema,xr,splat,photoreal,cameras,usd,operations/three,editor/three}` (the CLI's `openflow3d usd` names it since #278). The container image (`Dockerfile`, `npm ci --omit=dev`) has no `three`, so its `usd` command fails; docs/cameras.md says the USD export "runs in Node", true only with three installed
-- [ ] `check:docs` runs only ```` ```ts run ```` blocks: 22 of 59 docs pages and every docs/cookbook page have none, and their plain ```` ```ts ```` blocks are never type-checked (how docs/cinema.md's import of an internal name got through). A typecheck-only block kind, or a typecheck of every block with the declarations it needs
+- [ ] `check:docs` runs and fully type-checks only ```` ```ts run ```` blocks; since 23 December it also checks that every import from openflow3d in any other code block names a real export (a wrong import like the one that was in docs/cinema.md now fails). Full type checks of fragments would need their surrounding declarations
 - [ ] `openflow3d --help`, plan-capacity: "--hours: operating hours of a period without its own" stops short; it should end "without its own `hours` column"
 
 Other areas, left as they are on purpose (each PR says why):
