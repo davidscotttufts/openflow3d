@@ -15,6 +15,7 @@ import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaul
 import { toteGeometry } from '../three/loads.js';
 import { floorCheck } from '../three/obstacles.js';
 import { type Theme, defaultTheme } from '../three/theme.js';
+import { nodeAnchor } from './tags.js';
 import { packUSDZ } from './zip.js';
 
 /** What an animated export can hold. */
@@ -50,6 +51,15 @@ export interface AnimatedUsdOptions {
   renderers?: readonly EquipmentRenderer[];
   /** Colours, as `FlowView`'s `theme`. Default: the light theme. */
   theme?: Theme;
+  /**
+   * Write the scenario into the stage, so `importUsd` (`openflow3d/usd/import`) can rebuild it: each node's
+   * prim carries its type, its place in the node list and its spec as JSON (`openflow3d:type`,
+   * `openflow3d:order`, `openflow3d:spec`), nodes with nothing to draw get a `Scope` under `/World/Logic`, and
+   * the rest of the scenario is in `customLayerData.openflow3dScenario`. The source must be a scenario or a Timeline
+   * from `scenarioTimeline`. Default false:
+   * the stage holds shapes and node ids, not the model's figures.
+   */
+  scenario?: boolean;
 }
 
 /** An animated stage and what is in it. */
@@ -103,7 +113,7 @@ const STATE_HEX: Record<ResourceState, number> = {
 
 const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
 const MAX_FRAMES = 1_000_000;
-const OPTION_KEYS = ['fps', 'start', 'end', 'include', 'states', 'precision', 'maxBytes', 'seed', 'renderers', 'theme'];
+const OPTION_KEYS = ['fps', 'start', 'end', 'include', 'states', 'precision', 'maxBytes', 'seed', 'renderers', 'theme', 'scenario'];
 /** Rough bytes of a prim's text besides its samples, for the running size count. */
 const PRIM_OVERHEAD = 640;
 
@@ -118,6 +128,7 @@ interface Settings {
   renderers: readonly EquipmentRenderer[];
   theme: Theme;
   seed: number | undefined;
+  scenario: boolean;
 }
 
 function settings(where: string, opts: AnimatedUsdOptions): Settings {
@@ -150,7 +161,9 @@ function settings(where: string, opts: AnimatedUsdOptions): Settings {
   if (!theme || typeof theme !== 'object' || typeof theme.load !== 'number') throw new TypeError(`${where}: theme must be a Theme (such as defaultTheme or darkTheme)`);
   if (opts.seed !== undefined && !(Number.isInteger(opts.seed) && opts.seed >= 0 && opts.seed <= SCENARIO_LIMITS.maxSeed))
     throw new RangeError(`${where}: seed must be a whole number from 0 to ${SCENARIO_LIMITS.maxSeed}, got ${String(opts.seed)}`);
-  return { fps, start, frames, kinds: new Set(include), states, fmt: formatter(precision), maxBytes, renderers, theme, seed: opts.seed };
+  const scenario = opts.scenario ?? false;
+  if (typeof scenario !== 'boolean') throw new TypeError(`${where}: scenario must be true or false, got ${String(opts.scenario)}`);
+  return { fps, start, frames, kinds: new Set(include), states, fmt: formatter(precision), maxBytes, renderers, theme, seed: opts.seed, scenario };
 }
 
 /** A number as USDA text with the precision asked for; never "-0". */
@@ -313,6 +326,11 @@ function str(s: string): string {
   return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\u0000-\u001f]/g, ' ')}"`;
 }
 
+/** Text (JSON) as a USDA string literal that reads back exactly: quotes, backslashes and control characters escaped. */
+function json(s: string): string {
+  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/[\u0000-\u001f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)}"`;
+}
+
 /** Make `name` unique among `used` by adding _2, _3, … */
 function unique(used: Map<string, number>, name: string): string {
   const n = used.get(name) ?? 0;
@@ -414,6 +432,11 @@ interface Run {
   loadProto: number;
   times: number[];
   stateLog: StateSegment[] | null;
+  /** The scenario's nodes and the rest of it, when it is written into the stage (`scenario: true`). */
+  /** Each node's type, position and place in the list (a scenario source), and its spec as JSON with `scenario: true`. */
+  info: Map<string, { order: number; type: string; at?: [number, number, number]; json?: string }> | null;
+  /** The scenario without its nodes, as JSON (`scenario: true`). */
+  rest: string | null;
 }
 
 /** Sample one visual on frame k: every mesh, and every instance of an instanced mesh, in world space. */
@@ -519,7 +542,21 @@ function sample(where: string, source: AnimatedUsdSource, opts: AnimatedUsdOptio
   const s = settings(where, opts);
   const tl = timelineOf(where, source, s);
   const budget = new Budget(s.maxBytes, keep);
-  const run: Run = { s, budget, keep, protos: new Prototypes(s.fmt, budget), still: [], moving: [], loads: new Map(), loadProto: -1, times: [], stateLog: null };
+  const run: Run = { s, budget, keep, protos: new Prototypes(s.fmt, budget), still: [], moving: [], loads: new Map(), loadProto: -1, times: [], stateLog: null, info: null, rest: null };
+  // The scenario: the source, or the one a Timeline from scenarioTimeline was built from (checked there either way).
+  type Spec = { nodes: (Record<string, unknown> & { id: string; type: string })[] };
+  const ctx = source instanceof Timeline ? (tl.context as { spec?: unknown } | undefined) : undefined;
+  const spec = source instanceof Timeline ? (ctx && typeof ctx === 'object' && ctx.spec && Array.isArray((ctx.spec as Spec).nodes) ? (ctx.spec as Spec) : null) : (source as Spec);
+  if (!spec && s.scenario) throw new TypeError(`${where}: scenario: true needs the scenario: give the scenario itself, or a Timeline from scenarioTimeline`);
+  if (spec) {
+    const { nodes, ...rest } = spec;
+    run.info = new Map(nodes.map((n, order) => [n.id, { order, type: n.type, at: nodeAnchor(n), ...(s.scenario ? { json: JSON.stringify(n) } : {}) }]));
+    for (const n of run.info.values()) budget.add((n.json?.length ?? 0) * 1.1 + 160);
+    if (s.scenario) {
+      run.rest = JSON.stringify(rest);
+      budget.add(run.rest.length * 1.1 + 64);
+    }
+  }
   const wantParts = s.kinds.has('layout') || s.kinds.has('equipment');
   // State colours come from a resource-state recorder that has watched since time 0.
   let rec: ReturnType<typeof recordStates> | null = null;
@@ -688,7 +725,20 @@ function stageText(run: Run): { parts: string[]; loads: number; moving: number; 
       else moving++;
     }
     if (!kids.length) return null;
-    return `    def Xform ${str(np.prim)}\n    {\n        custom string openflow3d:node = ${str(np.id)}\n\n${kids.map((c) => indent(c)).join('\n')}    }\n`;
+    return `    def Xform ${str(np.prim)}\n    {\n        custom string openflow3d:node = ${str(np.id)}\n${carried(np.id)}\n${kids.map((c) => indent(c)).join('\n')}    }\n`;
+  };
+  // A node's prims carry its type and position (a scenario source); with scenario: true its first prim also
+  // carries its place in the node list and its spec.
+  const tagged = new Set<string>();
+  const carried = (id: string): string => {
+    const c = run.info?.get(id);
+    if (!c) return '';
+    const fmt = s.fmt;
+    let out = `        custom string openflow3d:type = ${str(c.type)}\n`;
+    if (c.at) out += `        custom double3 openflow3d:position = (${c.at.map(fmt).join(', ')})\n`;
+    if (tagged.has(id) || c.json === undefined) return out;
+    tagged.add(id);
+    return `${out}        custom int openflow3d:order = ${c.order}\n        custom string openflow3d:spec = ${json(c.json)}\n`;
   };
   for (const np of [...run.still, ...run.moving]) {
     const l = node(np, 'layout');
@@ -697,6 +747,15 @@ function stageText(run: Run): { parts: string[]; loads: number; moving: number; 
   for (const np of run.moving) {
     const e = node(np, 'equipment');
     if (e) equipment.push(e);
+  }
+  // Nodes with nothing drawn (sources, sinks, crews' logic) still belong to the scenario.
+  const logic: string[] = [];
+  if (s.scenario && run.info) {
+    const used = new Map<string, number>();
+    for (const id of run.info.keys()) {
+      if (tagged.has(id)) continue;
+      logic.push(`    def Scope ${str(unique(used, ident(id)))}\n    {\n        custom string openflow3d:node = ${str(id)}\n${carried(id)}    }\n`);
+    }
   }
   const loads: string[] = [];
   for (const lp of [...run.loads.values()].sort((a, b) => a.id - b.id)) {
@@ -711,6 +770,7 @@ function stageText(run: Run): { parts: string[]; loads: number; moving: number; 
     '        string generator = "openflow3d animated export"\n' +
     `        double simulationStart = ${run.times[0]}\n` +
     `        double simulationEnd = ${run.times[last]}\n` +
+    (run.rest !== null ? `        string openflow3dScenario = ${json(run.rest)}\n` : '') +
     '    }\n' +
     '    defaultPrim = "World"\n' +
     `    doc = "Simulation time of time code k: simulationStart + k / timeCodesPerSecond seconds"\n` +
@@ -725,6 +785,7 @@ function stageText(run: Run): { parts: string[]; loads: number; moving: number; 
   if (layout.length) world.push(group('Layout', layout));
   if (equipment.length) world.push(group('Equipment', equipment));
   if (loads.length) world.push(group('Loads', loads));
+  if (logic.length) world.push(`    def Scope "Logic"\n    {\n${logic.map((c) => indent(c)).join('\n')}    }\n`);
   const parts = [
     head,
     'def Xform "World" (\n    kind = "assembly"\n)\n{\n',

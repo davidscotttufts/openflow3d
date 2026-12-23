@@ -123,7 +123,8 @@ and docks).
 **Options.** `fps` (1 to 240, default 30), `start` and `end` in seconds
 (default 0 to 60), `include`, `states`, `precision` (decimal places of every
 number, 0 to 12, default 6, or `'full'` for exact round-trip values),
-`maxBytes` (default 256 MiB), `seed` (a scenario source only), and
+`maxBytes` (default 256 MiB), `seed` (a scenario source only),
+`scenario` (see [importing it back](#importing-an-openusd-layout)), and
 `renderers` and `theme` as `FlowView` takes them. A misspelt option is an error
 that names the likely one. The source is a scenario object or a `Timeline`
 (which is left at the last frame). `estimateAnimatedUSD` runs the same frames
@@ -150,6 +151,186 @@ stage is Y-up in metres. Colours are `displayColor`, which `usdview` and
 Omniverse show directly; in Blender, use the colour attribute in the material
 to see them. Apple Quick Look shows the layout but plays only animation made
 with its own tools, so use one of the viewers above for the film.
+
+**Node tags.** Each node's prim carries its id (`openflow3d:node`) and, when the
+source is a scenario, its type and where it stands (`openflow3d:type`,
+`openflow3d:position`: its position, home, path start or first waypoint).
+With `scenario: true` (`--embed-scenario`) the stage also carries the scenario
+itself: each node's spec as JSON on its first prim (`openflow3d:spec`, with
+`openflow3d:order`, its place in the node list), a `Scope` under `/World/Logic`
+for each node with nothing to draw (sources, sinks), and the rest of the
+scenario in `customLayerData.openflow3dScenario`. It is off by default, so a
+film you hand on holds shapes, ids, types and positions, but not rates,
+process times or policies.
+
+## Importing an OpenUSD layout
+
+```ts run
+import { importUsd } from 'openflow3d/usd/import';
+
+// A small invented hall as another tool might write it: Z up, centimetres,
+// two walls, a rack shape used twice, and a station tagged for openflow3d.
+const usda = `#usda 1.0
+(
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+
+class "Shapes"
+{
+    def Cube "rack"
+    {
+        double size = 100
+    }
+}
+
+def Xform "Hall"
+{
+    def Cube "wall_north"
+    {
+        double size = 100
+        double3 xformOp:translate = (1000, 2000, 150)
+        double3 xformOp:scale = (20, 0.2, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+    def Cube "wall_west"
+    {
+        double size = 100
+        double3 xformOp:translate = (0, 1000, 150)
+        double3 xformOp:scale = (0.2, 20, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+    def "rack_a" (
+        references = </Shapes/rack>
+    )
+    {
+        double3 xformOp:translate = (500, 1500, 50)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def "rack_b" (
+        references = </Shapes/rack>
+    )
+    {
+        double3 xformOp:translate = (700, 1500, 50)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def Xform "pack"
+    {
+        custom string openflow3d:node = "pack"
+        custom string openflow3d:type = "station"
+        custom double3 openflow3d:position = (600, 500, 80)
+    }
+}
+`;
+
+const r = importUsd(usda);
+console.log(r.stage.upAxis, r.stage.metersPerUnit);                       // Z 0.01
+console.log(r.layout.nodes[0]);                                           // pack, a station at [6, 0.8, -5]
+console.log(r.layout.building.obstacles.map((o) => `${o.kind} ${o.id}`)); // the walls and racks, with their footprints
+console.log(r.backdrop!.meshes.length, r.counts.triangles, r.problems);
+```
+
+`openflow3d/usd/import` reads an OpenUSD layout and gives you a skeleton to
+lay out in, as [IFC import](ifc.md) does for a building model. It is
+experimental (v1.x): it may change in a minor release, with a CHANGELOG note.
+It needs no three.js and no other package, runs in Node and in a page, and is
+not part of `openflow3d.js` or any page bundle. From the command line:
+
+```sh
+openflow3d usd plant.json --animate --end 1 --embed-scenario -o plant.usdz
+openflow3d import-usd plant.usdz -o layout.json --scenario plant-again.json --backdrop hall.glb
+```
+
+**What it gives** (`importUsd(text or bytes, options)`):
+
+- `layout`: a `Layout` (conveyors and stations, from the scenario nodes the
+  stage carries, so `openflow3d import layout.json` makes a scenario of them)
+  with `building` beside it, in the shape `importIfc` gives: walls, columns,
+  racks and stairs among the static meshes as plan obstacles (each the convex
+  hull of its footprint, with its bottom and top), so `buildingIssues` from
+  `openflow3d/ifc` checks a scenario against them. What a mesh is comes from
+  its prim's name or a parent's (`wall`, `column`/`pillar`, `rack`/`shelf`,
+  `door`, `window`, `slab`/`floor`, `roof`, `beam`, `stair`/`ramp`); doors,
+  rooms and storeys are not read from USD. And `nodes`: every prim tagged
+  `openflow3d:node`, with its type, its prims and where it stands
+  (`from: 'spec'`, `'position'`, `'geometry'` (the bottom centre of its
+  meshes) or `'none'`).
+- `scenario`: when the stage carries one (`scenario: true` on export), the
+  scenario rebuilt from its nodes' specs, in their order, checked with
+  `validateScenario` (issues are `problems` whose path starts `scenario:`).
+  A node prim moved or turned in a USD tool moves its node: the prim's
+  transform is applied to the spec as [compose](compose.md) places a fragment
+  (positions, paths, waypoints and headings turn and shift). Only the move on
+  the floor and the turn about the vertical are used; a tilt or a scale is
+  reported.
+- `backdrop`: the static meshes in metres, y up, merged by kind and colour,
+  with a shape referenced many times kept once and placed many times; the
+  same shape as `importIfc`'s backdrop, so `backdropGlb` and `backdropObject`
+  from `openflow3d/ifc` write it as `.glb` or add it to a `FlowView`. Left out:
+  loads (prims tagged `openflow3d:id`), anything with more than one time
+  sample on its points, transform or visibility (vehicles, shuttles: counted
+  in `counts.animated`), invisible and inactive prims, guides, and the meshes
+  of nodes the rebuilt scenario draws itself. `maxTriangles` (default
+  1,000,000) caps it; `backdrop: false` skips it.
+- `problems`: `{ path, message, severity }`, with the prim path of each:
+  meshes that don't add up, xformOps that can't be applied, references not
+  followed, cycles. `references` lists every reference, payload, sublayer,
+  inherit and specialize, and whether it was followed. `stage` has the
+  format, version, up axis, units, default prim, generator and the layers read.
+
+**Round trip.** A stage from `exportAnimatedUSD` imports back to the same
+nodes: with `scenario: true`, the scenario itself, equal node for node (and
+so the same results; the tests run both and compare); without it, every
+drawn node's id, type and position, to the export's `precision` (6 decimal
+places, a micrometre, by default). Positions are in the scenario's world: x,
+y up, z, metres; `plan` is [x, −z], as a `Layout`.
+
+**What is read.** USDA text (`#usda 1.x`), and USDZ packages (stored zip
+files) whose root layer is USDA. The parser is small and strict: prims
+(`def`, `over`, `class`) with their metadata, attributes with default values
+and time samples, relationships, variant sets, dictionaries, and the layer's
+metadata; anything else is an error with its line and column. Transforms:
+`xformOp:translate`, `scale`, `rotateX`/`Y`/`Z`, the six `rotateXYZ` orders,
+`orient` (a quaternion, real part first) and `transform` (a matrix), with
+suffixes, `!invert!` and `!resetXformStack!`, applied in `xformOpOrder` as USD
+does; ops without an `xformOpOrder` are not applied (as in USD) and reported.
+Gprims: `Mesh` (any polygons, fanned into triangles; `leftHanded` respected;
+holes drawn filled), `Cube`, and `Sphere`, `Cylinder`, `Cone` and `Capsule` as
+their bounding boxes. Colours: `primvars:displayColor` and `displayOpacity`,
+inherited down the namespace as constant primvars are. Units and axes:
+`metersPerUnit` (USD's fallback is centimetres, 0.01, and that is used, with a
+problem, when the stage doesn't say) and `upAxis` Y or Z (a Z-up stage is
+turned so its plan stays the plan: USD (x, y, z) is the world's (x, z, −y)).
+
+**Composition, inside what you pass.** Sublayers, references, payloads,
+inherits, specializes and variant selections are followed in USD's strength
+order when they point inside the file (`</Shapes/rack>`), inside the USDZ
+package, or at a layer you pass in `layers` (`{ 'parts.usda': text }`).
+Nothing else is opened: a reference to another file, an absolute path or a
+URL is listed in `references` with why it was not followed, and in
+`problems`. `delete` and `reorder` list operations are not applied.
+
+**Limits.** `maxBytes` (256 MiB, the file and each layer), `maxDepth` (64:
+nesting of prims, values and composition arcs), `maxPrims` (500,000, as
+written and after composition), `maxLayers` (64); a package of more than
+10,000 files is refused, and so is any file in it whose name would leave it
+(absolute, `..`, backslashes). Keys `__proto__`, `constructor` and `prototype`
+are refused in dictionaries and as property names, and `__proto__` anywhere in
+the JSON a stage carries. Errors that stop the read are a `UsdImportError`
+with a `code`: `format`, `usdc`, `version`, `syntax`, `limit` or `package`.
+
+**Binary files (USDC).** A `.usdc` layer (a USD "crate", starting with
+`PXR-USDC`), or a `.usdz` whose root layer is one, is refused with the command
+that converts it: `usdcat in.usdc -o out.usda`, or `usdcat --flatten in.usdz -o
+out.usda` for a package (`usdcat` comes with the OpenUSD tools). Import the
+`.usda` it writes. For other CAD formats, see
+[conversion routes](import.md#from-other-cad-formats).
+
+**Not read.** Animation (animated meshes are left out of the backdrop, and
+tags use their first sample), materials and textures (colours only),
+`PointInstancer` copies (reported),
+`over`s without a `def`, splines, and value clips. An MCP tool for it is not
+offered: the tools bundle has no room left within its size budget.
 
 ## WebGPU
 

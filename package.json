@@ -148,6 +148,10 @@
       "types": "./dist/usd/index.d.ts",
       "import": "./dist/usd/index.js"
     },
+    "./usd/import": {
+      "types": "./dist/usd/import/index.d.ts",
+      "import": "./dist/usd/import/index.js"
+    },
     "./bundle": {
       "types": "./dist/bundle/index.d.ts",
       "import": "./dist/bundle/index.js"
