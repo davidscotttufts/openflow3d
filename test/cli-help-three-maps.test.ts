@@ -37,6 +37,12 @@ describe('openflow3d <command> --help', () => {
     expect(r.out).toContain('openflow3d --help');
   });
 
+  it('plan-capacity --help says what --hours stands in for (it stopped mid-sentence)', async () => {
+    const r = await cli('plan-capacity', '--help');
+    expect(r.code).toBe(0);
+    expect(r.out.replace(/\s+/g, ' ')).toContain('--hours: operating hours of a period without its own `hours` column;');
+  });
+
   it('--help after other arguments, and the multi-line usage of bundle', async () => {
     const r = await cli('prove', 'missing.json', '--seeds', '1-3', '--help');
     expect(r.code).toBe(0);

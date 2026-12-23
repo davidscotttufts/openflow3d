@@ -7,7 +7,7 @@ import { scenarioTimeline } from '../src/scenario/build.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { WorkerTimeline, type LiveInfo, type WorkerLike, type WorkerEventLike } from '../src/worker/index.js';
 import { LiveRunner } from '../src/worker/live-serve.js';
-import { ALIVE, FLAGS, HOLDER, ID, PITCH, PosePacker, STRIDE, STYLE, X, YAW, Z, interpolate, snapBytes, snapViews, type LiveCommand, type LiveMessage } from '../src/worker/live-protocol.js';
+import { ALIVE, FLAGS, HOLD, HOLDER, ID, PITCH, PosePacker, STRIDE, STYLE, X, YAW, Z, interpolate, snapBytes, snapViews, type LiveCommand, type LiveMessage } from '../src/worker/live-protocol.js';
 import { EquipmentLayout } from '../src/worker/live-equipment.js';
 import { crewSpec, equipmentState, fulfilmentSpec } from './fixtures/moving-equipment.js';
 import { Fleet } from '../src/core/equipment/fleet.js';
@@ -439,6 +439,32 @@ describe('WorkerTimeline: options and commands', () => {
     wt.seek(30);
     await wt.ready();
     await expectSameAsMain(wt, goodsToPersonSpec(), 30);
+  });
+
+  it('a seek that shows a snapshot already here keeps it on show while later snapshots arrive', async () => {
+    const w = inProcess();
+    const wt = new WorkerTimeline(goodsToPersonSpec(), { worker: w.worker });
+    open.push(wt);
+    await wt.ready();
+    wt.seek(30);
+    await wt.ready();
+    const inner = wt as unknown as { snaps: { meta: { time: number; step: number } }[]; pinned: boolean; epoch: number };
+    const at = inner.snaps[inner.snaps.length - 1]!.meta;
+    // Seek to the time on show again: that snapshot and its info are here, so it is pinned, and nothing is asked of the worker.
+    const sentBefore = w.sent.length;
+    wt.seek(at.time);
+    expect(inner.pinned).toBe(true);
+    expect(w.sent.length).toBe(sentBefore);
+    // The worker was still running toward an earlier target: more snapshots of this run than the page keeps arrive.
+    const equip = new EquipmentLayout(scenarioTimeline(goodsToPersonSpec()).sim).words;
+    for (let k = 1; k <= HOLD + 2; k++) {
+      const buffer = new ArrayBuffer(snapBytes(0, equip));
+      w.inject({ of3dLive: 1, type: 'snap', meta: { time: at.time + k * 0.34, step: at.step + k * 17, epoch: inner.epoch, slots: 0, count: 0, styles: 0, names: 0, settled: 0 }, buffer, equip, styles: [], names: [] });
+    }
+    expect(wt.sim.time).toBe(at.time);
+    expect(wt.sim.stepCount).toBe(at.step);
+    await wt.ready();
+    expect(wt.sim.time).toBe(at.time);
   });
 
   it('stops with an error that says why when the worker lays equipment out differently (another version)', async () => {
