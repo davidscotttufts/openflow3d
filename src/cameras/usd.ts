@@ -32,6 +32,27 @@ const safeName = (id: string) => {
 };
 const str = (s: string) => JSON.stringify(s);
 
+/** Prim names for the cameras, in order: cleaned up, and made unique with _2, _3, … where two clean up the same. */
+function primNames(cams: readonly CameraSpec[]): string[] {
+  const used = new Map<string, number>();
+  const taken = new Set(cams.map((c) => safeName(c.id)));
+  return cams.map((c) => {
+    const base = safeName(c.id);
+    let n = used.get(base) ?? 0;
+    used.set(base, n + 1);
+    if (!n) return base;
+    let name: string;
+    do name = `${base}_${++n}`;
+    while (taken.has(name));
+    used.set(base, n);
+    taken.add(name);
+    return name;
+  });
+}
+
+/** The scope path as prim names: each part cleaned up as a prim name. */
+const scopeParts = (scope: string | undefined) => (scope ?? '/World/Cameras').split('/').filter(Boolean).map(safeName);
+
 /** A pose as a USD transform (row vectors: right, up, back, position; USD cameras look down −Z). */
 export function poseMatrixUsd(p: CameraPose): string {
   const { right: r, up: u, forward: f } = poseAxes(p);
@@ -52,11 +73,11 @@ export function lensAttributesUsd(lens: CameraLens): Record<string, number> {
   };
 }
 
-function cameraPrim(c: CameraSpec, transform: string, indent: string): string {
+function cameraPrim(c: CameraSpec, name: string, transform: string, indent: string): string {
   const lens = lensOf(c);
   const a = lensAttributesUsd(lens);
   const lines = [
-    `${indent}def Camera ${str(safeName(c.id))} (`,
+    `${indent}def Camera ${str(name)} (`,
     `${indent}    customData = { string openflow3dId = ${str(c.id)} }`,
     `${indent})`,
     `${indent}{`,
@@ -83,11 +104,12 @@ const pick = (file: CamerasFile, include: boolean) => file.list.filter((c) => in
  * placed where their equipment is in `sim`.
  */
 export function cameraPrimsUsda(file: CamerasFile, opts: CameraUsdOptions = {}): string {
-  const scope = (opts.scope ?? '/World/Cameras').split('/').filter(Boolean);
+  const scope = scopeParts(opts.scope);
   const cams = pick(file, opts.includeSensitive === true);
+  const names = primNames(cams);
   const ind = (n: number) => '    '.repeat(n);
   const depth = scope.length;
-  const body = cams.map((c) => cameraPrim(c, `${ind(depth)}    matrix4d xformOp:transform = ${poseMatrixUsd(cameraPose(c, opts.sim ?? null))}`, ind(depth))).join('\n');
+  const body = cams.map((c, i) => cameraPrim(c, names[i]!, `${ind(depth)}    matrix4d xformOp:transform = ${poseMatrixUsd(cameraPose(c, opts.sim ?? null))}`, ind(depth))).join('\n');
   let text = body;
   for (let i = depth - 1; i >= 0; i--) text = `${ind(i)}def Scope ${str(scope[i]!)}\n${ind(i)}{\n${text}\n${ind(i)}}`;
   return text;
@@ -130,14 +152,15 @@ export function animatedCamerasUsda(file: CamerasFile, timeline: Pick<Timeline<u
     const sim = timeline.seek(start + k / fps);
     for (const c of moving) samples.get(c.id)!.push(`${k}: ${poseMatrixUsd(cameraPose(c, sim))}`);
   }
-  const scope = (opts.scope ?? '/World/Cameras').split('/').filter(Boolean);
+  const scope = scopeParts(opts.scope);
+  const names = primNames(cams);
   const depth = scope.length;
   const ind = (n: number) => '    '.repeat(n);
   const body = cams
-    .map((c) => {
+    .map((c, i) => {
       const s = samples.get(c.id);
       const t = s ? `${ind(depth)}    matrix4d xformOp:transform.timeSamples = {\n${s.map((x) => `${ind(depth)}        ${x},`).join('\n')}\n${ind(depth)}    }` : `${ind(depth)}    matrix4d xformOp:transform = ${poseMatrixUsd(cameraPose(c, null))}`;
-      return cameraPrim(c, t, ind(depth));
+      return cameraPrim(c, names[i]!, t, ind(depth));
     })
     .join('\n');
   let text = body;

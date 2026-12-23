@@ -392,3 +392,37 @@ describe('export, editing and USD', () => {
     expect(Object.keys(files).filter((k) => k.startsWith('geometries/'))).toHaveLength(1);
   });
 });
+
+describe('cameras: round 14 fixes', () => {
+  it('USD export gives cameras whose ids clean up alike different prim names, and cleans up the scope path', async () => {
+    const C = await import('../src/cameras/index.js');
+    const f = {
+      cameras: 1,
+      list: [
+        { id: 'dock-1', kind: 'other', position: [0, 5, 0], pan: 0, tilt: -30 },
+        { id: 'dock_1', kind: 'other', position: [9, 5, 0], pan: 90, tilt: -30 },
+        { id: 'dock.1', kind: 'other', position: [3, 5, 0], pan: 90, tilt: -30 },
+        { id: 'dock_1_2', kind: 'other', position: [6, 5, 0], pan: 90, tilt: -30 },
+      ],
+    };
+    expect(C.validateCameras(f as never, null)).toEqual([]);
+    const usda = C.camerasStageUsda(f as never, { scope: '/World/My Cameras' });
+    const names = [...usda.matchAll(/def Camera "([^"]+)"/g)].map((m) => m[1]);
+    expect(names).toHaveLength(4);
+    expect(new Set(names).size).toBe(4);
+    expect(usda).toContain('def Scope "My_Cameras"');
+    // Every camera keeps its own id.
+    for (const c of f.list) expect(usda).toContain(`string openflow3dId = "${c.id}"`);
+  });
+
+  it('refuses a stream with a token after # or a signed-URL parameter', async () => {
+    const C = await import('../src/cameras/index.js');
+    const base = (stream: string) => ({ cameras: 1, list: [{ id: 'c1', kind: 'other', position: [0, 5, 0], stream }] });
+    const msgs = (stream: string) => C.validateCameras(base(stream) as never, null).map((p: { message: string }) => p.message).join(' ');
+    expect(msgs('whep:https://cam.example/live#access_token=SECRET')).toMatch(/must not carry a secret \("access_token"/);
+    expect(msgs('hls:https://b.s3.example/x.m3u8?X-Amz-Signature=abc&X-Amz-Credential=AK')).toMatch(/must not carry a secret \("X-Amz-Signature"/);
+    expect(msgs('whep:https://cam.example/live?token=SECRET')).toMatch(/must not carry a secret/);
+    // A fragment that is only a place in the page, and a plain query, are fine.
+    expect(msgs('hls:https://cam.example/live.m3u8?quality=hd#t=10')).toBe('');
+  });
+});
