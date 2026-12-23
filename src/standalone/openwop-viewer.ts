@@ -4,6 +4,7 @@
 // scene: { scenario, title?, view?, models?, files? } (see SceneData).
 import { validateScenario } from '../scenario/validate.js';
 import { loadModels } from '../three/models.js';
+import { extraRefusal } from './extra-refusal.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
 
@@ -46,6 +47,8 @@ window.addEventListener('message', async (ev) => {
     }
     const payload = res.result?.payload as Partial<SceneData> | undefined;
     if (!payload || typeof payload !== 'object' || !payload.scenario) return fail('This artifact has no scenario to show.');
+    const extra = extraRefusal(payload.scenario);
+    if (extra) return fail(extra);
     const issues = validateScenario(payload.scenario);
     if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     try {

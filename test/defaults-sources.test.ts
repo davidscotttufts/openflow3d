@@ -5,7 +5,7 @@
 // changed default, and check that the low and high presets bracket the
 // defaults' results without changing any KPI.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ENERGY_FIGURES, ENERGY_KINDS, ENERGY_PRESETS, EnergyModelError, VEHICLE_ENERGY_FIGURES, VEHICLE_ENERGY_KINDS, VEHICLE_ENERGY_PRESETS, energyModelAt, energyOfScenario, energyOptionsFromFile, energyRange, type EquipmentEnergy, type PowerFigures } from '../src/energy/index.js';
+import { DEFAULT_ENERGY_FIGURES, ENERGY_KINDS, ENERGY_PRESETS, EXTRA_ENERGY_FIGURES, EXTRA_ENERGY_KINDS, EXTRA_ENERGY_PRESETS, EnergyModelError, VEHICLE_ENERGY_FIGURES, VEHICLE_ENERGY_KINDS, VEHICLE_ENERGY_PRESETS, energyModelAt, energyOfScenario, energyOptionsFromFile, energyRange, type EquipmentEnergy, type PowerFigures } from '../src/energy/index.js';
 import { TIMING_DEFAULTS, buildOperations, timingAt, timingPreset } from '../src/operations/index.js';
 import { DEFAULT_DELIVERY_TIMING, DELIVERY_TIMING_PRESETS, simulateDelivery } from '../src/delivery/index.js';
 import { Simulation } from '../src/core/index.js';
@@ -116,6 +116,8 @@ interface Code {
   energyPresets: typeof ENERGY_PRESETS;
   vehicles: typeof VEHICLE_ENERGY_FIGURES;
   vehiclePresets: typeof VEHICLE_ENERGY_PRESETS;
+  extras: typeof EXTRA_ENERGY_FIGURES;
+  extraPresets: typeof EXTRA_ENERGY_PRESETS;
   timing: readonly { key: string; value: number; low: number; high: number }[];
   literals: Record<string, number[]>;
   delivery: Record<string, number>;
@@ -135,6 +137,8 @@ function codeNow(): Code {
     energyPresets: ENERGY_PRESETS,
     vehicles: VEHICLE_ENERGY_FIGURES,
     vehiclePresets: VEHICLE_ENERGY_PRESETS,
+    extras: EXTRA_ENERGY_FIGURES,
+    extraPresets: EXTRA_ENERGY_PRESETS,
     timing: TIMING_DEFAULTS,
     literals: Object.fromEntries(Object.entries(LITERALS).map(([k, [file, name]]) => [k, literalsIn(read(file), name)])),
     delivery,
@@ -182,6 +186,10 @@ function drift(rows: readonly Row[], code: Code): string[] {
         if (f === 'chargeEfficiency') want(`energy.${k}.${f}`, v, hi, lo);
         else want(`energy.${k}.${f}`, v, lo, hi);
       }
+  // The extra kinds (energy.stacker.busy), the same way.
+  for (const k of EXTRA_ENERGY_KINDS)
+    for (const [f, v] of Object.entries(code.extras[k]))
+      if (typeof v === 'number' && v > 0) want(`energy.${k}.${f}`, v, (code.extraPresets.low.extraKinds[k] as Record<string, number>)[f], (code.extraPresets.high.extraKinds[k] as Record<string, number>)[f]);
   // Timing: TIMING_DEFAULTS, and each one where the code sets it.
   for (const d of code.timing) want(d.key, d.value, d.low, d.high);
   for (const [key, vals] of Object.entries(code.literals)) {

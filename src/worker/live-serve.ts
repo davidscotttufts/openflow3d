@@ -27,6 +27,7 @@ import {
   snapViews,
 } from './live-protocol.js';
 import { EquipmentLayout } from './live-equipment.js';
+import { workerError } from './scripts.js';
 
 /** What the worker side talks through: a worker's global scope, a `worker_threads` parentPort, or a test double. */
 export interface LiveScope {
@@ -355,7 +356,7 @@ export class LiveRunner {
 
   private fail(e: unknown): void {
     this.failed = true;
-    this.post({ of3dLive: 1, type: 'error', message: e instanceof Error ? e.message : String(e) });
+    this.post({ of3dLive: 1, type: 'error', message: workerError(e instanceof Error ? e.message : String(e)) });
   }
 
   close(): void {

@@ -19,7 +19,7 @@ import type { Simulation } from '../core/simulation.js';
 import type { Track } from '../core/track.js';
 import { ManagedFleet } from '../operations/managed-fleet.js';
 import { PickArea } from '../operations/pick-area.js';
-import { ENERGY_KINDS, EnergyModelError, VEHICLE_ENERGY_KINDS, checkHourly, figuresFor, hourly, validateEnergyModel, type EnergyIssue, type EnergyKind, type EnergyModel, type HourlyFigure, type PowerFigures, type ResolvedFigures, type VehicleEnergyKind } from './model.js';
+import { ENERGY_KINDS, EXTRA_ENERGY_KINDS, EnergyModelError, VEHICLE_ENERGY_KINDS, checkHourly, figuresFor, hourly, validateEnergyModel, type EnergyIssue, type EnergyKind, type EnergyModel, type HourlyFigure, type PowerFigures, type ResolvedFigures, type VehicleEnergyKind, type ExtraEnergyKind } from './model.js';
 
 /** Where energy went: watts in each state, the energy of each thing done (`work`), and charging batteries. */
 export interface EnergyByState {
@@ -92,6 +92,8 @@ export interface EquipmentEnergy {
   lifts: number;
   /** A vehicle of a fleet given a vehicle kind (`fleetKinds`): that kind. Its `kind` stays "vehicle". */
   vehicleKind?: VehicleEnergyKind;
+  /** A stacker crane, cube-grid robot or tugger train (openflow3d/equipment-extra): its kind. Its `kind` stays "other". */
+  extraKind?: ExtraEnergyKind;
   /** A vehicle with a battery: kWh it used from its battery by its own figures. Not in `kWh`, which counts the charging instead. */
   fromBatteryKWh?: number;
   /** A vehicle with a battery: kWh the operations fleet's battery model took out of its battery (drops in charge × `batteryKWh`). */
@@ -165,6 +167,7 @@ interface Probe {
   kind: EnergyKind;
   /** A vehicle of a fleet given a vehicle kind. */
   vehicleKind?: VehicleEnergyKind;
+  extraKind?: ExtraEnergyKind;
   f: ResolvedFigures;
   /** Watts scale: a conveyor's length in metres, a station's places, else 1. */
   scale: number;
@@ -261,11 +264,11 @@ export interface EnergyFile extends EnergyModel {
   fleetKinds?: Record<string, VehicleEnergyKind>;
 }
 
-const FILE_KEYS = ['kinds', 'equipment', 'vehicleKinds', 'interval', 'startHour', 'carbon', 'price', 'currency', 'fleetKinds'];
+const FILE_KEYS = ['kinds', 'equipment', 'vehicleKinds', 'extraKinds', 'interval', 'startHour', 'carbon', 'price', 'currency', 'fleetKinds'];
 
 /**
  * The `recordEnergy` options in an energy file (energy.json): `kinds`,
- * `equipment` and `vehicleKinds` as in a model, beside `interval`,
+ * `equipment`, `vehicleKinds` and `extraKinds` as in a model, beside `interval`,
  * `startHour`, `carbon`, `price`, `currency` and `fleetKinds`. Throws an `EnergyModelError` naming every problem,
  * at its path in the file.
  */
@@ -278,9 +281,9 @@ export function energyOptionsFromFile(file: unknown): RecordEnergyOptions {
     const n = FILE_KEYS.find((x) => editDistance(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3));
     issues.push({ path: `$.${k}`, message: `is not part of an energy file${n ? ` (did you mean "${n}"?)` : ''}; it has ${FILE_KEYS.join(', ')}` });
   }
-  const { kinds, equipment, vehicleKinds, ...others } = f;
+  const { kinds, equipment, vehicleKinds, extraKinds, ...others } = f;
   const rest = Object.fromEntries(Object.entries(others).filter(([k]) => FILE_KEYS.includes(k)));
-  const opts = { ...rest, model: { ...(kinds !== undefined && { kinds }), ...(equipment !== undefined && { equipment }), ...(vehicleKinds !== undefined && { vehicleKinds }) } } as RecordEnergyOptions;
+  const opts = { ...rest, model: { ...(kinds !== undefined && { kinds }), ...(equipment !== undefined && { equipment }), ...(vehicleKinds !== undefined && { vehicleKinds }), ...(extraKinds !== undefined && { extraKinds }) } } as RecordEnergyOptions;
   issues.push(...validateEnergyOptions(opts).map((i) => ({ path: i.path.replace(/^\$\.model/, '$'), message: i.message })));
   if (issues.length) throw new EnergyModelError(issues, 'energy file');
   return opts;
@@ -326,7 +329,7 @@ export class EnergyMeter {
 
     const fleetKinds = opts.fleetKinds ?? {};
     const add = (key: string, node: string, kind: EnergyKind, p: Partial<Probe> & { mode: () => Mode }) => {
-      const probe: Probe = { key, node, kind, f: figuresFor(model, kind, node, key, p.vehicleKind), scale: 1, lastBusy: 0, lastWalked: 0, lastCharge: 0, drain: 0, J: zero(), battery: 0, secs: { busy: 0, travel: 0, idle: 0, standby: 0 }, loads: 0, metres: 0, lifts: 0, ...p };
+      const probe: Probe = { key, node, kind, f: figuresFor(model, kind, node, key, p.vehicleKind, p.extraKind), scale: 1, lastBusy: 0, lastWalked: 0, lastCharge: 0, drain: 0, J: zero(), battery: 0, secs: { busy: 0, travel: 0, idle: 0, standby: 0 }, loads: 0, metres: 0, lifts: 0, ...p };
       if (probe.busy) probe.lastBusy = probe.busy();
       if (probe.walked) probe.lastWalked = probe.walked();
       if (probe.charge) probe.lastCharge = probe.charge();
@@ -382,8 +385,12 @@ export class EnergyMeter {
         const kind: EnergyKind = n instanceof TruckDock ? 'dock' : n instanceof VerticalLift ? 'lift' : n instanceof Palletizer || n instanceof Depalletizer ? 'palletizer' : n instanceof LoopSorter ? 'sorter' : n instanceof Workstation ? 'workstation' : 'other';
         const src = n as BusySource;
         const keys = [...src.busyTimes(sim.time)].map(([k]) => k);
+        // Equipment that names its own kind (openflow3d/equipment-extra: "stacker", "cubegrid", "tugger").
+        const own = (n as { energyKind?: unknown }).energyKind;
+        const extraKind = kind === 'other' && (EXTRA_ENERGY_KINDS as readonly unknown[]).includes(own) ? (own as ExtraEnergyKind) : undefined;
         for (const key of keys)
           add(key, id, kind, {
+            ...(extraKind && { extraKind }),
             mode: () => (down(n) || this.isDown(key, id) ? 'standby' : 'idle'),
             busy: () => {
               for (const [k, t] of src.busyTimes(sim.time)) if (k === key) return t;
@@ -569,6 +576,7 @@ export class EnergyMeter {
         node: p.node,
         kind: p.kind,
         ...(p.vehicleKind && { vehicleKind: p.vehicleKind }),
+        ...(p.extraKind && { extraKind: p.extraKind }),
         kWh: kwh(total),
         byState,
         seconds: { ...p.secs },
@@ -620,7 +628,7 @@ export class EnergyMeter {
     const kinds = new Set(this.probes.map((p) => p.kind));
     // Own figures: any watts or joules given (a battery size alone, or {}, leaves them all defaults).
     const own = (f: PowerFigures | undefined) => !!f && POWER_KEYS.some((x) => f[x] !== undefined);
-    const defaults = ENERGY_KINDS.filter((k) => kinds.has(k) && !own(model.kinds?.[k]) && !this.probes.some((p) => p.kind === k && (own(model.equipment?.[p.key]) || own(model.equipment?.[p.node]) || (p.vehicleKind && own(model.vehicleKinds?.[p.vehicleKind])))));
+    const defaults = ENERGY_KINDS.filter((k) => kinds.has(k) && !own(model.kinds?.[k]) && !this.probes.some((p) => p.kind === k && (own(model.equipment?.[p.key]) || own(model.equipment?.[p.node]) || (p.vehicleKind && own(model.vehicleKinds?.[p.vehicleKind])) || (p.extraKind && own(model.extraKinds?.[p.extraKind])))));
     const warnings: string[] = [];
     const ids = new Set([...this.sim.busySources.map((n) => (n as { id?: string }).id), ...(counterOwners.get(this.sim) ?? [])]);
     for (const [what, names] of [['loads', this.opts.counts?.loads], ['lines', this.opts.counts?.lines]] as const)

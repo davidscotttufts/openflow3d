@@ -9,6 +9,8 @@ import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
+// Stacker cranes, cube-grid storage and tugger trains (experimental), as `openflow3d run` has them.
+import '../dist/equipment-extra/index.js';
 
 /** Most state segments a studio run sends back for its Gantt chart (the summary is always whole). */
 export const MAX_SEGMENTS = 20_000;

@@ -243,6 +243,13 @@ describe.skipIf(!distFresh())('the built library: CLI and pages', () => {
     plain.nodes[0].output = 'outfeed';
     plain.kpis = [];
     expect(buildScenePage({ scenario: plain }).html).toContain(runtime('scene.js'));
-    expect(() => buildScenePage({ scenario: example(), proof: {} })).toThrow(/stacker nodes \(openflow3d\/equipment-extra, experimental\) can't yet carry a proof/);
+    // A proof or equipment records: scene-extra.js has the evidence panel and the equipment card too.
+    const proof = JSON.parse(spawnSync(process.execPath, [`${root}bin/openflow3d.mjs`, 'prove', `${root}examples/equipment-extra/stacker-crane.json`, '--json'], { encoding: 'utf8' }).stdout);
+    const proved = buildScenePage({ scenario: example(), proof }).html;
+    expect(proved).toContain(runtime('scene-extra.js'));
+    expect(runtime('scene-extra.js')).toContain('This proof was changed after it was written');
+    // Cameras, a film or an operations file: still refused, saying which and what to do.
+    const cameras = { cameras: 1, list: [{ id: 'c1', kind: 'tracking', position: [0, 6, 0], target: [10, 0, 0] }] };
+    expect(() => buildScenePage({ scenario: example(), cameras })).toThrow(/stacker nodes \(openflow3d\/equipment-extra, experimental\) can't yet carry cameras \(--cameras\): their page scripts have no room for these nodes\. Leave it out \(a proof and equipment records are fine\)/);
   }, 120_000);
 });

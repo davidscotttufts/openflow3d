@@ -68,6 +68,8 @@ type Phase = 'idle' | 'move' | 'pick' | 'drop';
  * request to retrieved). Counters: `<id>.stored`, `<id>.retrieved`.
  */
 export class StackerCrane implements FlowNode, BusySource, FailableParts {
+  /** Its kind in the energy model (openflow3d/energy): "stacker". */
+  readonly energyKind = 'stacker';
   readonly id: string;
   readonly frame: Frame;
   readonly bays: number;

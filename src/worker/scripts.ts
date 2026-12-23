@@ -1,0 +1,22 @@
+// Which ready-made worker script runs a scenario, and what a worker says when
+// it was given one that needs another.
+import { extraTypesIn } from '../scenario/kinds.js';
+
+/**
+ * The ready-made worker script in `openflow3d/standalone/` that runs
+ * `scenario` (experimental): `worker-extra.js` when it has stacker cranes,
+ * cube-grid storage or tugger trains (openflow3d/equipment-extra), else
+ * `worker.js` for `ScenarioPool` runs or `live-worker.js` for a `WorkerTimeline`.
+ * `worker-extra.js` does both jobs.
+ *
+ * ```ts
+ * const worker = new Worker(new URL(`openflow3d/standalone/${workerScriptFor(scenario, 'live')}`, import.meta.url));
+ * ```
+ */
+export function workerScriptFor(scenario: unknown, use: 'run' | 'live' = 'run'): 'worker.js' | 'live-worker.js' | 'worker-extra.js' {
+  if (use !== 'run' && use !== 'live') throw new TypeError(`workerScriptFor: use must be "run" or "live", got ${JSON.stringify(use)}`);
+  return extraTypesIn(scenario).length ? 'worker-extra.js' : use === 'run' ? 'worker.js' : 'live-worker.js';
+}
+
+/** A worker's error, with where to find node types it doesn't have (internal). */
+export const workerError = (m: string): string => (m.includes('is in openflow3d/equipment-extra') ? `${m} (in a worker: use the worker-extra.js script, or import openflow3d/equipment-extra in your own worker script)` : m);

@@ -109,6 +109,22 @@ Your own figures stay as they are in all three; `energyModelAt('high', model)`
 gives the model it uses. The `vehicle` kind covers small robots and forklifts,
 so its band is wide: give your vehicles' own figures.
 
+### Extra kinds
+
+The equipment of [`openflow3d/equipment-extra`](equipment-extra.md)
+(experimental) has figures of its own, `EXTRA_ENERGY_FIGURES`, with low and
+high ends in `EXTRA_ENERGY_PRESETS` (each with its source in
+[defaults](defaults.md)). Reports count it under `other`, with `extraKind` on
+each piece of equipment; your own figures go in the model's (or the energy
+file's) `extraKinds`, and `kinds.other` doesn't apply to it. The busy watts
+hold the whole draw while working, so the per-load figures are 0.
+
+| Extra kind | Busy W | Idle W | Standby W |
+|---|---:|---:|---:|
+| `stacker` (a stacker crane; busy while it runs a cycle) | 6,000 | 500 | 50 |
+| `cubegrid` (each cube-grid robot; busy while on a task) | 150 | 74 | 30 |
+| `tugger` (each tugger train; busy while away from its depot) | 3,000 | 200 | 30 |
+
 ### Vehicle kinds
 
 The `vehicle` figures stay the default for every fleet. Two narrower kinds,

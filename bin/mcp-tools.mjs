@@ -36,7 +36,7 @@ import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 // Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
-import '../dist/equipment-extra/index.js';
+import { EXTRA_TYPES, scenarioExtraJsonSchema } from '../dist/equipment-extra/index.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { checkStockScan } from '../dist/operations/stock-scan.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
@@ -150,12 +150,14 @@ const streamsArg = {
 
 /** The scenario schema with its descriptions (units, defaults), made once. */
 let describedScenarioSchema;
+/** The same with openflow3d/equipment-extra's nodes (file "scenario-extra"). */
+let describedExtraSchema;
 
 export const TOOLS = [
   {
     name: 'scenario_schema',
-    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario. With file "operations": the schema of the file beside it that says how the site is run.',
-    inputSchema: { type: 'object', properties: { file: { type: 'string', enum: ['scenario', 'operations'], description: 'Which schema. Default "scenario".' } } },
+    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario. With file "operations": the schema of the file beside it that says how the site is run. With file "scenario-extra": the scenario schema with stacker cranes, cube-grid storage and tugger trains as well (openflow3d/equipment-extra, experimental; this server runs them).',
+    inputSchema: { type: 'object', properties: { file: { type: 'string', enum: ['scenario', 'operations', 'scenario-extra'], description: 'Which schema. Default "scenario".' } } },
   },
   {
     name: 'validate_scenario',
@@ -1181,7 +1183,7 @@ const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 const RUN = Symbol('run settings');
 
 const toolHandlers = {
-  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : (describedScenarioSchema ??= describeScenarioSchema(scenarioJsonSchema))),
+  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : a.file === 'scenario-extra' ? (describedExtraSchema ??= describeScenarioSchema(scenarioExtraJsonSchema())) : (describedScenarioSchema ??= describeScenarioSchema(scenarioJsonSchema))),
   validate_scenario: (a) => {
     const ops = loadOperations(a);
     const issues = ops === undefined ? validateScenario(load(a)) : validateOperations(ops, load(a));
@@ -1321,14 +1323,18 @@ const toolHandlers = {
     let link = null;
     let linkProblem;
     let overBudget = false;
-    try {
-      link = await sceneLink({ title, ...site }, VERSION);
-    } catch (e) {
-      if (!(e instanceof LinkError)) throw e;
-      linkProblem = e.message;
-      // Over the work budget (LINK_BUDGET): the chat's view refuses it too.
-      overBudget = e.code === 'over-budget';
-    }
+    // The chat's view and the hosted viewer don't draw openflow3d/equipment-extra nodes (their budgets have no room): no link, and say so.
+    const extra = [...new Set(scenario.nodes.map((n) => n.type).filter((t) => EXTRA_TYPES.includes(t)))];
+    if (extra.length) linkProblem = `This scenario has ${extra.join(', ')} nodes (openflow3d/equipment-extra, experimental), which the chat's view and the hosted viewer don't draw: call build_scene_page for a page that does (it runs scene-extra.js).`;
+    else
+      try {
+        link = await sceneLink({ title, ...site }, VERSION);
+      } catch (e) {
+        if (!(e instanceof LinkError)) throw e;
+        linkProblem = e.message;
+        // Over the work budget (LINK_BUDGET): the chat's view refuses it too.
+        overBudget = e.code === 'over-budget';
+      }
     return {
       summary: `${scenario.name ?? 'Scenario'}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ')}; seed ${scenario.seed ?? 1}${operations === undefined ? '' : ', run with its operations file'}.`,
       scene: { title, ...site, view: { autoplay: true } },

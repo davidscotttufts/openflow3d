@@ -148,6 +148,15 @@ assumptions, and their presets are about half and double the default.
 | `energy.dock.busy` | 1500 | — | 750 | 3000 | W | assumption | No open source found (makers' figures only) |
 | `energy.dock.idle` | 100 | — | 50 | 200 | W | assumption | No open source found |
 | `energy.dock.standby` | 50 | — | 25 | 100 | W | assumption | No open source found |
+| `energy.stacker.busy` | 6000 | 2200– | 2200 | 12000 | W | assumption | A stacker crane (`openflow3d/equipment-extra`) while it runs a cycle, travel and lift together, so its `perLoad` is 0. The only open measurement found is of a mini-load crane: 19.14 Wh in a 30.84 s double cycle, about 2.2 kW on average ([SSH18] Table 3), the low preset. A pallet crane moves far more mass; no open measurement of one found ([RRF20] give their simulated energies in charts only), so the default and the high preset are assumptions |
+| `energy.stacker.idle` | 500 | 317– | 317 | 1000 | W | assumption | Switched on and standing: the measured mini-load crane's standby load is 316.85 W ([SSH18] Table 3), the low preset; a pallet crane's larger drives and controls are assumed to need more |
+| `energy.stacker.standby` | 50 | — | 25 | 100 | W | assumption | Switched off or down: no open source found |
+| `energy.cubegrid.busy` | 150 | 150 | 75 | 300 | W per robot | assumption | A cube-grid robot (`openflow3d/equipment-extra`) while on a task, driving and lifting bins. No open measurement of such a robot found; taken from the nearest measured class, a small battery robot handling a load at about 150 W ([SF24] Table A1, as `energy.vehicle.robot.busy`), with the presets about half and double |
+| `energy.cubegrid.idle` | 74 | 74 | 37 | 148 | W per robot | assumption | As above: a small robot switched on and standing, about 74 W ([SF24] Table A1) |
+| `energy.cubegrid.standby` | 30 | — | 15 | 60 | W per robot | assumption | As `energy.vehicle.standby`: no open source |
+| `energy.tugger.busy` | 3000 | — | 1500 | 7000 | W per train | assumption | A tugger train (`openflow3d/equipment-extra`) while away from its depot, driving and standing at stops. No open measurement of a tow tractor found. Battery counterbalance forklifts use 4 to 10 kWh an hour in the VDI 2198 cycle, which lifts as well as drives ([LSWH24]); a tug that only drives, at walking pace, with stops, is assumed to use less, so the high preset is the forklift default (7 kW) |
+| `energy.tugger.idle` | 200 | — | 100 | 400 | W per train | assumption | As `energy.vehicle.forklift.idle`: no open figure for a vehicle switched on and standing |
+| `energy.tugger.standby` | 30 | — | 15 | 60 | W per train | assumption | As `energy.vehicle.standby` |
 | `energy.other.busy` | 1000 | — | 500 | 2000 | W | assumption | A placeholder for any other equipment; give your own |
 | `energy.other.idle` | 100 | — | 50 | 200 | W | assumption | As above |
 | `energy.other.standby` | 50 | — | 25 | 100 | W | assumption | As above |
@@ -166,6 +175,12 @@ Notes:
   `vehicleKinds`; reports still count them under `vehicle`, with
   `vehicleKind` on each vehicle. Their watts are whole-vehicle measurements,
   so their per-metre and per-lift figures are 0.
+- **Extra kinds** (`stacker`, `cubegrid`, `tugger`) are the equipment of
+  `openflow3d/equipment-extra` (`EXTRA_ENERGY_FIGURES`, `EXTRA_ENERGY_PRESETS`);
+  reports count them under `other`, with `extraKind` on each. No open
+  measurement of a pallet stacker crane, a cube-grid robot or a tow tractor
+  was found, so their rows are assumptions, each anchored where it could be
+  on the nearest measured class.
 - **Regenerative recovery** is not modelled: every figure is energy drawn,
   none is given back. Published recovery is about 34% to 35% of the energy of
   a storage and retrieval machine for long, heavy loads, in simulation
@@ -178,6 +193,7 @@ Notes:
 
 [HL12] Hafner, N., Lottersberger, F. (2012). Energy efficiency in material flow systems (effMFS). *FME Transactions* 40(4), 181–186. https://simlab.mas.bg.ac.rs/_media/istrazivanje/fme/vol40/4/5_hlottersb.pdf<br>
 [HL16] Hafner, N., Lottersberger, F. (2016). Intralogistics systems: optimization of energy efficiency. *FME Transactions* 44, 256–262. https://doi.org/10.5937/fmet1603256H<br>
+[RRF20] Rücker, A., Rief, J., Fottner, J. (2020). Development of a method for the energy efficiency determination of stacker cranes in automated high-bay warehouses. *FME Transactions* 48(4), 753–760. https://www.mas.bg.ac.rs/_media/istrazivanje/fme/vol48/4/4_a_ruecker_et_al.pdf<br>
 [SSH18] Stöhr, T., Schadler, M., Hafner, N. (2018). Benchmarking the energy efficiency of diverse automated storage and retrieval systems. *FME Transactions* 46, 330–335. https://doi.org/10.5937/fmet1803330S<br>
 [EK23] Ekren, B. Y., Kaya, B., Küçükyaşar, M. (2023). Shuttle-based storage and retrieval systems designs from multi-objective perspectives: total investment cost, throughput rate and sustainability. *Sustainability* 15(1), 762. https://doi.org/10.3390/su15010762<br>
 [SF24] Sperling, M., Furmans, K. (2024). Energy requirement modeling for automated guided vehicles considering material flow and layout data. *Designs* 8(3), 48. https://doi.org/10.3390/designs8030048<br>

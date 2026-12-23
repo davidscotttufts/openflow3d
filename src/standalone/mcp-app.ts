@@ -11,6 +11,7 @@
 import { validateOperations } from '../operations/validate.js';
 import { validateScenario } from '../scenario/validate.js';
 import { overLinkBudget } from './budget.js';
+import { extraRefusal } from './extra-refusal.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
 import { siteParts } from './site-parts.js';
@@ -150,6 +151,8 @@ function show(result: ToolResult): void {
   const data = { title: scene.title ?? scene.scenario.name ?? 'Simulation', scenario: scene.scenario, ...(scene.operations ? { operations: scene.operations } : {}), view: scene.view };
   const key = JSON.stringify(data);
   if (current?.key === key) return;
+  const extra = extraRefusal(scene.scenario);
+  if (extra) return fail(extra);
   const issues = validateScenario(scene.scenario);
   clear();
   const wrong = issues.length || !scene.operations ? [] : validateOperations(scene.operations, scene.scenario);

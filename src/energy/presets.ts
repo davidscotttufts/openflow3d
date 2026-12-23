@@ -3,7 +3,7 @@
 // docs/defaults.md; where none was found they are the default halved and
 // doubled, and that page says so. The defaults themselves don't change.
 import { assertKnownKeys } from '../core/keys.js';
-import { ENERGY_KINDS, EnergyModelError, VEHICLE_ENERGY_KINDS, assertEnergyModel, type EnergyKind, type EnergyModel, type PowerFigures, type VehicleEnergyKind } from './model.js';
+import { ENERGY_KINDS, EXTRA_ENERGY_KINDS, EnergyModelError, VEHICLE_ENERGY_KINDS, assertEnergyModel, type EnergyKind, type EnergyModel, type ExtraEnergyKind, type PowerFigures, type VehicleEnergyKind } from './model.js';
 import { energyOfScenario, type EnergyRun, type EnergyRunOptions } from './run.js';
 
 /** One end of the band: `low` uses less energy than the defaults, `high` more. */
@@ -88,6 +88,29 @@ export const VEHICLE_ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ vehic
   }),
 });
 
+/**
+ * The extra kinds' figures (`EXTRA_ENERGY_FIGURES`: stacker cranes, cube-grid
+ * robots and tugger trains of openflow3d/equipment-extra) at the low and the
+ * high end, as `ENERGY_PRESETS` has them for the other kinds (docs/defaults.md
+ * gives each with its source). `energyModelAt` and `energyRange` use them.
+ */
+export const EXTRA_ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ extraKinds: Readonly<Record<ExtraEnergyKind, Figures>> }>>> = Object.freeze({
+  low: Object.freeze({
+    extraKinds: Object.freeze({
+      stacker: f(2200, 0, 317, 25, 0, 0, 0),
+      cubegrid: f(75, 0, 37, 15, 0, 0, 0),
+      tugger: f(1500, 0, 100, 15, 0, 0, 0),
+    }),
+  }),
+  high: Object.freeze({
+    extraKinds: Object.freeze({
+      stacker: f(12000, 0, 1000, 100, 0, 0, 0),
+      cubegrid: f(300, 0, 148, 60, 0, 0, 0),
+      tugger: f(7000, 0, 400, 60, 0, 0, 0),
+    }),
+  }),
+});
+
 const END = (end: unknown, who: string): EnergyEnd => {
   if (end !== 'low' && end !== 'high') throw new RangeError(`${who}: end must be "low" or "high", got ${JSON.stringify(end)}`);
   return end;
@@ -106,7 +129,9 @@ export function energyModelAt(end: EnergyEnd, model: EnergyModel = {}): EnergyMo
   const kinds = Object.fromEntries(ENERGY_KINDS.map((k) => [k, { ...preset[k], ...model.kinds?.[k] }])) as Record<EnergyKind, PowerFigures>;
   const vehicles = VEHICLE_ENERGY_PRESETS[end].vehicleKinds;
   const vehicleKinds = Object.fromEntries(VEHICLE_ENERGY_KINDS.map((k) => [k, { ...vehicles[k], ...model.vehicleKinds?.[k] }])) as Record<VehicleEnergyKind, PowerFigures>;
-  return { kinds, vehicleKinds, ...(model.equipment && { equipment: model.equipment }) };
+  const extras = EXTRA_ENERGY_PRESETS[end].extraKinds;
+  const extraKinds = Object.fromEntries(EXTRA_ENERGY_KINDS.map((k) => [k, { ...extras[k], ...model.extraKinds?.[k] }])) as Record<ExtraEnergyKind, PowerFigures>;
+  return { kinds, vehicleKinds, extraKinds, ...(model.equipment && { equipment: model.equipment }) };
 }
 
 /** A run at each end of the band and at the defaults, from `energyRange`. */

@@ -92,6 +92,8 @@ interface Train {
  * `<id>/train/<i>`, busy while away from the depot.
  */
 export class TuggerTrain implements FlowNode, BusySource, FailableParts {
+  /** Its kind in the energy model (openflow3d/energy): "tugger". */
+  readonly energyKind = 'tugger';
   readonly id: string;
   /** At the depot, heading along the first leg (for the "connected" sanity check). */
   readonly frame: Frame;
