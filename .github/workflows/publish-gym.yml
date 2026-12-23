@@ -9,7 +9,7 @@ name: Publish gym
 # One-time setup, before the first tag:
 #   pypi.org → Your account → Publishing → Add a new pending publisher (GitHub):
 #     project openflow3d-gym, owner davidscotttufts, repository openflow3d,
-#     workflow publish-gym.yml, environment left empty (or pypi-publish)
+#     workflow publish-gym.yml, environment pypi-publish
 
 on:
   push:
