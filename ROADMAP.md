@@ -369,7 +369,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
   - [x] `openflow3d stock-scan` (`--book`, `--adopt`, `--json`) and the MCP tool `stock_scan`; an invented robot export with deliberate differences for the goods-to-person example
 
 ### Wave 4: around the code
-- [~] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy is done (docs/support.md, SECURITY.md, #255); the course and quiz are planned
+- [x] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy (docs/support.md, SECURITY.md, #255); ten lessons from a first scenario to the assistant tools, each with code that `check:docs` runs, an exercise and its checked answer (docs/course/); a 22-question quiz on the docs site, marked in the browser with nothing sent, whose key a test works out again from the engine and the docs (`test/course-quiz.test.ts`)
 - [x] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows (#255; see "Release evidence" below), the Scorecard workflow with its badge and docs/threat-model.md are done. Some Scorecard checks (Branch-Protection, Code-Review) wait on repository settings that only the maintainer can change (docs/threat-model.md, "CI and the repository")
 - [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies and the assistant benchmark's results are in the repository, the rest waits for a pilot site)
 

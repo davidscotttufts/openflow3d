@@ -164,6 +164,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@latest` (e.g. `npx -
 | Topic | Doc |
 |---|---|
 | First scenario in code | [docs/tutorial.md](docs/tutorial.md) |
+| Training course and quiz (runnable lessons; the quiz key is checked against the engine) | [docs/course/README.md](docs/course/README.md), `test/course-quiz.test.ts` |
 | Equipment and scenario node types | [docs/equipment.md](docs/equipment.md), [schema/scenario-v1.json](schema/scenario-v1.json); stacker cranes, cube-grid storage, tugger trains: [docs/equipment-extra.md](docs/equipment-extra.md) |
 | Scenario patterns to copy | [docs/cookbook/README.md](docs/cookbook/README.md) |
 | Importing CAD / layouts | [docs/import.md](docs/import.md) |

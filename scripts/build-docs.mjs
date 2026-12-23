@@ -13,11 +13,24 @@ if (existsSync(join(root, 'docs/media'))) cpSync(join(root, 'docs/media'), join(
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const REPO = 'https://github.com/davidscotttufts/openflow3d';
 
-// Pages, in menu order: [source, output, menu title].
+// Pages, in menu order: [source, output, menu title]; a fourth item 'lesson' lists the page
+// under the training course, shown in the menu only on the course's own pages.
 const pages = [
   ['README.md', 'index.html', 'Overview'],
   ['docs/why-openflow3d.md', 'why-openflow3d.html', 'Why openflow3d'],
   ['docs/tutorial.md', 'tutorial.html', 'Tutorial: 5 minutes'],
+  ['docs/course/README.md', 'course.html', 'Training course'],
+  ['docs/course/01-first-scenario.md', 'course-01-first-scenario.html', 'Lesson 1: A first scenario', 'lesson'],
+  ['docs/course/02-validate-and-check.md', 'course-02-validate-and-check.html', 'Lesson 2: Validation and checks', 'lesson'],
+  ['docs/course/03-seeds-and-replications.md', 'course-03-seeds-and-replications.html', 'Lesson 3: Seeds and replications', 'lesson'],
+  ['docs/course/04-comparing-designs.md', 'course-04-comparing-designs.html', 'Lesson 4: Comparing designs', 'lesson'],
+  ['docs/course/05-sizing.md', 'course-05-sizing.html', 'Lesson 5: Sizing a line', 'lesson'],
+  ['docs/course/06-proofs.md', 'course-06-proofs.html', 'Lesson 6: Proofs', 'lesson'],
+  ['docs/course/07-3d-view.md', 'course-07-3d-view.html', 'Lesson 7: The 3D view', 'lesson'],
+  ['docs/course/08-operations.md', 'course-08-operations.html', 'Lesson 8: Operations', 'lesson'],
+  ['docs/course/09-live-data.md', 'course-09-live-data.html', 'Lesson 9: Live data', 'lesson'],
+  ['docs/course/10-assistant-tools.md', 'course-10-assistant-tools.html', 'Lesson 10: The assistant tools', 'lesson'],
+  ['docs/course/quiz.md', 'course-quiz.html', 'Certification quiz'],
   ['docs/from-simpy.md', 'from-simpy.html', 'Coming from SimPy'],
   ['docs/equipment.md', 'equipment.html', 'Equipment'],
   ['docs/equipment-records.md', 'equipment-records.html', 'Equipment records'],
@@ -85,6 +98,7 @@ const pages = [
 ];
 const known = new Map(pages.map(([src, html]) => [src, html]));
 for (const f of readdirSync(join(root, 'docs'))) if (f.endsWith('.md') && !known.has(`docs/${f}`)) console.warn(`docs/${f} is not in the docs site menu`);
+for (const f of readdirSync(join(root, 'docs/course'))) if (f.endsWith('.md') && !known.has(`docs/course/${f}`)) console.warn(`docs/course/${f} is not in the docs site menu`);
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
@@ -161,7 +175,11 @@ img { max-width:100%; }
 `;
 
 function shell({ title, body, current, toc = [], base = '' }) {
-  const menu = pages.map(([, html, name]) => `<li><a href="${base}${html}"${html === current ? ' aria-current="page"' : ''}>${esc(name)}</a></li>`).join('');
+  const inCourse = pages.some(([src, html]) => html === current && src.startsWith('docs/course/'));
+  const menu = pages
+    .filter(([, , , kind]) => kind !== 'lesson' || inCourse)
+    .map(([, html, name, kind]) => `<li${kind === 'lesson' ? ' class="toc"' : ''}><a href="${base}${html}"${html === current ? ' aria-current="page"' : ''}>${esc(name)}</a></li>`)
+    .join('');
   const tocHtml = toc.length ? `<ul class="toc" aria-label="On this page">${toc.map(([id, t]) => `<li><a href="#${id}">${esc(t)}</a></li>`).join('')}</ul>` : '';
   return `<!DOCTYPE html>
 <html lang="en">
@@ -185,7 +203,8 @@ function shell({ title, body, current, toc = [], base = '' }) {
 }
 
 for (const [src, html, name] of pages) {
-  const { html: body, toc } = render(src);
+  const { html: page, toc } = render(src);
+  const body = src === 'docs/course/quiz.md' ? page.replace('<!-- quiz -->', quizHtml()) : page;
   writeFileSync(join(out, html), shell({ title: name, body, current: html, toc }));
   console.log(`site/docs/${html}`);
 }
@@ -279,3 +298,55 @@ const film = shell({
 writeFileSync(join(root, 'site/film.html'), film);
 console.log('site/film.html');
 void basename;
+
+// The certification quiz (docs/course/quiz.json), rendered into its page: questions, a button that
+// marks the answers in the page, and each answer with its reason to reveal. Nothing leaves the page.
+function quizHtml() {
+  const quiz = JSON.parse(readFileSync(join(root, 'docs/course/quiz.json'), 'utf8'));
+  const inline = new Marked({ gfm: true });
+  const md = (s) => inline.parseInline(s);
+  const lessonHtml = (f) => known.get(`docs/course/${f}`);
+  const items = quiz.questions.map((q, i) => {
+    const name = `q-${q.id}`;
+    const input =
+      q.type === 'choice'
+        ? q.options.map((o, j) => `<label class="opt"><input type="radio" name="${name}" value="${j}"> ${md(o)}</label>`).join('')
+        : `<label class="opt">Your figure: <input type="number" step="any" name="${name}" inputmode="decimal"></label>`;
+    const right = q.type === 'choice' ? md(q.options[q.answer]) : `${q.answer}${q.tolerance ? ` (± ${q.tolerance})` : ''}`;
+    const lesson = pages.find(([src]) => src === `docs/course/${q.lesson}`);
+    return `<fieldset class="q" id="${esc(name)}"><legend><span class="n">${i + 1}.</span> ${md(q.text)}</legend>${input}<p class="mark" aria-live="polite"></p><details><summary>Answer</summary><p><strong>${right}</strong>. ${md(q.why)} See <a href="${lessonHtml(q.lesson)}">${esc(lesson ? lesson[2] : q.lesson)}</a>.</p></details></fieldset>`;
+  });
+  const key = quiz.questions.map((q) => ({ id: q.id, type: q.type, answer: q.answer, tolerance: q.tolerance ?? 0 }));
+  return `<style>
+.q { border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:14px 0; } .q legend { font-weight:600; padding:0 6px; }
+.q .opt { display:block; margin:4px 0; } .q .mark { margin:6px 0 0; font-weight:600; } .q .mark:empty { display:none; }
+.q.right { border-color:#2e8b57; } .q.wrong { border-color:#c0392b; } #quiz-score { font-size:18px; font-weight:600; }
+</style>
+<div id="quiz">${items.join('\n')}
+<p><button type="button" id="quiz-check">Check my answers</button> <button type="button" id="quiz-reset">Start again</button></p>
+<p id="quiz-score" aria-live="polite"></p></div>
+<script>
+(() => {
+  const key = ${JSON.stringify(key)};
+  const pass = ${Number(quiz.pass)};
+  const box = (q) => document.getElementById('q-' + q.id);
+  document.getElementById('quiz-check').addEventListener('click', () => {
+    let right = 0;
+    for (const q of key) {
+      const el = box(q);
+      let ok = false;
+      if (q.type === 'choice') { const c = el.querySelector('input:checked'); ok = !!c && Number(c.value) === q.answer; }
+      else { const v = el.querySelector('input').value.trim(); ok = v !== '' && Math.abs(Number(v) - q.answer) <= q.tolerance; }
+      if (ok) right++;
+      el.classList.toggle('right', ok); el.classList.toggle('wrong', !ok);
+      el.querySelector('.mark').textContent = ok ? 'Right.' : 'Not this one: open the answer.';
+    }
+    document.getElementById('quiz-score').textContent = right + ' of ' + key.length + ' right. ' + (right >= pass ? 'A pass (' + pass + ' needed).' : pass + ' are needed to pass: go back over the lessons of the ones you missed.');
+  });
+  document.getElementById('quiz-reset').addEventListener('click', () => {
+    for (const q of key) { const el = box(q); el.classList.remove('right', 'wrong'); el.querySelector('.mark').textContent = ''; for (const i of el.querySelectorAll('input')) { if (i.type === 'radio') i.checked = false; else i.value = ''; } el.querySelector('details').open = false; }
+    document.getElementById('quiz-score').textContent = '';
+  });
+})();
+</script>`;
+}
