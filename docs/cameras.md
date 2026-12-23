@@ -471,7 +471,7 @@ pixels, for all the points and for each one, so you know how well the
 pictures match and which click is off. **Save** writes the pose into the
 camera and calls `onAlign` with the new cameras file.
 
-The same without the panel (this runs in Node):
+The same without the panel (this runs in Node; like all of `openflow3d/cameras`, it needs `three` installed):
 
 ```ts run
 import { applyAlignment, lensOf, projectCamera, solveCameraPose, staticPose } from 'openflow3d/cameras';

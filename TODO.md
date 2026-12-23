@@ -36,17 +36,16 @@ Done:
 
 Release readiness (`release` area):
 
-- [ ] A missing `three` still gives a raw `ERR_MODULE_NOT_FOUND` from importing `openflow3d/{three,synth,cinema,xr,splat,photoreal,cameras,usd,operations/three,editor/three}` (the CLI's `openflow3d usd` names it since #278). The container image (`Dockerfile`, `npm ci --omit=dev`) has no `three`, so its `usd` command fails; docs/cameras.md says the USD export "runs in Node", true only with three installed
 - [ ] `check:docs` runs only ```` ```ts run ```` blocks: 22 of 59 docs pages and every docs/cookbook page have none, and their plain ```` ```ts ```` blocks are never type-checked (how docs/cinema.md's import of an internal name got through). A typecheck-only block kind, or a typecheck of every block with the declarations it needs
-- [ ] `openflow3d --help`, plan-capacity: "--hours: operating hours of a period without its own" stops short; it should end "without its own `hours` column"
 
 Other areas, left as they are on purpose (each PR says why):
 
 - [ ] `handover` writes its HTML to stdout without `-o` (kept for redirects); `stock-scan --now` takes seconds only (it has its own parser)
 - [ ] LiveConveyor accepts negative and fractional `counter` values: bridge maps use `counter` for signed or scaled analog values, so they stay; a separate analog field would let counters be checked
-- [ ] `examples/onnx/corridor.json` (a shared two-way corridor) locks up once on seed 3, not on seed 1 that the example checks use; with #276 the new fleet-lockups check would warn there, correctly
 
 ## After 1.0
+
+- [ ] ROADMAP v1.z wave 5 (tracks from location systems, paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
 
 - [ ] Round 14 minor findings, for 1.0.x:
   - a static warning when an order stream's `skus.count` is above the SKUs stocked in its `release.from` aisles (orders for unstocked SKUs never finish);
@@ -60,6 +59,7 @@ Other areas, left as they are on purpose (each PR says why):
 
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
+- [ ] A missing `three` gives the runtime's own `ERR_MODULE_NOT_FOUND` from the entry points that draw (a static import fails before openflow3d code runs; a worded message needs a small wrapper module per entry point). Documented in docs/api.md under the entry-point table; the CLI's `usd` already names it
 - [ ] A "blocked divert" counter on `Track` (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
 - [ ] A public hook to change a `Source`'s rate during a run. `openflow3d/cosim` (`rateFactor`) and `openflow3d/sd` set it today by replacing the source's private options
 - [ ] Pick areas: an option to wait, up to a set time, for a full batch before a tour starts. Today a picker takes up to `batch` waiting orders and goes at once
@@ -76,7 +76,6 @@ Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.
 
 - [ ] Check the MCP Apps view in a second real MCP Apps host and add it to the table in docs/ai.md (Claude Desktop 19.56994.1 passed on 22 December 2026; ROADMAP v1.x phase 4, v1.z wave 1)
 - [x] Rerun the paid assistant benchmark (above)
-- [ ] Correct the pending publisher for `openflow3d-gym` on pypi.org (project `openflow3d-gym`, owner `davidscotttufts`, repository `openflow3d`, workflow `publish-gym.yml`, no environment); then rerun the failed upload of the `gym-v0.1.0` tag and check https://pypi.org/project/openflow3d-gym/
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
   - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
   - a VR headset, for XR (tested against a fake WebXR device only)

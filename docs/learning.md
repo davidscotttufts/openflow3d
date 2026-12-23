@@ -94,7 +94,7 @@ and `kpis()` gives the KPIs of both files. From Python, pass `operations=`.
 `openflow3d-env` serves environments as JSON lines over stdio, and one process
 can hold many environments. The Python package `openflow3d-gym` (in
 `python/openflow3d-gym`) wraps it as a Gymnasium environment and a PettingZoo
-parallel environment. It passes `gymnasium.utils.env_checker.check_env` and
+parallel environment; install it with `pip install openflow3d-gym` (on PyPI since 0.1.1). It passes `gymnasium.utils.env_checker.check_env` and
 `pettingzoo.test.parallel_api_test`, which run in CI.
 
 A line the server can't use (not JSON, `null`, a number, a list, `params`
@@ -221,7 +221,7 @@ it is slightly worse (+4.6 s and +5.5 s in system, both significant).
 **Corridor, reserve.** The trained weights `[-0.211, -0.208, -3.876, -1.068]`
 deliver about 3% more than the rule: more on 23 of the 30 seeds, less on seven. The rule delivers 65–73 loads/h on each of the 30 seeds: the fleet's
 lockup rescue (see `traffic` in [equipment](equipment.md)) gets it going again
-every time. Mean time in system also falls, from 1206 s to 605 s, but don't
+every time. (On some seeds, seed 3 of `examples/onnx/corridor.json` for one, a lockup happens once before the rescue clears it, and the scenario's sanity checks warn about it with "fleet lockups"; that warning is right, and a layout with passing places or one-way lanes would not need the rescue.) Mean time in system also falls, from 1206 s to 605 s, but don't
 read that as a win: it counts delivered loads only. The corridor is overloaded
 (demand is about 118 loads/h), so a throughput objective can leave some
 pickups full while it serves others.
