@@ -543,8 +543,10 @@ export class StorageAisle implements FlowNode {
         return toWorld(this.frame, x, l.mover.positionAt(t), l.z, out);
       }
       case 'inBuffer': {
+        // First in, first out: the shuttle takes index 0, so it waits nearest the shuttle (a tote arriving from the
+        // lift stops behind the ones already there instead of passing through them).
         const i = (this.inBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, this.bufferX + i * BUFFER_PITCH, this.levelY(s.level), -SIDE_OFFSET, out);
+        return toWorld(this.frame, this.handoverX - (i + 1) * BUFFER_PITCH, this.levelY(s.level), -SIDE_OFFSET, out);
       }
       case 'outBuffer': {
         const i = (this.outBuf[s.level] as Load[]).indexOf(load);
