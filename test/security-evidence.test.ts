@@ -5,11 +5,15 @@
 // check in CI, actions pinned to full commit SHAs, least-privilege
 // permissions and no pull_request_target. Each check is also shown to catch a
 // copy of the real workflow with that one thing broken. scripts/sbom.mjs must
-// describe exactly what the published package installs.
+// describe exactly what the published package installs. The OpenSSF Scorecard
+// workflow must keep the shape the Scorecard API accepts results from (pinned
+// actions, read-all at the top, only security-events and id-token writes on
+// its one job, no run steps), and every repository path docs/threat-model.md
+// names must exist.
 import { describe, expect, it } from 'vitest';
 
 const mod = (m: string) => import(m) as Promise<any>;
-const { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } = await mod('node:fs');
+const { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync, existsSync } = await mod('node:fs');
 const { tmpdir } = await mod('node:os');
 const { join } = await mod('node:path');
 const { parseYaml, lintWorkflow, checkEvidence, checkWorkflows } = await mod('../scripts/check-workflows.mjs');
@@ -118,14 +122,16 @@ describe('the workflows as they are', () => {
     for (const text of Object.values(real))
       for (const m of text.matchAll(/uses:\s*(\S+)(.*)/g)) {
         n++;
-        expect(m[1]).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
+        // owner/repo, or owner/repo/path for an action in a subfolder (github/codeql-action/upload-sarif).
+        expect(m[1]).toMatch(/^[\w.-]+\/[\w.-]+(\/[\w.-]+)*@[0-9a-f]{40}$/);
         expect(m[2]).toMatch(/^ # v\d+\.\d+\.\d+/);
       }
     expect(n).toBeGreaterThanOrEqual(20);
   });
 
   it('keep write permissions off the top level and on the jobs that need them', () => {
-    for (const [f, text] of Object.entries(real)) expect(parseYaml(text).permissions, f).toEqual({ contents: 'read' });
+    // scorecard.yml keeps the read-all of ossf/scorecard-action's own setup (see 'the Scorecard workflow').
+    for (const [f, text] of Object.entries(real)) expect(parseYaml(text).permissions, f).toEqual(f === 'scorecard.yml' ? 'read-all' : { contents: 'read' });
     const pages = parseYaml(real['pages.yml']!);
     expect(pages.jobs.build.permissions).toBeUndefined();
     expect(pages.jobs.deploy.permissions).toEqual({ pages: 'write', 'id-token': 'write' });
@@ -310,5 +316,130 @@ describe('the SBOM', () => {
     s.components = [{ name: 'run-dep', version: '1.0.0' }, { name: 'web-ifc', version: '0.0.70' }];
     s.dependencies[0].dependsOn = ['run-dep@1.0.0'];
     expect(checkSbom(s, withDep)).toEqual(['dev or peer dependencies in the SBOM: web-ifc']);
+  });
+});
+
+// ossf/scorecard-action's workflow restrictions: when results are published, the Scorecard API
+// accepts them only from a workflow with no top-level env or defaults and no workflow-level
+// write, id-token: write on the Scorecard job alone, and in that job no env, defaults,
+// containers or services, an Ubuntu runner and only these actions.
+const SCORECARD_ACTIONS = ['actions/checkout', 'actions/upload-artifact', 'github/codeql-action/upload-sarif', 'ossf/scorecard-action', 'step-security/harden-runner'];
+
+/** What breaks the Scorecard setup in scorecard.yml's text, as strings; empty when it is sound. */
+function scorecardProblems(text: string, readme: string): string[] {
+  const p: string[] = [];
+  const wf = parseYaml(text);
+  const on = wf.on ?? {};
+  if (JSON.stringify(on.push) !== JSON.stringify({ branches: ['main'] })) p.push('not on push to main');
+  if (!Array.isArray(on.schedule) || !on.schedule.length || typeof on.schedule[0].cron !== 'string') p.push('no weekly schedule');
+  if (!('branch_protection_rule' in on)) p.push('not on branch_protection_rule');
+  if (on.pull_request_target !== undefined) p.push('pull_request_target');
+  if (wf.permissions !== 'read-all') p.push(`top-level permissions are ${JSON.stringify(wf.permissions)}, not read-all`);
+  for (const k of ['env', 'defaults']) if (wf[k] !== undefined) p.push(`top-level ${k}`);
+  const jobs = Object.entries(wf.jobs ?? {}) as [string, any][];
+  const withScorecard = jobs.filter(([, j]) => (j.steps ?? []).some((s: any) => /^ossf\/scorecard-action@/.test(s.uses ?? '')));
+  if (withScorecard.length !== 1) p.push(`${withScorecard.length} jobs run ossf/scorecard-action, not 1`);
+  for (const [id, j] of jobs) {
+    const scorecardJob = withScorecard.some(([sid]) => sid === id);
+    if (!scorecardJob && j.permissions?.['id-token'] === 'write') p.push(`job ${id} has id-token: write but does not run Scorecard`);
+    if (!scorecardJob) continue;
+    if (JSON.stringify(j.permissions) !== JSON.stringify({ 'security-events': 'write', 'id-token': 'write' })) p.push(`job ${id}: permissions are ${JSON.stringify(j.permissions)}, not security-events: write and id-token: write`);
+    for (const k of ['env', 'defaults', 'container', 'services']) if (j[k] !== undefined) p.push(`job ${id} has ${k}`);
+    if (!/^ubuntu-/.test(String(j['runs-on']))) p.push(`job ${id} runs on ${j['runs-on']}, not an Ubuntu hosted runner`);
+    for (const s of j.steps) {
+      if (s.run !== undefined) p.push(`job ${id}: a run step (${s.name ?? s.run})`);
+      if (s.env !== undefined) p.push(`job ${id}: step env (${s.name ?? s.uses})`);
+      const action = String(s.uses ?? '').split('@')[0]!;
+      if (s.uses !== undefined && !SCORECARD_ACTIONS.includes(action)) p.push(`job ${id}: ${action} is not an action the Scorecard API allows`);
+      if (action === 'actions/checkout' && s.with?.['persist-credentials'] !== false) p.push('checkout keeps the token (persist-credentials is not false)');
+    }
+    const run = j.steps.find((s: any) => /^ossf\/scorecard-action@/.test(s.uses ?? ''));
+    const sarif = j.steps.find((s: any) => /^github\/codeql-action\/upload-sarif@/.test(s.uses ?? ''));
+    if (run?.with?.results_format !== 'sarif') p.push('results_format is not sarif');
+    if (!sarif || sarif.with?.sarif_file !== run?.with?.results_file) p.push('the SARIF results are not uploaded to code scanning');
+    // The badge shows published results only: in the README exactly when they are published.
+    const badge = readme.includes('https://api.scorecard.dev/projects/github.com/davidscotttufts/openflow3d/badge');
+    if (badge !== (run?.with?.publish_results === true)) p.push(badge ? 'a README badge without publish_results: true' : 'publish_results: true but no README badge');
+  }
+  // Every action pinned to a full commit SHA with its version beside it, read from the text.
+  for (const m of text.matchAll(/uses:\s*(\S+)(.*)/g)) {
+    if (!/^[\w.-]+\/[\w.-]+(\/[\w.-]+)*@[0-9a-f]{40}$/.test(m[1]!)) p.push(`${m[1]} is not pinned to a full commit SHA`);
+    else if (!/^ # v\d+\.\d+\.\d+$/.test(m[2]!)) p.push(`${m[1]!.split('@')[0]} has no "# vX.Y.Z" comment`);
+  }
+  return p;
+}
+
+describe('the Scorecard workflow', () => {
+  const text = real['scorecard.yml']!;
+  const readme: string = readFileSync(join(root, 'README.md'), 'utf8');
+
+  it('exists, passes check-workflows and keeps the shape the Scorecard API accepts', () => {
+    expect(text).toBeDefined();
+    expect(lintWorkflow('scorecard.yml', text)).toEqual([]);
+    expect(scorecardProblems(text, readme)).toEqual([]);
+    const job = parseYaml(text).jobs.analysis;
+    expect(job.steps.map((s: any) => s.uses.split('@')[0])).toEqual(['actions/checkout', 'ossf/scorecard-action', 'actions/upload-artifact', 'github/codeql-action/upload-sarif']);
+    expect(job.steps[1].with).toMatchObject({ results_file: 'results.sarif', results_format: 'sarif', publish_results: true });
+    // No token or secret: the default GITHUB_TOKEN is enough.
+    expect(text).not.toMatch(/secrets\.|repo_token:/);
+  });
+
+  it('catches each break', () => {
+    const sc = (edit: (s: string) => string, r = readme) => {
+      const after = edit(text);
+      expect(after, 'the break changed nothing').not.toBe(text);
+      return scorecardProblems(after, r);
+    };
+    expect(sc((s) => s.replace(/ossf\/scorecard-action@[0-9a-f]{40} # v\S+/, 'ossf/scorecard-action@v2'))).toEqual(['ossf/scorecard-action@v2 is not pinned to a full commit SHA']);
+    expect(sc((s) => s.replace(/(github\/codeql-action\/upload-sarif@[0-9a-f]{40}) # v\S+/, '$1'))).toEqual(['github/codeql-action/upload-sarif has no "# vX.Y.Z" comment']);
+    expect(sc((s) => s.replace('permissions: read-all', 'permissions: write-all'))).toEqual(['top-level permissions are "write-all", not read-all']);
+    expect(sc((s) => s.replace('      id-token: write\n', '      id-token: write\n      contents: write\n'))).toEqual([
+      'job analysis: permissions are {"security-events":"write","id-token":"write","contents":"write"}, not security-events: write and id-token: write',
+    ]);
+    expect(sc((s) => s.replace('  branch_protection_rule:\n', ''))).toEqual(['not on branch_protection_rule']);
+    expect(sc((s) => s.replace("permissions: read-all\n", "permissions: read-all\nenv:\n  X: '1'\n"))).toEqual(['top-level env']);
+    expect(sc((s) => s.replace('    steps:\n', '    steps:\n      - run: echo hi\n'))).toEqual(['job analysis: a run step (echo hi)']);
+    expect(sc((s) => s.replace('          persist-credentials: false\n', '          persist-credentials: true\n'))).toEqual(['checkout keeps the token (persist-credentials is not false)']);
+    expect(sc((s) => s.replace('publish_results: true', 'publish_results: false'))).toEqual(['a README badge without publish_results: true']);
+    expect(scorecardProblems(text, readme.replace(/\[!\[OpenSSF Scorecard\][^\n]*\n/, ''))).toEqual(['publish_results: true but no README badge']);
+  });
+});
+
+describe('the threat model', () => {
+  const model: string = readFileSync(join(root, 'docs/threat-model.md'), 'utf8');
+  const ROOT_FILES = new Set(['Dockerfile', '.dockerignore', 'package.json', 'package-lock.json', 'SECURITY.md', 'README.md', 'CHANGELOG.md', 'ROADMAP.md']);
+  const isPath = (t: string) => ROOT_FILES.has(t) || /^(src|bin|test|scripts|docs|examples|schema|python|equipment|\.github)\/[\w./-]+$/.test(t);
+  const cited = [...new Set([...model.matchAll(/`([^`\s]+)`/g)].map((m) => m[1]!).filter(isPath))];
+
+  it('names only files that exist', () => {
+    expect(cited.length).toBeGreaterThanOrEqual(60);
+    expect(cited.filter((p) => !existsSync(join(root, p)))).toEqual([]);
+    // And its relative links.
+    const links = [...model.matchAll(/\]\((?!https?:|#)([^)#\s]+)/g)].map((m) => m[1]!);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((l) => !existsSync(join(root, 'docs', l)))).toEqual([]);
+    // The check would catch a stale name.
+    expect(isPath('src/scenario/validate.ts') && !existsSync(join(root, 'src/scenario/validate-old.ts'))).toBe(true);
+  });
+
+  it('covers every surface, citing code in every row and a test in every section with a table', () => {
+    const sections = model.split(/^## /m).slice(1);
+    const titles = sections.map((s) => s.split('\n')[0]!);
+    for (const t of ['Scenario JSON from untrusted sources', 'Scene links and the hosted viewer', 'Built pages and the embed protocol', 'The MCP server (`openflow3d-mcp`)', 'The environment server (`openflow3d-env`)', 'Live data and plant bridges', 'Fleet write-back (`openflow3d/fleet-control`)', 'Signed model bundles (`openflow3d/bundle`)', 'Shared viewing (`openflow3d/share`, `openflow3d-share`)', 'The studio (`openflow3d studio`) and the container', 'The assistant panel (`openflow3d/assistant`)', 'Optional peer packages', 'The npm release path', 'CI and the repository'])
+      expect(titles).toContain(t);
+    for (const s of sections) {
+      const rows = s.split('\n').filter((l) => /^\| (?!STRIDE)[A-Z, ]+ \|/.test(l));
+      for (const row of rows) {
+        const where = row.split('|').at(-2)!;
+        expect([...where.matchAll(/`([^`\s]+)`/g)].some((m) => isPath(m[1]!)), `no file cited in: ${row}`).toBe(true);
+      }
+      if (rows.length) expect(s, `section "${s.split('\n')[0]}" cites no test`).toMatch(/`test\/[\w./-]+`/);
+      if (rows.length) expect(s, `section "${s.split('\n')[0]}" has no residual risk`).toMatch(/\*\*Residual risk/);
+    }
+  });
+
+  it('is linked from SECURITY.md and in the docs site menu', () => {
+    expect(readFileSync(join(root, 'SECURITY.md'), 'utf8')).toContain('](docs/threat-model.md)');
+    expect(readFileSync(join(root, 'scripts/build-docs.mjs'), 'utf8')).toContain("'docs/threat-model.md'");
   });
 });

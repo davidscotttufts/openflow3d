@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schema/scenario-extra-v1.json",
+  "version": 1,
+  "name": "Tugger milk run: a train of three trailers supplies three line stations every ten minutes",
+  "description": "Invented figures. Totes arrive at the depot by conveyor; a tugger with three trailers of four totes leaves every 600 s on a 200 m loop, stands 30 s at each of three stations to drop their totes and pick up empties, and brings the empties back to a return conveyor. Needs openflow3d/equipment-extra.",
+  "seed": 1,
+  "duration": 14400,
+  "nodes": [
+    { "type": "source", "id": "supply", "interval": { "exp": 120 }, "output": "infeed", "load": { "kind": "tote", "length": 0.6, "width": 0.4, "height": 0.3 } },
+    { "type": "track", "id": "infeed", "path": { "start": [-6, 0.8, 0], "heading": 0, "segments": [{ "straight": 5 }] }, "speed": 0.5, "exits": ["milkrun"] },
+    {
+      "type": "tugger",
+      "id": "milkrun",
+      "route": [[0, 0], [60, 0], [60, 40], [0, 40]],
+      "speed": 1.5,
+      "trains": 1,
+      "trailers": 3,
+      "trailerCapacity": 4,
+      "dwell": 30,
+      "departure": "timetable",
+      "interval": 600,
+      "returnTo": "empties",
+      "stops": [
+        { "id": "line1", "at": 1, "output": "use1", "pickInterval": { "exp": 400 } },
+        { "id": "line2", "at": 2, "output": "use2", "pickInterval": { "exp": 400 } },
+        { "id": "line3", "at": 3, "output": "use3", "pickInterval": { "exp": 400 } }
+      ]
+    },
+    { "type": "track", "id": "use1", "path": { "start": [61.4, 0.8, -1], "heading": -90, "segments": [{ "straight": 3 }] }, "speed": 0.5, "exits": ["line"] },
+    { "type": "track", "id": "use2", "path": { "start": [61.4, 0.8, 39], "heading": -90, "segments": [{ "straight": 3 }] }, "speed": 0.5, "exits": ["line"] },
+    { "type": "track", "id": "use3", "path": { "start": [1.4, 0.8, 39], "heading": -90, "segments": [{ "straight": 3 }] }, "speed": 0.5, "exits": ["line"] },
+    { "type": "track", "id": "empties", "path": { "start": [-1.5, 0.8, -1.5], "heading": 180, "segments": [{ "straight": 5 }] }, "speed": 0.5, "exits": ["returned"] },
+    { "type": "sink", "id": "line" },
+    { "type": "sink", "id": "returned" }
+  ],
+  "kpis": [
+    { "name": "Totes delivered per hour", "rate": "milkrun.delivered" },
+    { "name": "Round trip (s)", "mean": "milkrun.cycle" },
+    { "name": "Depot to station (s)", "mean": "milkrun.leadTime" },
+    { "name": "Totes per departure", "mean": "milkrun.load" },
+    { "name": "Empties brought back", "count": "milkrun.returned" },
+    { "name": "Train away", "utilisation": "milkrun" }
+  ]
+}

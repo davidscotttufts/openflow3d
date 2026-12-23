@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// Run the documentation's runnable examples: every ```ts run block in docs/*.md.
+// Run the documentation's runnable examples: every ```ts run block in docs/*.md
+// and in the training course, docs/course/*.md.
 // The blocks of one page are joined in order (a tutorial builds up step by
 // step), type-checked strictly against the source, then run headless in Node
 // against the built library (dist/). Run `npm run build` first.
 //
 //   node scripts/check-doc-snippets.mjs            all pages
 //   node scripts/check-doc-snippets.mjs tutorial   pages whose name contains "tutorial"
+//   node scripts/check-doc-snippets.mjs course/    the course's lessons
+//   DOCS_VERBOSE=1 node scripts/check-doc-snippets.mjs course/   also print what each page logs
+// Blocks run with the repository as the working directory, so they may read its files.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +25,11 @@ if (!existsSync(join(root, 'dist/core/index.js'))) {
 }
 
 const pages = [];
-for (const f of readdirSync(join(root, 'docs')).filter((x) => x.endsWith('.md')).sort()) {
+const docFiles = [
+  ...readdirSync(join(root, 'docs')).filter((x) => x.endsWith('.md')).sort(),
+  ...readdirSync(join(root, 'docs/course')).filter((x) => x.endsWith('.md')).sort().map((x) => `course/${x}`),
+];
+for (const f of docFiles) {
   if (filter && !f.includes(filter)) continue;
   const text = readFileSync(join(root, 'docs', f), 'utf8');
   const blocks = [...text.matchAll(/^```ts run\s*\n([\s\S]*?)^```\s*$/gm)].map((m) => m[1]);
@@ -38,7 +46,7 @@ const split = (code) => {
   const body = code.replace(/^import [\s\S]*?from '[^']+';\s*$/gm, (m) => (imports.push(m), ''));
   return { imports, body };
 };
-const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr', 'editor', 'editor/three', 'editor/react', 'share', 'live', 'live/node', 'compose', 'sd', 'interop', 'kinematics', 'network', 'bundle', 'usd', 'assistant', 'assistant/react', 'ifc', 'cameras', 'photoreal', 'splat', 'fleet-control', 'emulate', 'cosim', 'cosim/node', 'usd/import'];
+const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr', 'editor', 'editor/three', 'editor/react', 'share', 'live', 'live/node', 'compose', 'sd', 'interop', 'kinematics', 'equipment-extra', 'network', 'bundle', 'usd', 'assistant', 'assistant/react', 'ifc', 'cameras', 'photoreal', 'splat', 'fleet-control', 'emulate', 'cosim', 'cosim/node', 'usd/import'];
 
 const dir = mkdtempSync(join(tmpdir(), 'of3d-snippets-'));
 let failed = 0;
@@ -74,12 +82,12 @@ try {
     const file = join(dir, `page${i}.mjs`);
     writeFileSync(file, code);
     const t0 = performance.now();
-    const r = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 60_000 });
+    const r = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 60_000, cwd: root });
     const ms = Math.round(performance.now() - t0);
     if (r.status !== 0) {
       failed++;
-      console.error(`✗ docs/${p.file} (${ms} ms)\n${(r.stderr || r.error?.message || '').trim()}`);
-    } else console.log(`✓ docs/${p.file} (${ms} ms)`);
+      console.error(`✗ docs/${p.file} (${ms} ms)\n${process.env.DOCS_VERBOSE ? `${r.stdout.trim()}\n` : ''}${(r.stderr || r.error?.message || '').trim()}`);
+    } else console.log(`✓ docs/${p.file} (${ms} ms)${process.env.DOCS_VERBOSE ? `\n${r.stdout.trim()}` : ''}`);
   }
 } finally {
   rmSync(dir, { recursive: true, force: true });

@@ -51,6 +51,8 @@ import { assertOperations, validateOperations } from '../dist/operations/validat
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
+// Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
+import '../dist/equipment-extra/index.js';
 import { CapacityCurveError, ForecastError, capacityCurve, capacityCurveCsv, capacityCurveFile, capacityCurveJson, capacityPlanCsv, curveWorkers, planCapacity, readCapacityCurve, readDemandForecast } from '../dist/network/index.js';
 import { nodeWorker } from '../dist/worker/index.js';
 import { fromAas, fromNgsiLd, toAas, toNgsiLd } from '../dist/interop/index.js';

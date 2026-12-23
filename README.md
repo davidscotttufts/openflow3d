@@ -2,6 +2,8 @@
 
 **A whole warehouse, simulated and rendered live in a browser tab.**
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/davidscotttufts/openflow3d/badge)](https://scorecard.dev/viewer/?uri=github.com/davidscotttufts/openflow3d)
+
 [![A fulfilment centre simulated live, in four shots: eight shuttle aisles and ten pick stations on one loop; a mixed crew of men and women of different heights and builds, with humanoid robots; robot arms building pallets while a forklift works; trailers backed onto the docks](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
 
 ### [▶ Open the live fulfilment centre](https://davidscotttufts.github.io/openflow3d/)
@@ -53,7 +55,7 @@ npm install openflow3d@latest three
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
 
-**New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
+**New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). To learn it properly, take the [training course](docs/course/README.md): ten short lessons from a first scenario to proofs, operations, live data and the assistant tools, with exercises and a [certification quiz](docs/course/quiz.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
 
 **Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (the fulfilment centre), with more in the [examples gallery](https://davidscotttufts.github.io/openflow3d/gallery.html): goods-to-person, a distribution centre, a 20,000-load stress test, the React kit, react-three-fiber, embedding, and the [docs](https://davidscotttufts.github.io/openflow3d/docs/).
 
@@ -255,6 +257,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/delivery`: multi-stop delivery load plans, unloaded stop by stop, with rehandles counted per stop, pallet and compartment; `openflow3d deliver` on the command line ([delivery routes](docs/delivery.md)).
 - `openflow3d/energy`: the electricity a run uses and its CO₂, by kind and by piece of equipment, per load and per order line, with a power curve and its peak, from a grid carbon intensity and price by hour of day; generic default figures to replace with your own; `openflow3d energy` on the command line ([energy and CO₂](docs/energy.md)). New in rc.9.
 - `openflow3d/sd`: system dynamics beside a simulation: a small stock-and-flow model in a file of its own, solved by Euler or Runge–Kutta on the simulation's clock, that sets a source's arrival rate or a crew's headcount over weeks and reads back throughput and queues ([system dynamics](docs/system-dynamics.md)). New in rc.9.
+- `openflow3d/equipment-extra`: stacker cranes (unit-load AS/RS), cube-grid storage and tugger (milk-run) trains as scenario nodes, the cranes' mean cycle times checked against the Bozer–White formulas, the grid's digging and robot cycles against a documented model, and the trains against the milk-run round-time, capacity and lead-time relations, and their 3D in `openflow3d/equipment-extra/three` ([stacker cranes, cube-grid storage and tugger trains](docs/equipment-extra.md)). Experimental; on main, not yet on npm (after rc.9).
 - `openflow3d/kinematics`: six-axis robot arms with joint limits: forward and inverse kinematics, joint and straight-line move times, pick-and-place cycles, trajectories as CSV for robot tools, an arm file, and task times for the robot pick cell ([robot arms](docs/kinematics.md)). New in rc.9.
 - `openflow3d/network`: the capacity curve of a building for network-planning tools: throughput, service level, lead time, the binding resource, labour hours and cost per unit at each volume and staffing level, written as a facility capacity file (JSON and CSV) that other tools read, and their demand forecasts read back into the least staffing per period; `openflow3d capacity` and `openflow3d plan-capacity` on the command line ([capacity curves for network planning](docs/network.md)). New in rc.9.
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).

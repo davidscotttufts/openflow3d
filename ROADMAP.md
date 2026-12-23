@@ -325,7 +325,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 
 ### Wave 2: close the engineering gaps
 - [x] More distributions: gamma, Weibull, beta, Erlang and empirical, in fitting too (#231)
-- [ ] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas (planned; not started)
+- [x] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas: `openflow3d/equipment-extra` (experimental), with stacker cranes against Bozer–White single and dual command, cube-grid storage against a documented digging and robot-cycle model with throughput saturating in robots, and tugger trains against the milk-run round time, capacity, lead time and Little's law ([docs/equipment-extra.md](docs/equipment-extra.md)). Not yet: the extras in the worker, the pooled runner, the global `openflow3d.js`, the view/MCP-app viewers and the editor palette, and pages combining them with a proof, cameras, a film or an operations file
 - [x] Submodels: scenario fragments with namespaced ids and ports; merging two people's edits with conflict reports (`openflow3d/compose`, #230)
 - [x] A Sankey flow diagram fed from the event log (`flowSankey`, `<FlowSankey>`, #229)
 - [x] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing (`openflow3d/sd`, #233)
@@ -369,8 +369,8 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
   - [x] `openflow3d stock-scan` (`--book`, `--adopt`, `--json`) and the MCP tool `stock_scan`; an invented robot export with deliberate differences for the goods-to-person example
 
 ### Wave 4: around the code
-- [~] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy is done (docs/support.md, SECURITY.md, #255); the course and quiz are planned
-- [~] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows are done (#255; see "Release evidence" below); the Scorecard and a threat model are planned
+- [x] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy (docs/support.md, SECURITY.md, #255); ten lessons from a first scenario to the assistant tools, each with code that `check:docs` runs, an exercise and its checked answer (docs/course/); a 22-question quiz on the docs site, marked in the browser with nothing sent, whose key a test works out again from the engine and the docs (`test/course-quiz.test.ts`)
+- [x] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows (#255; see "Release evidence" below), the Scorecard workflow with its badge and docs/threat-model.md are done. Some Scorecard checks (Branch-Protection, Code-Review) wait on repository settings that only the maintainer can change (docs/threat-model.md, "CI and the repository")
 - [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies and the assistant benchmark's results are in the repository, the rest waits for a pilot site)
 
 ## Later and ideas
@@ -418,6 +418,8 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
   - [x] A CycloneDX SBOM from `npm sbom` (`scripts/sbom.mjs`), checked to hold the package's runtime dependencies only, attached to each GitHub release and made in CI on every pull request
   - [x] SECURITY.md: supported versions, private reporting, response targets, disclosure policy and scope; docs/support.md: community support and what to include, no paid offering yet
   - [x] Workflow hardening: actions pinned to commit SHAs, read-only top-level permissions with writes per job, no `pull_request_target`; checked by `scripts/check-workflows.mjs`
+  - [x] OpenSSF Scorecard (`.github/workflows/scorecard.yml`): on push to main, weekly and on branch-protection changes, SARIF to code scanning, results published for the README badge
+  - [x] A threat model (docs/threat-model.md): each surface's assets, trust boundaries, STRIDE threats, the code and tests that mitigate them, and residual risks; a test checks every file it names exists
 
 ## Non-goals
 
