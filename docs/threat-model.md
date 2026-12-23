@@ -303,7 +303,7 @@ in a worker or a process you can stop.
 | S | A stolen npm token publishing a version | No long-lived token exists: npm Trusted Publishing (OIDC) accepts only the `publish.yml` workflow of this repository; only the publish job gets `id-token: write` | `.github/workflows/publish.yml`, `scripts/check-workflows.mjs`; `test/security-evidence.test.ts` |
 | T, R | A package that does not match the source | `--provenance`: a signed, publicly logged statement of the repository, commit and run (`npm audit signatures`); the tag must match `package.json`; `npm run check` passes first | `.github/workflows/publish.yml`; `test/security-evidence.test.ts` |
 | T | Hidden dependencies | A CycloneDX SBOM made before the publish, attached to the draft GitHub release by a separate job that runs no project code; CI makes it on every pull request | `scripts/sbom.mjs`, `.github/workflows/publish.yml`, `.github/workflows/ci.yml`; `test/security-evidence.test.ts` |
-| T | Publishing to the wrong dist-tag | A release goes to `latest`, a release candidate to `next`, or (with #285) to the dist-tag in the repository variable `NPM_PRERELEASE_TAG`, which may only be `next` or `latest`. Variables are not secrets; only maintainers can set them | `.github/workflows/publish.yml` |
+| T | Publishing to the wrong dist-tag | A release goes to `latest`, a release candidate to `next`, or to the dist-tag in the repository variable `NPM_PRERELEASE_TAG` (set to `latest` since rc.9), which may only be `next` or `latest`. Variables are not secrets; only maintainers can set them | `.github/workflows/publish.yml` |
 
 **Residual risk.** Anyone with write access to the repository can push a
 `v*` tag, and the publish job then publishes: the repository has no tag
