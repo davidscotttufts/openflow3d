@@ -47,6 +47,8 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/cosim/node` | The co-simulation transports over stdio, a child process and local TCP (`spawnParticipant`, `serveTcp`, `connectTcp`), Node only ([cosim.md](cosim.md)). **Experimental (v1.x)** |
 | `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `openflow3d-editor.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
 
+The entry points that draw import three.js, an optional peer dependency: `openflow3d/three`, `openflow3d/synth`, `openflow3d/cinema`, `openflow3d/xr`, `openflow3d/splat`, `openflow3d/photoreal`, `openflow3d/cameras`, `openflow3d/usd`, `openflow3d/operations/three`, `openflow3d/editor/three` and `openflow3d/equipment-extra/three`. Install it beside openflow3d (`npm install three`). Without it, Node and bundlers stop at the import with their own error (`ERR_MODULE_NOT_FOUND` / "Cannot find package 'three'"), before any openflow3d code runs, so openflow3d cannot word that message itself; the CLI's `usd` command does. The container image (`Dockerfile`) leaves three out.
+
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 
 These are also part of the contract and change only with a major version:

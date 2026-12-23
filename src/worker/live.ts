@@ -731,9 +731,12 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
       }
       this.pin(s);
     }
-    // Keep at most HOLD, so the worker always has room to write.
+    // Keep at most HOLD, so the worker always has room to write. A snapshot a seek pinned stays on show:
+    // the worker may still be running toward a target sent before the seek, and its later snapshots must
+    // not push the pinned one out (that showed a time past the seek).
     while (this.snaps.length > HOLD) {
-      const old = this.snaps.shift()!;
+      const drop = this.pinned && this.snaps[0] === this.b && this.snaps.length > 1 ? 1 : 0;
+      const old = this.snaps.splice(drop, 1)[0]!;
       if (old === this.a) {
         this.a = null;
         this.alpha = 1;
