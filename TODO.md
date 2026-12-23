@@ -13,9 +13,9 @@ Open work for openflow3d, as of December 22, 2026 (1.0.0-rc.9). The current stat
 
 ## After the 1.0.0-rc.9 release (the maintainer)
 
-- [ ] Push the tag `v1.0.0-rc.9` on the merge commit of the release PR; `publish.yml` publishes to npm under `next` and makes a draft GitHub release with the SBOM
+- [ ] Push the tag `v1.0.0-rc.9` on the merge commit; `publish.yml` publishes to npm under `latest` (the repository variable `NPM_PRERELEASE_TAG` is `latest`) and makes a draft GitHub release with the SBOM
 - [ ] Publish that draft GitHub release, so its SBOM is public (SECURITY.md, "Verifying a release")
-- [ ] If rc.9 should be the default install: `npm dist-tag add openflow3d@1.0.0-rc.9 latest`
+- [ ] `next` still points at 1.0.0-rc.8: move it to rc.9 (`npm dist-tag add openflow3d@1.0.0-rc.9 next`, needs an npm login) or leave it; the docs install `@latest`
 
 ## Assistant benchmark
 

@@ -176,7 +176,7 @@ Status: v0.9.0. The stress page (`stress.html?loops=200&per=100`) draws 20,000 m
 
 *Why: a dependable API others can build on.*
 
-Status: 1.0.0-rc.9 is the current release candidate (22 December 2026), published under the `next` dist-tag; `latest` points at 1.0.0-rc.8 until the maintainer moves it. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing); a release candidate goes to `next` only, and the maintainer moves `latest`.
+Status: 1.0.0-rc.9 is the current release candidate (22 December 2026), published under the `latest` dist-tag (the repository variable `NPM_PRERELEASE_TAG` sends release candidates there). Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing); a release candidate goes to `next` only, and the maintainer moves `latest`.
 
 - [x] API freeze and semantic versioning: the policy is in [docs/api.md](docs/api.md), every export is listed in `api/exports.json`, and CI checks it
 - [x] Documentation site with live examples: `npm run docs` builds `site/docs/` and the examples gallery

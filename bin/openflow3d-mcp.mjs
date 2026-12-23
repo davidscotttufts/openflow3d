@@ -2,7 +2,7 @@
 // openflow3d MCP server (Model Context Protocol, stdio): lets an AI assistant
 // validate, run, compare and size scenarios, and find bottlenecks.
 //
-//   claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
+//   claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp
 //
 // Every run is deterministic: the same scenario, seed and duration give the
 // same answer, so an assistant's numbers can be checked by re-running them.
@@ -17,7 +17,7 @@ import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 // --help (or -h): what this is and how to add it; without it, the server waits for requests on stdin.
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   process.stdout.write(
-    `openflow3d-mcp ${VERSION}: the openflow3d MCP server (Model Context Protocol, over stdio)\n\nUsage: openflow3d-mcp\n  takes no options; an MCP client starts it and talks JSON-RPC on stdin and stdout, e.g.\n  claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp\n\nEvery path a tool reads or writes is relative to the working folder (docs/ai.md).\n`,
+    `openflow3d-mcp ${VERSION}: the openflow3d MCP server (Model Context Protocol, over stdio)\n\nUsage: openflow3d-mcp\n  takes no options; an MCP client starts it and talks JSON-RPC on stdin and stdout, e.g.\n  claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp\n\nEvery path a tool reads or writes is relative to the working folder (docs/ai.md).\n`,
     () => process.exit(0),
   );
   await new Promise(() => {});

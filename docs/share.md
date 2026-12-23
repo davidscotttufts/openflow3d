@@ -133,7 +133,7 @@ A transport carries text between the viewers of one room. Three come with the pa
 ## The relay: `openflow3d-share`
 
 ```sh
-npx -p openflow3d@next openflow3d-share --port 8787
+npx -p openflow3d@latest openflow3d-share --port 8787
 # http://127.0.0.1:8787
 ```
 

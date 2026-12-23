@@ -4,16 +4,15 @@ openflow3d ships an [MCP](https://modelcontextprotocol.io) server, so an AI
 assistant (Claude Code, Claude Desktop, Copilot, Cursor and others) can write,
 check, run and size scenarios for you:
 
-Every tool below is in openflow3d 1.0.0-rc.9, on npm (`openflow3d@next` is always
-the newest release candidate). The seven that rc.8 did not have (`energy_report`,
+Every tool below is in openflow3d 1.0.0-rc.9, on npm (`openflow3d@latest`). The seven that rc.8 did not have (`energy_report`,
 `delay_impact`, `compose_scenario`, `merge_scenarios`, `capacity_curve`,
 `camera_coverage` and `stock_scan`) ship in rc.9:
 
 ```sh
-claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
+claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp
 ```
 
-For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
+For other clients, the command is `npx -y -p openflow3d@latest openflow3d-mcp`
 (stdio transport). From a clone of GitHub `main` (`npm ci && npm run build`), it
 is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.9 are under
 "Unreleased" in the [CHANGELOG](../CHANGELOG.md).

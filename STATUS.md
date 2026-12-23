@@ -4,7 +4,7 @@ Where openflow3d stands, December 22, 2026 (main at dde708e, release 1.0.0-rc.9)
 
 ## Summary
 
-- **Release:** 1.0 release candidate. 1.0.0-rc.9 (December 22) is the current release, published to the `next` tag when `v1.0.0-rc.9` is pushed; `latest` points at 1.0.0-rc.8 until the maintainer moves it. rc.9 has everything below, with round 13's fixes (#272–#275, #278, #280) and the benchmark's three rounds (#270, #276, #279). What changes results since rc.8 is listed under "Results change" in the CHANGELOG.
+- **Release:** 1.0 release candidate. 1.0.0-rc.9 (December 22) is the current release, published to the `latest` tag when `v1.0.0-rc.9` is pushed (the repository variable `NPM_PRERELEASE_TAG` sends release candidates there; `next` stays at rc.8 until it is moved). rc.9 has everything below, with round 13's fixes (#272–#275, #278, #280) and the benchmark's three rounds (#270, #276, #279). What changes results since rc.8 is listed under "Results change" in the CHANGELOG.
 - **New in rc.7 and rc.8:** delivery routes (`openflow3d/delivery`), a load conservation check, a resource-state recorder and `<GanttChart>`; films of a simulation (`openflow3d/cinema`, experimental) and a full belt that carries its ideal rate (#146).
 - **New in rc.9, entry points:** every one is experimental, opt-in, outside `openflow3d.js`, and leaves the scenario format unchanged.
   - Running a site: `openflow3d/operations` (booked trucks, yards, doors, person-to-goods picking, waves, forklifts with drivers and batteries, an activity log, forecasts, why-late, try-changes, the delayed-truck what-if, screens in `openflow3d/operations/react`, labels and heat in `openflow3d/operations/three`, `LiveSite` for a live warehouse event feed, stock scans against the book).

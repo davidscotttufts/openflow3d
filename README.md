@@ -12,7 +12,7 @@
 
 [![Scenes from a film of one simulated distribution centre: a truck reverses onto a dock, the roof lifts off the building, a person picks an order, a robot builds a pallet, a forklift loads the trailer, and the whole site with trucks at its docks](docs/media/film.webp)](https://davidscotttufts.github.io/openflow3d/film.html)
 
-A 102-second film of one simulation, made with [`openflow3d/cinema`](docs/cinema.md) (experimental, in `openflow3d@next`). [Open it live](https://davidscotttufts.github.io/openflow3d/cinema.html) to take the camera or change the operation. <sub>Truck, forklift and pallet models: CC BY 4.0, [credits](https://davidscotttufts.github.io/openflow3d/film.html#credits).</sub>
+A 102-second film of one simulation, made with [`openflow3d/cinema`](docs/cinema.md) (experimental, in `openflow3d@latest`). [Open it live](https://davidscotttufts.github.io/openflow3d/cinema.html) to take the camera or change the operation. <sub>Truck, forklift and pallet models: CC BY 4.0, [credits](https://davidscotttufts.github.io/openflow3d/film.html#credits).</sub>
 
 openflow3d is an open-source (Apache-2.0) **discrete-event simulation engine and real-time 3D renderer, built as one thing**, for conveyors, automated storage, shuttles, lifts, sorters, robots, workstations and the loads moving between them.
 
@@ -48,7 +48,7 @@ openflow3d puts the model itself where people look: **the simulation runs in the
 ## Install
 
 ```sh
-npm install openflow3d@next three
+npm install openflow3d@latest three
 ```
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
@@ -149,7 +149,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are on npm in 1.0.0-rc.9 (`openflow3d@next` is always the newest release candidate), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are on npm in 1.0.0-rc.9 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 
@@ -224,7 +224,7 @@ The building blocks are also usable from code:
 
 **How many stations?** `openflow3d size` answers from two figures you know, with the model behind the answer and its proof ([sizing](docs/sizing.md)). `openflow3d equip` sets speeds, cycle times and failure rates from [equipment records](docs/equipment-records.md) that say where each figure comes from. Replications, confidence intervals and warm-up are in [statistics](docs/statistics.md); the rules a run makes its choices by (which vehicle, which slot, which order next) can be swapped, see [policies](docs/policies.md). Every built-in default figure is listed with a published range and its source in [default figures](docs/defaults.md), and [fitting real data](docs/real-data.md) runs the fitting and calibration tools on published event logs.
 
-**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp` adds it with all 27 tools (in 1.0.0-rc.9; rc.8 had 20 of them). See [AI assistants](docs/ai.md).
+**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp` adds it with all 27 tools (in 1.0.0-rc.9; rc.8 had 20 of them). See [AI assistants](docs/ai.md).
 
 ## Equipment
 
@@ -243,7 +243,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Experimental: AI, data and synthesis
 
-These entry points are new and may change between releases. They are on npm in 1.0.0-rc.9; `openflow3d@next` is always the newest release candidate.
+These entry points are new and may change between releases. They are on npm in 1.0.0-rc.9 (`openflow3d@latest`).
 
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
