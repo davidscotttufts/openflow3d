@@ -13,10 +13,10 @@ looked at, and the MCP server connected. Work through the steps in order and sto
 | Situation | Use |
 |---|---|
 | Changing openflow3d, or wanting every feature in its docs | **Clone** (this repo). The published package can lag `main` |
-| Only building scenarios and pages in your own project | **npm**: `npm i openflow3d@latest three` (`@latest` is the newest release candidate, 1.0.0-rc.9) |
+| Only building scenarios and pages in your own project | **npm**: `npm i openflow3d@latest three` (`@latest` is the newest release candidate, 1.0.0-rc.10) |
 
 Check what npm has before relying on a feature from the docs: `npm view openflow3d dist-tags` and
-`npm view openflow3d@latest bin exports --json`. 1.0.0-rc.9 has `openflow3d/ai`, `openflow3d-env` and all 27
+`npm view openflow3d@latest bin exports --json`. 1.0.0-rc.10 has `openflow3d/ai`, `openflow3d-env` and all 27
 MCP tools; for anything newer, use a clone.
 
 ## 1. Install and build (clone)

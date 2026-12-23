@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 22, 2026 (1.0.0-rc.9). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 23, 2026 (1.0.0-rc.10). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -11,11 +11,11 @@ Open work for openflow3d, as of December 22, 2026 (1.0.0-rc.9). The current stat
 - [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.0.0-rc.9 release (the maintainer)
+## After the 1.0.0-rc.10 release (the maintainer)
 
-- [ ] Push the tag `v1.0.0-rc.9` on the merge commit; `publish.yml` publishes to npm under `latest` (the repository variable `NPM_PRERELEASE_TAG` is `latest`) and makes a draft GitHub release with the SBOM
-- [ ] Publish that draft GitHub release, so its SBOM is public (SECURITY.md, "Verifying a release")
-- [ ] `next` still points at 1.0.0-rc.8: move it to rc.9 (`npm dist-tag add openflow3d@1.0.0-rc.9 next`, needs an npm login) or leave it; the docs install `@latest`
+- [ ] Approve the publish run for `v1.0.0-rc.10` (Actions → Publish → Review deployments → `npm-publish`); it publishes to npm under `latest` and makes a draft GitHub release with the package, its provenance, GitHub's attestation and the SBOM
+- [ ] Publish that draft GitHub release, so its files are public (SECURITY.md, "Verifying a release"); releases are immutable once published
+- [ ] `next` still points at 1.0.0-rc.8: move it (`npm dist-tag add openflow3d@1.0.0-rc.10 next`, needs an npm login) or leave it; the docs install `@latest`
 
 ## Assistant benchmark
 
