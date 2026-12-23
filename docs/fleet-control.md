@@ -69,7 +69,7 @@ these checks, in this order, and every message, sent or not, goes into
 | Fresh state | No order to a vehicle that has not reported a state, or whose last state is older than `watchdog.stateTimeout` (default 10 s). |
 | Order shape | Sequence ids (nodes even, edges odd, counting up), one edge between each pair of nodes, the first node released, released nodes before the horizon. |
 | Fields and actions | Only the fields listed under [What it sends](#what-it-sends) (no trajectories or corridors), `theta` within ±π, and only action types in `limits.actionTypes` (default `["pick", "drop"]`; `[]` allows none). Anything else refuses the order. |
-| Order ids | A new order (`orderUpdateId` 0, a new `orderId`) only when the vehicle has finished the last; an update only with a higher `orderUpdateId`, starting at the last released node; never the same message twice. Order ids are never reused. |
+| Order ids | A new order (`orderUpdateId` 0, a new `orderId`) only when the vehicle has finished the last (or, after a `cancelOrder` for it, reports no order and stands still: an order lost on the way is cleared that way); an update only with a higher `orderUpdateId`, starting at the last released node; never the same message twice. Order ids are never reused. |
 | Length and horizon | `limits.maxNodes` (default 50) nodes in all and `limits.maxBaseNodes` (default 5) released. |
 | Speed and edge length | Edges get `maxSpeed` = `limits.maxSpeed` (default 1.5 m/s) when they have none; faster edges, and edges longer than `limits.maxEdgeLength` (default 50 m), are refused. |
 | Geofence | Every node, and every point along every edge (checked every 25 cm), must be inside one of the `geofence` polygons, on `mapId`. Required. |

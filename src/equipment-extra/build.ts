@@ -14,12 +14,43 @@ import { CubeGrid } from './cubegrid.js';
 import { cubeGridLive, stackerLive, tuggerLive } from './live.js';
 
 /** What the core is told about a "stacker" besides its checks. */
+
+/** Every node id an extra node names (`output`, `returnTo`, ports' and stops' `output`, `fill.load.dest`), rewritten by `f` (null drops it). */
+export function extraRefs(n: Record<string, unknown>, f: (id: string) => string | null): Record<string, unknown> {
+  let out = n;
+  const put = (o: Record<string, unknown>, key: string): Record<string, unknown> => {
+    const v = o[key];
+    if (typeof v !== 'string') return o;
+    const r = f(v);
+    if (r === v) return o;
+    const c = { ...o };
+    if (r === null) delete c[key];
+    else c[key] = r;
+    return c;
+  };
+  for (const key of ['output', 'returnTo']) out = put(out, key);
+  for (const list of ['ports', 'stops']) {
+    const v = out[list];
+    if (!Array.isArray(v)) continue;
+    const items = v.map((x) => (x && typeof x === 'object' && !Array.isArray(x) ? put(x as Record<string, unknown>, 'output') : x));
+    if (items.some((x, i) => x !== v[i])) out = { ...out, [list]: items };
+  }
+  const fill = out.fill as Record<string, unknown> | undefined;
+  const load = fill && typeof fill === 'object' ? (fill.load as Record<string, unknown> | undefined) : undefined;
+  if (load && typeof load === 'object') {
+    const l = put(load, 'dest');
+    if (l !== load) out = { ...out, fill: { ...fill, load: l } };
+  }
+  return out;
+}
+
 export const stackerMeta = {
   type: 'stacker',
   targets: ['stacker'],
   parts: () => ['crane', 1],
   records: { counters: ['stored', 'retrieved'], stats: ['cycle.single', 'cycle.dual', 'wait'] },
   live: stackerLive,
+  refs: extraRefs,
 } satisfies Omit<NodeKind, 'check' | 'build'>;
 
 export function buildStacker(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): StackerCrane {
@@ -63,6 +94,7 @@ export const cubeGridMeta = {
   parts: (n: Record<string, unknown>) => ['robot', typeof n.robots === 'number' ? n.robots : 4],
   records: { counters: ['delivered', 'returned', 'picks'], stats: ['dig', 'stack', 'cycle', 'travel', 'wait'] },
   live: cubeGridLive,
+  refs: extraRefs,
 } satisfies Omit<NodeKind, 'check' | 'build'>;
 
 export function buildCubeGrid(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): CubeGrid {
@@ -101,6 +133,7 @@ export const tuggerMeta = {
   parts: (n: Record<string, unknown>) => ['train', typeof n.trains === 'number' ? n.trains : 1],
   records: { counters: ['departures', 'late', 'delivered', 'picked', 'returned'], stats: ['cycle', 'leadTime', 'depotWait', 'ride', 'load'] },
   live: tuggerLive,
+  refs: extraRefs,
 } satisfies Omit<NodeKind, 'check' | 'build'>;
 
 export function buildTugger(sim: Simulation, raw: Record<string, unknown>, b: NodeKindBuild): TuggerTrain {

@@ -1043,6 +1043,7 @@
       "live?: (node: FlowNode) => NodeKindLive | null",
       "parts?: (node: Record<string, unknown>) => [string, number]",
       "records?: { counters: string[]; stats: string[]; }",
+      "refs?: (node: Record<string, unknown>, f: (id: string) => string | null) => Record<string, unknown>",
       "targets?: string[]",
       "type: string"
     ],

@@ -610,6 +610,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   });
 
   if (s.demand !== undefined) {
+    // Each order stream's counters and release are named by its id: two given one id would add up together. Streams without
+    // an id share "orders" on purpose (a scenario may split one demand into several streams), so only given ids must differ.
+    const streamIds = new Map<string, number>();
     if (!Array.isArray(s.demand)) err('$.demand', 'must be a list');
     else
       s.demand.forEach((d, i) => {
@@ -617,6 +620,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (!isObj(d)) return err(p, 'must be an object');
         if (d.type !== 'orders') return err(`${p}.type`, 'must be "orders"');
         unknownKeys(d, 'orders', p);
+        if (d.id !== undefined && (typeof d.id !== 'string' || !d.id)) err(`${p}.id`, 'must be a non-empty string');
+        else if (typeof d.id === 'string') {
+          const first = streamIds.get(d.id);
+          if (first !== undefined) err(`${p}.id`, `demand[${first}] already has the id "${d.id}": give each order stream its own id, or their counters and releases add up together`);
+          else streamIds.set(d.id, i);
+        }
         rate(d.rate, `${p}.rate`, 'orders');
         if (d.lines !== undefined) {
           const before = issues.length;
@@ -660,6 +669,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           const [id, part, idx] = f.target.split('/');
           ref(id, `${p}.target`);
           if (ids.get(id ?? '') === 'source') err(`${p}.target`, `"${id}" is a source, which can't fail; to stop arrivals for a while, fail the track it feeds`);
+          else if (part === undefined && ids.get(id ?? '') === 'crew') err(`${p}.target`, `"${id}" is a crew, which can't fail; to take people away for a while, use an operations file's staffing or a station's own failure`);
+          else if (part === undefined && ids.get(id ?? '') === 'sink') err(`${p}.target`, `"${id}" is a sink, which can't fail; to stop loads leaving for a while, fail the track that leads into it`);
           const parts = partsOf.get(id ?? '');
           if (part !== undefined && (f.target.split('/').length > 3 || !/^(0|[1-9]\d*)$/.test(idx ?? '')))
             err(`${p}.target`, 'expected "<id>" or "<id>/<part>/<index>", the index a whole number written plainly (0, 1, 2…)');

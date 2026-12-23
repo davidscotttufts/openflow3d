@@ -227,7 +227,8 @@ describe('model checks', () => {
     // Initial values may use other stocks' and auxiliaries' starting values.
     const s = new SdSolver(model({ constants: { k: 3 }, stocks: { a: { initial: 'b * 2' }, b: { initial: 'want' } }, auxiliaries: { want: 'k + 1' } }));
     expect(s.values()).toMatchObject({ a: 8, b: 4, want: 4 });
-    expect(() => new SdSolver(model({ stocks: { a: { initial: 'b' }, b: { initial: 'a' } } }))).toThrow(/stocks\.(a|b): its initial value depends on itself/);
+    // Starting values that loop are refused when the model is checked, before it runs.
+    expect(() => new SdSolver(model({ stocks: { a: { initial: 'b' }, b: { initial: 'a' } } }))).toThrow(/stocks\.a\.initial: depends on itself when the model starts: a → b → a/);
     expect(() => new SdSolver(model({ stocks: { s: { initial: 0 } }, auxiliaries: { a: 'delay1(a + 1, 2)' } }))).toThrow(SdRuntimeError);
   });
 

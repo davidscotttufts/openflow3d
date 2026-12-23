@@ -88,7 +88,7 @@
       "text": "You go from 5 seeds to 20. Roughly what happens to the half-width of a KPI's 95% confidence interval?",
       "options": ["It stays the same", "It halves (it shrinks roughly as 1/√n)", "It falls to a quarter", "It grows, because there is more variation"],
       "answer": 1,
-      "why": "Four times the seeds is √4 = 2 times narrower, roughly.",
+      "why": "Four times the seeds is √4 = 2 times narrower, roughly; a little more in fact (to about 40%), because the interval's t factor also falls, from 2.78 with 5 seeds to 2.09 with 20.",
       "evidence": { "file": "docs/course/03-seeds-and-replications.md", "text": "roughly as 1/√n" }
     },
     {

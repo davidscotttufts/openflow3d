@@ -322,6 +322,37 @@ describe('fleet-control: stop switch', () => {
 });
 
 describe('fleet-control: order ids', () => {
+  it('an order lost on the way: busy until cancelOrder is sent and the vehicle reports no order; then a new order may go', () => {
+    const clock = { t: 0 };
+    let hid = 0;
+    const published: string[] = [];
+    // QoS 0: the broker takes the order, the vehicle never gets it.
+    const c = new FleetController({
+      transport: { publish: (topic: string) => void published.push(topic), subscribe: () => () => {} },
+      enabled: true,
+      mode: 'live',
+      vehicles: [{ manufacturer: 'testco', serialNumber: 'v1' }],
+      mapId: 'hall',
+      geofence: [{ id: 'hall', polygon: SQUARE }],
+      now: () => clock.t,
+      timestamp: () => '2026-01-01T00:00:00.000Z',
+    });
+    const idle = () =>
+      c.handleMessage('uagv/v2/testco/v1/state', { headerId: ++hid, timestamp: '2026-01-01T00:00:00.000Z', version: '2.0.0', manufacturer: 'testco', serialNumber: 'v1', orderId: '', orderUpdateId: 0, lastNodeId: 's0', lastNodeSequenceId: 0, nodeStates: [], edgeStates: [], actionStates: [], driving: false, operatingMode: 'AUTOMATIC', errors: [], batteryState: { batteryCharge: 80, charging: false }, safetyState: { eStop: 'NONE', fieldViolation: false }, agvPosition: { x: 1, y: 1, theta: 0, mapId: 'hall', positionInitialized: true } });
+    idle();
+    expect(c.newOrder('v1', body(A)).sent).toBe(true);
+    for (let i = 0; i < 3; i++) (clock.t += 1), idle();
+    // Not finished with an order it never reports: a new one is refused, and the reason says what helps.
+    expect(c.newOrder('v1', body(A)).reason).toMatch(/^busy: .*send cancelOrder and wait until the vehicle reports no order/);
+    expect(c.instantAction('v1', 'cancelOrder').sent).toBe(true);
+    (clock.t += 1), idle();
+    expect(c.idle('v1')).toBe(true);
+    expect(c.newOrder('v1', body(A)).sent).toBe(true);
+    // The new order is again not reported: busy again until another cancel (the old cancel does not carry over).
+    (clock.t += 1), idle();
+    expect(c.newOrder('v1', body(A)).outcome).toBe('suppressed');
+  });
+
   it('updates count up from 0, start where the last base ended, and the same message is never sent twice', () => {
     const r = rig();
     const first = r.c.newOrder('v1', body(A, 2));

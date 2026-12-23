@@ -59,6 +59,11 @@ export interface NodeKind {
   records?: { counters: string[]; stats: string[] };
   /** The part that can fail and has its own utilisation, and how many: ["crane", 1]. */
   parts?(node: Record<string, unknown>): [string, number];
+  /**
+   * The node with every id it names (outputs, a return point) rewritten by `f`: the new id, or null to drop
+   * the reference. Return the same object when nothing changes. The layout editor uses it to rename and remove.
+   */
+  refs?(node: Record<string, unknown>, f: (id: string) => string | null): Record<string, unknown>;
   /** The moving parts a `WorkerTimeline` carries for a node built from this type (null: none of this node's). */
   live?(node: FlowNode): NodeKindLive | null;
   check(node: Record<string, unknown>, path: string, c: NodeKindCheck): void;

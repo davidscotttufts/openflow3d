@@ -66,7 +66,7 @@ What rebuilds the scene: a new `source`, `models` or `ceiling`, or a `theme` wit
 
 `drei` is only used in the example; openflow3d does not depend on it.
 
-## Resource states: `<GanttChart>`
+## Resource states over time: `GanttChart`
 
 `<GanttChart>` draws each resource's states over time (busy, travel, blocked, starved, idle, off, down) from a `recordStates` log; `now="view"` adds a line at the view's current time. [gantt.md](gantt.md) has the recorder, the chart's props and the CLI. Its text, what a screen reader calls it (`chart`) included, is translated with its own `strings`.
 

@@ -350,12 +350,14 @@ export class LiveConveyor {
     // A plain copy of its own fields: nothing is read from a prototype.
     const m = Object.fromEntries(Object.entries(msg as object)) as unknown as ControllerMessage;
     // Order per source, as LiveFleet does: a repeat is a duplicate; lower is out of order, unless it fell
-    // by over 1000, or to 0 with a time no older than the last (a restart: a bridge starts again at 0).
-    // A late or replayed seq 0 (an older t) is out of order, so it cannot rewind state or re-open seq 1..N.
+    // by over 1000, or it comes with a newer time than the last (a restart: a bridge starts again at 0;
+    // its 0 itself may be lost or name an unmapped tag, so any lower seq with a newer t counts), or it
+    // is 0 with the same time. A late or replayed message (an older t) is out of order, so it cannot
+    // rewind state or re-open seq 1..N.
     let src = this.sourceMap.get(m.source);
     if (src) {
       if (m.seq === src.seq) return this.reject('duplicate', `seq ${m.seq} again`, m);
-      const restart = m.seq === 0 ? m.t >= src.t : src.seq - m.seq > 1000;
+      const restart = m.t > src.t || (m.seq === 0 && m.t === src.t) || src.seq - m.seq > 1000;
       if (m.seq < src.seq && !restart) return this.reject('outOfOrder', `seq ${m.seq} after ${src.seq}`, m);
     } else if (this.sourceMap.size >= this.opts.maxSources) return this.reject('dropped', `a new source over the ${this.opts.maxSources} allowed`, m);
     const r = this.resolve(m);

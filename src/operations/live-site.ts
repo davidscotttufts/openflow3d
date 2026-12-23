@@ -882,7 +882,11 @@ export class LiveSite {
     return tryChanges(this.scenario, this.forecastInput({ due: true }).operations, plans, opts);
   }
 
-  /** Work booked against work done, with the trucks that have really come (`arrivals`) and `now` from the feed. */
+  /**
+   * Work booked against work done, with the trucks that have really come (`arrivals`) and `now` from the feed.
+   * The work done is simulated from those arrivals: the loads the feed reports unloaded and loaded are not
+   * used yet (`truckStates` shows them).
+   */
   planAgainstActual(opts: Omit<PlanAgainstActualOptions, 'now' | 'arrivals'> = {}): PlanAgainstActual {
     assertKnownKeys(opts, ['seed', 'seeds', 'until', 'every'], 'LiveSite.planAgainstActual');
     return planAgainstActual(this.scenario, this.operations, { ...opts, now: this.clock, arrivals: this.arrivals() });

@@ -213,7 +213,7 @@ export function validateCameras(input: unknown, scenario: unknown): ScenarioIssu
 const round = (x: number) => Math.round(x * 100) / 100;
 
 /** Query parameters that carry a secret. */
-const SECRET_PARAMS = /^(token|access_token|auth|authorization|key|apikey|api_key|password|pass|pwd|secret|sig|signature|jwt|session)$/i;
+const SECRET_PARAMS = /^(token|access_token|id_token|refresh_token|auth|authorization|key|apikey|api_key|password|pass|pwd|secret|sig|signature|jwt|session|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential|sessionid)$/i;
 
 /** Why a stream reference can't be kept in the file (it carries a secret, or its kind's URL is missing), or null. */
 function streamProblem(stream: string): string | null {
@@ -222,12 +222,16 @@ function streamProblem(stream: string): string | null {
   if (m && !url) return `"${m[1]}:" must be followed by the stream's URL`;
   if (url === null) return null; // an id the host resolves
   if (/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(url)) return 'must not carry a user name or password: the host supplies credentials at run time';
+  // Parameters in the query and in the fragment (#access_token=… as OAuth's implicit flow gives them).
+  const h = url.indexOf('#');
   const q = url.indexOf('?');
-  if (q >= 0)
-    for (const part of url.slice(q + 1).split('#')[0]!.split('&')) {
-      const k = decodeURIComponentSafe(part.split('=')[0] ?? '');
-      if (SECRET_PARAMS.test(k)) return `must not carry a secret ("${k}" in the URL): the host supplies tokens at run time`;
-    }
+  const query = q >= 0 && (h < 0 || q < h) ? url.slice(q + 1, h > q ? h : undefined) : '';
+  const fragment = h >= 0 ? url.slice(h + 1) : '';
+  for (const part of [...query.split('&'), ...fragment.split('&')]) {
+    if (!part) continue;
+    const k = decodeURIComponentSafe(part.split('=')[0] ?? '');
+    if (SECRET_PARAMS.test(k)) return `must not carry a secret ("${k}" in the URL): the host supplies tokens at run time`;
+  }
   return null;
 }
 

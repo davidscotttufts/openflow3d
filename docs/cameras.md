@@ -395,7 +395,7 @@ its wall-clock time.
 (`whep:<url>`, `hls:<url>`, `mjpeg:<url>`, `file:<url>`, or an id the host
 resolves; `parseStream` reads it). It never holds a password or token: the
 validator refuses a stream with a user name, a password or a secret in its
-address (`token=`, `key=`, `sig=` and the like). The host passes the token
+address (`token=`, `key=`, `sig=`, signed-URL parameters such as `X-Amz-Signature=` and the like, in the query or after `#`). The host passes the token
 when it makes the source (`token`, or `headers` for MJPEG), as a function so a
 fresh one is asked for on each start. It is kept in the source's private
 fields: it is never in the file, a log or a copy of the source.

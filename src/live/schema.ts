@@ -12,7 +12,7 @@ const states = [...new Set<string>([...EQUIPMENT_STATES, ...STATION_STATES])];
 const envelope = {
   source: { ...id, description: 'The gateway or PLC that sent it. Sequence numbers are per source.' },
   seq: { type: 'integer', minimum: 0, description: 'Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart).' },
-  t: { type: 'number', description: 'When it happened, seconds (Unix time, or since the gateway started).' },
+  t: { type: 'number', description: 'When it happened, seconds: Unix time, or another clock that does not go back when the gateway restarts.' },
   tag: { ...id, description: 'A gateway tag, looked up in the mapping file.' },
   node: { ...id, description: 'A scenario id (track, station, or failure target such as "aisle-1/lift/0"), when no mapping is used.' },
   info: { type: 'object', maxProperties: CONTROLLER_LIMITS.infoKeys, description: 'Anything else; kept, not read.' },

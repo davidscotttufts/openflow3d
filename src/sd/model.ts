@@ -343,7 +343,8 @@ function compile(model: unknown, issues: SdIssue[]): SdInternal | null {
     if (n) deps.set(i, instantDeps(n));
   });
 
-  // Stocks.
+  // Stocks. At the start a stock's value is its initial value: those can loop too (through flows, auxiliaries or other stocks).
+  const initDeps = new Map(deps);
   const stocks: SdInternal['stocks'] = [];
   names.forEach((name, i) => {
     if (kinds[i] !== 'stock') return;
@@ -356,6 +357,7 @@ function compile(model: unknown, issues: SdIssue[]): SdInternal | null {
     unknownKeys(issues, where, s, ['initial', 'inflows', 'outflows', 'description', 'unit']);
     if (s.initial === undefined) add(`${where}.initial`, 'is required: a number or an expression');
     const n = s.initial === undefined ? null : parse(s.initial, `${where}.initial`);
+    if (n) initDeps.set(i, instantDeps(n));
     const flowsOf = (f: 'inflows' | 'outflows'): number[] => {
       const l = s[f];
       if (l === undefined) return [];
@@ -382,6 +384,15 @@ function compile(model: unknown, issues: SdIssue[]): SdInternal | null {
   // A loop of flows and auxiliaries with no stock or delay in it can't be worked out.
   const loop = findLoop(deps, names);
   if (loop) add(`${kinds[index.get(loop[0]!)!] === 'flow' ? 'flows' : 'auxiliaries'}.${loop[0]}`, `is worked out from itself with no stock or delay in between: ${loop.join(' → ')}`);
+  else {
+    const start = findLoop(initDeps, names);
+    if (start) {
+      // Name the loop from a stock in it: that is the value with nothing to start from.
+      const k = start.findIndex((x) => kinds[index.get(x)!] === 'stock');
+      const ring = k <= 0 ? start : [...start.slice(k, -1), ...start.slice(0, k), start[k]!];
+      add(`stocks.${ring[0]}.initial`, `depends on itself when the model starts: ${ring.join(' → ')} (give a stock in the loop a number, or a value worked out from constants and inputs)`);
+    }
+  }
 
   if (issues.length) return null;
   return { spec: model as unknown as SdModelSpec, names, kinds, index, eq, stocks, hidden, fixed, start, stop, dt, unit, method: method as SdMethod };

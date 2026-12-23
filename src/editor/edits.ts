@@ -2,6 +2,7 @@
 // `applyEdit` never changes its input: it returns a new scenario that shares
 // every node the edit did not touch. No DOM and no three.js.
 import type { LoadSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
+import { nodeKind } from '../scenario/kinds.js';
 import { type XZ, anchorOf, arcThrough, dir, mapNode, normDeg, pathStateAfter, rotateXZ, tidy } from './geometry.js';
 import { usedIds } from './palette.js';
 
@@ -160,6 +161,17 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
         if (dropoffs.some((d, i) => d !== orig[i])) n = { ...n, dropoffs };
         break;
       }
+      default: {
+        // A node type registered from outside the core (openflow3d/equipment-extra) rewrites its own references.
+        const kind = nodeKind((n as { type?: unknown }).type);
+        if (kind?.refs) {
+          const r = kind.refs(n as unknown as Record<string, unknown>, f);
+          if (r !== (n as unknown)) {
+            changed = true;
+            n = r as unknown as NodeSpec;
+          }
+        }
+      }
     }
     return [n];
   });
@@ -195,6 +207,17 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
     changed = true;
     return r === null ? null : r + (k < 0 ? '' : t.slice(k));
   };
+  if (spec.equipment) {
+    // The record of which equipment record a node's values came from follows the node, and goes with it.
+    const equipment = spec.equipment.flatMap((e) => {
+      if (typeof e?.node !== 'string') return [e];
+      const r = f(e.node);
+      if (r === e.node) return [e];
+      changed = true;
+      return r === null ? [] : [{ ...e, node: r }];
+    });
+    out = { ...out, equipment };
+  }
   if (spec.failures) {
     out = {
       ...out,
@@ -226,11 +249,17 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
 
 function remove(spec: ScenarioSpec, id: string): ScenarioSpec {
   const i = indexOf(spec, id, 'remove');
+  const node = spec.nodes[i]!;
+  // The node's own id and the ids it adds: a sorter's inducts, a fleet's pickups and drop-offs, a workstation's ports.
   const gone = new Set([id]);
+  if (node.type === 'sorter') for (const x of node.inducts ?? []) gone.add(x.id);
+  if (node.type === 'fleet') for (const x of [...(node.pickups ?? []), ...(node.dropoffs ?? [])]) gone.add(x.id);
+  if (node.type === 'workstation') gone.add(`${id}.source`).add(`${id}.order`);
+  for (const [sid] of nodeKind((node as { type?: unknown }).type)?.ids?.(node as unknown as Record<string, unknown>) ?? []) gone.add(sid);
   let out: ScenarioSpec = { ...spec, nodes: spec.nodes.filter((_, j) => j !== i) };
   // A removed node takes the sources feeding it, and those take nothing more (a source is never a target).
   const dropped = new Set<string>();
-  out = mapRefs(out, (r) => (gone.has(r) || (spec.nodes[i]!.type === 'workstation' && (r === `${id}.source` || r === `${id}.order`)) ? null : r), dropped);
+  out = mapRefs(out, (r) => (gone.has(r) ? null : r), dropped);
   // Failures and KPIs on the sources that went with it go too.
   if (dropped.size) out = mapRefs(out, (r) => (dropped.has(r) ? null : r), new Set());
   return out;

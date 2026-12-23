@@ -68,7 +68,7 @@ function bundleFail(e, fail, file) {
 export async function bundleCommand({ files, flags, read, fail, usage, noClobber }) {
   const sub = files.shift();
   if (!['keys', 'create', 'open', 'verify'].includes(sub))
-    usage(sub === undefined ? 'give a subcommand: keys, create, open or verify' : `unknown subcommand "${sub}"; it is keys, create, open or verify`, 'bundle keys|create|open|verify (see openflow3d --help)');
+    usage(sub === undefined ? 'give a subcommand: keys, create, open or verify' : `unknown subcommand "${sub}"; it is keys, create, open or verify`, 'bundle keys|create|open|verify');
   const syntax = BUNDLE_SYNTAX[sub];
 
   if (sub === 'keys') {
