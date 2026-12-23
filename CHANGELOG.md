@@ -4,6 +4,21 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.0.0-rc.10 (23 December 2026)
+
+### Results change
+
+None. The example scenarios' KPIs (the golden snapshot) are the same as in rc.9, and every new piece of equipment and every new check is opt-in or cannot fire on the core equipment. A proof made with rc.9 still verifies; its report notes that it was written by engine 1.0.0-rc.9.
+
+### Highlights
+
+- **New equipment (`openflow3d/equipment-extra`, experimental):** stacker cranes, cube-grid storage and tugger trains, each checked against its textbook formulas, in workers, pooled runs and `openflow3d build` pages (`scene-extra.js`, `worker-extra.js`).
+- **OpenUSD layout import (`openflow3d/usd/import`, `openflow3d import-usd`, experimental).**
+- **A training course and a certification quiz** on the docs site.
+- **Security:** CodeQL findings in readers of user and network input fixed (ReDoS, the studio's error text); supply-chain hardening from the OpenSSF Scorecard (vitest 4, CodeQL, fuzz tests, pinned dependencies, signed release files, protected publishing); a threat model. This is the first release whose GitHub release carries GitHub's build-provenance attestation for the package.
+
+### All changes
+
 - **Code-scanning fixes (CodeQL).** No result changes; the public API is unchanged.
   - **Slow patterns on crafted input (ReDoS):** readers of user and network input that took time growing with the square of a crafted input's length now take linear time: event-log and site-export times (`readEventLog`, `fromSite`, `moment`), capacity-curve CSV metadata, stock-scan location patterns, pick-area SKU numbers, splat file names; optimisation variable paths are limited to 1,000 characters. `test/regex-time.test.ts` times each crafted input and checks ordinary inputs read as before.
   - **The studio no longer sends unexpected errors to the page:** a file-system error names the full path on the computer, so it is logged in the terminal and the page gets a plain message (`test/studio.test.ts`).
