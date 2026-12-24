@@ -1,0 +1,141 @@
+{
+ "version": 1,
+ "name": "Stacker crane: pallets stored and retrieved through one aisle",
+ "description": "Invented figures. Pallets arrive on a conveyor to the P/D station at the aisle end; the crane stores them at random open locations and brings stored pallets out on request, combining the two into dual-command cycles when both wait. Needs openflow3d/equipment-extra.",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "arrivals",
+   "output": "infeed",
+   "interval": {
+    "exp": 90
+   },
+   "load": {
+    "kind": "pallet",
+    "length": 1.2,
+    "width": 0.8,
+    "height": 1.2
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     -10,
+     0.8,
+     -0.7
+    ],
+    "segments": [
+     {
+      "straight": 8.6
+     }
+    ]
+   },
+   "speed": 0.3,
+   "exits": [
+    "asrs"
+   ]
+  },
+  {
+   "type": "stacker",
+   "id": "asrs",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "bays": 30,
+   "levels": 8,
+   "pdHeight": 0.8,
+   "travelSpeed": 3,
+   "liftSpeed": 1,
+   "handlingTime": 5,
+   "assignment": "random",
+   "retrieveInterval": {
+    "exp": 90
+   },
+   "output": "outfeed",
+   "fill": {
+    "share": 0.5,
+    "load": {
+     "kind": "pallet",
+     "length": 1.2,
+     "width": 0.8,
+     "height": 1.2
+    }
+   }
+  },
+  {
+   "type": "track",
+   "id": "outfeed",
+   "path": {
+    "start": [
+     -1.4,
+     0.8,
+     0.7
+    ],
+    "heading": 180,
+    "segments": [
+     {
+      "straight": 8.6
+     }
+    ]
+   },
+   "speed": 0.3,
+   "exits": [
+    "pack"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pack",
+   "position": [
+    0,
+    0.8,
+    0
+   ],
+   "processTime": 20,
+   "output": "shipping",
+   "crew": "packers"
+  },
+  {
+   "type": "sink",
+   "id": "shipping"
+  },
+  {
+   "type": "crew",
+   "id": "packers",
+   "home": [
+    0,
+    0,
+    3
+   ],
+   "size": 2
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Pallets stored per hour",
+   "rate": "asrs.stored"
+  },
+  {
+   "name": "Pallets retrieved per hour",
+   "rate": "asrs.retrieved"
+  },
+  {
+   "name": "Single-command cycle (s)",
+   "mean": "asrs.cycle.single"
+  },
+  {
+   "name": "Dual-command cycle (s)",
+   "mean": "asrs.cycle.dual"
+  },
+  {
+   "name": "Crane utilisation",
+   "utilisation": "asrs/crane/0"
+  }
+ ]
+}
