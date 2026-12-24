@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- A new gallery page, `floor.html` ("What really happened on the floor"): half an hour of an invented warehouse as a location system reports it, drawn as paths and a time grid over a chosen window, replayed with follow, with areas and the time in each, a layer bar and a measuring tool.
+
 - `openflow3d/areas` edits and shows areas: `AreasEditor` (add, move, insert and remove corners, rename, recolour, move and remove areas, each checked, with undo and redo), `areaDrawTool` in `openflow3d/areas/three` to draw an area by clicking its corners on the floor, and `areaPanel` (with `sparkline`) for each area's figures, status, age and history in a page. `LiveAreas.set()` now tells `onUpdate`, as `apply()` does.
 
 - `openflow3d/tracks/three` replays a recording in a view: `attachTracks(view, layer, recording)` moves each tag's marker to where it was at the view's time (or a `TracksPlayer` clock, for a recording with no simulation), with an optional trail, and can follow a tag with the camera. `TracksPlayer` (play, pause, speed, seek) is in `openflow3d/tracks`.

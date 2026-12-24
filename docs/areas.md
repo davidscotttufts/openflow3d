@@ -111,6 +111,8 @@ live.onUpdate(() => {
 });
 ```
 
+The [floor demo](https://davidscotttufts.github.io/openflow3d/floor.html) shows this on an invented warehouse.
+
 ## Drawing and editing areas
 
 ```ts

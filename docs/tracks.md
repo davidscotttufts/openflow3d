@@ -173,6 +173,8 @@ Paths use each tag's colour from the tag map, or one of eight colours by tag
 id. The grid goes from light to the full colour as time grows (on a square-root
 scale, so short stays still show), and cells with no time are clear.
 
+The [floor demo](https://davidscotttufts.github.io/openflow3d/floor.html) shows this on an invented warehouse.
+
 ## Replaying in a view
 
 ```ts
