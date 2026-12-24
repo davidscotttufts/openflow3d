@@ -263,6 +263,9 @@ pool.close();
 ```
 
 `openflow3d capacity --workers 4` does this. The curve is the same either way.
+For a scenario with stacker cranes, cube-grid storage or tugger trains, use
+`openflow3d/network/worker-extra` as the worker script (the command line
+always does): it registers `openflow3d/equipment-extra` first.
 
 ## Command line and MCP
 

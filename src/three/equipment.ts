@@ -216,14 +216,22 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   const x0 = a.frontLength;
   const x1 = a.frontLength + a.rackLength;
   const top = a.levelY(a.levels - 1) + a.levelHeight;
-  const inner = 0.5;
-  const outer = 0.5 + a.depth * a.slotDepth;
+  const inner = a.aisleWidth / 2;
+  const outer = inner + a.depth * a.slotDepth;
   const post = 0.06;
 
   // Uprights at every bay boundary, front and back of each rack.
   const uprights: Matrix4[] = [];
-  for (let b = 0; b <= a.bays; b++) {
-    const x = x0 + b * a.bayPitch;
+  // Where a rack section ends (bayGroup, uprightGap), the next one starts past the gap on its own upright.
+  const posts: number[] = [];
+  for (let b = 0; b < a.bays; b++) {
+    const lo = a.bayX(b) - a.bayPitch / 2;
+    if (b === 0 || Math.abs(lo - (a.bayX(b - 1) + a.bayPitch / 2)) > 1e-6) posts.push(lo);
+    if (b > 0 && Math.abs(lo - (a.bayX(b - 1) + a.bayPitch / 2)) > 1e-6) posts.push(a.bayX(b - 1) + a.bayPitch / 2);
+    else if (b > 0) posts.push(lo);
+  }
+  posts.push(a.bayX(a.bays - 1) + a.bayPitch / 2);
+  for (const x of posts) {
     for (const z of [-outer, -inner, inner, outer]) {
       uprights.push(boxMatrix(x - post / 2, 0, z - post / 2, x + post / 2, top, z + post / 2));
     }
@@ -235,7 +243,7 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   const rails: Matrix4[] = [];
   for (let l = 0; l < a.levels; l++) {
     const y = a.levelY(l);
-    for (const z of [-outer, -inner, inner, outer]) beams.push(boxMatrix(x0, y - 0.09, z - 0.03, x1, y - 0.02, z + 0.03));
+    for (let k = 0; k < a.tiers; k++) for (const z of [-outer, -inner, inner, outer]) beams.push(boxMatrix(x0, y + k * a.tierHeight - 0.09, z - 0.03, x1, y + k * a.tierHeight - 0.02, z + 0.03));
     for (const z of [-0.42, 0.42]) rails.push(boxMatrix(0.5, y - 0.1, z - 0.025, x1, y - 0.07, z + 0.025));
   }
   root.add(instanced(beams, ctx.material(t.beam, { roughness: 0.6 })));
