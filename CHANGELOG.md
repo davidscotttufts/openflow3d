@@ -20,6 +20,7 @@ Refused or warned where 1.0.0 accepted silently:
 - `tracks_summary` refuses a window outside the recording, and `trackGrid` bounds that aren't numbers (both new since 1.0.0).
 
 ### Changes
+- **A soft-PLC test bench for the live bridges** (`bench/plc`, not in the package): a Structured Text program for one invented conveyor (run and stop, a photo-eye, a fault with its code, a counter), a bridge map and controller map whose addresses match it, and `bench/plc/run-bench.mjs`, which points the Modbus bridge at a soft PLC (127.0.0.1:502 unless told otherwise) and checks connect, read, mirror, a write step (only with `--allow-writes`, only the program's command coils, and to another machine only with `--allow-remote-writes`), a lost connection and a reconnect, with PASS or FAIL per step and a JSON summary. The README walks through running OpenPLC Runtime with it. Its checklist is tested against the in-process simulated PLC (`test/plc-bench.test.ts`); it has not been run against a real soft PLC yet, and the OPC UA part is a by-hand outline, untested.
 
 Fixes from grading round 15:
 

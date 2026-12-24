@@ -1,0 +1,10 @@
+{
+  "$schema": "../../schema/controller-map-v1.json",
+  "version": 1,
+  "name": "Soft-PLC bench: tags of the bench conveyor (invented)",
+  "tags": {
+    "BENCH.CV1.STATE": { "node": "cv1", "states": { "0": "stopped", "1": "running", "3": "faulted" }, "reasons": { "7": "Motor overload (simulated)" } },
+    "BENCH.CV1.PE1": { "node": "cv1", "at": 9 },
+    "BENCH.CNT.OUT": { "counter": "out.consumed" }
+  }
+}
