@@ -3742,6 +3742,9 @@
       "name: string",
       "stack?: string"
     ],
+    "drain": [
+      "<T>(steps: Steps<T>) => T"
+    ],
     "DriverPoint": [
       "\"assign\" | \"chooseTask\" | \"station\""
     ],
@@ -3978,6 +3981,12 @@
     "proveScenario": [
       "(scenario: unknown, opts?: ProofOptions) => Proof"
     ],
+    "proveScenarioAsync": [
+      "(scenario: unknown, opts?: ProofOptions, steps?: StepOptions) => Promise<Proof>"
+    ],
+    "proveScenarioSteps": [
+      "(scenario: unknown, opts?: ProofOptions) => Steps<Proof>"
+    ],
     "QueueReference": [
       "L: number",
       "Lq: number",
@@ -4013,6 +4022,9 @@
     ],
     "runDecisionsSync": [
       "(driver: DecisionDriver, decide: (req: DecisionRequest) => DecisionAnswer, until: number) => void"
+    ],
+    "runSteps": [
+      "<T>(steps: Steps<T>, opts?: StepOptions, who?: string) => Promise<T>"
     ],
     "SanityCheck": [
       "detail: string",
@@ -4087,6 +4099,17 @@
     "StationView": [
       "line: { sku: string; order: number; waited: number; }",
       "stations: { id: string; assigned: number; }[]"
+    ],
+    "StepOptions": [
+      "onProgress?: (p: StepProgress) => void",
+      "signal?: AbortSignal"
+    ],
+    "StepProgress": [
+      "done: number",
+      "total: number"
+    ],
+    "Steps": [
+      "Generator<StepProgress, T, void>"
     ],
     "Surrogate": [
       "predict: (x: readonly number[]) => { mean: number; sd: number; }"
@@ -7589,6 +7612,9 @@
       "truck: string",
       "waited: DoorWait[]"
     ],
+    "delayImpactAsync": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions, steps?: StepOptions) => Promise<DelayImpact>"
+    ],
     "DelayImpactOptions": [
       "arrives?: number",
       "delay?: number",
@@ -7597,6 +7623,9 @@
       "level?: number",
       "seeds?: readonly number[]",
       "truck: string"
+    ],
+    "delayImpactSteps": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions) => Steps<DelayImpact>"
     ],
     "DelayOptions": [
       "arrives?: number",
@@ -7739,6 +7768,9 @@
       "new: number",
       "truck: string"
     ],
+    "drain": [
+      "<T>(steps: Steps<T>) => T"
+    ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
     ],
@@ -7785,12 +7817,18 @@
     "forecastTrucks": [
       "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => TrucksForecast"
     ],
+    "forecastTrucksAsync": [
+      "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions, steps?: StepOptions) => Promise<TrucksForecast>"
+    ],
     "ForecastTrucksOptions": [
       "arrivals?: readonly TruckArrival[]",
       "now?: number",
       "seed?: number",
       "seeds?: readonly number[]",
       "until?: number"
+    ],
+    "forecastTrucksSteps": [
+      "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => Steps<TrucksForecast>"
     ],
     "handleStaffing": [
       "(m: unknown) => StaffingReply | undefined"
@@ -8387,6 +8425,9 @@
       "until: number",
       "worst: { t: number; behind: number; }"
     ],
+    "planAgainstActualAsync": [
+      "(scenario: unknown, operations: unknown, opts?: PlanAgainstActualOptions, steps?: StepOptions) => Promise<PlanAgainstActual>"
+    ],
     "PlanAgainstActualOptions": [
       "arrivals?: readonly TruckArrival[]",
       "every?: number",
@@ -8394,6 +8435,9 @@
       "seed?: number",
       "seeds?: readonly number[]",
       "until?: number"
+    ],
+    "planAgainstActualSteps": [
+      "(scenario: unknown, operations: unknown, opts?: PlanAgainstActualOptions) => Steps<PlanAgainstActual>"
     ],
     "plannedPath": [
       "(site: BuiltOperations, worker: string) => Vec3[]"
@@ -8462,6 +8506,9 @@
     ],
     "runOperations": [
       "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\" | \"startStock\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+    ],
+    "runSteps": [
+      "<T>(steps: Steps<T>, opts?: StepOptions, who?: string) => Promise<T>"
     ],
     "SCAN_COLORS": [
       "empty-but-booked: 14042490",
@@ -8718,6 +8765,17 @@
       "sku: string",
       "slot: number"
     ],
+    "StepOptions": [
+      "onProgress?: (p: StepProgress) => void",
+      "signal?: AbortSignal"
+    ],
+    "StepProgress": [
+      "done: number",
+      "total: number"
+    ],
+    "Steps": [
+      "Generator<StepProgress, T, void>"
+    ],
     "StockBook": [
       "aisles: ScanAisle[]",
       "entries: BookEntry[]",
@@ -8919,6 +8977,9 @@
     "tryChanges": [
       "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions) => TryChangesResult"
     ],
+    "tryChangesAsync": [
+      "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions, steps?: StepOptions) => Promise<TryChangesResult>"
+    ],
     "TryChangesOptions": [
       "duration?: number",
       "level?: number",
@@ -8928,6 +8989,9 @@
       "duration: number",
       "results: ChangeResult[]",
       "seeds: number[]"
+    ],
+    "tryChangesSteps": [
+      "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions) => Steps<TryChangesResult>"
     ],
     "validateOperations": [
       "(input: unknown, scenario: unknown) => ScenarioIssue[]"

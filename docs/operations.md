@@ -689,6 +689,22 @@ numbers.
 - `chain` follows trucks that waited at a door for another. A delay can also make others late through the work, such as forklifts busy with its pallets when the next truck comes: those are in `pushed` and `teams`, not in `chain`.
 - The MCP tool `delay_impact` gives the same, with lists cut at `top` rows.
 
+## Running in steps
+
+`tryChanges`, `delayImpact`, `planAgainstActual` and `forecastTrucks` run many simulations in one call, which holds up a page for that long. Each has an `…Async` form (since 1.1) that runs one simulation at a time, gives the page a turn after each, reports progress and can be stopped. It returns the same result as the one-call form:
+
+```js
+import { forecastTrucksAsync } from 'openflow3d/operations';
+
+const stop = new AbortController();
+const forecast = await forecastTrucksAsync(scenario, operations, { now: 3600 }, {
+  onProgress: ({ done, total }) => (bar.value = done / total),
+  signal: stop.signal, // stop.abort() rejects the promise with an AbortError
+});
+```
+
+While `delayImpact` looks for fixes, `total` changes as it learns how many runs are left. For a worker that wants to decide when to run the next simulation, the `…Steps` forms are generators: each `next()` runs one simulation and yields `{ done, total }`, and the result is the generator's return value. `runSteps(steps, { onProgress, signal })` and `drain(steps)` run one for you.
+
 ## Planned maintenance
 
 ```sh

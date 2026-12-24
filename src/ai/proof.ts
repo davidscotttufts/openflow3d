@@ -5,6 +5,7 @@
 // checks on every seed, gives every KPI a confidence interval, and compares the
 // run with figures worked out from the scenario alone (and with any figures
 // from outside that the caller supplies).
+import { drain, runSteps, type StepOptions, type Steps } from '../core/steps.js';
 import { type AnyDist, type Dist, lnGamma, mean as distMean } from '../core/dist.js';
 import { Buffer } from '../core/equipment/buffer.js';
 import { Sink } from '../core/equipment/sink.js';
@@ -489,11 +490,26 @@ export function engineSelfTest(): SelfTestRow[] {
  * listed, not an exception: a proof is a report.
  */
 export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof {
-  return proveWith(scenario, opts);
+  return drain(proveSteps(scenario, opts));
+}
+
+/** `proveScenario` one simulation run at a time, with progress and a way to stop (see `runSteps`); the same proof. */
+export function proveScenarioAsync(scenario: unknown, opts: ProofOptions = {}, steps: StepOptions = {}): Promise<Proof> {
+  return runSteps(proveSteps(scenario, opts), steps, 'proveScenario');
+}
+
+/** `proveScenario` as a generator that yields after each simulation run (and after the engine self-test). */
+export function proveScenarioSteps(scenario: unknown, opts: ProofOptions = {}): Steps<Proof> {
+  return proveSteps(scenario, opts);
 }
 
 /** `proveScenario`, also for a scenario with an operations file beside it. */
 export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSite): Proof {
+  return drain(proveSteps(scenario, opts, site));
+}
+
+/** `proveWith` as a generator that yields after each simulation run. */
+export function* proveSteps(scenario: unknown, opts: ProofOptions = {}, site?: ProofSite): Steps<Proof> {
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5];
   if (!Array.isArray(seeds) || !seeds.length || seeds.some((s) => !Number.isInteger(s) || s < 0 || s > SCENARIO_LIMITS.maxSeed) || new Set(seeds).size !== seeds.length)
     throw new Error(`proveScenario: seeds must be a non-empty list of distinct whole numbers from 0 to ${SCENARIO_LIMITS.maxSeed}`);
@@ -567,8 +583,14 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
   }
 
   // One run per seed; the reference seed twice.
-  const runs = seeds.map((s) => runOnce(spec, s, duration, warmup, site));
+  const total = seeds.length + 1 + (opts.selfTest === false ? 0 : 1);
+  const runs: OneRun[] = [];
+  for (const s of seeds) {
+    runs.push(runOnce(spec, s, duration, warmup, site));
+    yield { done: runs.length, total };
+  }
   const again = runOnce(spec, seeds[0]!, duration, warmup, site);
+  yield { done: seeds.length + 1, total };
   const same = again.fingerprint === runs[0]!.fingerprint;
   const determinism = {
     status: same ? ('pass' as const) : ('fail' as const),
@@ -647,6 +669,8 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
   }
   if (opts.references?.length) limits[1] = 'The outside figures are taken as given: the proof shows the model agrees with them, not that they are right.';
 
+  const selfTest = opts.selfTest === false ? [] : engineSelfTest();
+  if (opts.selfTest !== false) yield { done: total, total };
   return finish({
     ...base(spec, duration, warmup),
     equipment,
@@ -654,7 +678,7 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
     determinism,
     checks,
     kpis,
-    selfTest: opts.selfTest === false ? [] : engineSelfTest(),
+    selfTest,
     limits,
   });
 }
