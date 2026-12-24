@@ -150,7 +150,7 @@ export class LoadLayer {
     sim.forEachLoad((load, pose) => {
       if (restart) return;
       if (this.skip?.(load)) return;
-      let model: PreparedModel | null = models?.forLoad(load.kind) ?? null;
+      let model: PreparedModel | null = models?.forLoadOf(load) ?? null;
       if (model && model.far.length && camera) {
         const dx = pose.x - _cam.x;
         const dy = pose.y - _cam.y;

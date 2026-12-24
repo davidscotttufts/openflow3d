@@ -1,3 +1,4 @@
+import { drain, runSteps, type StepOptions, type Steps } from '../core/steps.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { type Activity, Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
@@ -326,6 +327,16 @@ const tally = (xs: readonly (string | undefined)[]) => {
  * schedule back, if one does.
  */
 export function delayImpact(scenario: unknown, operations: unknown, opts: DelayImpactOptions): DelayImpact {
+  return drain(delayImpactSteps(scenario, operations, opts));
+}
+
+/** `delayImpact` one simulation run at a time, with progress and a way to stop (see `runSteps`); the same result. */
+export function delayImpactAsync(scenario: unknown, operations: unknown, opts: DelayImpactOptions, steps: StepOptions = {}): Promise<DelayImpact> {
+  return runSteps(delayImpactSteps(scenario, operations, opts), steps, 'delayImpact');
+}
+
+/** `delayImpact` as a generator that yields after each simulation run. While it looks for fixes, `total` changes as it learns how many runs are left. */
+export function* delayImpactSteps(scenario: unknown, operations: unknown, opts: DelayImpactOptions): Steps<DelayImpact> {
   const who = 'delayImpact';
   if (!opts || typeof opts !== 'object') throw new TypeError(`${who}: give options, such as { truck: "north-4", delay: 1800 }`);
   assertKnownKeys(opts, ['truck', 'delay', 'arrives', 'seeds', 'duration', 'level', 'fixes'], who);
@@ -345,8 +356,15 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
     throw new Error(`${who}: ${(e as Error).message.replace(/^applyChanges: changes\[0\]: /, '')}`);
   }
   const duration = opts.duration ?? base.scenario.duration ?? 3600;
-  const before = seeds.map((s) => runOnce(base, s, duration));
-  const after = seeds.map((s) => runOnce(late, s, duration));
+  let done = 0;
+  let total = 2 * seeds.length;
+  const before: Run[] = [];
+  const after: Run[] = [];
+  for (const [x, list] of [[base, before], [late, after]] as const)
+    for (const s of seeds) {
+      list.push(runOnce(x, s, duration));
+      yield { done: ++done, total };
+    }
   const first = before[0]!;
   const it = [...first.trucks.values()].filter((t) => t.b.id === opts.truck);
   if (it.length !== 1) throw new Error(`${who}: ${it.length ? `${it.length} booked trucks are` : 'no booked truck is'} called "${opts.truck}"`);
@@ -516,20 +534,11 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
       return othersLate(r, myKey);
     };
     const found: { change: Change; kind: DelayFix['kind'] }[] = [];
-    /** The smallest that brings that run back; else the smallest that helps there at all. */
-    const series = (kind: DelayFix['kind'], list: Change[]) => {
-      let some: Change | undefined;
-      for (const c of list) {
-        const n = lateWith(c);
-        if (n === undefined) continue;
-        if (n <= target) return void found.push({ change: c, kind });
-        if (n < delayedThere) some ??= c;
-      }
-      if (some) found.push({ change: some, kind });
-    };
+    // The changes to try, in order, each kind's smallest first.
+    const tries: [DelayFix['kind'], Change[]][] = [];
     const byId = new Map([...first.trucks.values()].map((t) => [t.b.id, t.b]));
     const held = [...new Set([...chain.map((c) => c.truck), ...pushed])].slice(0, TRY_TRUCKS).flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-    for (const b of held) series('earlier', EARLIER.filter((s) => s <= b.a.at).map((s) => ({ truck: b.id, at: b.a.at - s })));
+    for (const b of held) tries.push(['earlier', EARLIER.filter((s) => s <= b.a.at).map((s) => ({ truck: b.id, at: b.a.at - s }))]);
     // Another door, for the late truck or one it holds up, at a yard.
     for (const b of [me, ...held]) {
       const yard = first.built.yards.find((y) => y.id === b.at);
@@ -537,22 +546,44 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
       // Any door of the yard that can take it, whatever its booking says now.
       const booking = { ...b.a, doors: undefined, load: b.a.load && { ...b.a.load, dest: undefined, color: undefined } };
       const used = most(after.map((r) => r.trucks.get(keyOf(b))?.door));
-      series('door', yard.doors.filter((d) => d.id !== used && suits(d, booking as never)).map((d) => ({ truck: b.id, doors: [d.id] })));
+      tries.push(['door', yard.doors.filter((d) => d.id !== used && suits(d, booking as never)).map((d) => ({ truck: b.id, doors: [d.id] }))]);
     }
-    for (const b of held) if (b.a.leaveBy !== undefined) series('later', EARLIER.map((s) => ({ truck: b.id, at: b.a.at + s, leaveBy: b.a.leaveBy! + s })));
+    for (const b of held) if (b.a.leaveBy !== undefined) tries.push(['later', EARLIER.map((s) => ({ truck: b.id, at: b.a.at + s, leaveBy: b.a.leaveBy! + s }))]);
     const from = Math.max(0, me.a.at - AHEAD);
     const to = Math.max(me.a.leaveBy ?? 0, ...held.map((b) => b.a.leaveBy ?? 0));
-    for (const n of base.scenario.nodes) if (n.type === 'crew' || n.type === 'fleet') series('more', MORE.map((count) => ({ add: n.id, count, from, ...(to > from && { to }) })));
+    for (const n of base.scenario.nodes) if (n.type === 'crew' || n.type === 'fleet') tries.push(['more', MORE.map((count) => ({ add: n.id, count, from, ...(to > from && { to }) }))]);
+    total += tries.reduce((k, [, list]) => k + list.length, 0);
+    // Of each list, the smallest that brings that run back; else the smallest that helps there at all.
+    for (const [kind, list] of tries) {
+      let some: Change | undefined;
+      let back: Change | undefined;
+      for (let i = 0; i < list.length && !back; i++) {
+        const c = list[i]!;
+        const n = lateWith(c);
+        if (n !== undefined && n <= target) {
+          back = c;
+          total -= list.length - i - 1;
+        } else if (n !== undefined && n < delayedThere) some ??= c;
+        yield { done: ++done, total };
+      }
+      if (back ?? some) found.push({ change: (back ?? some)!, kind });
+    }
 
     const rank = { earlier: 0, door: 1, later: 2, more: 3 };
-    result.fixes = found
-      .map(({ change: c, kind }) => {
-        const x = applyChanges(late.scenario, late.operations, [c]);
-        const runs = seeds.map((s) => runOnce(x, s, duration));
-        const mineFixed = runs.map((r) => r.trucks.get(myKey)!).filter((t) => t.came);
-        const now = mean(runs.map((r) => othersLate(r, myKey)));
-        return { change: c, kind, othersLate: { before: lateBefore, delayed: lateAfter, after: now }, late: chance(mineFixed.filter((t) => t.late).length, mineFixed.length), back: now <= lateBefore + 1e-9 };
-      })
+    total += found.length * seeds.length;
+    const checked: DelayFix[] = [];
+    for (const { change: c, kind } of found) {
+      const x = applyChanges(late.scenario, late.operations, [c]);
+      const runs: Run[] = [];
+      for (const s of seeds) {
+        runs.push(runOnce(x, s, duration));
+        yield { done: ++done, total };
+      }
+      const mineFixed = runs.map((r) => r.trucks.get(myKey)!).filter((t) => t.came);
+      const now = mean(runs.map((r) => othersLate(r, myKey)));
+      checked.push({ change: c, kind, othersLate: { before: lateBefore, delayed: lateAfter, after: now }, late: chance(mineFixed.filter((t) => t.late).length, mineFixed.length), back: now <= lateBefore + 1e-9 });
+    }
+    result.fixes = checked
       .sort((a, b) => a.othersLate.after - b.othersLate.after || rank[a.kind] - rank[b.kind]);
     const fix = result.fixes.find((f) => f.back);
     if (fix) result.fix = fix;
