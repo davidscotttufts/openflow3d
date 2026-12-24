@@ -11,7 +11,7 @@ import { validateScenario } from '../scenario/validate.js';
 import { type Edit, applyEdit } from './edits.js';
 import { type FieldSpec, fieldsFor } from './fields.js';
 import { type Footprint, type XZ, anchorOf, arcThrough, corners, dir, dist, distToSegment, footprint, inFootprint, placedPorts, tidy, tracePath } from './geometry.js';
-import { type PaletteKind, freshId, paletteKinds, template, usedIds } from './palette.js';
+import { type PaletteKind, extraPaletteKind, freshId, paletteKinds, template, usedIds } from './palette.js';
 
 /** Options of a `LayoutModel`. */
 export interface LayoutModelOptions {
@@ -655,6 +655,12 @@ export class LayoutModel {
         const w = n.waypoints;
         s.points = Object.values(w).filter(Array.isArray).map((p) => [p[0], p[2]] as XZ);
         s.lanes = (n.lanes ?? []).flatMap((l) => (Array.isArray(w[l[0]]) && Array.isArray(w[l[1]]) ? [[[w[l[0]]![0], w[l[0]]![2]], [w[l[1]]![0], w[l[1]]![2]]] as [XZ, XZ]] : []));
+      }
+      // A registered kind laid out along a route (a tugger train's): drawn and picked by its line.
+      const line = !f && !s.line ? extraPaletteKind(n.type)?.line?.(n) : null;
+      if (line) {
+        s.line = line;
+        s.width = 1;
       }
       return s;
     });

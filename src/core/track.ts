@@ -1367,8 +1367,8 @@ export class Track implements FlowNode {
       const next = sim.route(this, front);
       if (!next || !next.canAccept(front) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front) || !this.winsHandoff(next)))) {
         this.blocked = true;
-        // At a divert, a load held because the exit its route chose is full: counted once per load.
-        if (next && this.exits.length > 1 && this.divertHeld !== front && !next.canAccept(front)) {
+        // At a divert, a load held because the exit its route chose is full (not broken down): counted once per load.
+        if (next && this.exits.length > 1 && this.divertHeld !== front && !next.canAccept(front) && !(next as { down?: boolean }).down) {
           this.divertHeld = front;
           sim.metrics.inc(`${this.id}.divertBlocked`);
         }

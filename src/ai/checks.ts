@@ -117,18 +117,6 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 /** A distance over a limit, to 0.1 m, or rounded up to the mm where 0.1 m would show the limit itself (3.01 m, not 3 m). */
 const past = (d: number, limit: number) => (r1(d) > limit ? r1(d) : Math.ceil(d * 1000) / 1000);
 
-/**
- * Sanity checks on a finished run, for people and assistants who build
- * scenarios: are loads conserved, does Little's law hold, is the system
- * keeping up, are utilisations and KPIs in range, does every sink receive
- * anything, can every load reach where it is sent, is a part saturated while
- * work piles up. Start `monitor` at time 0, before the run, for the
- * conservation and Little's-law checks.
- *
- * Pass the scenario's KPI values as `kpis` (an empty object when it defines
- * none, which is a warning: a run with nothing measured proves little). Leave
- * `kpis` out and the KPI check is not made.
- */
 /** Chains of stations where each one's output leads, over tracks with a single exit, to the next; only stations that processed loads. */
 function stationsInSeries(sim: Simulation): string[][] {
   const worked = (n: unknown): n is Station => n instanceof Station && sim.metrics.count(`${n.id}.processed`) > 0;
@@ -157,6 +145,18 @@ function divertsHeld(sim: Simulation, skip: readonly string[] = []): [[string, n
   return [held, ` Loads waited at diverts because the exit their route chose was full: ${at.join(', ')}${held.length > 3 ? ` and ${held.length - 3} more` : ''}; what is past that exit can't keep up.`];
 }
 
+/**
+ * Sanity checks on a finished run, for people and assistants who build
+ * scenarios: are loads conserved, does Little's law hold, is the system
+ * keeping up, are utilisations and KPIs in range, does every sink receive
+ * anything, can every load reach where it is sent, is a part saturated while
+ * work piles up. Start `monitor` at time 0, before the run, for the
+ * conservation and Little's-law checks.
+ *
+ * Pass the scenario's KPI values as `kpis` (an empty object when it defines
+ * none, which is a warning: a run with nothing measured proves little). Leave
+ * `kpis` out and the KPI check is not made.
+ */
 export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Record<string, number>): SanityCheck[] {
   const out: SanityCheck[] = [];
   const sinks = [...sim.nodes].filter((n): n is Sink => n instanceof Sink);

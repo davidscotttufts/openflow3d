@@ -83,6 +83,14 @@ export class LiveTracks {
     this.keep = opts.keep ?? 3600;
   }
 
+  /**
+   * Forget a source's last message number, so its next message is taken
+   * whatever its number (after a gateway restarts its count). Its values stay.
+   */
+  resetSource(source: string): void {
+    this.seqs.delete(source);
+  }
+
   /** Read one message (as `connectMqtt`'s `onMessage` gives it, or parsed JSON from anywhere). */
   apply(payload: unknown): { result: TrackApplyResult; applied: number; reason?: string } {
     const r = readTagMessage(payload, this.opts.omlox);

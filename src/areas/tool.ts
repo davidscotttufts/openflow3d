@@ -56,7 +56,8 @@ export function areaStatusAnswer(args: unknown, files: { areas: unknown; message
   const now = a.now ?? live.now;
   const figs = live.figures(now);
   return {
-    now,
+    // null with no values and no `now` given.
+    now: Number.isFinite(now) ? now : null,
     valuesApplied: applied,
     ...(refused.size && { refused: [...refused].map(([reason, count]) => ({ reason, count })) }),
     areas: file.list

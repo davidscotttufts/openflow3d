@@ -73,15 +73,16 @@ describe('the site on the earth', () => {
     const m = metresPerDegree(45);
     expect(m.lat).toBeCloseTo(111132.0, -1);
     expect(m.lon).toBeCloseTo(78847.0, -1);
-    // +x is east, so +z is south: 1000 m south is lat − 1000 / 111 132.
+    // +x is east, so +z is south: 1000 m south is lat − 1000 / 111 132 (to 1e-7°, about a centimetre: the
+    // ground plane curves away from the meridian by under a millimetre over 1 km).
     const p = planToLatLon(site, 0, 1000);
-    expect(p.lat).toBeCloseTo(45 - 1000 / m.lat, 9);
-    expect(p.lon).toBe(7);
+    expect(p.lat).toBeCloseTo(45 - 1000 / m.lat, 7);
+    expect(p.lon).toBeCloseTo(7, 12);
     const q = planToLatLon(site, 500, 0);
-    expect(q.lon).toBeCloseTo(7 + 500 / m.lon, 9);
+    expect(q.lon).toBeCloseTo(7 + 500 / m.lon, 7);
     // Turned: +x pointing north (bearing 0): x metres become north.
     const turned: SiteFile = { ...site, bearingX: 0 };
-    expect(planToLatLon(turned, 1000, 0).lat).toBeCloseTo(45 + 1000 / m.lat, 9);
+    expect(planToLatLon(turned, 1000, 0).lat).toBeCloseTo(45 + 1000 / m.lat, 7);
     // Round trip within a millimetre over 2 km, at any bearing.
     for (const b of [0, 33, 90, 200]) {
       const s: SiteFile = { ...site, bearingX: b };

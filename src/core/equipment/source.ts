@@ -85,7 +85,8 @@ export class Source {
   /**
    * Arrivals `factor` times as often from now: every gap drawn after this is
    * the source's own divided by `factor` (an arrival already scheduled keeps
-   * its time). `factor` is more than 0; 1 goes back to the source's own rate.
+   * its time), though never below 1e-6 s. `factor` is more than 0; 1 goes back
+   * to the source's own rate.
    * Co-simulation and system dynamics drive sources through this and `override`.
    */
   setRate(factor: number): void {
@@ -114,7 +115,11 @@ export class Source {
   private nextInterval(): number {
     const i = this.over?.interval ?? this.opts.interval;
     const gap = typeof i === 'number' ? i : i(this.sim, this.rng);
-    return this.factor === 1 ? gap : gap / this.factor;
+    // Divided by setRate's factor, but a positive gap never below the smallest a source takes. A gap of 0, a
+    // negative one or NaN goes through as it is, so arrive() still refuses it or counts it as it does without a factor.
+    if (this.factor === 1) return gap;
+    const g = gap / this.factor;
+    return g > 0 ? Math.max(MIN_GAP, g) : g;
   }
 
   private arrive(): void {

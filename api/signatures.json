@@ -9833,6 +9833,8 @@
     ],
     "ExtraPaletteKind": [
       "label?: string",
+      "line?: (node: NodeSpec) => [number, number][] | null",
+      "offset?: (node: NodeSpec) => [number, number]",
       "size?: (node: NodeSpec) => [number, number]",
       "template: (at: XZ, id: string, fresh: (base: string) => string) => NodeSpec[]",
       "type: string"
@@ -14577,6 +14579,7 @@
       "onUpdate: (fn: (changed: readonly string[]) => void) => () => void",
       "reasons: string[]",
       "recording: (opts?: { from?: number; to?: number; name?: string; source?: string; }) => TracksRecording",
+      "resetSource: (source: string) => void",
       "results: Record<TrackApplyResult, number>"
     ],
     "LiveTracksOptions": [
@@ -14825,7 +14828,7 @@
       "(grid: TrackGrid, label?: string) => string"
     ],
     "TRACK_COLORS": [
-      "readonly [\"#2a6fdb\", \"#d9582b\", \"#1f9e74\", \"#8a55c9\", \"#c9a227\", \"#d23f80\", \"#3a9fbf\", \"#6b7a1f\"]"
+      "readonly [\"#2a6fdb\", \"#d9582b\", \"#1f9e74\", \"#8a55c9\", \"#c9a227\", \"#d23f80\", \"#3a9fbf\", \"#6b7a1f\", \"#a0522d\", \"#5b6ee1\", \"#2e8b57\", \"#b03a2e\"]"
     ],
     "TracksLayer": [
       "new (opts?: TracksLayerOptions) => TracksLayer",
@@ -14834,7 +14837,8 @@
       "group: Group<Object3DEventMap>",
       "setGrid: (grid: TrackGrid | null) => void",
       "setMarkers: (at: Readonly<Record<string, { x: number; z: number; }>>, map?: TagMap) => void",
-      "setPaths: (paths: readonly TrackPath[], map?: TagMap) => void"
+      "setPaths: (paths: readonly TrackPath[], map?: TagMap) => void",
+      "setTags: (tags: readonly string[] | null) => void"
     ],
     "TracksLayerOptions": [
       "gridColor?: string",
@@ -14933,7 +14937,7 @@
       "type: \"object\""
     ],
     "areaStatusAnswer": [
-      "(args: unknown, files: { areas: unknown; messages?: readonly unknown[]; }) => { areas: { status: import(\"./areas.js\").FigureStatus; figures: { ageSeconds?: number | undefined; value: number | null; status: string; unit?: string | undefined; figure: string; label: string; }[]; name?: string | undefined; area: string; }[]; refused?: { reason: string; count: number; }[] | undefined; now: number; valuesApplied: number; }"
+      "(args: unknown, files: { areas: unknown; messages?: readonly unknown[]; }) => { areas: { status: import(\"./areas.js\").FigureStatus; figures: { ageSeconds?: number | undefined; value: number | null; status: string; unit?: string | undefined; figure: string; label: string; }[]; name?: string | undefined; area: string; }[]; refused?: { reason: string; count: number; }[] | undefined; now: number | null; valuesApplied: number; }"
     ],
     "AreaStatusArgs": [
       "area?: string",
@@ -14989,6 +14993,7 @@
       "now: number",
       "onUpdate: (fn: (changed: readonly { area: string; figure: string; }[]) => void) => () => void",
       "reasons: string[]",
+      "resetSource: (source: string) => void",
       "results: Record<AreaApplyResult, number>",
       "set: (area: string, figure: string, t: number, value: number) => boolean"
     ],
@@ -15016,7 +15021,7 @@
   },
   "./areas/three": {
     "areaDrawTool": [
-      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; }) => () => void"
+      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; }) => () => void"
     ],
     "AreasLayer": [
       "new (file: AreasFile, opts?: AreasLayerOptions) => AreasLayer",
@@ -15099,6 +15104,7 @@
       "pastAlerts: () => BuildingAlert[]",
       "reading: (sensor: string, t: number, value: ReadingValue) => boolean",
       "reasons: string[]",
+      "resetSource: (source: string) => void",
       "results: Record<ReadingsApplyResult, number>",
       "time: number",
       "value: (sensor: string) => ReadingValue | undefined",
@@ -15209,6 +15215,7 @@
       "add: (id: string, label: string, ...objects: Object3D[]) => LayerSet",
       "list: () => { id: string; label: string; shown: boolean; }[]",
       "onChange: (fn: (id: string, shown: boolean) => void) => () => void",
+      "onListChange: (fn: () => void) => () => void",
       "remove: (id: string) => void",
       "restore: (state: Readonly<Record<string, boolean>>) => void",
       "show: (id: string, on?: boolean) => void",

@@ -102,10 +102,20 @@ export function readTagMessage(payload: unknown, omlox?: OmloxOptions): ReadResu
     const ms = typeof l.timestamp_generated === 'string' ? Date.parse(l.timestamp_generated) : NaN;
     if (!Number.isFinite(ms)) return { ok: false, reason: `${at}.timestamp_generated must be an ISO 8601 time` };
     const [x, y, z] = c as number[];
-    const p = position({ tag: l.provider_id, t: (ms - omlox.epoch) / 1000, x, z: omlox.zFrom === '-y' ? -y! : y, ...(z !== undefined && { y: z }), ...(num(l.speed) && { speed: l.speed }), ...(num(l.course) && { heading: 90 - (l.course as number) }) }, at);
+    const p = position({ tag: l.provider_id, t: (ms - omlox.epoch) / 1000, x, z: omlox.zFrom === '-y' ? -y! : y, ...(z !== undefined && { y: z }), ...(num(l.speed) && { speed: l.speed }), ...(num(l.course) && { heading: omloxHeading(l.course as number, omlox.zFrom) }) }, at);
     if (typeof p === 'string') return { ok: false, reason: p };
     positions.push(p);
     source ||= typeof l.source === 'string' && l.source ? l.source : 'omlox';
   }
   return { ok: true, source, positions };
+}
+
+/**
+ * An omlox `course` (degrees clockwise from the local +y axis) as a heading here
+ * (degrees from +x, counter-clockwise seen from above, so 90 is -z), in [0, 360).
+ * Local +y becomes -z with `zFrom: '-y'` and +z otherwise.
+ */
+function omloxHeading(course: number, zFrom: string | undefined): number {
+  const h = zFrom === '-y' ? 90 - course : course - 90;
+  return ((h % 360) + 360) % 360;
 }

@@ -206,17 +206,18 @@ type Handler = (a: Record<string, unknown>, limits: ToolLimits) => unknown;
 
 /** The scenario schema with its descriptions (units, defaults), made once. */
 let describedSchema: object | undefined;
-let describedExtra: { count: number; schema: object } | undefined;
+let describedExtra: { list: object[]; schema: object } | undefined;
 
 const handlers: Record<SimulationToolName, Handler> = {
   scenario_schema: () => {
     // With node types registered from outside the core (openflow3d/equipment-extra), their schemas join the nodes'.
     const extra = registeredNodeSchemas();
     if (!extra.length) return (describedSchema ??= describeScenarioSchema(scenarioJsonSchema));
-    if (describedExtra?.count !== extra.length) {
+    // Rebuilt when the registered schemas change (one added, or one registered again in place of another).
+    if (describedExtra?.list.length !== extra.length || describedExtra.list.some((x, i) => x !== extra[i])) {
       const s = JSON.parse(JSON.stringify(scenarioJsonSchema)) as { properties: { nodes: { items: { oneOf: object[] } } } };
       s.properties.nodes.items.oneOf.push(...extra);
-      describedExtra = { count: extra.length, schema: describeScenarioSchema(s as unknown as typeof scenarioJsonSchema) };
+      describedExtra = { list: extra, schema: describeScenarioSchema(s as unknown as typeof scenarioJsonSchema) };
     }
     return describedExtra.schema;
   },

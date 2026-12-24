@@ -148,8 +148,13 @@ export function footprint(n: NodeSpec): Footprint | null {
     default: {
       // A registered palette kind (openflow3d/equipment-extra's): its size at its position.
       const o = n as unknown as { type: string; position?: Point; yaw?: number };
-      const size = extraPaletteKind(o.type)?.size?.(n);
-      return size && Array.isArray(o.position) ? box(o.position, o.yaw, size[0], size[1]) : null;
+      const k = extraPaletteKind(o.type);
+      const size = k?.size?.(n);
+      if (!size || !Array.isArray(o.position)) return null;
+      const [along, across] = k!.offset?.(n) ?? [0, 0];
+      const [sx, sz] = dir((o.yaw ?? 0) + 90);
+      const f = box(o.position, o.yaw, size[0], size[1], along);
+      return { ...f, centre: [f.centre[0] + sx * across, f.centre[1] + sz * across] };
     }
   }
 }

@@ -81,7 +81,7 @@ export function areaDrawTool(
   canvas: HTMLElement,
   camera: Camera,
   editor: AreasEditor,
-  opts: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number } = {},
+  opts: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void } = {},
 ): () => void {
   let corners: [number, number][] = [];
   let n = editor.value.list.length;
@@ -95,8 +95,15 @@ export function areaDrawTool(
   // + 0 turns −0 into 0.
   const snap = (v: number) => (opts.snap ? Math.round(v / opts.snap) * opts.snap : v) + 0;
   const draft = () => opts.onDraft?.(corners.map((c) => [...c] as [number, number]));
+  // An area the editor refuses (corners in a line, crossing edges) keeps its draft, to fix or drop with Escape.
   const close = () => {
-    if (corners.length >= 3) editor.addArea({ id: newId(), polygon: corners });
+    if (corners.length >= 3)
+      try {
+        editor.addArea({ id: newId(), polygon: corners });
+      } catch (e) {
+        (opts.onError ?? ((err: Error) => console.warn(`areaDrawTool: ${err.message}`)))(e as Error);
+        return;
+      }
     corners = [];
     draft();
   };
@@ -117,6 +124,9 @@ export function areaDrawTool(
   };
   const dbl = () => close();
   const key = (e: KeyboardEvent) => {
+    // Keys typed into a field elsewhere on the page are not for the drawing.
+    const t = e.target as { tagName?: string; isContentEditable?: boolean } | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName ?? ''))) return;
     if (e.key === 'Enter') close();
     else if (e.key === 'Escape') {
       corners = [];

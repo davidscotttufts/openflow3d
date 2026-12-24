@@ -180,8 +180,8 @@ one.
   and time have stopped changing since the look before. A file of the same
   name is not read again, so a system writes each drop under a new name. Files
   over `maxBytes` are skipped and counted. A file that can't be read (still
-  locked by the system writing it, say) is tried again on the next two looks,
-  then skipped; each failed read counts in `stats.errors`.
+  locked by the system writing it, say) is tried again on each of the next two
+  looks, then skipped; each failed read counts in `stats.errors`.
 
 ```ts run
 import { webhookReceiver } from 'openflow3d/live/node';

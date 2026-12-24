@@ -187,6 +187,11 @@ its output), is drawn in the plan by its size at its position (or by its
 route), moves and turns like the others, and its properties are edited by
 their values' kinds (numbers, text, a node it leads to, a position, or JSON).
 
+A kind can say where it is drawn: `offset(node)` gives the box's centre from
+the node's position as `[along, across]` (the crane runs forward from its P/D
+station, the cube grid from its corner), and `line(node)` gives a route to draw
+and pick by instead of a box (the tugger train's loop).
+
 ## Limits
 
 - Footprints in the plan are rough rectangles for picking (the 3D view under the plan shows the real shape).

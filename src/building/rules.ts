@@ -68,6 +68,7 @@ export class BuildingRules {
     const issues = validateBuilding(file);
     if (issues.length) throw new Error(`BuildingRules: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     for (const k of ['carbon', 'price'] as const) if (opts[k] !== undefined && !(typeof opts[k] === 'number' && opts[k]! >= 0 && Number.isFinite(opts[k]))) throw new RangeError(`BuildingRules: ${k} must be a number, 0 or more`);
+    if (opts.keep !== undefined && !(Number.isInteger(opts.keep) && opts.keep > 0)) throw new RangeError('BuildingRules: keep must be a whole number above 0');
     this.keep = opts.keep ?? 1000;
   }
 
@@ -83,6 +84,13 @@ export class BuildingRules {
 
   /** One reading. Returns false (and counts it in `dropped`) if it is refused. */
   reading(sensor: string, t: number, value: ReadingValue): boolean {
+    if (!this.take(sensor, t, value)) return false;
+    this.refresh();
+    return true;
+  }
+
+  /** Check, advance to and store one reading, without checking the rules. */
+  private take(sensor: string, t: number, value: ReadingValue): boolean {
     const s = this.file.sensors[sensor];
     const why = !s ? `unknown sensor "${sensor}"` : !Number.isFinite(t) ? 'time must be a number' : t < this.clock ? `${sensor}: reading at ${t} s is before ${this.clock} s` : s.states && !s.states.includes(value as string) ? `${sensor}: "${String(value)}" is not one of its states` : typeof value === 'number' && !Number.isFinite(value) ? `${sensor}: value must be finite` : null;
     if (why) {
@@ -90,10 +98,18 @@ export class BuildingRules {
       this.note(why);
       return false;
     }
-    this.advance(t);
+    // Up to its time first (rules checked with the values before it); a reading at the time already reached adds to that moment.
+    if (t > this.clock) this.advance(t);
     this.values.set(sensor, value);
-    this.refresh();
     return true;
+  }
+
+  /**
+   * Forget a source's last message number, so its next message is taken
+   * whatever its number (after a gateway restarts its count). Its values stay.
+   */
+  resetSource(source: string): void {
+    this.seqs.delete(source);
   }
 
   /** Read a message of readings (parsed JSON). */
@@ -116,8 +132,15 @@ export class BuildingRules {
       if (was !== undefined && m.seq < was) return this.refuse('outOfOrder', `${m.source}: message ${m.seq} after ${was}`);
       this.seqs.set(m.source, m.seq);
     }
+    // Readings at the same time are taken together, then the rules checked, so their order in the message doesn't matter.
     let n = 0;
-    for (const r of [...m.readings].sort((a, b) => a.t - b.t)) if (this.reading(r.sensor, r.t, r.value)) n++;
+    const sorted = [...m.readings].sort((a, b) => a.t - b.t);
+    for (let i = 0; i < sorted.length; ) {
+      let j = i;
+      for (; j < sorted.length && sorted[j]!.t === sorted[i]!.t; j++) if (this.take(sorted[j]!.sensor, sorted[j]!.t, sorted[j]!.value)) n++;
+      this.refresh();
+      i = j;
+    }
     this.results.applied++;
     return { result: 'applied', applied: n };
   }

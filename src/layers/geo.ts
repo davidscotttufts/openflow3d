@@ -57,19 +57,46 @@ export function eastNorthToPlan(site: SiteFile, east: number, north: number): { 
   return { x: east * Math.sin(b) + north * Math.cos(b), z: east * Math.cos(b) - north * Math.sin(b) };
 }
 
-/** A plan point (metres) as latitude and longitude, degrees. */
-export function planToLatLon(site: SiteFile, x: number, z: number): { lat: number; lon: number } {
-  const { east, north } = planToEastNorth(site, x, z);
-  const { m, n } = radii(site.lat);
-  return { lat: site.lat + ((north / m) * 180) / Math.PI, lon: site.lon + ((east / (n * Math.cos((site.lat * Math.PI) / 180))) * 180) / Math.PI };
+// The plane touching the WGS 84 ellipsoid at the origin (east, north, up), by way of
+// earth-centred coordinates, so it holds over a site of a few kilometres.
+const D = Math.PI / 180;
+function ecef(latDeg: number, lonDeg: number, h = 0): [number, number, number] {
+  const la = latDeg * D, lo = lonDeg * D;
+  const n = A / Math.sqrt(1 - E2 * Math.sin(la) ** 2);
+  return [(n + h) * Math.cos(la) * Math.cos(lo), (n + h) * Math.cos(la) * Math.sin(lo), (n * (1 - E2) + h) * Math.sin(la)];
+}
+function frame(latDeg: number, lonDeg: number) {
+  const la = latDeg * D, lo = lonDeg * D;
+  const [sl, cl, so, co] = [Math.sin(la), Math.cos(la), Math.sin(lo), Math.cos(lo)];
+  return { e: [-so, co, 0], n: [-sl * co, -sl * so, cl], u: [cl * co, cl * so, sl] };
 }
 
-/** Latitude and longitude (degrees) as a plan point, metres. */
+/** A plan point (metres) as latitude and longitude, degrees (the point of the ground plane under it). */
+export function planToLatLon(site: SiteFile, x: number, z: number): { lat: number; lon: number } {
+  const { east, north } = planToEastNorth(site, x, z);
+  const o = ecef(site.lat, site.lon);
+  const f = frame(site.lat, site.lon);
+  const p = [0, 1, 2].map((i) => o[i]! + east * f.e[i]! + north * f.n[i]!) as [number, number, number];
+  // Earth-centred to latitude and longitude (a few rounds of the usual iteration; height is dropped).
+  const lon = Math.atan2(p[1], p[0]);
+  const r = Math.hypot(p[0], p[1]);
+  let lat = Math.atan2(p[2], r * (1 - E2));
+  for (let i = 0; i < 5; i++) {
+    const n = A / Math.sqrt(1 - E2 * Math.sin(lat) ** 2);
+    const h = r / Math.cos(lat) - n;
+    lat = Math.atan2(p[2], r * (1 - (E2 * n) / (n + h)));
+  }
+  return { lat: lat / D, lon: lon / D };
+}
+
+/** Latitude and longitude (degrees) as a plan point, metres (on the ground plane). */
 export function latLonToPlan(site: SiteFile, lat: number, lon: number): { x: number; z: number } {
-  const { m, n } = radii(site.lat);
-  const north = (((lat - site.lat) * Math.PI) / 180) * m;
-  const east = (((lon - site.lon) * Math.PI) / 180) * n * Math.cos((site.lat * Math.PI) / 180);
-  return eastNorthToPlan(site, east, north);
+  const o = ecef(site.lat, site.lon);
+  const q = ecef(lat, lon);
+  const f = frame(site.lat, site.lon);
+  const d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
+  const dot = (v: number[]) => v[0]! * d[0]! + v[1]! * d[1]! + v[2]! * d[2]!;
+  return eastNorthToPlan(site, dot(f.e), dot(f.n));
 }
 
 /** Metres of one degree of latitude and of longitude at the site (for scaling a map image). */

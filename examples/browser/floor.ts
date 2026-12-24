@@ -92,7 +92,10 @@ const kindSel = $<HTMLSelectElement>('kind');
 const gridSel = $<HTMLSelectElement>('grid');
 const fromIn = $<HTMLInputElement>('from');
 const toIn = $<HTMLInputElement>('to');
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mmss = (s: number) => {
+  const r = Math.round(s);
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+};
 
 function redraw(): void {
   let from = Number(fromIn.value);

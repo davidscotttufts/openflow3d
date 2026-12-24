@@ -122,6 +122,14 @@ export class LiveAreas {
     return { result, applied: 0, reason };
   }
 
+  /**
+   * Forget a source's last message number, so its next message is taken
+   * whatever its number (after a gateway restarts its count). Its values stay.
+   */
+  resetSource(source: string): void {
+    this.seqs.delete(source);
+  }
+
   /** The latest time of any value, or -Infinity before the first. */
   get now(): number {
     return this.latest;
@@ -132,7 +140,12 @@ export class LiveAreas {
     const f = this.figs.get(`${area}\u0000${figure}`);
     if (!f) throw new Error(`LiveAreas: area "${area}" has no figure "${figure}"`);
     const h = this.last.get(`${area}\u0000${figure}`);
-    const v = h?.[h.length - 1];
+    // The latest value at or before `now` (a value from after it isn't known then).
+    let v: { t: number; value: number } | undefined;
+    if (h) for (let i = h.length - 1; i >= 0; i--) if (h[i]!.t <= now) {
+      v = h[i];
+      break;
+    }
     const age = v ? Math.max(0, now - v.t) : undefined;
     return {
       area,

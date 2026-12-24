@@ -100,9 +100,13 @@ export interface RunState {
 }
 
 /** The state `runFingerprint` hashes: the clock, load counts, every counter and the given KPI values. */
+// Counters added after 1.0 that only watch a run (they change nothing in it), left out
+// so that a proof made by 1.0 of the same run still verifies.
+const WATCH_ONLY = /\.divertBlocked$/;
+
 export function runState(sim: Simulation, kpis: Record<string, number> = {}): RunState {
   const counters: Record<string, number> = {};
-  for (const [k, v] of Object.entries(sim.metrics.snapshot())) counters[k] = sig(v) ?? 0;
+  for (const [k, v] of Object.entries(sim.metrics.snapshot())) if (!WATCH_ONLY.test(k)) counters[k] = sig(v) ?? 0;
   return {
     time: sig(sim.time) ?? 0,
     created: sim.loadsCreated,

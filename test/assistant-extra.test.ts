@@ -16,4 +16,14 @@ describe('scenario_schema with registered node types', () => {
     const after = types(runSimulationTool('scenario_schema', {}, limits));
     expect(after).toEqual([...before, 'stacker', 'cubegrid', 'tugger']);
   });
+
+  it('describes a schema registered again in place of another', async () => {
+    const { registerNodeSchema } = await import('../src/scenario/kinds.js');
+    const { stackerJsonSchema } = await import('../src/equipment-extra/schema.js');
+    runSimulationTool('scenario_schema', {}, limits);
+    registerNodeSchema('stacker', { ...stackerJsonSchema, description: 'A stacker crane (changed).' });
+    const s = runSimulationTool('scenario_schema', {}, limits) as { properties: { nodes: { items: { oneOf: { description?: string; properties: { type: { const: string } } }[] } } } };
+    expect(s.properties.nodes.items.oneOf.find((n) => n.properties.type.const === 'stacker')!.description).toBe('A stacker crane (changed).');
+    registerNodeSchema('stacker', stackerJsonSchema);
+  });
 });
