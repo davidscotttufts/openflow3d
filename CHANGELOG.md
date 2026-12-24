@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `Source.setRate(factor)`, `Source.rateFactor` and `Source.override({ interval?, make? } | null)`: change a source's rate, or how it draws gaps and loads, during a run (docs/equipment.md). `openflow3d/cosim` and `openflow3d/sd` now use them instead of replacing the source's private options; their results are unchanged.
 - Size budgets of the core page scripts raised about 5% for the 1.1 work, with the maintainer's agreement (24 December 2026): `openflow3d.js` 310 → 325 KiB, `worker.js` and `live-worker.js` 80 → 84, `worker-extra.js` 95 → 100, `view.js`, `mcp-app.js` and `openwop-viewer.js` 285 → 295, `openflow3d-tools.js` 40 → 42, `openflow3d-editor.js` 28 → 30 (gzipped). They were within 1 KiB of their budgets.
 
 - `LiveSite.planAgainstActual()` uses the loads the feed reported unloaded and loaded, at the times they were told, for the work done up to now, and forecasts from the site as it is (trucks at doors go on with the loads they have left), as `forecastTrucks` does. Before, the work done was simulated from the real arrival times only, so its figures change: they now follow the feed. `planAgainstActual` itself is unchanged.
