@@ -70,6 +70,8 @@ console.log(r.kpis.map((k, i) => `${k}: ${r.summary[i]!.mean.toFixed(2)} ± ${r.
 
 The run is the same; only what is measured changes. It ends at the step nearest to `duration`, as without a warm-up, even when the warm-up is not a whole number of steps. The scenario's KPIs then cover the time after the warm-up, as if every counter, statistic and busy time were reset at that moment: a `count` counts only after it, a `rate` is per hour of the measured time, a `mean` averages only the values recorded after it, and a `utilisation` is the busy share after it. `duration` includes the warm-up. KPI functions you pass yourself (`kpis`) are read at the end as they are. `compareScenarios`, `pairedComparison`, `ScenarioPool.run` and `openflow3d compare --warmup` take the same option; the default, 0, measures the whole run.
 
+A `mean` KPI whose statistic recorded no values (for example `orders.cycleTime` when no order finished) reads 0, not "no value", so a mean of 0 in a short run can mean that nothing was measured. Look at a `count` KPI of the same thing (`orders.completed`) to tell the two apart; replication summaries average such a 0 like any other value.
+
 How long? Plot a KPI over time from a few seeds (`KpiRecorder`; KPI names must be unique and can't be `t`, the time column) and pick a time after which it no longer trends; a few times the longest cycle in the model (an order's time in the system, a truck interval) is a sensible start. The scenario's own `warmup` field is something else: it is where a 3D view starts playing, and does not change any figure.
 
 ## Shifting bottlenecks

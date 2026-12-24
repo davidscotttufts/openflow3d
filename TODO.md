@@ -47,15 +47,9 @@ Other areas, left as they are on purpose (each PR says why):
 
 - [ ] ROADMAP v1.z wave 5 (tracks from location systems, paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
 
-- [ ] Round 14 minor findings, for 1.0.x:
-  - a static warning when an order stream's `skus.count` is above the SKUs stocked in its `release.from` aisles (orders for unstocked SKUs never finish);
-  - `run --csv` should add an end-of-run row (it writes only at multiples of `every`);
-  - `check`: warn on an inbound dock with no `output`, and on a station or track that leads to itself;
-  - a `mean` KPI with no samples reads 0: document it, or give no value;
-  - a sorter with too many carriers is caught only at build time;
-  - LiveSite: refuse a departure before its arrival and `loaded` progress at an inbound door; retry a drop-folder file after a read error
+- [x] Round 14 minor findings, for 1.0.x: the SKU, dock and self-loop warnings, the sorter carrier check, the `run --csv` end row, the empty `mean` KPI documented, and the LiveSite and drop-folder fixes (1.0.1)
 
-- [ ] `LiveSite.planAgainstActual()`: use the loads the feed reports unloaded and loaded (and departures) for the work done up to `now`, and forecast from the site as it is, as `forecastTrucks` does; today it uses only the real arrival times (documented)
+- [x] `LiveSite.planAgainstActual()` uses the reported loads for the work done up to `now` and forecasts from the site as it is
 
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 

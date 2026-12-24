@@ -8,6 +8,7 @@ import { type Booked, bookedTrucks } from './booked.js';
 import { type BuiltOperations, buildOperations } from './build.js';
 import { type TruckArrival, truckNews } from './arrivals.js';
 import { type Chance, chance } from './chance.js';
+import type { OperationsSpec } from './spec.js';
 import { assertOperations } from './validate.js';
 
 export interface PlanAgainstActualOptions {
@@ -64,6 +65,22 @@ export interface PlanAgainstActual {
  * done when it is on any. A truck that never comes brings nothing.
  */
 export function planAgainstActual(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}): PlanAgainstActual {
+  return planAgainstActualWith(scenario, operations, opts);
+}
+
+/**
+ * The work done as a live site knows it (`LiveSite.planAgainstActual`): `done` gives the loads really moved by
+ * a time up to `now`, and the forecast runs `operations` with `arrivals`, the site as it is at `now`, adding the
+ * loads moved after `now` to those really moved by then. Not part of the package's entry points.
+ */
+export interface LiveWork {
+  done: (t: number) => number;
+  operations: unknown;
+  arrivals: readonly TruckArrival[];
+}
+
+/** `planAgainstActual`, with the work done up to `now` and the forecast from the live site when `live` is given. */
+export function planAgainstActualWith(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}, live?: LiveWork): PlanAgainstActual {
   const who = 'planAgainstActual';
   assertKnownKeys(opts, ['now', 'arrivals', 'seed', 'seeds', 'until', 'every'], who);
   const ops = assertOperations(operations, scenario);
@@ -101,6 +118,9 @@ export function planAgainstActual(scenario: unknown, operations: unknown, opts: 
     return brings + (v?.noShow ? 0 : ((job === 'both' ? b.a.takes : b.a.loads) ?? room));
   };
 
+  const liveOps = live ? assertOperations(live.operations, scenario) : undefined;
+  const liveNews = live ? truckNews(liveOps!, live.arrivals, now, who) : undefined;
+  const moved = (site: BuiltOperations, o: OperationsSpec) => bookedTrucks(site, o).reduce((n, b) => n + (b.a.leaveBy === undefined ? 0 : (b.visit?.unloaded ?? 0) + (b.visit?.loaded ?? 0)), 0);
   const runs = seeds.map((seed) => {
     const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const site = buildOperations(sim, spec, ops, { news });
@@ -108,12 +128,29 @@ export function planAgainstActual(scenario: unknown, operations: unknown, opts: 
     let fresh = true;
     for (const t of times) {
       if (t > sim.time) sim.run(t - sim.time);
-      done.push(bookedTrucks(site, ops).reduce((n, b) => n + (b.a.leaveBy === undefined ? 0 : (b.visit?.unloaded ?? 0) + (b.visit?.loaded ?? 0)), 0));
+      done.push(moved(site, ops));
       // Once at `now`, on with other luck (see `forecastTrucks`).
       if (fresh && t >= now) {
         fresh = false;
         sim.reseed(streamSeed(seed, 'forecast'));
       }
+    }
+    if (live) {
+      // Up to `now` what the feed told; from then on, those loads and what the site as it is moves after `now`.
+      const fsim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
+      const fsite = buildOperations(fsim, spec, liveOps!, { news: liveNews });
+      const real = live.done(now);
+      let base = 0;
+      let reseeded = false;
+      times.forEach((t, i) => {
+        if (t > fsim.time) fsim.run(t - fsim.time);
+        if (!reseeded && t >= now) {
+          reseeded = true;
+          base = moved(fsite, liveOps!);
+          fsim.reseed(streamSeed(seed, 'forecast'));
+        }
+        done[i] = t <= now ? live.done(t) : real + moved(fsite, liveOps!) - base;
+      });
     }
     const trucks = bookedTrucks(site, ops).flatMap((b) => (b.a.leaveBy === undefined ? [] : [{ by: b.a.leaveBy, n: due(b, site) }]));
     const booked = times.map((t) => trucks.reduce((n, x) => n + (x.by <= t + 1e-9 ? x.n : 0), 0));
