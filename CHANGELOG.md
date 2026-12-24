@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `openflow3d capacity --workers` and `plan-capacity --workers` run scenarios with stacker cranes, cube-grid storage and tugger trains: they use the new `openflow3d/network/worker-extra`, the capacity-curve worker with `openflow3d/equipment-extra` registered. Before, the worker threads refused those nodes. The curve is the same as without workers.
+
 - Size budgets of the core page scripts raised about 5% for the 1.1 work, with the maintainer's agreement (24 December 2026): `openflow3d.js` 310 → 325 KiB, `worker.js` and `live-worker.js` 80 → 84, `worker-extra.js` 95 → 100, `view.js`, `mcp-app.js` and `openwop-viewer.js` 285 → 295, `openflow3d-tools.js` 40 → 42, `openflow3d-editor.js` 28 → 30 (gzipped). They were within 1 KiB of their budgets.
 
 - `LiveSite.planAgainstActual()` uses the loads the feed reported unloaded and loaded, at the times they were told, for the work done up to now, and forecasts from the site as it is (trucks at doors go on with the loads they have left), as `forecastTrucks` does. Before, the work done was simulated from the real arrival times only, so its figures change: they now follow the feed. `planAgainstActual` itself is unchanged.

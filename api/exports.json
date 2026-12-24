@@ -2174,6 +2174,7 @@
     "shiftSeconds": "function"
   },
   "./network/worker": {},
+  "./network/worker-extra": {},
   "./equipment-extra": {
     "bozerWhite": "function",
     "CubeGrid": "class",

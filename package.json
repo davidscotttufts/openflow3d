@@ -164,6 +164,10 @@
       "types": "./dist/network/worker.d.ts",
       "import": "./dist/network/worker.js"
     },
+    "./network/worker-extra": {
+      "types": "./dist/network/worker-extra.d.ts",
+      "import": "./dist/network/worker-extra.js"
+    },
     "./equipment-extra": {
       "types": "./dist/equipment-extra/index.d.ts",
       "import": "./dist/equipment-extra/index.js"
@@ -205,6 +209,7 @@
     "./dist/core/learned.js",
     "./dist/operations/worker.js",
     "./dist/network/worker.js",
+    "./dist/network/worker-extra.js",
     "./dist/equipment-extra/index.js",
     "./dist/equipment-extra/three.js",
     "./dist/standalone/*",
@@ -212,6 +217,7 @@
     "./src/core/learned.ts",
     "./src/operations/worker.ts",
     "./src/network/worker.ts",
+    "./src/network/worker-extra.ts",
     "./src/equipment-extra/index.ts",
     "./src/equipment-extra/three.ts"
   ],
