@@ -113,7 +113,7 @@ describe('drawing', () => {
     expect(box.min.toArray().map((v) => Math.round(v * 100) / 100)).toEqual([0, 0.02, -2]);
     expect(box.max.toArray().map((v) => Math.round(v * 100) / 100)).toEqual([10, 0.02, 2]);
     layer.setStatus('aisles', 'bad');
-    expect((fill.material as { color: { getHexString(): string } }).color.getHexString()).toBe('d23f3f');
+    expect((fill.material as unknown as { color: { getHexString(): string } }).color.getHexString()).toBe('d23f3f');
     expect(() => layer.setColor('nope', '#fff')).toThrow(/no area/);
     layer.dispose();
     expect(layer.group.children.length).toBe(0);
