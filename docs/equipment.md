@@ -329,6 +329,8 @@ Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(na
 - the palletizer's `cases` and `pallets`;
 - the workstation's `picks`, `lines`, `orders` and `sources`.
 
+A track with two or more exits also counts `<id>.divertBlocked` (since 1.1): loads held at its end because the exit their route chose had no room, each load once however long it waits. The counter exists only once a load has been held, so other runs' counters are unchanged. The sanity checks (`openflow3d/ai`) name the tracks with the most such loads when arrivals are turned away or work piles up.
+
 ## Writing your own
 
 A custom component is a class that implements `FlowNode` (`canAccept`, `accept`, `poseOf`) and, if it moves over time, `step()`. Register it with `sim.add(...)`. Four optional hooks connect it to the rest of the library:
