@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/areas-v1.json",
+  "title": "openflow3d areas",
+  "description": "Areas on the plan with their figures and thresholds (docs/areas.md).",
+  "type": "object",
+  "required": [
+    "areas",
+    "list"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "areas": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "list": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "polygon"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string"
+          },
+          "polygon": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 2000,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "[x, z] metres"
+            }
+          },
+          "color": {
+            "type": "string",
+            "description": "CSS colour."
+          },
+          "figures": {
+            "type": "object",
+            "maxProperties": 64,
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "better": {
+                  "enum": [
+                    "higher",
+                    "lower"
+                  ],
+                  "description": "Default higher."
+                },
+                "good": {
+                  "type": "number",
+                  "description": "At or past this (the better way) the figure is good."
+                },
+                "bad": {
+                  "type": "number",
+                  "description": "Past this (the worse way) the figure is bad."
+                },
+                "staleAfter": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Seconds; default 300."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

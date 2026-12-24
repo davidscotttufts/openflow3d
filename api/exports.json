@@ -2415,5 +2415,34 @@
     "TRACK_COLORS": "const",
     "TracksLayer": "class",
     "TracksLayerOptions": "interface"
+  },
+  "./areas": {
+    "Area": "interface",
+    "AREA_LIMITS": "const",
+    "AreaApplyResult": "type",
+    "AreaFigure": "interface",
+    "areaFiguresJsonSchema": "const",
+    "AreaFiguresMessage": "interface",
+    "areasAt": "function",
+    "AreasFile": "interface",
+    "areasJsonSchema": "const",
+    "AreaTime": "interface",
+    "AreaTimeOptions": "interface",
+    "FigureNow": "interface",
+    "figureStatus": "function",
+    "FigureStatus": "type",
+    "insidePolygon": "function",
+    "LiveAreas": "class",
+    "LiveAreasOptions": "interface",
+    "MAX_VALUES_PER_MESSAGE": "const",
+    "polygonArea": "function",
+    "polygonCentroid": "function",
+    "timeInAreas": "function",
+    "validateAreas": "function"
+  },
+  "./areas/three": {
+    "AreasLayer": "class",
+    "AreasLayerOptions": "interface",
+    "STATUS_COLORS": "const"
   }
 }
