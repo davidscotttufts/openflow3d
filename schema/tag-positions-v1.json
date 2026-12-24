@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/tag-positions-v1.json",
+  "title": "openflow3d tag positions message",
+  "description": "Where tags were, from a location system (docs/tracks.md). omlox hub Location objects are read too, with LiveTracks' omlox option.",
+  "type": "object",
+  "required": [
+    "positions",
+    "source",
+    "tags"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "positions": {
+      "const": 1,
+      "description": "The format version."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Which system or gateway sent it."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Counts the source's messages: a repeated or lower number is refused."
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "required": [
+          "tag",
+          "t",
+          "x",
+          "z"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "t": {
+            "type": "number",
+            "description": "Seconds on the site's clock."
+          },
+          "x": {
+            "type": "number",
+            "description": "Metres, on the floor."
+          },
+          "z": {
+            "type": "number",
+            "description": "Metres, on the floor."
+          },
+          "y": {
+            "type": "number",
+            "description": "Metres above the floor."
+          },
+          "heading": {
+            "type": "number",
+            "description": "Degrees, 0 along +x, counter-clockwise seen from above."
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0,
+            "description": "m/s."
+          },
+          "battery": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    }
+  }
+}
