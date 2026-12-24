@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/tag-map-v1.json",
+  "title": "openflow3d tag map",
+  "description": "Who or what each tag is on (docs/tracks.md).",
+  "type": "object",
+  "required": [
+    "tagMap",
+    "tags"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "tagMap": {
+      "const": 1
+    },
+    "tags": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "person",
+              "forklift",
+              "vehicle",
+              "robot",
+              "asset"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "description": "CSS colour."
+          },
+          "maxSpeed": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "m/s; faster moves are jumps."
+          },
+          "team": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

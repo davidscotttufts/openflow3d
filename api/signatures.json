@@ -744,6 +744,9 @@
       "id: string",
       "place?: [dx: number, dz: number]"
     ],
+    "isMissingThree": [
+      "(e: unknown) => boolean"
+    ],
     "kpiDef": [
       "(k: KpiSpec, nodes: Map<string, FlowNode>) => KpiDef"
     ],
@@ -966,6 +969,9 @@
       "snapshot: () => Record<string, number>",
       "stat: (name: string) => Stat",
       "statNames: () => string[]"
+    ],
+    "missingThreeMessage": [
+      "(what?: string) => string"
     ],
     "mlpPolicy": [
       "(kind: \"fleet\" | \"crew\" | \"release\", net: MlpSpec, scale?: readonly number[]) => FleetPolicy | CrewPolicy | ReleasePolicy"
@@ -1631,7 +1637,8 @@
       "bay: number",
       "deep: number",
       "level: number",
-      "side: 1 | -1"
+      "side: 1 | -1",
+      "tier?: number"
     ],
     "SorterInduct": [
       "new (sorter: LoopSorter, opts: InductOptions) => SorterInduct",
@@ -1673,7 +1680,10 @@
       "new (sim: Simulation, opts: SourceOptions) => Source",
       "count: number",
       "id: string",
+      "override: (over: Partial<Pick<SourceOptions, \"interval\" | \"make\">> | null) => void",
+      "rateFactor: number",
       "rng: Rng",
+      "setRate: (factor: number) => void",
       "sim: Simulation",
       "step: () => void",
       "stop: () => void"
@@ -1835,7 +1845,9 @@
     "StorageAisle": [
       "new (sim: Simulation, opts: StorageAisleOptions) => StorageAisle",
       "accept: (load: Load) => void",
+      "aisleWidth: number",
       "available: () => Load[]",
+      "bayGroup: number",
       "bayPitch: number",
       "bayX: (bay: number) => number",
       "bays: number",
@@ -1891,13 +1903,19 @@
       "slotDepth: number",
       "slotIndex: (a: SlotAddress) => number",
       "slotLocal: (slot: number) => [number, number, number]",
+      "slotOffset: number",
       "slots: Load[]",
       "step: () => void",
       "stored: number",
+      "tierHeight: number",
+      "tiers: number",
       "transferHeight: number",
-      "unhold: (load: Load) => void"
+      "unhold: (load: Load) => void",
+      "uprightGap: number"
     ],
     "StorageAisleOptions": [
+      "aisleWidth?: number",
+      "bayGroup?: number",
       "bayPitch?: number",
       "bays?: number",
       "bufferCapacity?: number",
@@ -1918,7 +1936,11 @@
       "queueCapacity?: number",
       "shuttle?: Partial<HandlerSpec>",
       "slotDepth?: number",
+      "slotOffset?: number",
+      "tierHeight?: number",
+      "tiers?: number",
       "transferHeight?: number",
+      "uprightGap?: number",
       "yaw?: number"
     ],
     "storageLeastBusy": [
@@ -1997,6 +2019,9 @@
     ],
     "tCritical": [
       "(df: number, level?: number) => number"
+    ],
+    "THREE_RANGE": [
+      "\">=0.167.0\""
     ],
     "Timeline": [
       "new <T = void>(build: ScenarioBuilder<T>, opts?: TimelineOptions) => Timeline<T>",
@@ -2700,6 +2725,7 @@
       "new () => ModelLibrary",
       "dispose: () => void",
       "forLoad: (kind: string) => PreparedModel | undefined",
+      "forLoadOf: (load: { kind: string; data?: Record<string, unknown>; }) => PreparedModel | undefined",
       "get: (slot: string) => PreparedModel | undefined",
       "has: (slot: string) => boolean",
       "owns: (resource: unknown) => boolean",
@@ -3742,6 +3768,9 @@
       "name: string",
       "stack?: string"
     ],
+    "drain": [
+      "<T>(steps: Steps<T>) => T"
+    ],
     "DriverPoint": [
       "\"assign\" | \"chooseTask\" | \"station\""
     ],
@@ -3978,6 +4007,12 @@
     "proveScenario": [
       "(scenario: unknown, opts?: ProofOptions) => Proof"
     ],
+    "proveScenarioAsync": [
+      "(scenario: unknown, opts?: ProofOptions, steps?: StepOptions) => Promise<Proof>"
+    ],
+    "proveScenarioSteps": [
+      "(scenario: unknown, opts?: ProofOptions) => Steps<Proof>"
+    ],
     "QueueReference": [
       "L: number",
       "Lq: number",
@@ -4013,6 +4048,9 @@
     ],
     "runDecisionsSync": [
       "(driver: DecisionDriver, decide: (req: DecisionRequest) => DecisionAnswer, until: number) => void"
+    ],
+    "runSteps": [
+      "<T>(steps: Steps<T>, opts?: StepOptions, who?: string) => Promise<T>"
     ],
     "SanityCheck": [
       "detail: string",
@@ -4087,6 +4125,17 @@
     "StationView": [
       "line: { sku: string; order: number; waited: number; }",
       "stations: { id: string; assigned: number; }[]"
+    ],
+    "StepOptions": [
+      "onProgress?: (p: StepProgress) => void",
+      "signal?: AbortSignal"
+    ],
+    "StepProgress": [
+      "done: number",
+      "total: number"
+    ],
+    "Steps": [
+      "Generator<StepProgress, T, void>"
     ],
     "Surrogate": [
       "predict: (x: readonly number[]) => { mean: number; sd: number; }"
@@ -7589,6 +7638,9 @@
       "truck: string",
       "waited: DoorWait[]"
     ],
+    "delayImpactAsync": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions, steps?: StepOptions) => Promise<DelayImpact>"
+    ],
     "DelayImpactOptions": [
       "arrives?: number",
       "delay?: number",
@@ -7597,6 +7649,9 @@
       "level?: number",
       "seeds?: readonly number[]",
       "truck: string"
+    ],
+    "delayImpactSteps": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions) => Steps<DelayImpact>"
     ],
     "DelayOptions": [
       "arrives?: number",
@@ -7739,6 +7794,9 @@
       "new: number",
       "truck: string"
     ],
+    "drain": [
+      "<T>(steps: Steps<T>) => T"
+    ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
     ],
@@ -7785,12 +7843,18 @@
     "forecastTrucks": [
       "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => TrucksForecast"
     ],
+    "forecastTrucksAsync": [
+      "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions, steps?: StepOptions) => Promise<TrucksForecast>"
+    ],
     "ForecastTrucksOptions": [
       "arrivals?: readonly TruckArrival[]",
       "now?: number",
       "seed?: number",
       "seeds?: readonly number[]",
       "until?: number"
+    ],
+    "forecastTrucksSteps": [
+      "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => Steps<TrucksForecast>"
     ],
     "handleStaffing": [
       "(m: unknown) => StaffingReply | undefined"
@@ -8309,6 +8373,7 @@
       "aislePitch?: number",
       "aisles: number",
       "batch?: number",
+      "batchWait?: number",
       "bayPitch?: number",
       "bays: number",
       "crew: Crew",
@@ -8336,6 +8401,7 @@
       "aislePitch?: number",
       "aisles: number",
       "batch?: number",
+      "batchWait?: number",
       "bayPitch?: number",
       "bays: number",
       "crew: string",
@@ -8387,6 +8453,9 @@
       "until: number",
       "worst: { t: number; behind: number; }"
     ],
+    "planAgainstActualAsync": [
+      "(scenario: unknown, operations: unknown, opts?: PlanAgainstActualOptions, steps?: StepOptions) => Promise<PlanAgainstActual>"
+    ],
     "PlanAgainstActualOptions": [
       "arrivals?: readonly TruckArrival[]",
       "every?: number",
@@ -8394,6 +8463,9 @@
       "seed?: number",
       "seeds?: readonly number[]",
       "until?: number"
+    ],
+    "planAgainstActualSteps": [
+      "(scenario: unknown, operations: unknown, opts?: PlanAgainstActualOptions) => Steps<PlanAgainstActual>"
     ],
     "plannedPath": [
       "(site: BuiltOperations, worker: string) => Vec3[]"
@@ -8462,6 +8534,9 @@
     ],
     "runOperations": [
       "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\" | \"startStock\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+    ],
+    "runSteps": [
+      "<T>(steps: Steps<T>, opts?: StepOptions, who?: string) => Promise<T>"
     ],
     "SCAN_COLORS": [
       "empty-but-booked: 14042490",
@@ -8718,6 +8793,17 @@
       "sku: string",
       "slot: number"
     ],
+    "StepOptions": [
+      "onProgress?: (p: StepProgress) => void",
+      "signal?: AbortSignal"
+    ],
+    "StepProgress": [
+      "done: number",
+      "total: number"
+    ],
+    "Steps": [
+      "Generator<StepProgress, T, void>"
+    ],
     "StockBook": [
       "aisles: ScanAisle[]",
       "entries: BookEntry[]",
@@ -8919,6 +9005,9 @@
     "tryChanges": [
       "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions) => TryChangesResult"
     ],
+    "tryChangesAsync": [
+      "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions, steps?: StepOptions) => Promise<TryChangesResult>"
+    ],
     "TryChangesOptions": [
       "duration?: number",
       "level?: number",
@@ -8928,6 +9017,9 @@
       "duration: number",
       "results: ChangeResult[]",
       "seeds: number[]"
+    ],
+    "tryChangesSteps": [
+      "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions) => Steps<TryChangesResult>"
     ],
     "validateOperations": [
       "(input: unknown, scenario: unknown) => ScenarioIssue[]"
@@ -14439,6 +14531,619 @@
     ],
     "validateSdModel": [
       "(model: unknown) => SdIssue[]"
+    ]
+  },
+  "./tracks": {
+    "compareMovement": [
+      "(planned: TracksRecording, real: TracksRecording, opts?: { by?: \"kind\" | \"team\" | \"all\"; gap?: number; }) => MovementComparison[]"
+    ],
+    "DEFAULT_MAX_SPEED": [
+      "Record<TagKind, number>"
+    ],
+    "LiveTracks": [
+      "new (opts?: LiveTracksOptions) => LiveTracks",
+      "apply: (payload: unknown) => { result: TrackApplyResult; applied: number; reason?: string; }",
+      "card: (tag: string, now?: number) => TagCard | undefined",
+      "cards: (now?: number) => TagCard[]",
+      "late: number",
+      "now: number",
+      "onUpdate: (fn: (changed: readonly string[]) => void) => () => void",
+      "reasons: string[]",
+      "recording: (opts?: { from?: number; to?: number; name?: string; source?: string; }) => TracksRecording",
+      "results: Record<TrackApplyResult, number>"
+    ],
+    "LiveTracksOptions": [
+      "keep?: number",
+      "omlox?: OmloxOptions",
+      "staleAfter?: number",
+      "tagMap?: TagMap"
+    ],
+    "maxSpeedOf": [
+      "(map: TagMap | undefined, tag: string) => number"
+    ],
+    "MovementComparison": [
+      "group: string",
+      "planned: { tags: number; metresPerHour: number; movingShare: number; }",
+      "real: { tags: number; metresPerHour: number; movingShare: number; }"
+    ],
+    "OmloxOptions": [
+      "epoch: number",
+      "zFrom?: \"y\" | \"-y\""
+    ],
+    "positionAt": [
+      "(points: readonly TrackPoint[], t: number, gap?: number) => { x: number; z: number; y?: number; } | undefined"
+    ],
+    "positionsAt": [
+      "(r: TracksRecording, t: number, gap?: number) => Record<string, { x: number; z: number; y?: number; }>"
+    ],
+    "ReadResult": [
+      "{ ok: true; source: string; seq?: number; positions: TagPosition[]; } | { ok: false; reason: string; }"
+    ],
+    "readTagMessage": [
+      "(payload: unknown, omlox?: OmloxOptions) => ReadResult"
+    ],
+    "recordingSpan": [
+      "(r: TracksRecording) => [from: number, to: number]"
+    ],
+    "recordSimTracks": [
+      "(sim: Simulation, opts?: SimTracksOptions) => SimTracksRecorder"
+    ],
+    "SimTracksOptions": [
+      "every?: number",
+      "only?: readonly string[]"
+    ],
+    "SimTracksRecorder": [
+      "new (sim: Simulation, opts?: SimTracksOptions) => SimTracksRecorder",
+      "recording: (name?: string) => TracksRecording",
+      "step: () => void"
+    ],
+    "STILL_SPEED": [
+      "0.2"
+    ],
+    "TAG_KINDS": [
+      "readonly TagKind[]"
+    ],
+    "TagCard": [
+      "battery?: number",
+      "color?: string",
+      "heading?: number",
+      "jumps: number",
+      "kind?: TagKind",
+      "lastSeen: number",
+      "name?: string",
+      "speed: number",
+      "status: \"stale\" | \"moving\" | \"still\"",
+      "stillFor: number",
+      "tag: string",
+      "team?: string",
+      "x: number",
+      "y?: number",
+      "z: number"
+    ],
+    "TagInfo": [
+      "color?: string",
+      "kind: TagKind",
+      "maxSpeed?: number",
+      "name?: string",
+      "team?: string"
+    ],
+    "TagKind": [
+      "\"robot\" | \"forklift\" | \"person\" | \"vehicle\" | \"asset\""
+    ],
+    "TagMap": [
+      "tagMap: 1",
+      "tags: Record<string, TagInfo>"
+    ],
+    "tagMapJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tag-map-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Who or what each tag is on (docs/tracks.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly tagMap: { readonly const: 1; }; readonly tags: { readonly type: \"object\"; readonly additionalProperties: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly properties: { readonly kind: { readonly enum: readonly import(\"./tags.js\").TagKind[]; }; readonly name: { readonly type: \"string\"; }; readonly color: { readonly type: \"string\"; readonly description: \"CSS colour.\"; }; readonly maxSpeed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"m/s; faster moves are jumps.\"; }; readonly team: { readonly type: \"string\"; }; }; }; }; }",
+      "required: readonly [\"tagMap\", \"tags\"]",
+      "title: \"openflow3d tag map\"",
+      "type: \"object\""
+    ],
+    "TagMessage": [
+      "positions: 1",
+      "seq?: number",
+      "source: string",
+      "tags: TagPosition[]"
+    ],
+    "TagMovement": [
+      "kind?: TagKind",
+      "metres: number",
+      "moving: number",
+      "movingShare: number",
+      "still: number",
+      "tag: string",
+      "team?: string",
+      "unseen: number"
+    ],
+    "TagPosition": [
+      "battery?: number",
+      "heading?: number",
+      "speed?: number",
+      "t: number",
+      "tag: string",
+      "x: number",
+      "y?: number",
+      "z: number"
+    ],
+    "tagPositionsJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tag-positions-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Where tags were, from a location system (docs/tracks.md). omlox hub Location objects are read too, with LiveTracks' omlox option.\"",
+      "properties: { readonly positions: { readonly const: 1; readonly description: \"The format version.\"; }; readonly source: { readonly description: \"Which system or gateway sent it.\"; readonly type: string; readonly minLength: number; readonly maxLength: 128; }; readonly seq: { readonly type: \"integer\"; readonly minimum: 0; readonly description: \"Counts the source's messages: a repeated or lower number is refused.\"; }; readonly tags: { readonly type: \"array\"; readonly maxItems: 5000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"tag\", \"t\", \"x\", \"z\"]; readonly additionalProperties: false; readonly properties: { readonly tag: { type: string; minLength: number; maxLength: 128; }; readonly t: { readonly type: \"number\"; readonly description: \"Seconds on the site's clock.\"; }; readonly x: { readonly type: \"number\"; readonly description: \"Metres, on the floor.\"; }; readonly z: { readonly type: \"number\"; readonly description: \"Metres, on the floor.\"; }; readonly y: { readonly type: \"number\"; readonly description: \"Metres above the floor.\"; }; readonly heading: { readonly type: \"number\"; readonly description: \"Degrees, 0 along +x, counter-clockwise seen from above.\"; }; readonly speed: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"m/s.\"; }; readonly battery: { readonly type: \"number\"; readonly minimum: 0; readonly maximum: 1; }; }; }; }; }",
+      "required: readonly [\"positions\", \"source\", \"tags\"]",
+      "title: \"openflow3d tag positions message\"",
+      "type: \"object\""
+    ],
+    "TRACK_LIMITS": [
+      "maxCoordinate: 1000000",
+      "maxIdLength: 128",
+      "maxTags: 20000",
+      "maxTagsPerMessage: 5000"
+    ],
+    "TrackApplyResult": [
+      "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\" | \"tooMany\""
+    ],
+    "TrackFilter": [
+      "from?: number",
+      "gap?: number",
+      "kind?: TagKind",
+      "tags?: readonly string[]",
+      "team?: string",
+      "to?: number"
+    ],
+    "trackGrid": [
+      "(r: TracksRecording, f?: TrackFilter & { cell?: number; step?: number; dwell?: boolean; bounds?: { x0: number; z0: number; x1: number; z1: number; }; }) => TrackGrid"
+    ],
+    "TrackGrid": [
+      "cell: number",
+      "cols: number",
+      "max: number",
+      "rows: number",
+      "seconds: number[]",
+      "x0: number",
+      "z0: number"
+    ],
+    "TrackIssue": [
+      "kind: \"stale\" | \"gap\" | \"jump\"",
+      "t: number",
+      "tag: string",
+      "text: string",
+      "value: number"
+    ],
+    "trackIssues": [
+      "(r: TracksRecording, opts?: { gap?: number; stale?: number; }) => TrackIssue[]"
+    ],
+    "trackMovement": [
+      "(r: TracksRecording, f?: TrackFilter) => TagMovement[]"
+    ],
+    "TrackPath": [
+      "lines: [x: number, z: number][][]",
+      "metres: number",
+      "tag: string"
+    ],
+    "trackPaths": [
+      "(r: TracksRecording, f?: TrackFilter) => TrackPath[]"
+    ],
+    "TrackPoint": [
+      "[t: number, x: number, z: number, y?: number]"
+    ],
+    "tracksJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tracks-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Per tag, its positions in time order (docs/tracks.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly tracks: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly source: { readonly type: \"string\"; }; readonly tagMap: { readonly $ref: \"tag-map-v1.json\"; }; readonly points: { readonly type: \"object\"; readonly additionalProperties: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 4; readonly description: \"[t, x, z] or [t, x, z, y]\"; }; }; }; }",
+      "required: readonly [\"tracks\", \"points\"]",
+      "title: \"openflow3d tracks recording\"",
+      "type: \"object\""
+    ],
+    "TracksRecording": [
+      "name?: string",
+      "points: Record<string, TrackPoint[]>",
+      "source?: string",
+      "tagMap?: TagMap",
+      "tracks: 1"
+    ],
+    "validateRecording": [
+      "(r: unknown) => { path: string; message: string; }[]"
+    ],
+    "validateTagMap": [
+      "(m: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./tracks/three": {
+    "gridLegend": [
+      "(grid: TrackGrid, label?: string) => string"
+    ],
+    "TRACK_COLORS": [
+      "readonly [\"#2a6fdb\", \"#d9582b\", \"#1f9e74\", \"#8a55c9\", \"#c9a227\", \"#d23f80\", \"#3a9fbf\", \"#6b7a1f\"]"
+    ],
+    "TracksLayer": [
+      "new (opts?: TracksLayerOptions) => TracksLayer",
+      "colorOf: (tag: string, tags: readonly string[], map?: TagMap) => string",
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "setGrid: (grid: TrackGrid | null) => void",
+      "setMarkers: (at: Readonly<Record<string, { x: number; z: number; }>>, map?: TagMap) => void",
+      "setPaths: (paths: readonly TrackPath[], map?: TagMap) => void"
+    ],
+    "TracksLayerOptions": [
+      "gridColor?: string",
+      "gridOpacity?: number",
+      "y?: number"
+    ]
+  },
+  "./areas": {
+    "Area": [
+      "color?: string",
+      "figures?: Record<string, AreaFigure>",
+      "id: string",
+      "name?: string",
+      "polygon: [x: number, z: number][]"
+    ],
+    "AREA_LIMITS": [
+      "maxAreas: 2000",
+      "maxCorners: 2000",
+      "maxFigures: 64",
+      "maxIdLength: 128"
+    ],
+    "AreaApplyResult": [
+      "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\""
+    ],
+    "AreaFigure": [
+      "bad?: number",
+      "better?: \"higher\" | \"lower\"",
+      "good?: number",
+      "label?: string",
+      "staleAfter?: number",
+      "unit?: string"
+    ],
+    "areaFiguresJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/area-figures-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Figures for areas from any feed (docs/areas.md).\"",
+      "properties: { readonly areaFigures: { readonly const: 1; }; readonly source: { readonly type: \"string\"; readonly minLength: 1; }; readonly seq: { readonly type: \"integer\"; readonly minimum: 0; }; readonly values: { readonly type: \"array\"; readonly maxItems: 5000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"area\", \"figure\", \"t\", \"value\"]; readonly additionalProperties: false; readonly properties: { readonly area: { readonly type: \"string\"; }; readonly figure: { readonly type: \"string\"; }; readonly t: { readonly type: \"number\"; }; readonly value: { readonly type: \"number\"; }; }; }; }; }",
+      "required: readonly [\"areaFigures\", \"source\", \"values\"]",
+      "title: \"openflow3d area figures message\"",
+      "type: \"object\""
+    ],
+    "AreaFiguresMessage": [
+      "areaFigures: 1",
+      "seq?: number",
+      "source: string",
+      "values: { area: string; figure: string; t: number; value: number; }[]"
+    ],
+    "areasAt": [
+      "(f: AreasFile, x: number, z: number) => string[]"
+    ],
+    "AreasFile": [
+      "areas: 1",
+      "list: Area[]",
+      "name?: string"
+    ],
+    "areasJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/areas-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Areas on the plan with their figures and thresholds (docs/areas.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly areas: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly list: { readonly type: \"array\"; readonly maxItems: 2000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"polygon\"]; readonly additionalProperties: false; readonly properties: { readonly id: { type: string; minLength: number; maxLength: 128; }; readonly name: { readonly type: \"string\"; }; readonly polygon: { readonly type: \"array\"; readonly minItems: 3; readonly maxItems: 2000; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; readonly description: \"[x, z] metres\"; }; }; readonly color: { readonly type: \"string\"; readonly description: \"CSS colour.\"; }; readonly figures: { readonly type: \"object\"; readonly maxProperties: 64; readonly additionalProperties: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly label: { readonly type: \"string\"; }; readonly unit: { readonly type: \"string\"; }; readonly better: { readonly enum: readonly [\"higher\", \"lower\"]; readonly description: \"Default higher.\"; }; readonly good: { readonly type: \"number\"; readonly description: \"At or past this (the better way) the figure is good.\"; }; readonly bad: { readonly type: \"number\"; readonly description: \"Past this (the worse way) the figure is bad.\"; }; readonly staleAfter: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Seconds; default 300.\"; }; }; }; }; }; }; }; }",
+      "required: readonly [\"areas\", \"list\"]",
+      "title: \"openflow3d areas\"",
+      "type: \"object\""
+    ],
+    "AreaTime": [
+      "area: string",
+      "byTag: Record<string, number>",
+      "entries: number",
+      "seconds: number"
+    ],
+    "AreaTimeOptions": [
+      "from?: number",
+      "gap?: number",
+      "kind?: TagKind",
+      "step?: number",
+      "tags?: readonly string[]",
+      "team?: string",
+      "to?: number"
+    ],
+    "FigureNow": [
+      "age?: number",
+      "area: string",
+      "at?: number",
+      "figure: string",
+      "label: string",
+      "stale: boolean",
+      "status: FigureStatus",
+      "unit?: string",
+      "value?: number"
+    ],
+    "figureStatus": [
+      "(fig: AreaFigure | undefined, value: number | undefined) => FigureStatus"
+    ],
+    "FigureStatus": [
+      "\"warning\" | \"none\" | \"good\" | \"bad\""
+    ],
+    "insidePolygon": [
+      "(x: number, z: number, p: readonly [number, number][]) => boolean"
+    ],
+    "LiveAreas": [
+      "new (file: AreasFile, opts?: LiveAreasOptions) => LiveAreas",
+      "apply: (payload: unknown) => { result: AreaApplyResult; applied: number; reason?: string; }",
+      "areaStatus: (area: string, now?: number) => FigureStatus",
+      "dropped: number",
+      "figure: (area: string, figure: string, now?: number) => FigureNow",
+      "figures: (now?: number) => FigureNow[]",
+      "file: AreasFile",
+      "history: (area: string, figure: string, opts?: { from?: number; to?: number; }) => { t: number; value: number; }[]",
+      "now: number",
+      "onUpdate: (fn: (changed: readonly { area: string; figure: string; }[]) => void) => () => void",
+      "reasons: string[]",
+      "results: Record<AreaApplyResult, number>",
+      "set: (area: string, figure: string, t: number, value: number) => boolean"
+    ],
+    "LiveAreasOptions": [
+      "history?: number"
+    ],
+    "MAX_VALUES_PER_MESSAGE": [
+      "5000"
+    ],
+    "polygonArea": [
+      "(p: readonly [number, number][]) => number"
+    ],
+    "polygonCentroid": [
+      "(p: readonly [number, number][]) => { x: number; z: number; }"
+    ],
+    "timeInAreas": [
+      "(r: TracksRecording, areas: AreasFile, opts?: AreaTimeOptions) => AreaTime[]"
+    ],
+    "validateAreas": [
+      "(f: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./areas/three": {
+    "AreasLayer": [
+      "new (file: AreasFile, opts?: AreasLayerOptions) => AreasLayer",
+      "dispose: () => void",
+      "file: AreasFile",
+      "group: Group<Object3DEventMap>",
+      "setColor: (area: string, color: string) => void",
+      "setStatus: (area: string, status: FigureStatus) => void"
+    ],
+    "AreasLayerOptions": [
+      "opacity?: number",
+      "y?: number"
+    ],
+    "STATUS_COLORS": [
+      "Record<FigureStatus, string>"
+    ]
+  },
+  "./building": {
+    "AlertLevel": [
+      "\"warning\" | \"info\" | \"critical\""
+    ],
+    "BUILDING_LIMITS": [
+      "maxDepth: 12",
+      "maxIdLength: 128",
+      "maxRules: 1000",
+      "maxSensors: 5000"
+    ],
+    "BuildingAlert": [
+      "cost?: number",
+      "from: number",
+      "kWh?: number",
+      "kgCO2?: number",
+      "level: AlertLevel",
+      "rule: string",
+      "seconds: number",
+      "text: string",
+      "to?: number"
+    ],
+    "BuildingFile": [
+      "building: 1",
+      "name?: string",
+      "rules: Rule[]",
+      "sensors: Record<string, Sensor>"
+    ],
+    "buildingJsonSchema": [
+      "$defs: { readonly condition: { readonly oneOf: readonly [{ readonly type: \"object\"; readonly required: readonly [\"sensor\", \"is\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly is: { type: string[]; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"sensor\", \"above\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly above: { readonly type: \"number\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"sensor\", \"below\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly below: { readonly type: \"number\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"all\"]; readonly additionalProperties: false; readonly properties: { readonly all: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly $ref: \"#/$defs/condition\"; }; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"any\"]; readonly additionalProperties: false; readonly properties: { readonly any: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly $ref: \"#/$defs/condition\"; }; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"not\"]; readonly additionalProperties: false; readonly properties: { readonly not: { readonly $ref: \"#/$defs/condition\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"for\", \"when\"]; readonly additionalProperties: false; readonly properties: { readonly for: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Seconds the condition must hold without a break.\"; }; readonly when: { readonly $ref: \"#/$defs/condition\"; }; }; }]; }; }",
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/building-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"A building's sensors and rules over them (docs/building.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly building: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly sensors: { readonly type: \"object\"; readonly maxProperties: 5000; readonly additionalProperties: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly properties: { readonly kind: { readonly enum: readonly import(\"./model.js\").SensorKind[]; }; readonly name: { readonly type: \"string\"; }; readonly position: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; readonly states: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"string\"; readonly minLength: 1; }; }; readonly unit: { readonly type: \"string\"; }; }; }; }; readonly rules: { readonly type: \"array\"; readonly maxItems: 1000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"when\", \"alert\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 128; }; readonly name: { readonly type: \"string\"; }; readonly when: { readonly $ref: \"#/$defs/condition\"; }; readonly alert: { readonly type: \"object\"; readonly required: readonly [\"level\", \"text\"]; readonly additionalProperties: false; readonly properties: { readonly level: { readonly enum: readonly [\"info\", \"warning\", \"critical\"]; }; readonly text: { readonly type: \"string\"; readonly minLength: 1; }; }; }; readonly wasteKW: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"Power wasted while the alert stands, kW.\"; }; }; }; }; }",
+      "required: readonly [\"building\", \"sensors\", \"rules\"]",
+      "title: \"openflow3d building sensors and rules\"",
+      "type: \"object\""
+    ],
+    "buildingReadingsJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/building-readings-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Sensor readings for building rules (docs/building.md).\"",
+      "properties: { readonly buildingReadings: { readonly const: 1; }; readonly source: { readonly type: \"string\"; readonly minLength: 1; }; readonly seq: { readonly type: \"integer\"; readonly minimum: 0; }; readonly readings: { readonly type: \"array\"; readonly maxItems: 5000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"sensor\", \"t\", \"value\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly t: { readonly type: \"number\"; }; readonly value: { type: string[]; }; }; }; }; }",
+      "required: readonly [\"buildingReadings\", \"source\", \"readings\"]",
+      "title: \"openflow3d building readings message\"",
+      "type: \"object\""
+    ],
+    "BuildingReadingsMessage": [
+      "buildingReadings: 1",
+      "readings: { sensor: string; t: number; value: ReadingValue; }[]",
+      "seq?: number",
+      "source: string"
+    ],
+    "BuildingRules": [
+      "new (file: BuildingFile, opts?: BuildingRulesOptions) => BuildingRules",
+      "activeAlerts: () => BuildingAlert[]",
+      "advance: (t: number) => void",
+      "apply: (payload: unknown) => { result: ReadingsApplyResult; applied: number; reason?: string; }",
+      "dropped: number",
+      "file: BuildingFile",
+      "onAlert: (fn: (a: BuildingAlert, change: \"start\" | \"end\") => void) => () => void",
+      "pastAlerts: () => BuildingAlert[]",
+      "reading: (sensor: string, t: number, value: ReadingValue) => boolean",
+      "reasons: string[]",
+      "results: Record<ReadingsApplyResult, number>",
+      "time: number",
+      "value: (sensor: string) => ReadingValue | undefined",
+      "watch: (sim: Simulation) => void"
+    ],
+    "BuildingRulesOptions": [
+      "carbon?: number",
+      "keep?: number",
+      "price?: number"
+    ],
+    "Condition": [
+      "{ sensor: string; is: ReadingValue; } | { sensor: string; above: number; } | { sensor: string; below: number; } | { all: Condition[]; } | { any: Condition[]; } | { not: Condition; } | { for: number; when: Condition; }"
+    ],
+    "MAX_READINGS_PER_MESSAGE": [
+      "5000"
+    ],
+    "ReadingsApplyResult": [
+      "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\""
+    ],
+    "ReadingValue": [
+      "string | number | boolean"
+    ],
+    "Rule": [
+      "alert: { level: AlertLevel; text: string; }",
+      "id: string",
+      "name?: string",
+      "wasteKW?: number",
+      "when: Condition"
+    ],
+    "Sensor": [
+      "kind: SensorKind",
+      "name?: string",
+      "position?: [number, number, number]",
+      "states?: string[]",
+      "unit?: string"
+    ],
+    "SENSOR_KINDS": [
+      "readonly SensorKind[]"
+    ],
+    "SensorKind": [
+      "\"lighting\" | \"other\" | \"door\" | \"weather\" | \"heating\" | \"cooling\""
+    ],
+    "validateBuilding": [
+      "(f: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./building/three": {
+    "ALERT_COLORS": [
+      "Record<AlertLevel, string>"
+    ],
+    "SENSOR_COLORS": [
+      "number: \"#2a6fdb\"",
+      "off: \"#5c6b80\"",
+      "on: \"#d9582b\"",
+      "unknown: \"#b8c0cc\""
+    ],
+    "SensorMarkers": [
+      "new (file: BuildingFile) => SensorMarkers",
+      "dispose: () => void",
+      "file: BuildingFile",
+      "group: Group<Object3DEventMap>",
+      "setAlerts: (at: Readonly<Record<string, AlertLevel>>) => void",
+      "setValue: (sensor: string, value: ReadingValue | undefined) => void"
+    ],
+    "sensorsOf": [
+      "(c: unknown) => string[]"
+    ]
+  },
+  "./layers": {
+    "BuildingMode": [
+      "\"color\" | \"solid\" | \"transparent\""
+    ],
+    "eastNorthToPlan": [
+      "(site: SiteFile, east: number, north: number) => { x: number; z: number; }"
+    ],
+    "floorPoint": [
+      "(camera: Camera, ndcX: number, ndcY: number, height?: number) => Vector3 | null"
+    ],
+    "flowViewLayers": [
+      "(view: { scene: Object3D; }) => LayerSet"
+    ],
+    "groundImage": [
+      "(o: GroundImageOptions) => Mesh"
+    ],
+    "GroundImageOptions": [
+      "depth: number",
+      "opacity?: number",
+      "rotation?: number",
+      "texture: Texture<unknown, TextureEventMap>",
+      "width: number",
+      "x: number",
+      "y?: number",
+      "z: number"
+    ],
+    "latLonToPlan": [
+      "(site: SiteFile, lat: number, lon: number) => { x: number; z: number; }"
+    ],
+    "layerBar": [
+      "(container: HTMLElement, set: LayerSet, opts?: { label?: string; }) => () => void"
+    ],
+    "LayerEntry": [
+      "id: string",
+      "label: string",
+      "objects: Object3D<Object3DEventMap>[]"
+    ],
+    "LayerSet": [
+      "new () => LayerSet",
+      "add: (id: string, label: string, ...objects: Object3D[]) => LayerSet",
+      "list: () => { id: string; label: string; shown: boolean; }[]",
+      "onChange: (fn: (id: string, shown: boolean) => void) => () => void",
+      "remove: (id: string) => void",
+      "restore: (state: Readonly<Record<string, boolean>>) => void",
+      "show: (id: string, on?: boolean) => void",
+      "shown: (id: string) => boolean",
+      "state: () => Record<string, boolean>",
+      "toggle: (id: string) => boolean"
+    ],
+    "measure": [
+      "(a: { x: number; y?: number; z: number; }, b: { x: number; y?: number; z: number; }) => { distance: number; floor: number; dx: number; dz: number; }"
+    ],
+    "measureTool": [
+      "(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void) => () => void"
+    ],
+    "metresPerDegree": [
+      "(latDeg: number) => { lat: number; lon: number; }"
+    ],
+    "planToEastNorth": [
+      "(site: SiteFile, x: number, z: number) => { east: number; north: number; }"
+    ],
+    "planToLatLon": [
+      "(site: SiteFile, x: number, z: number) => { lat: number; lon: number; }"
+    ],
+    "setBuildingMode": [
+      "(objects: readonly Object3D[], mode: BuildingMode, opts?: { solidColor?: string; opacity?: number; }) => void"
+    ],
+    "SiteFile": [
+      "altitude?: number",
+      "bearingX?: number",
+      "lat: number",
+      "lon: number",
+      "name?: string",
+      "site: 1"
+    ],
+    "siteJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/site-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Where the plan's origin is and which way it faces (docs/layers.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly site: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly lat: { readonly type: \"number\"; readonly minimum: -89.9; readonly maximum: 89.9; readonly description: \"Latitude of the plan origin, degrees.\"; }; readonly lon: { readonly type: \"number\"; readonly minimum: -180; readonly maximum: 180; readonly description: \"Longitude of the plan origin, degrees.\"; }; readonly bearingX: { readonly type: \"number\"; readonly description: \"Compass bearing of the plan's +x axis, degrees clockwise from true north. Default 90.\"; }; readonly altitude: { readonly type: \"number\"; readonly description: \"Floor height above sea level, metres.\"; }; }",
+      "required: readonly [\"site\", \"lat\", \"lon\"]",
+      "title: \"openflow3d site on the earth\"",
+      "type: \"object\""
+    ],
+    "validateSite": [
+      "(f: unknown) => { path: string; message: string; }[]"
     ]
   }
 }

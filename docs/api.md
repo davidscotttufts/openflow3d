@@ -25,6 +25,13 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/delivery` | Multi-stop delivery load plans: validation, CSV, pallet build order, stop-by-stop rehandles, an improvement heuristic, three.js boxes (three passed in). **Experimental (v1.x)** |
 | `openflow3d/energy` | The electricity a run uses and its CO₂: a meter (`recordEnergy`) that adds up each piece of equipment's energy from its states, busy time, distance and loads, with default figures to replace, carbon and price by hour of day, runs and comparisons by seed ([energy.md](energy.md)). **Experimental (v1.x)** |
 | `openflow3d/sd` | System dynamics: a stock-and-flow model in a file of its own (`schema/sd-v1.json`, `validateSdModel`), a safe expression parser, Euler and RK4 solvers (`runSd`, `SdSolver`), CSV, and `attachSd`, which runs a model beside a simulation on the same clock, setting sources' arrival rates and crews' headcounts and reading measures back ([system-dynamics.md](system-dynamics.md)). **Experimental (v1.x)** |
+| `openflow3d/tracks` | What really happened on the floor: tag positions from a location system (a generic JSON message, `schema/tag-positions-v1.json`, or omlox Locations), checked per message (`LiveTracks`, with live cards per tag), a tag map (`schema/tag-map-v1.json`), recordings (`schema/tracks-v1.json`) checked for gaps, jumps and stale tags, and paths, occupancy and dwell grids and movement figures from them; `recordSimTracks` records a simulation's people and vehicles the same way, and `compareMovement` sets planned beside real ([tracks.md](tracks.md)). **Experimental (v1.x)** |
+| `openflow3d/tracks/three` | Tracks drawn in a three.js scene: paths, a grid on the floor and a marker per tag (`TracksLayer`) ([tracks.md](tracks.md)). **Experimental (v1.x)** |
+| `openflow3d/areas` | Areas on the plan with live figures: polygons in a file of their own (`schema/areas-v1.json`) with figures and good/bad thresholds, values from any feed (`schema/area-figures-v1.json`, or `set`) with status, age and history (`LiveAreas`), and time spent in each area from tracks (`timeInAreas`) ([areas.md](areas.md)). **Experimental (v1.x)** |
+| `openflow3d/areas/three` | Areas drawn on the floor of a three.js scene, coloured by status (`AreasLayer`) ([areas.md](areas.md)). **Experimental (v1.x)** |
+| `openflow3d/building` | A building's sensors (doors, heating and cooling, lighting, weather) and rules over them in a small JSON language (`schema/building-v1.json`), with conditions that must hold for a time, checked on the clock to the second (`BuildingRules`, readings from a checked message, `schema/building-readings-v1.json`, any bridge, or a simulation's clock), each alert with the energy, CO₂ and cost it wasted ([building.md](building.md)). **Experimental (v1.x)** |
+| `openflow3d/building/three` | Sensors as markers in a three.js scene, coloured by state and ringed while an alert stands (`SensorMarkers`) ([building.md](building.md)). **Experimental (v1.x)** |
+| `openflow3d/layers` | Layers of a 3D view shown and hidden together (`LayerSet`, `flowViewLayers`, a button bar `layerBar`), a solid or see-through mode for a building model (`setBuildingMode`), a measuring tool (`measureTool`, `floorPoint`, `measure`), and the site on the earth: plan metres to latitude and longitude and back (`schema/site-v1.json`), with a ground image of your own (`groundImage`) ([layers.md](layers.md)). **Experimental (v1.x)** |
 | `openflow3d/kinematics` | Six-axis robot arms: forward and inverse kinematics with joint limits (closed form for spherical-wrist arms, damped least squares for Denavit–Hartenberg arms), synchronised joint moves (trapezoid or S-curve), straight-line tool moves, pick-and-place cycles, trajectories as CSV, the arm file (`schema/arm-v1.json`), and task times for the robot pick cell ([kinematics.md](kinematics.md)). No DOM, not in `openflow3d.js`. **Experimental (v1.x)** |
 | `openflow3d/equipment-extra` | Stacker cranes, cube-grid storage and tugger trains as scenario node types, each checked against a textbook cycle-time formula: importing it registers them with the validator and the builder (`registerNodeKind`); `openflow3d/equipment-extra/three` registers their renderers (`registerRenderer`). Not in `openflow3d.js`; pages built with them get `scene-extra.js` ([equipment-extra.md](equipment-extra.md)). **Experimental (v1.x)** |
 | `openflow3d/network` | Capacity curves of a building for network-planning tools: throughput, service level, lead time, the binding resource, labour hours and cost per unit over volume × staffing (`capacityCurve`), the facility capacity file in JSON and CSV (`schema/capacity-curve-v1.json`), demand forecasts read back (`readDemandForecast`) and the least staffing per period (`planCapacity`); no DOM ([network.md](network.md)). `openflow3d/network/worker` is the script of its workers. **Experimental (v1.x)** |
@@ -48,6 +55,22 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `openflow3d-editor.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
 
 The entry points that draw import three.js, an optional peer dependency: `openflow3d/three`, `openflow3d/synth`, `openflow3d/cinema`, `openflow3d/xr`, `openflow3d/splat`, `openflow3d/photoreal`, `openflow3d/cameras`, `openflow3d/usd`, `openflow3d/operations/three`, `openflow3d/editor/three` and `openflow3d/equipment-extra/three`. Install it beside openflow3d (`npm install three`). Without it, Node and bundlers stop at the import with their own error (`ERR_MODULE_NOT_FOUND` / "Cannot find package 'three'"), before any openflow3d code runs, so openflow3d cannot word that message itself; the CLI's `usd` command does. The container image (`Dockerfile`) leaves three out.
+
+An app that loads a drawing entry point with `import()` can word it (since 1.1): `isMissingThree(error)` (from `openflow3d`) tells a missing three.js from other errors, in Node and in browsers, and `missingThreeMessage(what)` gives the message with the install command for `THREE_RANGE`, the supported versions.
+
+```js
+import { isMissingThree, missingThreeMessage } from 'openflow3d';
+
+try {
+  const { FlowView } = await import('openflow3d/three');
+  // …
+} catch (e) {
+  if (isMissingThree(e)) showError(missingThreeMessage('The 3D view'));
+  else throw e;
+}
+```
+
+A wrapper in each drawing entry point can't do this for a static import without top-level await and listing every export again, which would change how bundlers load those entry points, so openflow3d doesn't.
 
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 

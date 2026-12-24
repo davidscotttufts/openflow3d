@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/building-readings-v1.json",
+  "title": "openflow3d building readings message",
+  "description": "Sensor readings for building rules (docs/building.md).",
+  "type": "object",
+  "required": [
+    "buildingReadings",
+    "source",
+    "readings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "buildingReadings": {
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "readings": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "required": [
+          "sensor",
+          "t",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sensor": {
+            "type": "string"
+          },
+          "t": {
+            "type": "number"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "boolean"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

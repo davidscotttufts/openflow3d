@@ -1,3 +1,4 @@
+import { drain, runSteps, type StepOptions, type Steps } from '../core/steps.js';
 import { Crew } from '../core/equipment/crew.js';
 import { Fleet, type FleetPickup } from '../core/equipment/fleet.js';
 import { assertKnownKeys } from '../core/keys.js';
@@ -244,6 +245,16 @@ export function figures(sim: Simulation, built: BuiltOperations, operations: Ope
  * waits for each crew and fleet.
  */
 export function tryChanges(scenario: unknown, operations: unknown, plans: readonly Plan[], opts: TryChangesOptions = {}): TryChangesResult {
+  return drain(tryChangesSteps(scenario, operations, plans, opts));
+}
+
+/** `tryChanges` one simulation run at a time, with progress and a way to stop (see `runSteps`); the same result. */
+export function tryChangesAsync(scenario: unknown, operations: unknown, plans: readonly Plan[], opts: TryChangesOptions = {}, steps: StepOptions = {}): Promise<TryChangesResult> {
+  return runSteps(tryChangesSteps(scenario, operations, plans, opts), steps, 'tryChanges');
+}
+
+/** `tryChanges` as a generator that yields after each simulation run. */
+export function* tryChangesSteps(scenario: unknown, operations: unknown, plans: readonly Plan[], opts: TryChangesOptions = {}): Steps<TryChangesResult> {
   const who = 'tryChanges';
   assertKnownKeys(opts, ['seeds', 'duration', 'level'], who);
   const seeds = [...(opts.seeds ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])];
@@ -267,7 +278,17 @@ export function tryChanges(scenario: unknown, operations: unknown, plans: readon
   });
   const base = applyChanges(scenario, operations, []);
   const duration = opts.duration ?? base.scenario.duration ?? 3600;
-  const all = (x: { scenario: ScenarioSpec; operations: OperationsSpec }) => seeds.map((s) => measure(x.scenario, x.operations, s, duration));
-  const before = all(base);
-  return { seeds, duration, results: changed.map((c) => ({ name: c.name, differences: pairResults(before, all(c), opts.level) })) };
+  const total = seeds.length * (1 + changed.length);
+  let done = 0;
+  const runs: ReturnType<typeof measure>[][] = [];
+  for (const x of [base, ...changed]) {
+    const r: ReturnType<typeof measure>[] = [];
+    for (const s of seeds) {
+      r.push(measure(x.scenario, x.operations, s, duration));
+      yield { done: ++done, total };
+    }
+    runs.push(r);
+  }
+  const before = runs[0]!;
+  return { seeds, duration, results: changed.map((c, i) => ({ name: c.name, differences: pairResults(before, runs[i + 1]!, opts.level) })) };
 }

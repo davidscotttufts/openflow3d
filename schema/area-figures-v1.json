@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/area-figures-v1.json",
+  "title": "openflow3d area figures message",
+  "description": "Figures for areas from any feed (docs/areas.md).",
+  "type": "object",
+  "required": [
+    "areaFigures",
+    "source",
+    "values"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "areaFigures": {
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "values": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "required": [
+          "area",
+          "figure",
+          "t",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "figure": {
+            "type": "string"
+          },
+          "t": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}

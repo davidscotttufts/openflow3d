@@ -192,6 +192,34 @@
       "types": "./dist/sd/index.d.ts",
       "import": "./dist/sd/index.js"
     },
+    "./tracks": {
+      "types": "./dist/tracks/index.d.ts",
+      "import": "./dist/tracks/index.js"
+    },
+    "./tracks/three": {
+      "types": "./dist/tracks/three.d.ts",
+      "import": "./dist/tracks/three.js"
+    },
+    "./areas": {
+      "types": "./dist/areas/index.d.ts",
+      "import": "./dist/areas/index.js"
+    },
+    "./areas/three": {
+      "types": "./dist/areas/three.d.ts",
+      "import": "./dist/areas/three.js"
+    },
+    "./building": {
+      "types": "./dist/building/index.d.ts",
+      "import": "./dist/building/index.js"
+    },
+    "./building/three": {
+      "types": "./dist/building/three.d.ts",
+      "import": "./dist/building/three.js"
+    },
+    "./layers": {
+      "types": "./dist/layers/index.d.ts",
+      "import": "./dist/layers/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
