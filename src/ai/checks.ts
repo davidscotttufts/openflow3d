@@ -129,6 +129,24 @@ const past = (d: number, limit: number) => (r1(d) > limit ? r1(d) : Math.ceil(d 
  * none, which is a warning: a run with nothing measured proves little). Leave
  * `kpis` out and the KPI check is not made.
  */
+/** Chains of stations where each one's output leads, over tracks with a single exit, to the next; only stations that processed loads. */
+function stationsInSeries(sim: Simulation): string[][] {
+  const worked = (n: unknown): n is Station => n instanceof Station && sim.metrics.count(`${n.id}.processed`) > 0;
+  const next = new Map<Station, Station>();
+  for (const s of sim.nodes) {
+    if (!worked(s)) continue;
+    let n = s.output;
+    for (let hops = 0; n instanceof Track && n.exits.length === 1 && hops < 50; hops++) n = n.exits[0];
+    if (worked(n) && n !== s) next.set(s, n);
+  }
+  const heads = [...next.keys()].filter((s) => ![...next.values()].includes(s));
+  return heads.map((h) => {
+    const chain = [h.id];
+    for (let s = next.get(h); s && !chain.includes(s.id); s = next.get(s)) chain.push(s.id);
+    return chain;
+  });
+}
+
 export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Record<string, number>): SanityCheck[] {
   const out: SanityCheck[] = [];
   const sinks = [...sim.nodes].filter((n): n is Sink => n instanceof Sink);
@@ -217,6 +235,14 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       values,
     });
   } else out.push({ name: 'keeping up', status: 'skip', detail: 'The run is too short to see a trend.' });
+  // Stations one after another (a station's output leads, over tracks with one exit, to another): every load is
+  // worked at each, which is easily meant as one station per load (pick stations on a release loop).
+  const keeping = out.find((c) => c.name === 'keeping up' && c.status === 'warn');
+  const lines = keeping ? stationsInSeries(sim) : [];
+  if (keeping && lines.length) {
+    keeping.detail += ` Loads go through stations one after another (${lines.map((l) => l.join(' → ')).join('; ')}), so every load is worked at each of them; if a load should be worked at one, give each station its own spur off the main line.`;
+    keeping.values = { ...keeping.values, stationsInSeries: lines.reduce((n, l) => n + l.length, 0) };
+  }
 
   // Arrivals turned away because there was no room.
   const snap = sim.metrics.snapshot();
