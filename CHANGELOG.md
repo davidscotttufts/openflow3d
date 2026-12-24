@@ -4,6 +4,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Proofs made by 1.0.0 verify in full again for scenarios whose loads wait at a divert (such as `goods-to-person.json`): the sentence the "keeping up" check now adds about those diverts, and their counts, are left out when re-proving a proof made by an engine before 1.1.0. A proof whose evidence was changed still fails.
+- The API check compares with the newest release: `v1.0.0` sorted before `v1.0.0-rc.10` in git's version order, so additions were checked against rc.10.
+
 Fixes from grading round 15:
 
 - Proofs made by 1.0 verify again: the new `<track>.divertBlocked` counter only watches a run, so it is left out of the run fingerprint. A divert whose chosen exit is broken down is no longer counted as held by a full exit.

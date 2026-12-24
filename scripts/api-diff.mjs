@@ -50,10 +50,11 @@ export function apiRemovals(was, now) {
 }
 
 /** The newest release tag (vX.Y.Z or vX.Y.Z-pre.N) whose tree holds api/exports.json, or null. */
+// versionsort.suffix=-: a pre-release (v1.0.0-rc.10) sorts before its release (v1.0.0), not after it.
 export function lastReleaseWithApi(cwd) {
   let tags;
   try {
-    tags = execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
+    tags = execFileSync('git', ['-c', 'versionsort.suffix=-', 'tag', '--list', 'v*', '--sort=-v:refname'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
   } catch {
     return null;
   }
