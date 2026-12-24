@@ -14650,6 +14650,17 @@
       "title: \"openflow3d tracks recording\"",
       "type: \"object\""
     ],
+    "TracksPlayer": [
+      "new (recording: TracksRecording, now?: () => number) => TracksPlayer",
+      "from: number",
+      "pause: () => void",
+      "play: (speed?: number) => void",
+      "playing: boolean",
+      "seek: (t: number) => void",
+      "speed: number",
+      "time: number",
+      "to: number"
+    ],
     "TracksRecording": [
       "name?: string",
       "points: Record<string, TrackPoint[]>",
@@ -14665,6 +14676,16 @@
     ]
   },
   "./tracks/three": {
+    "attachTracks": [
+      "(view: TracksViewLike, layer: TracksLayer, recording: TracksRecording, opts?: AttachTracksOptions) => { follow(tag: string | null): void; readonly following: string | null; update(): void; detach(): void; }"
+    ],
+    "AttachTracksOptions": [
+      "clock?: { readonly time: number; }",
+      "follow?: string",
+      "gap?: number",
+      "offset?: number",
+      "trail?: number"
+    ],
     "gridLegend": [
       "(grid: TrackGrid, label?: string) => string"
     ],
@@ -14684,6 +14705,13 @@
       "gridColor?: string",
       "gridOpacity?: number",
       "y?: number"
+    ],
+    "TracksViewLike": [
+      "camera?: { position: { x: number; y: number; z: number; }; }",
+      "controls?: { target: { x: number; y: number; z: number; }; }",
+      "on: (event: \"frame\", fn: () => void) => () => void",
+      "setCamera?: (position: { x: number; y: number; z: number; }, target: { x: number; y: number; z: number; }) => void",
+      "time: number"
     ]
   },
   "./areas": {

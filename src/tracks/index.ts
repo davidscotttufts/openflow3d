@@ -11,4 +11,5 @@ export { LiveTracks, type LiveTracksOptions, type TagCard, type TrackApplyResult
 export { validateRecording, recordingSpan, positionAt, positionsAt, trackIssues, type TracksRecording, type TrackPoint, type TrackIssue } from './recording.js';
 export { trackPaths, trackGrid, trackMovement, compareMovement, STILL_SPEED, type TrackFilter, type TrackPath, type TrackGrid, type TagMovement, type MovementComparison } from './analysis.js';
 export { recordSimTracks, SimTracksRecorder, type SimTracksOptions } from './from-sim.js';
+export { TracksPlayer } from './player.js';
 export { tagPositionsJsonSchema, tagMapJsonSchema, tracksJsonSchema } from './schema.js';

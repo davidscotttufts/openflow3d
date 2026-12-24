@@ -32,7 +32,8 @@ the same format, so planned and real sit side by side.
   vehicles, and `compareMovement` sets the two side by side.
 - **Drawing** (`openflow3d/tracks/three`): paths as lines, a grid as a
   coloured floor layer, and a marker per tag, in any three.js scene such as
-  `FlowView`'s.
+  `FlowView`'s; replayed on the view's timeline or a player clock, with a
+  trail and a camera that follows a tag.
 
 The module is experimental (v1.x): it may change in a minor release, with a
 CHANGELOG note. It is not part of `openflow3d.js` or any page bundle, and the
@@ -171,6 +172,34 @@ layer.setMarkers(positionsAt(recording, t), recording.tagMap); // call again as 
 Paths use each tag's colour from the tag map, or one of eight colours by tag
 id. The grid goes from light to the full colour as time grows (on a square-root
 scale, so short stays still show), and cells with no time are clear.
+
+## Replaying in a view
+
+```ts
+import { FlowView } from 'openflow3d/three';
+import { TracksPlayer } from 'openflow3d/tracks';
+import { TracksLayer, attachTracks } from 'openflow3d/tracks/three';
+
+const layer = new TracksLayer();
+view.scene.add(layer.group);
+
+// Beside a simulation: the markers follow the view's own time.
+const replay = attachTracks(view, layer, recording, { trail: 60, follow: 'F1' });
+replay.follow(null); // stop following
+
+// A recording on its own: a player is the clock.
+const player = new TracksPlayer(recording);
+attachTracks(view, layer, recording, { clock: player });
+player.play(10); // ten times real time
+player.seek(900);
+```
+
+Each frame, every tag's marker moves to where it was at that time (tags in a
+gap, or before their first or after their last position, have none). `trail`
+draws the last so many seconds of path behind each tag. Following keeps the
+camera's distance and angle as it was when following began, moving with the
+tag. `offset` shifts the view's time when the recording's clock started
+elsewhere.
 
 ## The example
 

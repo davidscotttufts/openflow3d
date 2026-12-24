@@ -2383,15 +2383,19 @@
     "trackPaths": "function",
     "TrackPoint": "type",
     "tracksJsonSchema": "const",
+    "TracksPlayer": "class",
     "TracksRecording": "interface",
     "validateRecording": "function",
     "validateTagMap": "function"
   },
   "./tracks/three": {
+    "attachTracks": "function",
+    "AttachTracksOptions": "interface",
     "gridLegend": "function",
     "TRACK_COLORS": "const",
     "TracksLayer": "class",
-    "TracksLayerOptions": "interface"
+    "TracksLayerOptions": "interface",
+    "TracksViewLike": "interface"
   },
   "./areas": {
     "Area": "interface",
