@@ -189,6 +189,7 @@ skills and fatigue apply, and the same crew can also work at stations.
 
 - **Layout.** Aisles run along the area's x axis, `aislePitch` apart, with a cross-aisle at the front and the back and a rack on either side of each. `desk` is where tours start and end.
 - **A tour.** The picker takes up to `batch` waiting orders at the desk (`setupTime`), walks to each line's place, picks it (`pickTime`) and returns to the desk (`dropTime`). Walks follow the aisles, never through a rack.
+- **Waiting for a full batch.** With `batchWait` (seconds, since 1.1), a picker isn't called while fewer than `batch` orders are waiting, until the oldest of them has waited that long; then the picker takes what is there. The default, 0, calls a picker at once, as before. Longer waits make fuller tours (less walking per order) and later orders: sweep it against your due times.
 - **Routes.** `serpentine` goes up one aisle and down the next. `return` goes in and comes out at the front. `short` takes the best of those two and a nearest-next tour, improved by swapping stops: never longer than either, though not proven the shortest.
 - **Places.** `slotting` is `"spread"` (default) or `"near"`: best sellers closest to the desk. An item's place follows the number at the end of its SKU; in code, `locate` sets it yourself.
 - **Riding.** For pickers on an order-picking truck, give their crew the truck's speed.
