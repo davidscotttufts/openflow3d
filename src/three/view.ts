@@ -308,6 +308,7 @@ export class FlowView {
     this.scene.background = new Color(this.theme.background);
     this.lighting = applyLighting(this.scene, this.renderer, opts.lighting ?? 'daylight', this.theme.shadows && !low);
     const sun = this.lighting.sun;
+    this.equipment.name = 'equipment';
     this.scene.add(this.equipment);
 
     // Heat maps must sample from time 0 in every run, or seeking would change them.
@@ -356,6 +357,7 @@ export class FlowView {
     // Loads
     this.loads = new LoadLayer(this.theme, 1024, this.models);
     this.loads.colorOf = opts.colorOf;
+    this.loads.object.name = 'loads';
     this.scene.add(this.loads.object);
 
     // Selection marker: a ring on the floor under the selected load
@@ -370,6 +372,7 @@ export class FlowView {
 
     // Heat map overlay and its legend
     this.heatLayer = new HeatLayer(this.sim.nodes);
+    this.heatLayer.group.name = 'heat';
     this.scene.add(this.heatLayer.group);
     this.setBottlenecks(opts.bottlenecks ?? false);
     this.legendEl = overlay(this.container, 'of3d-heat-legend', this.theme);

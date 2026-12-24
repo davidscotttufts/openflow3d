@@ -212,6 +212,10 @@
       "types": "./dist/building/three.d.ts",
       "import": "./dist/building/three.js"
     },
+    "./layers": {
+      "types": "./dist/layers/index.d.ts",
+      "import": "./dist/layers/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
