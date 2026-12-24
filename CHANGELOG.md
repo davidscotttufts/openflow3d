@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `isMissingThree(error)`, `missingThreeMessage(what)` and `THREE_RANGE` (openflow3d): an app that loads a drawing entry point with `import()` can tell a missing three.js from other errors and show the install command (docs/api.md).
 - Step-by-step runs: `tryChangesAsync`, `delayImpactAsync`, `planAgainstActualAsync`, `forecastTrucksAsync` (openflow3d/operations) and `proveScenarioAsync` (openflow3d/ai) run one simulation at a time, with `{ onProgress, signal }`, and give the same result as the one-call functions, which now run the same steps at once. The `…Steps` generators, `runSteps` and `drain` are exported for a worker that runs the steps itself (docs/operations.md, Running in steps).
 - Pick areas take `batchWait` (seconds): with fewer than `batch` orders waiting, a picker is called only once the oldest has waited that long (or the batch fills). The default, 0, is today's behaviour, so results don't change. In `PickAreaOptions`, the operations file (`pickAreas[].batchWait`) and its schema.
 - A track with two or more exits counts `<id>.divertBlocked`: loads held at its end because the exit their route chose was full, each load once. The "arrivals turned away" and "keeping up" sanity checks name the tracks with the most, as a likely cause. Runs where no load was held have the same counters as before; for those where one was, the new counter appears and those two checks' text gains a sentence (so a proof of such a scenario changes).
