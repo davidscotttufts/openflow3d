@@ -5,7 +5,7 @@ import { runSimulationTool } from '../src/assistant/tools.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const types = (schema: any): string[] => schema.properties.nodes.items.oneOf.map((n: any) => n.properties.type.const);
-const limits = { maxRunMs: 30_000 };
+const limits = { maxDuration: 14_400, maxRunMs: 30_000 };
 
 describe('scenario_schema with registered node types', () => {
   it('has the core node types, then also the extra ones after openflow3d/equipment-extra is imported', async () => {
