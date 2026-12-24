@@ -41,6 +41,7 @@ const pages = [
   ['operations', 'operations.html', { OPERATIONS_WORKER: 'operations-worker' }],
   ['bundle', 'bundle.html'],
   ['delivery', 'delivery.html'],
+  ['floor', 'floor.html'],
 ];
 // Options both a page and the workers it carries are bundled with.
 const common = {

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: what really happened on the floor</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1180px; padding: 18px 20px 40px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #fff4d6; color: #7a5200; border-radius: 4px; padding: 3px 6px; }
+  #view { position: relative; height: 520px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #eef1f4; }
+  #measure-out { position: absolute; left: 10px; bottom: 10px; background: #fffffff0; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 8px 0; }
+  .controls label { white-space: nowrap; }
+  select, button, input { font: inherit; }
+  select, button { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button[aria-pressed="true"] { background: #e7efff; border-color: #8fb0ef; }
+  input[type=range] { width: 180px; vertical-align: middle; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<p><a href="gallery.html">← Examples</a></p>
+<h1>What really happened on the floor</h1>
+<p><span class="tag">invented data</span> Half an hour in an invented 40 × 30 m warehouse, as a location system would report it: 8 pickers and 4 forklifts, a position every 2 s. <code>openflow3d/tracks</code> draws their paths (a spaghetti diagram) and where they spent their time, replays them, and measures how far and how long they moved. <code>openflow3d/areas</code> adds the aisles, the desk and the dock as areas with the time spent in each, and <code>openflow3d/layers</code> switches the drawing's layers and measures distances.</p>
+
+<div class="controls">
+  <span id="layers"></span>
+  <label>Show <select id="kind"><option value="">everyone</option><option value="person">pickers</option><option value="forklift">forklifts</option></select></label>
+  <label>Grid <select id="grid"><option value="">none</option><option value="occupancy" selected>time anywhere (occupancy)</option><option value="dwell">time standing (dwell)</option></select></label>
+</div>
+<div class="controls">
+  <label>From <input id="from" type="range" min="0" max="1800" step="30" value="0" aria-describedby="window" /></label>
+  <label>To <input id="to" type="range" min="0" max="1800" step="30" value="1800" aria-describedby="window" /></label>
+  <span id="window" aria-live="polite"></span>
+</div>
+<div class="controls">
+  <button id="play" type="button">Replay</button>
+  <label>Speed <select id="speed"><option>10</option><option selected>30</option><option>60</option></select>× real time</label>
+  <span id="clock" aria-live="off"></span>
+  <label>Follow <select id="follow"><option value="">no one</option></select></label>
+  <button id="measure" type="button" aria-pressed="false">Measure</button>
+</div>
+<div id="view"><div id="measure-out" hidden></div></div>
+<p class="legend note" id="legend"></p>
+
+<div class="grid2">
+  <div>
+    <h2>Movement in the window</h2>
+    <table id="movement" aria-label="Distance and time per tag in the chosen window"></table>
+  </div>
+  <div>
+    <h2>Time in each area</h2>
+    <table id="areas" aria-label="Tag-minutes and entries per area in the chosen window"></table>
+    <h2>Checks on the recording</h2>
+    <p id="issues"></p>
+  </div>
+</div>
+<p class="note">Everything is made in this page from a seeded generator; nothing is downloaded and no real site is shown. See <a href="docs/tracks.html">Tracks</a>, <a href="docs/areas.html">Areas</a> and <a href="docs/layers.html">Layers</a>.</p>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>
