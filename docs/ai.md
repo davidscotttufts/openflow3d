@@ -6,7 +6,8 @@ check, run and size scenarios for you:
 
 Every tool below is in openflow3d 1.0.0, on npm (`openflow3d@latest`). The seven that rc.8 did not have (`energy_report`,
 `delay_impact`, `compose_scenario`, `merge_scenarios`, `capacity_curve`,
-`camera_coverage` and `stock_scan`) came in rc.9:
+`camera_coverage` and `stock_scan`) came in rc.9; `tracks_summary` and
+`area_status` are new since 1.0.0 (not yet on npm):
 
 ```sh
 claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp
@@ -45,6 +46,8 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since 1.0.0 are un
 | `merge_scenarios` | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
 | `capacity_curve` | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
 | `camera_coverage` | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage-blind-spots-and-who-sees-what)) |
+| `tracks_summary` | What really happened on the floor, from a recorded tracks file (`recording` or `recordingPath`; [Tracks](tracks.md)): per tag and per kind, metres moved and minutes moving, still and unseen in a window (`from`, `to`), filtered by `kind` or `team`; the recording's gaps, impossible jumps and silent tags; and with an areas file (`areas` or `areasPath`), the tag-minutes and entries per area. |
+| `area_status` | Each area's status from an areas file (`areas` or `areasPath`; [Areas](areas.md)) and the figure messages a feed sent (`messages`, at most 1000): the worst status per area and each figure's value, status, age and whether it is out of date, with refused messages counted by reason. `now` reports at a given time; `area` asks about one. |
 | `stock_scan` | An inventory scan export (scanning robot, drone, RFID portal or handheld count; CSV or JSON text) against the book stock, place by place: counts of each status, location, item and unit accuracy, the places to look at most serious first, and the rows not used with their lines. The book is the simulated site's stock at `now`, or `book`, a warehouse system's export; `map` says the columns and the location pattern (see [stock-scan.md](stock-scan.md)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of

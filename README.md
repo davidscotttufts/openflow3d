@@ -227,7 +227,7 @@ The building blocks are also usable from code:
 
 **How many stations?** `openflow3d size` answers from two figures you know, with the model behind the answer and its proof ([sizing](docs/sizing.md)). `openflow3d equip` sets speeds, cycle times and failure rates from [equipment records](docs/equipment-records.md) that say where each figure comes from. Replications, confidence intervals and warm-up are in [statistics](docs/statistics.md); the rules a run makes its choices by (which vehicle, which slot, which order next) can be swapped, see [policies](docs/policies.md). Every built-in default figure is listed with a published range and its source in [default figures](docs/defaults.md), and [fitting real data](docs/real-data.md) runs the fitting and calibration tools on published event logs.
 
-**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp` adds it with all 27 tools. See [AI assistants](docs/ai.md).
+**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@latest openflow3d-mcp` adds it with all its tools (27 in 1.0.0; `tracks_summary` and `area_status` are next). See [AI assistants](docs/ai.md).
 
 ## Equipment
 

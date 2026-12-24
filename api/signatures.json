@@ -14534,6 +14534,9 @@
     ]
   },
   "./tracks": {
+    "checkTracksSummaryArgs": [
+      "(args: unknown) => TracksSummaryArgs"
+    ],
     "compareMovement": [
       "(planned: TracksRecording, real: TracksRecording, opts?: { by?: \"kind\" | \"team\" | \"all\"; gap?: number; }) => MovementComparison[]"
     ],
@@ -14733,6 +14736,11 @@
     "TrackPoint": [
       "[t: number, x: number, z: number, y?: number]"
     ],
+    "TRACKS_SUMMARY_TOOL": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: { from: { type: string; description: string; }; to: { type: string; description: string; }; kind: { type: string; enum: TagKind[]; description: string; }; team: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
     "tracksJsonSchema": [
       "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tracks-v1.json\"",
       "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
@@ -14760,6 +14768,16 @@
       "source?: string",
       "tagMap?: TagMap",
       "tracks: 1"
+    ],
+    "tracksSummaryAnswer": [
+      "(args: unknown, files: { recording: unknown; areas?: unknown; }) => { areas?: { area: string; name: string | undefined; tagMinutes: number; entries: number; tags: number; }[] | undefined; issues: { kind: \"gap\" | \"jump\" | \"stale\"; tag: string; t: number; text: string; }[]; issueCount: number; tagsLeftOut?: number | undefined; window: { from: number; to: number; recording: { from: number; to: number; }; }; tags: number; byKind: { kind: string; tags: number; metres: number; metresPerTag: number; movingShare: number | null; }[]; mostMoved: { metres: number; movingMin: number; stillMin: number; unseenMin: number; movingShare: number; team?: string | undefined; kind?: TagKind | undefined; name?: string | undefined; tag: string; }[]; }"
+    ],
+    "TracksSummaryArgs": [
+      "from?: number",
+      "kind?: TagKind",
+      "team?: string",
+      "to?: number",
+      "top?: number"
     ],
     "validateRecording": [
       "(r: unknown) => { path: string; message: string; }[]"
@@ -14820,6 +14838,11 @@
       "maxCorners: 2000",
       "maxFigures: 64",
       "maxIdLength: 128"
+    ],
+    "AREA_STATUS_TOOL": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: { now: { type: string; description: string; }; area: { type: string; description: string; }; }; }"
     ],
     "AreaApplyResult": [
       "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\""
@@ -14885,6 +14908,13 @@
       "title: \"openflow3d areas\"",
       "type: \"object\""
     ],
+    "areaStatusAnswer": [
+      "(args: unknown, files: { areas: unknown; messages?: readonly unknown[]; }) => { areas: { status: import(\"./areas.js\").FigureStatus; figures: { ageSeconds?: number | undefined; value: number | null; status: string; unit?: string | undefined; figure: string; label: string; }[]; name?: string | undefined; area: string; }[]; refused?: { reason: string; count: number; }[] | undefined; now: number; valuesApplied: number; }"
+    ],
+    "AreaStatusArgs": [
+      "area?: string",
+      "now?: number"
+    ],
     "AreaTime": [
       "area: string",
       "byTag: Record<string, number>",
@@ -14899,6 +14929,9 @@
       "tags?: readonly string[]",
       "team?: string",
       "to?: number"
+    ],
+    "checkAreaStatusArgs": [
+      "(args: unknown) => AreaStatusArgs"
     ],
     "FigureNow": [
       "age?: number",

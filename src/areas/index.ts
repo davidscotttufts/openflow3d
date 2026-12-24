@@ -10,3 +10,4 @@ export { timeInAreas, type AreaTime, type AreaTimeOptions } from './time.js';
 export { AreasEditor } from './edit.js';
 export { areaPanel, sparkline } from './panel.js';
 export { areasJsonSchema, areaFiguresJsonSchema } from './schema.js';
+export { AREA_STATUS_TOOL, areaStatusAnswer, checkAreaStatusArgs, type AreaStatusArgs } from './tool.js';

@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Two MCP tools: `tracks_summary` (metres, moving and still time per tag and kind from a tracks recording, its gaps and jumps, and time per area) and `area_status` (each area's status and figures from an areas file and a feed's messages). Their definitions and answers are exported for in-page assistants (`TRACKS_SUMMARY_TOOL`, `tracksSummaryAnswer` in `openflow3d/tracks`; `AREA_STATUS_TOOL`, `areaStatusAnswer` in `openflow3d/areas`).
+
 - A new gallery page, `floor.html` ("What really happened on the floor"): half an hour of an invented warehouse as a location system reports it, drawn as paths and a time grid over a chosen window, replayed with follow, with areas and the time in each, a layer bar and a measuring tool.
 
 - `openflow3d/areas` edits and shows areas: `AreasEditor` (add, move, insert and remove corners, rename, recolour, move and remove areas, each checked, with undo and redo), `areaDrawTool` in `openflow3d/areas/three` to draw an area by clicking its corners on the floor, and `areaPanel` (with `sparkline`) for each area's figures, status, age and history in a page. `LiveAreas.set()` now tells `onUpdate`, as `apply()` does.
