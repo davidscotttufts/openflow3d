@@ -609,7 +609,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       default: {
         const k = nodeKind(n.type);
         if (k) k.check(n, p, { err, ref, flowTargets });
-        else if (EXTRA_NODE_TYPES.includes(n.type as string)) err(`${p}.type`, `"${n.type}" is in openflow3d/equipment-extra: import it before validating or building`);
+        else if (EXTRA_NODE_TYPES.includes(n.type as string)) err(`${p}.type`, `"${n.type}" is in openflow3d/equipment-extra: import it before validating or building (on a page, load openflow3d-equipment-extra.js after openflow3d.js)`);
         else err(`${p}.type`, `must be one of ${NODE_TYPES.join(', ')}${typeof n.type === 'string' ? suggest(n.type, NODE_TYPES) : ''}`);
       }
     }

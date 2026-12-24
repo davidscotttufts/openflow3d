@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- A no-bundler script for the extra equipment: `openflow3d-equipment-extra.js` (14.3 KiB gzipped, budget 15), loaded after `openflow3d.js`, adds stacker cranes, cube-grid storage and tugger trains to the global's library (`buildScenario`, `runScenario`, `FlowView`, the tools), with the same results as the npm package. `openflow3d.js` grows by 0.1 KiB; without the script, a scenario with these nodes names it.
+
 - Two MCP tools: `tracks_summary` (metres, moving and still time per tag and kind from a tracks recording, its gaps and jumps, and time per area) and `area_status` (each area's status and figures from an areas file and a feed's messages). Their definitions and answers are exported for in-page assistants (`TRACKS_SUMMARY_TOOL`, `tracksSummaryAnswer` in `openflow3d/tracks`; `AREA_STATUS_TOOL`, `areaStatusAnswer` in `openflow3d/areas`).
 
 - A new gallery page, `floor.html` ("What really happened on the floor"): half an hour of an invented warehouse as a location system reports it, drawn as paths and a time grid over a chosen window, replayed with follow, with areas and the time in each, a layer bar and a measuring tool.

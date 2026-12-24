@@ -107,6 +107,7 @@ Two scripts, from `dist/standalone/` (or `openflow3d/standalone/*` in the npm pa
 
 - `openflow3d.js` (about 307 KiB gzipped) puts the library, with three.js, in one global, `OpenFlow3D`: the simulation, scenarios, the 3D view, models and the worker pool. Everything a page needs to show and run a scenario.
 - `openflow3d-tools.js` (about 38 KiB gzipped) adds the authoring tools a page rarely needs: the JSON Schema (`scenarioJsonSchema`), DXF and layout import (`dxfToLayout`, `dxfLayers`, `parseDxf`, `layoutToScenario`), `conveyorGraph` and `graphToScenario`, `staticChecks`, `validateKpis`, USDZ export (`exportUSDZ`, `flattenForExport`), glTF inspection (`inspectGltf`, `formatReport`) the GLB writer (`writeGlb`, `boxMesh`) and the resource-state recorder (`recordStates`, `summarizeStates`, `statesCSV`, `stateSummaryCSV`). Load it after `openflow3d.js`. It uses that script's library and three.js rather than a copy, and the tools appear on `OpenFlow3D` under the same names. Without it, those names throw an error that says which script to add.
+- `openflow3d-equipment-extra.js` (about 14 KiB gzipped) adds stacker cranes, cube-grid storage and tugger trains ([openflow3d/equipment-extra](equipment-extra.md), experimental). Load it after `openflow3d.js`; like the tools script it uses that script's library, and its classes are on `OpenFlow3DExtra`.
 
 The npm package and the `openflow3d` CLI have all of it.
 

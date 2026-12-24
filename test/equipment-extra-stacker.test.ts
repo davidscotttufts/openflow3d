@@ -147,7 +147,7 @@ describe('the "stacker" scenario node', () => {
   it('without openflow3d/equipment-extra loaded, the validator says where the type comes from', async () => {
     vi.resetModules();
     const fresh = (await import('../src/scenario/validate.js')) as typeof import('../src/scenario/validate.js');
-    expect(fresh.validateScenario(example())).toContainEqual({ path: 'nodes[2].type', message: '"stacker" is in openflow3d/equipment-extra: import it before validating or building' });
+    expect(fresh.validateScenario(example())).toContainEqual({ path: 'nodes[2].type', message: '"stacker" is in openflow3d/equipment-extra: import it before validating or building (on a page, load openflow3d-equipment-extra.js after openflow3d.js)' });
     vi.resetModules();
   });
 
