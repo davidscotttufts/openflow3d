@@ -13,7 +13,7 @@ import { FlowView, type FlowViewOptions, type ViewMode } from '../three/view.js'
 import { type FieldSpec, fieldText, parseField } from './fields.js';
 import { type XZ, dist, tracePath } from './geometry.js';
 import { type EditorIssue, type Hit, LayoutModel, type LayoutModelOptions, TrackDraft } from './model.js';
-import { PALETTE_KINDS, type PaletteKind } from './palette.js';
+import { type PaletteKind, extraPaletteKind, paletteKinds } from './palette.js';
 import { type EditorStrings, editorStrings } from './strings.js';
 import { Viewport } from './viewport.js';
 
@@ -215,8 +215,8 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   const main = el('div', { class: 'of3d-ed-main' });
   const pal = el('section', { class: 'of3d-ed-pal', 'aria-labelledby': `${uid}-pal` });
   pal.append(el('h2', { id: `${uid}-pal` }, t.palette));
-  for (const kind of PALETTE_KINDS) {
-    const b = button(t.kinds[kind] ?? kind, () => placeAtCentre(kind), { draggable: 'true', 'data-kind': kind });
+  for (const kind of paletteKinds() as PaletteKind[]) {
+    const b = button(t.kinds[kind] ?? extraPaletteKind(kind)?.label ?? kind, () => placeAtCentre(kind), { draggable: 'true', 'data-kind': kind });
     b.addEventListener('dragstart', (e) => e.dataTransfer?.setData('application/x-openflow3d-kind', kind));
     pal.append(b);
   }
@@ -900,7 +900,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   };
   const onDrop = (e: DragEvent) => {
     const kind = e.dataTransfer?.getData('application/x-openflow3d-kind') as PaletteKind | undefined;
-    if (!kind || !PALETTE_KINDS.includes(kind) || state.mode !== 'edit') return;
+    if (!kind || !paletteKinds().includes(kind) || state.mode !== 'edit') return;
     e.preventDefault();
     placeAt(kind, local(e));
     svg.focus();

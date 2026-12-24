@@ -9,6 +9,8 @@ import { registerNodeKind } from '../scenario/kinds.js';
 import { registerRenderer } from '../three/equipment.js';
 import { equipmentExtraRenderers } from '../equipment-extra/three.js';
 import { cubeGridKind, stackerKind, tuggerKind } from '../equipment-extra/kinds.js';
+import { EXTRA_PALETTE_KINDS } from '../equipment-extra/editor.js';
+import type { ExtraPaletteKind } from '../editor/palette.js';
 
 /** The node types this script adds. */
 export const EXTRA_TYPES: readonly string[] = ['stacker', 'cubegrid', 'tugger'];
@@ -22,7 +24,10 @@ export function registerEquipmentExtra(): void {
 }
 
 registerEquipmentExtra();
+// With openflow3d-editor.js loaded first, their palette items join its palette (loaded after, it takes them itself).
+(globalThis as { OpenFlow3DEditor?: { registerPaletteKind?: (...k: readonly ExtraPaletteKind[]) => void } }).OpenFlow3DEditor?.registerPaletteKind?.(...EXTRA_PALETTE_KINDS);
 
+export { EXTRA_PALETTE_KINDS };
 export { StackerCrane, bozerWhite } from '../equipment-extra/stacker.js';
 export { CubeGrid } from '../equipment-extra/cubegrid.js';
 export { TuggerTrain, tuggerLoad } from '../equipment-extra/tugger.js';

@@ -4,7 +4,7 @@
 // openflow3d/editor/react (<LayoutEditor>). docs/editor.md
 export { LayoutModel, TrackDraft, emptyLayout, type LayoutModelOptions, type HistoryEntry, type EditorIssue, type Connection, type Junction, type Port, type SnapResult, type Hit, type ItemShape } from './model.js';
 export { applyEdit, type Edit } from './edits.js';
-export { PALETTE_KINDS, template, freshId, usedIds, type PaletteKind } from './palette.js';
+export { PALETTE_KINDS, template, freshId, usedIds, registerPaletteKind, paletteKinds, extraPaletteKind, type PaletteKind, type ExtraPaletteKind } from './palette.js';
 export { fieldsFor, fieldText, parseField, refOptions, type FieldSpec, type FieldKind } from './fields.js';
 export { arcThrough, tracePath, footprint, type XZ, type Footprint } from './geometry.js';
 export { Viewport } from './viewport.js';

@@ -11,7 +11,7 @@ import { validateScenario } from '../scenario/validate.js';
 import { type Edit, applyEdit } from './edits.js';
 import { type FieldSpec, fieldsFor } from './fields.js';
 import { type Footprint, type XZ, anchorOf, arcThrough, corners, dir, dist, distToSegment, footprint, inFootprint, placedPorts, tidy, tracePath } from './geometry.js';
-import { PALETTE_KINDS, type PaletteKind, freshId, template, usedIds } from './palette.js';
+import { type PaletteKind, freshId, paletteKinds, template, usedIds } from './palette.js';
 
 /** Options of a `LayoutModel`. */
 export interface LayoutModelOptions {
@@ -397,7 +397,7 @@ export class LayoutModel {
    * Returns the new node's id.
    */
   place(kind: PaletteKind, at: XZ, opts: { onto?: Port | null } = {}): string {
-    if (!PALETTE_KINDS.includes(kind)) throw new RangeError(`place: kind must be one of ${PALETTE_KINDS.join(', ')}, got ${show(kind)}`);
+    if (!paletteKinds().includes(kind)) throw new RangeError(`place: kind must be one of ${paletteKinds().join(', ')}, got ${show(kind)}`);
     checkXZ('place', at, true);
     const taken = usedIds(this.doc);
     const port = opts.onto === undefined ? this.snapTo(at, { ports: kind === 'source' ? ['start', 'in'] : kind === 'sink' || kind === 'station' ? ['end', 'start'] : [] }).target : opts.onto;

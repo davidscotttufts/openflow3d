@@ -45,4 +45,14 @@ describe.skipIf(!distFresh())('openflow3d-equipment-extra.js', () => {
     // The textbook formula the crane is checked against is exposed too.
     expect(typeof X.bozerWhite).toBe('function');
   }, 120_000);
+
+  it('with openflow3d-editor.js, in either order: the three join the editor\'s palette', () => {
+    for (const order of [['openflow3d-editor.js', 'openflow3d-equipment-extra.js'], ['openflow3d-equipment-extra.js', 'openflow3d-editor.js']]) {
+      const w = page('openflow3d.js', ...order);
+      expect(w.OpenFlow3DEditor.paletteKinds().slice(-3), order.join(' then ')).toEqual(['stacker', 'cubegrid', 'tugger']);
+      const m = new w.OpenFlow3DEditor.LayoutModel();
+      m.place('cubegrid', [0, 0]);
+      expect(w.OpenFlow3D.validateScenario(m.scenario)).toEqual([]);
+    }
+  }, 120_000);
 });

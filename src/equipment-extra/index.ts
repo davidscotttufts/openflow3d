@@ -11,6 +11,7 @@ export { TuggerTrain, tuggerLoad, type TuggerOptions, type TuggerStopOptions } f
 export type { StackerSpec, CubeGridSpec, CubePortSpec, TuggerSpec, TuggerStopSpec } from './spec.js';
 export { stackerJsonSchema, cubeGridJsonSchema, tuggerJsonSchema, equipmentExtraNodeSchemas, scenarioExtraJsonSchema } from './schema.js';
 export { stackerKind, cubeGridKind, tuggerKind };
+export { EXTRA_PALETTE_KINDS } from './editor.js';
 
 /** The node types this entry adds. */
 export const EXTRA_TYPES: readonly string[] = ['stacker', 'cubegrid', 'tugger'];

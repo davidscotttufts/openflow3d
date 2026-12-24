@@ -166,6 +166,27 @@ Changes that belong together are one undo step: call `begin(label)`, make the ch
 
 `mountLayoutEditor` takes the model's options (`grid`, `snap`, `snapRadius`, `height`, `historyLimit`) and also `strings` (every visible text, for translation, as `EditorStrings`), `preview: false` (no 3D view under the plan), `viewOptions` (models, lighting, theme and so on for the views it makes), `createView` (your own view factory), `onChange`, `onExport` (default: download `<name>.json`) and `settle`.
 
+## More equipment in the palette
+
+The palette holds the core's node types. Others are added with
+`registerPaletteKind`, such as the stacker crane, cube storage and tugger train
+of [openflow3d/equipment-extra](equipment-extra.md):
+
+```ts
+import 'openflow3d/equipment-extra';
+import { EXTRA_PALETTE_KINDS } from 'openflow3d/equipment-extra';
+import { registerPaletteKind } from 'openflow3d/editor';
+
+registerPaletteKind(...EXTRA_PALETTE_KINDS);
+```
+
+On a page without a bundler, load `openflow3d-equipment-extra.js` with
+`openflow3d-editor.js` (in either order) and they join the palette. A kind
+added this way places a starting node that passes the checks (with a sink for
+its output), is drawn in the plan by its size at its position (or by its
+route), moves and turns like the others, and its properties are edited by
+their values' kinds (numbers, text, a node it leads to, a position, or JSON).
+
 ## Limits
 
 - Footprints in the plan are rough rectangles for picking (the 3D view under the plan shows the real shape).
