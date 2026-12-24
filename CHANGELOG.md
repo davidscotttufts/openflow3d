@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `LiveSite.planAgainstActual()` uses the loads the feed reported unloaded and loaded, at the times they were told, for the work done up to now, and forecasts from the site as it is (trucks at doors go on with the loads they have left), as `forecastTrucks` does. Before, the work done was simulated from the real arrival times only, so its figures change: they now follow the feed. `planAgainstActual` itself is unchanged.
 - `staticChecks` (so `check`, MCP `check_scenario` and proofs) warns, under "settings", about an inbound dock with no `output` (it keeps every load), a station whose `output` is itself, a track listed among its own `exits`, and order streams asking for more SKUs than the aisles they are released from stock (orders for the rest never finish). None of the examples are affected; a proof of a scenario that has one of these gains its warning.
 - A sorter with carriers closer than 0.3 m apart is refused when the scenario is checked, with the most carriers its loop takes; before, only building it failed. The layout editor shows it on the sorter without building.
 - `openflow3d run --csv` adds an end-of-run row when the run ends between two `--every` samples, so the final figures are in the file.

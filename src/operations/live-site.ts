@@ -14,7 +14,7 @@ import { type BuiltOperations, buildOperations } from './build.js';
 import { type TruckArrival } from './arrivals.js';
 import type { Chance } from './chance.js';
 import { moment, secondsFrom } from './csv-table.js';
-import { type PlanAgainstActual, type PlanAgainstActualOptions, planAgainstActual } from './plan-actual.js';
+import { type PlanAgainstActual, type PlanAgainstActualOptions, planAgainstActualWith } from './plan-actual.js';
 import { type DoorState, type TruckState, doorStates, truckStates } from './site-state.js';
 import type { AppointmentSpec, OperationsSpec } from './spec.js';
 import { type TruckForecast, type TrucksForecast, forecastTrucks } from './truck-forecast.js';
@@ -228,6 +228,8 @@ export class LiveSite {
   private stockVersion = 0;
   private stockBuilt: { version: number; built: BuiltScenario } | undefined;
   private readonly records: WmsRecord[] | undefined;
+  /** Loads the feed reported moved on and off trucks, when, for `planAgainstActual`. */
+  private readonly moves: { t: number; rec: Rec; n: number }[] = [];
   private view: BuiltOperations | undefined;
 
   constructor(scenario: unknown, operations: unknown, opts: LiveSiteOptions = {}) {
@@ -556,6 +558,8 @@ export class LiveSite {
           const cap = caps[k];
           if (cap !== undefined && n > cap) return conflict(`truck "${r.id}" ${k} ${n}, over the ${cap} loads it is booked for`);
         }
+        const moved = (m.unloaded ?? x.unloaded) - x.unloaded + ((m.loaded ?? x.loaded) - x.loaded);
+        if (moved > 0) this.moves.push({ t, rec: r, n: moved });
         if (m.unloaded !== undefined) x.unloaded = m.unloaded;
         if (m.loaded !== undefined) x.loaded = m.loaded;
         r.progressed = true;
@@ -593,7 +597,10 @@ export class LiveSite {
       if (truck) {
         o.truck = truck.id;
         // Loads on a truck that tells no progress of its own: one per order loaded.
-        if (stage === 'loaded' && !truck.progressed && truck.door) truck.visit!.loaded++;
+        if (stage === 'loaded' && !truck.progressed && truck.door) {
+          truck.visit!.loaded++;
+          this.moves.push({ t, rec: truck, n: 1 });
+        }
       }
       return null;
     }
@@ -886,13 +893,19 @@ export class LiveSite {
   }
 
   /**
-   * Work booked against work done, with the trucks that have really come (`arrivals`) and `now` from the feed.
-   * The work done is simulated from those arrivals: the loads the feed reports unloaded and loaded are not
-   * used yet (`truckStates` shows them).
+   * Work booked against work done, with `now` from the feed. Up to `now`, the work done is what the feed
+   * reported: the loads unloaded and loaded on trucks that have a `leaveBy`, at the times they were told (an
+   * order loaded on a truck that tells no progress counts as one load). From `now` on, the forecast starts
+   * from the site as it is, as `forecastTrucks` does: trucks at doors go on with the loads they have left,
+   * those waiting come at `now`, those gone are gone. What is booked is simulated from the trucks that
+   * have really come (`arrivals`), as `planAgainstActual` does.
    */
   planAgainstActual(opts: Omit<PlanAgainstActualOptions, 'now' | 'arrivals'> = {}): PlanAgainstActual {
     assertKnownKeys(opts, ['seed', 'seeds', 'until', 'every'], 'LiveSite.planAgainstActual');
-    return planAgainstActual(this.scenario, this.operations, { ...opts, now: this.clock, arrivals: this.arrivals() });
+    const fi = this.forecastInput({ due: true });
+    const moves = this.moves.filter((m) => m.rec.a.leaveBy !== undefined);
+    const done = (t: number) => moves.reduce((n, m) => n + (m.t <= t + 1e-9 ? m.n : 0), 0);
+    return planAgainstActualWith(this.scenario, this.operations, { ...opts, now: this.clock, arrivals: this.arrivals() }, { done, operations: fi.operations, arrivals: fi.arrivals });
   }
 
   // ------------------------------------------------------------ recording
