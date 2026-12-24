@@ -40,6 +40,8 @@ export class Source {
   private zeros = 0;
   private created = 0;
   private stopped = false;
+  private factor = 1;
+  private over: Partial<Pick<SourceOptions, 'interval' | 'make'>> | null = null;
   /** Generator for this source's draws: `sim.rngFor('demand:<id>')` (`sim.rng` with `streams: 'shared'`). */
   readonly rng: Rng;
 
@@ -75,9 +77,44 @@ export class Source {
     this.stopped = true;
   }
 
+  /** The factor set by `setRate`. 1 unless changed. */
+  get rateFactor(): number {
+    return this.factor;
+  }
+
+  /**
+   * Arrivals `factor` times as often from now: every gap drawn after this is
+   * the source's own divided by `factor` (an arrival already scheduled keeps
+   * its time). `factor` is more than 0; 1 goes back to the source's own rate.
+   * Co-simulation and system dynamics drive sources through this and `override`.
+   */
+  setRate(factor: number): void {
+    if (!(typeof factor === 'number' && factor > 0 && Number.isFinite(factor))) throw new RangeError(`Source "${this.id}": setRate needs a factor > 0, got ${factor}`);
+    this.factor = factor;
+  }
+
+  /**
+   * Draw the gaps between arrivals (`interval`) or describe the loads (`make`)
+   * some other way from now, in place of the source's own; `null` goes back to
+   * the source's own. Each works as the option of the same name; one left out
+   * stays the source's own. `setRate` still divides the gaps.
+   */
+  override(over: Partial<Pick<SourceOptions, 'interval' | 'make'>> | null): void {
+    if (over === null) {
+      this.over = null;
+      return;
+    }
+    const i = over?.interval;
+    const bad = typeof over === 'object' ? Object.keys(over).find((k) => k !== 'interval' && k !== 'make') : String(over);
+    if (bad !== undefined || (i !== undefined && !(typeof i === 'function' || i >= MIN_GAP)) || (over.make !== undefined && typeof over.make !== 'function'))
+      throw new TypeError(`Source "${this.id}": override takes { interval?, make? } (a function or at least 1e-6 s, and a function) or null${bad ? `, not "${bad}"` : ''}`);
+    this.over = { ...over };
+  }
+
   private nextInterval(): number {
-    const i = this.opts.interval;
-    return typeof i === 'number' ? i : i(this.sim, this.rng);
+    const i = this.over?.interval ?? this.opts.interval;
+    const gap = typeof i === 'number' ? i : i(this.sim, this.rng);
+    return this.factor === 1 ? gap : gap / this.factor;
   }
 
   private arrive(): void {
@@ -87,7 +124,8 @@ export class Source {
     if (this.pending) {
       this.sim.metrics.inc(`${this.id}.blocked`);
     } else {
-      const init = this.opts.make ? this.opts.make(this.sim, this.created + 1, this.rng) : {};
+      const make = this.over?.make ?? this.opts.make;
+      const init = make ? make(this.sim, this.created + 1, this.rng) : {};
       if (init !== null && init !== undefined && (typeof init !== 'object' || Array.isArray(init))) throw new TypeError(`Source "${this.id}": make must return an object or null (got ${JSON.stringify(init)})`);
       if (init) this.pending = init;
       this.tryRelease();
