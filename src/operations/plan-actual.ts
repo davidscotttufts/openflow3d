@@ -1,3 +1,4 @@
+import { drain, runSteps, type StepOptions, type Steps } from '../core/steps.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { streamSeed } from '../core/rng.js';
 import { Simulation } from '../core/simulation.js';
@@ -65,7 +66,17 @@ export interface PlanAgainstActual {
  * done when it is on any. A truck that never comes brings nothing.
  */
 export function planAgainstActual(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}): PlanAgainstActual {
-  return planAgainstActualWith(scenario, operations, opts);
+  return drain(planSteps(scenario, operations, opts));
+}
+
+/** `planAgainstActual` one simulation run at a time, with progress and a way to stop (see `runSteps`); the same result. */
+export function planAgainstActualAsync(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}, steps: StepOptions = {}): Promise<PlanAgainstActual> {
+  return runSteps(planSteps(scenario, operations, opts), steps, 'planAgainstActual');
+}
+
+/** `planAgainstActual` as a generator that yields after each simulation run. */
+export function planAgainstActualSteps(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}): Steps<PlanAgainstActual> {
+  return planSteps(scenario, operations, opts);
 }
 
 /**
@@ -81,6 +92,11 @@ export interface LiveWork {
 
 /** `planAgainstActual`, with the work done up to `now` and the forecast from the live site when `live` is given. */
 export function planAgainstActualWith(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}, live?: LiveWork): PlanAgainstActual {
+  return drain(planSteps(scenario, operations, opts, live));
+}
+
+/** `planAgainstActualWith` as a generator that yields after each run (a run with `live` simulates twice). */
+export function* planSteps(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}, live?: LiveWork): Steps<PlanAgainstActual> {
   const who = 'planAgainstActual';
   assertKnownKeys(opts, ['now', 'arrivals', 'seed', 'seeds', 'until', 'every'], who);
   const ops = assertOperations(operations, scenario);
@@ -121,7 +137,9 @@ export function planAgainstActualWith(scenario: unknown, operations: unknown, op
   const liveOps = live ? assertOperations(live.operations, scenario) : undefined;
   const liveNews = live ? truckNews(liveOps!, live.arrivals, now, who) : undefined;
   const moved = (site: BuiltOperations, o: OperationsSpec) => bookedTrucks(site, o).reduce((n, b) => n + (b.a.leaveBy === undefined ? 0 : (b.visit?.unloaded ?? 0) + (b.visit?.loaded ?? 0)), 0);
-  const runs = seeds.map((seed) => {
+  const runs: { done: number[]; booked: number[]; level: number }[] = [];
+  for (let k = 0; k < seeds.length; k++) {
+    const seed = seeds[k]!;
     const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const site = buildOperations(sim, spec, ops, { news });
     const done: number[] = [];
@@ -154,8 +172,9 @@ export function planAgainstActualWith(scenario: unknown, operations: unknown, op
     }
     const trucks = bookedTrucks(site, ops).flatMap((b) => (b.a.leaveBy === undefined ? [] : [{ by: b.a.leaveBy, n: due(b, site) }]));
     const booked = times.map((t) => trucks.reduce((n, x) => n + (x.by <= t + 1e-9 ? x.n : 0), 0));
-    return { done, booked, level: times.find((t, i) => t >= now && done[i]! >= booked[i]!) ?? Infinity };
-  });
+    runs.push({ done, booked, level: times.find((t, i) => t >= now && done[i]! >= booked[i]!) ?? Infinity });
+    yield { done: k + 1, total: seeds.length };
+  }
 
   const quantile = (list: number[], p: number) => [...list].sort((a, b) => a - b)[Math.ceil(p * list.length) - 1]!;
   const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;

@@ -292,7 +292,8 @@ describe('assistant benchmark round 2', () => {
       [t.id, work(30)],
     ]);
     expect(ref!.outcome, ref!.reason).toBe('correct');
-    expect(ref!.expectations.find((e) => e.name.startsWith('mean crew work per tote'))!.detail).toMatch(/= 4[5-6]\./);
+    // Work only, from reaching the station to finishing: exactly the 45 s, with no walking in it.
+    expect(ref!.expectations.find((e) => e.name.startsWith('mean crew work per tote'))!.detail).toBe('mean crew work per tote (s) = 45');
     expect(s2!.outcome, s2!.reason).toBe('correct');
     for (const g of [slow!, fast!]) {
       expect(g.outcome).not.toBe('correct');
@@ -300,6 +301,12 @@ describe('assistant benchmark round 2', () => {
     }
     // 60 s of work keeps each person 0.5 busy, inside the busy band: only the work per tote tells it apart.
     expect(missed(slow!)).toEqual(['mean crew work per tote (s) 43–48']);
+    // A crew that walks home between totes (a fair reading of the prompt) does the same work: correct (it was 49.2 s
+    // with walking counted, graded silent in the run of 22 December 2026).
+    const home = structuredClone(t.reference!);
+    for (const n of home.nodes) if (n.type === 'crew') n.returnHome = true;
+    const [h] = await many([[t.id, home]]);
+    expect(h!.outcome, h!.reason).toBe('correct');
   }, 120_000);
 
   it('fleets whose two-way lanes lock up are flagged by "fleet lockups"; the same loops made one-way are correct', async () => {
