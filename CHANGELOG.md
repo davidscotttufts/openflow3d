@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `registerNodeSchema` and `registeredNodeSchemas` (experimental): a node type registered from outside the core can give its JSON Schema, and the in-page assistant's `scenario_schema` includes it. `openflow3d/equipment-extra` registers its three.
+
 - The layout editor takes more node types: `registerPaletteKind` in `openflow3d/editor` adds a type to the palette (drawn by its size or route, moved and turned, its properties edited by their values), and `EXTRA_PALETTE_KINDS` in `openflow3d/equipment-extra` holds the stacker crane, cube storage and tugger train.
 - A no-bundler script for the extra equipment: `openflow3d-equipment-extra.js` (14.7 KiB gzipped, budget 15; with `openflow3d-editor.js`, in either order, it also fills the editor's palette), loaded after `openflow3d.js`, adds stacker cranes, cube-grid storage and tugger trains to the global's library (`buildScenario`, `runScenario`, `FlowView`, the tools), with the same results as the npm package. `openflow3d.js` grows by 0.1 KiB; without the script, a scenario with these nodes names it.
 

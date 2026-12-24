@@ -5,7 +5,7 @@ export { compareScenarios, type Variant, type Comparison, type CompareOptions } 
 export { summarize, tCritical, replicateScenario, pairedComparison, summarizeResults, pairResults, type Summary, type ReplicateOptions, type Replication, type PairedDifference } from './replicate.js';
 export { capacitySweep, type SweepOptions, type SweepSample, type SweepPoint, type SweepResult, type Spread } from './sweep.js';
 export { scenarioJsonSchema } from './schema.js';
-export { registerNodeKind, nodeKind, type NodeKind, type NodeKindCheck, type NodeKindBuild, type NodeKindLive } from './kinds.js';
+export { registerNodeKind, registerNodeSchema, registeredNodeSchemas, nodeKind, type NodeKind, type NodeKindCheck, type NodeKindBuild, type NodeKindLive } from './kinds.js';
 export { validateKpis } from './kpicheck.js';
 export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer } from './layout.js';
 export { conveyorGraph, graphToScenario, type ConveyorGraph, type ConveyorGraphInput, type ConveyorGraphOptions, type ConveyorRun, type GraphSegment, type GraphScenarioOptions } from './graph.js';

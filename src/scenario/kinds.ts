@@ -77,6 +77,20 @@ export function registerNodeKind(kind: NodeKind): void {
   kinds.set(kind.type, kind);
 }
 
+const schemas = new Map<string, object>();
+
+/**
+ * Give the JSON Schema of a registered node type, so tools that describe the
+ * format (the in-page assistant's `scenario_schema`) include it
+ * (experimental). openflow3d/equipment-extra registers its own.
+ */
+export function registerNodeSchema(type: string, schema: object): void {
+  schemas.set(type, schema);
+}
+
+/** The JSON Schemas registered with `registerNodeSchema`, in the order registered. */
+export const registeredNodeSchemas = (): object[] => [...schemas.values()];
+
 /** The registered node type for a `type` value, if any. */
 export const nodeKind = (type: unknown): NodeKind | undefined => (typeof type === 'string' ? kinds.get(type) : undefined);
 

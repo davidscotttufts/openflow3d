@@ -2,7 +2,8 @@
 // and tugger trains, each checked against textbook cycle-time formulas
 // (docs/equipment-extra.md). Importing this entry registers its scenario node
 // types with the core, so scenarios can list them; it is not in openflow3d.js.
-import { registerNodeKind } from '../scenario/kinds.js';
+import { registerNodeKind, registerNodeSchema } from '../scenario/kinds.js';
+import { cubeGridJsonSchema, stackerJsonSchema, tuggerJsonSchema } from './schema.js';
 import { cubeGridKind, stackerKind, tuggerKind } from './kinds.js';
 
 export { StackerCrane, bozerWhite, type StackerCraneOptions, type StackerAssignment } from './stacker.js';
@@ -21,6 +22,9 @@ export function registerEquipmentExtra(): void {
   registerNodeKind(stackerKind);
   registerNodeKind(cubeGridKind);
   registerNodeKind(tuggerKind);
+  registerNodeSchema('stacker', stackerJsonSchema);
+  registerNodeSchema('cubegrid', cubeGridJsonSchema);
+  registerNodeSchema('tugger', tuggerJsonSchema);
 }
 
 registerEquipmentExtra();

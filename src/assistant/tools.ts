@@ -14,6 +14,7 @@ import { buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { scenarioJsonSchema } from '../scenario/schema.js';
+import { registeredNodeSchemas } from '../scenario/kinds.js';
 import { describeScenarioSchema } from '../scenario/schema-help.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { staticChecks } from '../scenario/static-checks.js';
@@ -205,9 +206,20 @@ type Handler = (a: Record<string, unknown>, limits: ToolLimits) => unknown;
 
 /** The scenario schema with its descriptions (units, defaults), made once. */
 let describedSchema: object | undefined;
+let describedExtra: { count: number; schema: object } | undefined;
 
 const handlers: Record<SimulationToolName, Handler> = {
-  scenario_schema: () => (describedSchema ??= describeScenarioSchema(scenarioJsonSchema)),
+  scenario_schema: () => {
+    // With node types registered from outside the core (openflow3d/equipment-extra), their schemas join the nodes'.
+    const extra = registeredNodeSchemas();
+    if (!extra.length) return (describedSchema ??= describeScenarioSchema(scenarioJsonSchema));
+    if (describedExtra?.count !== extra.length) {
+      const s = JSON.parse(JSON.stringify(scenarioJsonSchema)) as { properties: { nodes: { items: { oneOf: object[] } } } };
+      s.properties.nodes.items.oneOf.push(...extra);
+      describedExtra = { count: extra.length, schema: describeScenarioSchema(s as unknown as typeof scenarioJsonSchema) };
+    }
+    return describedExtra.schema;
+  },
   validate_scenario: (a) => {
     const issues = validateScenario(scenarioOf(a));
     return issues.length ? { valid: false, issues } : { valid: true };

@@ -59,7 +59,8 @@ validating or building`.
 | MCP `scenario_schema` | `{ "file": "scenario-extra" }` gives `schema/scenario-extra-v1.json` with the server's descriptions. |
 | MCP `show_scenario`, the hosted viewer (view.js), the MCP Apps view (mcp-app.js) and the OpenWOP viewer | Not drawn: those scripts are within 2 KiB of their budgets, and these nodes take about 10 KiB. They refuse such a scenario with a message naming `openflow3d/equipment-extra` and `openflow3d build` (or `build_scene_page`); `show_scenario` gives no link and says so in `linkProblem`. |
 | Energy (`openflow3d/energy`) | Each crane, robot and train is metered with figures of its own (`EXTRA_ENERGY_FIGURES`, `EXTRA_ENERGY_PRESETS`; sources in [defaults](defaults.md)), reported under `other` with `extraKind` (see [energy](energy.md), "Extra kinds"). |
-| Not yet | The in-page assistant's `scenario_schema`. |
+| In-page assistant (`openflow3d/assistant`) | Its `scenario_schema` tool includes the three node types once `openflow3d/equipment-extra` is imported (it registers their schemas with `registerNodeSchema`). |
+| Not yet | Pages with cameras, a film or an operations file (above), and the in-page assistant's `scenario_schema` on a page without a bundler: `openflow3d-equipment-extra.js` carries no JSON Schemas, to stay small. |
 
 The JSON Schema with these nodes is `schema/scenario-extra-v1.json` (the core
 schema, `schema/scenario-v1.json`, is unchanged). Point a scenario's `$schema`
