@@ -27,6 +27,8 @@ export interface RunMeasure {
   stations: StationMeasure[];
   /** Busy share over the whole run of every part that reports one (stations, shuttles, lifts, fleets, vehicles, sorters, crews, docks…). */
   busy: Record<string, number>;
+  /** Seconds of work in crew tasks finished over the run, per crew: from reaching the task to finishing it, so walking is not in it (it is in `busy`). */
+  crewWork: Record<string, number>;
   /** Every counter at the end of the run. */
   counters: Record<string, number>;
   /** Mean of every statistic at the end of the run. */
@@ -72,6 +74,8 @@ function runUntil(sim: Simulation, seconds: number, deadline: number, limitMs: n
 
 export function measureRun(spec: ScenarioSpec, seed: number, { deadline = Infinity, limitMs = GRADE_TIMEOUT_MS }: { deadline?: number; limitMs?: number } = {}): RunMeasure {
   const sim = new Simulation({ seed, dt: spec.dt, streams: spec.streams });
+  const tasks: { actor: string; reached?: number; ended?: number }[] = [];
+  sim.on('activity', (a) => void (a.kind === 'task' && tasks.push(a)));
   const built = buildScenario(sim, spec);
   const monitor = new FlowMonitor(sim);
   const mark = markBusy(sim);
@@ -107,6 +111,12 @@ export function measureRun(spec: ScenarioSpec, seed: number, { deadline = Infini
     crew: st.crew ? st.crew.id : null,
   }));
   const busy = Object.fromEntries(utilisationReport(sim, mark).map((b) => [b.id, b.busy]));
+  const crewWork: Record<string, number> = {};
+  for (const a of tasks) {
+    if (a.reached === undefined || a.ended === undefined) continue;
+    const crew = a.actor.slice(0, a.actor.lastIndexOf('/person/'));
+    crewWork[crew] = (crewWork[crew] ?? 0) + a.ended - a.reached;
+  }
   const stats = Object.fromEntries(sim.metrics.statNames().map((n) => [n, sim.metrics.stat(n).mean]));
   return {
     seed,
@@ -117,6 +127,7 @@ export function measureRun(spec: ScenarioSpec, seed: number, { deadline = Infini
     timeInSystem: tisN ? tisSum / tisN : NaN,
     stations,
     busy,
+    crewWork,
     counters: sim.metrics.snapshot(),
     stats,
     checks,

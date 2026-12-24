@@ -551,7 +551,11 @@ behind most flagged attempts.
 | `shared-crew` | The per-person busy floor goes from 0.35 to 0.30. A new check, mean crew work per tote, is the people's busy time over the run divided by the totes processed at crew stations, and must be 43–48 s. | A person's busy share is station work only (walking is not counted), so it moves with the arrivals drawn: 120 in 2 h is Poisson, so the mean of 3 seeds has a 5.3% sd. Theory is 0.375, and 0.35 was 1.3 sd below it, so a correct scenario whose sources drew 111 arrivals missed it. 0.30 is 3.8 sd below. Work per tote is 45 s whatever the arrivals, so it catches 30 s or 60 s of work. At 60 s each person is 0.5 busy, which the busy band alone lets through. |
 
 Correction from the final run: walking to a task does count as a person's busy
-time, so the work-per-tote check also counts that walk. See "Results" above.
+time, so the work-per-tote check also counted that walk. See "Results" above.
+Since then (1.1) it takes the work from the simulation's task records, from
+reaching the station to finishing, so walking isn't in it; regraded offline,
+the final run's one silent Haiku attempt (a crew that walks home between
+totes) is correct. The published rates stay as run until the next paid run.
 
 Changes to what every user sees, not only the benchmark:
 
