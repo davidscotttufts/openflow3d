@@ -1335,8 +1335,14 @@
       "nodes?: readonly string[]",
       "since?: number"
     ],
+    "registeredNodeSchemas": [
+      "() => object[]"
+    ],
     "registerNodeKind": [
       "(kind: NodeKind) => void"
+    ],
+    "registerNodeSchema": [
+      "(type: string, schema: object) => void"
     ],
     "registerPolicy": [
       "(name: string, kind: PolicyKind, make: (params: Record<string, unknown>) => object, description?: string) => void"
@@ -9822,6 +9828,15 @@
     "emptyLayout": [
       "(name?: string) => ScenarioSpec"
     ],
+    "extraPaletteKind": [
+      "(type: string) => ExtraPaletteKind | undefined"
+    ],
+    "ExtraPaletteKind": [
+      "label?: string",
+      "size?: (node: NodeSpec) => [number, number]",
+      "template: (at: XZ, id: string, fresh: (base: string) => string) => NodeSpec[]",
+      "type: string"
+    ],
     "FieldKind": [
       "\"number\" | \"boolean\" | \"choice\" | \"ref\" | \"json\" | \"integer\" | \"text\" | \"refs\" | \"point\""
     ],
@@ -9940,6 +9955,9 @@
     "PaletteKind": [
       "\"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\""
     ],
+    "paletteKinds": [
+      "() => string[]"
+    ],
     "parseField": [
       "(f: FieldSpec, text: string) => unknown"
     ],
@@ -9952,6 +9970,9 @@
     ],
     "refOptions": [
       "(spec: ScenarioSpec, what: \"flow\" | \"track\" | \"crew\", exclude?: string) => string[]"
+    ],
+    "registerPaletteKind": [
+      "(...kinds: ExtraPaletteKind[]) => void"
     ],
     "SnapResult": [
       "grid: boolean",
@@ -13629,6 +13650,9 @@
     ],
     "equipmentExtraNodeSchemas": [
       "object[]"
+    ],
+    "EXTRA_PALETTE_KINDS": [
+      "readonly ExtraPaletteKind[]"
     ],
     "EXTRA_TYPES": [
       "readonly string[]"

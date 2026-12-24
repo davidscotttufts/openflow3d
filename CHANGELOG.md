@@ -4,6 +4,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `registerNodeSchema` and `registeredNodeSchemas` (experimental): a node type registered from outside the core can give its JSON Schema, and the in-page assistant's `scenario_schema` includes it. `openflow3d/equipment-extra` registers its three.
+
+- The layout editor takes more node types: `registerPaletteKind` in `openflow3d/editor` adds a type to the palette (drawn by its size or route, moved and turned, its properties edited by their values), and `EXTRA_PALETTE_KINDS` in `openflow3d/equipment-extra` holds the stacker crane, cube storage and tugger train.
+- A no-bundler script for the extra equipment: `openflow3d-equipment-extra.js` (14.7 KiB gzipped, budget 15; with `openflow3d-editor.js`, in either order, it also fills the editor's palette), loaded after `openflow3d.js`, adds stacker cranes, cube-grid storage and tugger trains to the global's library (`buildScenario`, `runScenario`, `FlowView`, the tools), with the same results as the npm package. `openflow3d.js` grows by 0.1 KiB; without the script, a scenario with these nodes names it.
+
 - Two MCP tools: `tracks_summary` (metres, moving and still time per tag and kind from a tracks recording, its gaps and jumps, and time per area) and `area_status` (each area's status and figures from an areas file and a feed's messages). Their definitions and answers are exported for in-page assistants (`TRACKS_SUMMARY_TOOL`, `tracksSummaryAnswer` in `openflow3d/tracks`; `AREA_STATUS_TOOL`, `areaStatusAnswer` in `openflow3d/areas`).
 
 - A new gallery page, `floor.html` ("What really happened on the floor"): half an hour of an invented warehouse as a location system reports it, drawn as paths and a time grid over a chosen window, replayed with follow, with areas and the time in each, a layer bar and a measuring tool.

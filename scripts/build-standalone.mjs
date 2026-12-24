@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WARN_WITHIN, budgetCheck } from './standalone-budgets.mjs';
 import { trimLines, trimShader } from './glsl-trim.mjs';
-import { EDITOR_SHARE, checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
+import { EDITOR_SHARE, EXTRA_SHARE, checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
@@ -17,6 +17,8 @@ const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
   // The authoring tools openflow3d.js stubs, sharing its library (scripts/standalone-tools.mjs).
   ['src/standalone/tools.ts', 'openflow3d-tools.js', undefined],
+  // Stacker cranes, cube-grid storage and tugger trains for the global, loaded after it (src/standalone/equipment-extra.ts).
+  ['src/standalone/equipment-extra.ts', 'openflow3d-equipment-extra.js', 'OpenFlow3DExtra'],
   // The layout editor (openflow3d/editor), loaded on demand after openflow3d.js and sharing its library.
   ['src/standalone/editor.ts', 'openflow3d-editor.js', 'OpenFlow3DEditor'],
   ['src/standalone/scene.ts', 'scene.js', undefined],
@@ -183,7 +185,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {
@@ -194,7 +196,7 @@ for (const [entry, file, globalName] of entries) {
     // The global's names (its exports, and the three.js classes it shares as `_three`).
     provided = await globalNames(build, root, [noWebGPU, toolsOutPlugin]);
   }
-  if (file === 'openflow3d-tools.js' || file === 'openflow3d-editor.js') {
+  if (file === 'openflow3d-tools.js' || file === 'openflow3d-editor.js' || file === 'openflow3d-equipment-extra.js') {
     // Everything the tools (or the editor) take from the global must be there.
     const missing = missingFromGlobal(result.metafile, root, provided);
     for (const n of missing) console.error(`${file} uses ${n} from the OpenFlow3D global, which openflow3d.js does not export (add it to src/standalone/global.ts)`);

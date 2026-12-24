@@ -7,6 +7,9 @@ export * from '../three/index.js';
 export * from '../assets/index.js';
 export * from '../embed/index.js';
 export { ScenarioPool } from '../worker/index.js';
+/** Internal: what openflow3d-equipment-extra.js takes from the global besides the public library (not part of the API). */
+export { loadInit } from '../scenario/assemble.js';
+export { instanced, shadow } from '../three/handling.js';
 
 /**
  * Internal: the three.js classes openflow3d-tools.js (USDZ export) and

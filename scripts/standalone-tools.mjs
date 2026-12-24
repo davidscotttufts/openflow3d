@@ -123,6 +123,9 @@ export function shareGlobalPlugin(root, opts = {}) {
 }
 
 /** The layout editor's script (openflow3d-editor.js): its own files and the scenario schema (a stub in openflow3d.js); the rest from the global. */
+/** openflow3d-equipment-extra.js: its own files (openflow3d/equipment-extra); the core, registries and three.js from the global. */
+export const EXTRA_SHARE = { entry: 'src/standalone/equipment-extra.ts', script: 'openflow3d-equipment-extra.js', own: (rel) => rel.startsWith('equipment-extra/') || rel === 'standalone/equipment-extra.ts' || rel === 'core/equipment/check.ts' || INLINE.has(rel) };
+
 export const EDITOR_SHARE = { entry: 'src/standalone/editor.ts', script: 'openflow3d-editor.js', own: (rel) => rel.startsWith('editor/') || rel === 'scenario/schema.ts' || INLINE.has(rel) };
 
 /**

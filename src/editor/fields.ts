@@ -70,7 +70,7 @@ export function refOptions(spec: ScenarioSpec, what: 'flow' | 'track' | 'crew', 
  */
 export function fieldsFor(node: NodeSpec, spec: ScenarioSpec): FieldSpec[] {
   const schema = nodeSchema(node.type);
-  if (!schema?.properties) return [];
+  if (!schema?.properties) return valueFields(node, spec);
   const required = new Set(schema.required ?? []);
   const fields: FieldSpec[] = [];
   for (const [key, p] of Object.entries(schema.properties)) {
@@ -127,4 +127,26 @@ export function parseField(f: FieldSpec, text: string): unknown {
   } catch {
     return t;
   }
+}
+
+/**
+ * Fields for a node type the editor's schema doesn't have (one registered from
+ * outside the core, such as openflow3d/equipment-extra's): one per key it has,
+ * by its value: a number, true or false, text (an id of another node is a
+ * reference), a position [x, y, z], or JSON for anything else.
+ */
+function valueFields(node: NodeSpec, spec: ScenarioSpec): FieldSpec[] {
+  const ids = new Set(refOptions(spec, 'flow', node.id));
+  return Object.entries(node)
+    .filter(([k]) => k !== 'type')
+    .map(([key, v]): FieldSpec => {
+      const f: FieldSpec = { key, kind: 'json', required: key === 'id' };
+      if (typeof v === 'number') f.kind = 'number';
+      else if (typeof v === 'boolean') f.kind = 'boolean';
+      else if (typeof v === 'string') {
+        f.kind = key !== 'id' && ids.has(v) ? 'ref' : 'text';
+        if (f.kind === 'ref') f.options = [...ids];
+      } else if (key === 'position' && Array.isArray(v) && v.length === 3) f.kind = 'point';
+      return f;
+    });
 }

@@ -4,6 +4,7 @@
 import { DEG } from '../core/math.js';
 import { Path } from '../core/path.js';
 import type { NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
+import { extraPaletteKind } from './palette.js';
 
 /** A point on the floor, [x, z] in metres (x to the right, z down the screen in the plan). */
 export type XZ = [x: number, z: number];
@@ -144,8 +145,12 @@ export function footprint(n: NodeSpec): Footprint | null {
       return box(n.position, n.yaw, 2.4, 2.4);
     case 'dock':
       return box(n.position, n.yaw, 3, 3.5);
-    default:
-      return null;
+    default: {
+      // A registered palette kind (openflow3d/equipment-extra's): its size at its position.
+      const o = n as unknown as { type: string; position?: Point; yaw?: number };
+      const size = extraPaletteKind(o.type)?.size?.(n);
+      return size && Array.isArray(o.position) ? box(o.position, o.yaw, size[0], size[1]) : null;
+    }
   }
 }
 
@@ -214,8 +219,13 @@ export function mapNode(n: NodeSpec, f: (p: XZ) => XZ, turn = 0): NodeSpec {
       return { ...n, waypoints: waypoints(n.waypoints) };
     case 'sink':
       return n.position ? { ...n, position: pt(n.position) } : n;
-    default:
+    default: {
+      // Other node types (openflow3d/equipment-extra's): a position and yaw, or a route of floor points.
+      const o = n as unknown as { position?: unknown; route?: unknown; yaw?: number };
+      if (Array.isArray(o.position) && o.position.length === 3) return withYaw({ ...o, position: pt(o.position as Point) }) as unknown as NodeSpec;
+      if (Array.isArray(o.route)) return { ...o, route: o.route.map((q) => (Array.isArray(q) && q.length === 2 ? f(q as XZ).map(tidy) : q)) } as unknown as NodeSpec;
       return n;
+    }
   }
 }
 
@@ -253,7 +263,12 @@ export function anchorOf(n: NodeSpec, spec?: ScenarioSpec): XZ | null {
       const a = anchorOf(out, spec);
       return a && [tidy(a[0] - 1.2), a[1]];
     }
-    default:
-      return 'position' in n && Array.isArray(n.position) ? [n.position[0], n.position[2]] : null;
+    default: {
+      const o = n as unknown as { position?: unknown; route?: unknown };
+      if (Array.isArray(o.position)) return [o.position[0] as number, o.position[2] as number];
+      // A route (a tugger train's): its first point.
+      const first = Array.isArray(o.route) ? (o.route[0] as unknown) : undefined;
+      return Array.isArray(first) && first.length === 2 ? [first[0] as number, first[1] as number] : null;
+    }
   }
 }

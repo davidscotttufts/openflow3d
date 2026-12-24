@@ -53,7 +53,8 @@ Sizes on main, December 24, 2026 (`node scripts/build-standalone.mjs`), after th
 |---|---|---|---|
 | `openflow3d.js` | 309.5 KiB | 325 KiB | 15.5 KiB |
 | `openflow3d-tools.js` | 39.9 KiB | 42 KiB | 2.1 KiB |
-| `openflow3d-editor.js` | 27.8 KiB | 30 KiB | 2.2 KiB |
+| `openflow3d-equipment-extra.js` | 14.7 KiB | 15 KiB | 0.3 KiB |
+| `openflow3d-editor.js` | 28.2 KiB | 30 KiB | 1.8 KiB |
 | `scene.js` | 272.2 KiB | 285 KiB | 12.8 KiB |
 | `scene-extra.js` | 285.9 KiB | 287 KiB | 1.1 KiB |
 | `scene-evidence.js` | 275.4 KiB | 287 KiB | 11.6 KiB |

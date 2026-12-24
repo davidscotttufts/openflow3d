@@ -9,6 +9,35 @@ export const PALETTE_KINDS = ['track', 'source', 'sink', 'station', 'aisle', 'wo
 /** A kind of equipment in the palette: a scenario node type. */
 export type PaletteKind = (typeof PALETTE_KINDS)[number];
 
+/**
+ * A node type added to the palette from outside the core, such as
+ * openflow3d/equipment-extra's (experimental). Its node is drawn in the plan by
+ * its `position` and `yaw` (with `size`) or its `route`; its properties are
+ * edited by their values' kinds.
+ */
+export interface ExtraPaletteKind {
+  type: string;
+  /** The palette button's text. Default the type. */
+  label?: string;
+  /** The nodes one palette item adds at `at`, the first with `id` (others take ids from `fresh`). */
+  template(at: XZ, id: string, fresh: (base: string) => string): NodeSpec[];
+  /** Plan size [length, width] in metres of a node with a `position`, for drawing and picking it. */
+  size?(node: NodeSpec): [number, number];
+}
+
+const extraKinds = new Map<string, ExtraPaletteKind>();
+
+/** Add node types to the palette (after the core's). Registering a type again replaces it. */
+export function registerPaletteKind(...kinds: ExtraPaletteKind[]): void {
+  for (const k of kinds) extraKinds.set(k.type, k);
+}
+
+/** The palette's kinds: the core's, then those registered. */
+export const paletteKinds = (): string[] => [...PALETTE_KINDS, ...extraKinds.keys()];
+
+/** A registered kind, if `type` is one. */
+export const extraPaletteKind = (type: string): ExtraPaletteKind | undefined => extraKinds.get(type);
+
 /** Every id in use: nodes, sorter inducts, fleet pickups and drop-offs, and workstation ports. */
 export function usedIds(spec: ScenarioSpec): Set<string> {
   const ids = new Set<string>();
@@ -39,6 +68,8 @@ export function freshId(base: string, taken: Set<string>): string {
  * A source needs a track to feed: `feeds` (else the error names it).
  */
 export function template(kind: PaletteKind, at: XZ, taken: Set<string>, opts: { y?: number; feeds?: string } = {}): NodeSpec[] {
+  const extra = extraKinds.get(kind);
+  if (extra && !(PALETTE_KINDS as readonly string[]).includes(kind)) return extra.template([tidy(at[0]), tidy(at[1])], freshId(kind, taken), (b) => freshId(b, taken));
   const [x, z] = [tidy(at[0]), tidy(at[1])];
   const y = opts.y ?? 0.8;
   const id = freshId(kind, taken);
