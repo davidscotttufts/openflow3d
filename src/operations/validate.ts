@@ -62,7 +62,7 @@ const AREA: Record<string, Check> = {
   id, position: point, yaw: number, aisles: count, bays: count, levels: count, bayPitch: metres, aislePitch: metres, crossAisle: metres,
   crew: any, crewPriority: number, crewSkill: text, pickTime: duration, setupTime: seconds, dropTime: seconds,
   desk: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum) && (v[0] as number) <= 0, '[x, z] in metres, in front of the racks (x at 0 or below)'),
-  batch: count, route: oneOf('serpentine', 'return', 'short'), slotting: oneOf('spread', 'near'), output: any, load: any,
+  batch: count, batchWait: seconds, route: oneOf('serpentine', 'return', 'short'), slotting: oneOf('spread', 'near'), output: any, load: any,
 };
 const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any, shipping: any, list: any };
 const name = must((v) => typeof v === 'string' && v !== '', 'a non-empty string');

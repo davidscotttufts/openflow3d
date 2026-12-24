@@ -1848,6 +1848,11 @@
             "minimum": 1,
             "description": "Orders on one tour, at most. Default 1."
           },
+          "batchWait": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds to wait for a full batch before a picker is called, from when the oldest order not on a tour came. Default 0: at once."
+          },
           "route": {
             "enum": [
               "serpentine",
