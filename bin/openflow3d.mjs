@@ -943,7 +943,12 @@ switch (cmd) {
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
     const findings = withStatic(spec, sanityChecks(sim, monitor, kpis), ops).filter((c) => c.status === 'warn' || c.status === 'fail');
     const conserved = conservation(sim);
-    if (rec) writeFileSync(flags.csv, rec.toCSV());
+    if (rec) {
+      // End-of-run row: the recorder samples only at multiples of --every, so a run that ends between them would leave out its final figures.
+      const tEnd = Math.round(sim.time * 1000) / 1000;
+      if ((rec.rows.at(-1)?.t ?? -Infinity) < tEnd) rec.rows.push({ t: tEnd, ...Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, typeof v === 'number' ? v : NaN])) });
+      writeFileSync(flags.csv, rec.toCSV());
+    }
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
     if (states) {
       const log = states.log();

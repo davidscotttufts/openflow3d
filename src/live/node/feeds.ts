@@ -249,11 +249,15 @@ export interface DropFolderWatcher {
   stop(): void;
 }
 
+/** Reads of one file that may fail before it is skipped for good. */
+const READ_TRIES = 3;
+
 /**
  * Watch a folder for files of events, by looking every `every` ms (no file
  * system events, which differ between systems). Each file is read once, when
  * its size has stopped changing: a file of the same name is not read again,
- * so a system writes each drop under a new name. Node only.
+ * so a system writes each drop under a new name. A file that can't be read
+ * is tried again on the next two polls before it is skipped. Node only.
  */
 export function dropFolderWatcher(opts: DropFolderOptions): DropFolderWatcher {
   const who = 'dropFolderWatcher';
@@ -276,6 +280,8 @@ export function dropFolderWatcher(opts: DropFolderOptions): DropFolderWatcher {
   /** Names read or skipped for good, and the size and time of those seen but not read yet. */
   const done = new Set<string>();
   const seen = new Map<string, string>();
+  /** Failed reads so far of files not given up on. */
+  const tries = new Map<string, number>();
   let lastError: string | undefined;
   const fail = (m: string) => {
     stats.errors++;
@@ -312,14 +318,21 @@ export function dropFolderWatcher(opts: DropFolderOptions): DropFolderWatcher {
         continue;
       }
       seen.delete(name);
-      done.add(name);
       let text: string;
       try {
         text = fs.readFileSync(path, 'utf8');
       } catch (e) {
-        fail(`${who}: can't read ${name}: ${(e as Error).message}`);
+        // A file still locked by its writer, or briefly unreadable: try it again on the next polls, then give up on it.
+        const n = (tries.get(name) ?? 0) + 1;
+        if (n >= READ_TRIES) {
+          tries.delete(name);
+          done.add(name);
+        } else tries.set(name, n);
+        fail(`${who}: can't read ${name}${n >= READ_TRIES ? ` (gave up after ${n} tries)` : ` (try ${n} of ${READ_TRIES})`}: ${(e as Error).message}`);
         continue;
       }
+      tries.delete(name);
+      done.add(name);
       stats.read++;
       read.push(name);
       try {

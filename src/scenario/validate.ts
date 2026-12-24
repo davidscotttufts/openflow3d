@@ -470,6 +470,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             loop = Infinity;
           }
         }
+        // Carriers closer than 0.3 m apart would overlap; the build refuses them, so say so here.
+        if (Number.isFinite(loop) && issues.length === before) {
+          const count = isNum(n.carriers) ? n.carriers : isNum(n.pitch) && n.pitch > 0 ? Math.floor(loop / n.pitch) : Math.floor(loop);
+          if (count >= 1 && loop / count < 0.3 - 1e-9)
+            err(`${p}.carriers`, `${count} carriers on a ${loop.toFixed(1)} m loop are ${((loop / count) * 100).toFixed(1)} cm apart; they need at least 0.3 m (at most ${Math.floor(loop / 0.3 + 1e-9)} carriers)`);
+        }
         const onLoop = (x: Obj, at: string) => {
           if (isNum(x.at) && !(x.at < loop)) err(`${at}.at`, `must be on the loop: at least 0 and less than its length, ${+loop.toFixed(3)} m (got ${x.at})`);
         };

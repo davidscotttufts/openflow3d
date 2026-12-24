@@ -540,16 +540,14 @@ describe('validation messages', () => {
     m.undo();
     expect(errors(m, true)).toEqual([]);
   });
-  it('with build, also the problems only building shows', () => {
+  it('too many sorter carriers for the loop: found without building (since 1.0.1), tied to the sorter', () => {
     const m = new LayoutModel(emptyLayout());
-    // Too many sorter carriers for the loop only fails when built.
     const id = m.place('sorter', [0, 20]);
     m.setField(id, 'carriers', 500);
-    const plain = errors(m);
-    const built = errors(m, true);
-    expect(plain).toEqual([]);
-    expect(built.length).toBeGreaterThan(0);
-    expect(built[0]!.id).toBe(id);
+    for (const built of [errors(m), errors(m, true)]) {
+      expect(built).toHaveLength(1);
+      expect(built[0]).toEqual(expect.objectContaining({ id, field: 'carriers', message: expect.stringMatching(/500 carriers on a 25\.4 m loop/) }));
+    }
   });
   it('scenario-level problems have no item', () => {
     const m = new LayoutModel(emptyLayout());

@@ -85,6 +85,12 @@ describe.skipIf(!built)('openflow3d CLI', () => {
     const csv = join(dir, 'k.csv');
     expect((await cli('run', good, '--duration', '300', '--csv', csv, '--every', '60')).code).toBe(0);
     expect(readFileSync(csv, 'utf8').trim().split('\n')).toHaveLength(6);
+    // A run that ends between samples still gets its final figures, in an end-of-run row.
+    expect((await cli('run', good, '--duration', '330', '--csv', csv, '--every', '60')).code).toBe(0);
+    const rows = readFileSync(csv, 'utf8').trim().split('\n');
+    expect(rows).toHaveLength(7);
+    expect(rows.at(-2)!.split(',')[0]).toBe('300');
+    expect(rows.at(-1)!.split(',')[0]).toBe('330');
     expect((await cli('run', invalid)).code).toBe(1);
   }, 60_000);
 

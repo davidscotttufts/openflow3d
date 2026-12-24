@@ -38,8 +38,8 @@ One event is a JSON object (`schema/wms-events-v1.json`, checked by
 |---|---|---|---|
 | `truck.arrived` | `truck` | `at` | The truck is waiting for a door. |
 | `truck.at-door` | `truck`, `door` | `at` | The truck stands at the door (also without an arrival first). |
-| `truck.progress` | `truck`, `unloaded` or `loaded` | `at` | Loads off and on so far, running totals: one below what was told before, or over the loads the truck is booked for (`loads`, or `takes` for loading at a "both" door; the door's capacity without them), is a `conflict`. |
-| `truck.departed` | `truck` | `at` | It has left; the door is free. |
+| `truck.progress` | `truck`, `unloaded` or `loaded` | `at` | Loads off and on so far, running totals: one below what was told before, or over the loads the truck is booked for (`loads`, or `takes` for loading at a "both" door; the door's capacity without them), is a `conflict`, and so are loads put on at a door that only unloads trucks, or taken off at one that only loads them. |
+| `truck.departed` | `truck` | `at` | It has left; the door is free. A truck that has not come yet (no `truck.arrived` or `truck.at-door`), or that would leave before it came, is a `conflict`. |
 | `truck.cancelled` | `truck` | `at` | It will not come. |
 | `order.released`, `.picked`, `.packed`, `.loaded`, `.shipped` | `order` | `truck` | The order has come so far. Told out of order, it stays at the furthest stage. An order loaded on a truck that tells no progress of its own counts as one load on it. |
 | `task.started`, `task.finished` | `task`, `person` or `vehicle` | `what`, `order`, `truck`, `to` | A task under way, and done. |
@@ -179,7 +179,9 @@ one.
   systems), and reads each new `.csv` file once, in name order, when its size
   and time have stopped changing since the look before. A file of the same
   name is not read again, so a system writes each drop under a new name. Files
-  over `maxBytes` are skipped and counted.
+  over `maxBytes` are skipped and counted. A file that can't be read (still
+  locked by the system writing it, say) is tried again on the next two looks,
+  then skipped; each failed read counts in `stats.errors`.
 
 ```ts run
 import { webhookReceiver } from 'openflow3d/live/node';

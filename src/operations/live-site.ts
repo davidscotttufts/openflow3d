@@ -553,6 +553,7 @@ export class LiveSite {
         for (const k of ['unloaded', 'loaded'] as const) {
           const n = m[k];
           if (n === undefined) continue;
+          if (caps[k] === undefined && n > 0) return conflict(`truck "${r.id}" ${k} ${n} at door "${r.door.id}", which only ${k === 'loaded' ? 'unloads trucks (an inbound door)' : 'loads trucks (an outbound door)'}`);
           if (n < x[k]) return conflict(`truck "${r.id}" ${k} ${n}, below the ${x[k]} told before (progress is a running total)`);
           const cap = caps[k];
           if (cap !== undefined && n > cap) return conflict(`truck "${r.id}" ${k} ${n}, over the ${cap} loads it is booked for`);
@@ -566,6 +567,8 @@ export class LiveSite {
       }
       // truck.departed
       if (gone) return conflict(`truck "${r.id}" ${gone}`);
+      if (v?.arrived === undefined) return conflict(`truck "${r.id}" has not come yet, so it can't leave (send truck.arrived or truck.at-door first)`);
+      if (t < v.arrived) return conflict(`truck "${r.id}" leaves at ${t} s, before it came at ${v.arrived} s`);
       const x = this.visitOf(r);
       x.left = t;
       if (r.door) {
