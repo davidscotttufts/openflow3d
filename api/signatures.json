@@ -744,6 +744,9 @@
       "id: string",
       "place?: [dx: number, dz: number]"
     ],
+    "isMissingThree": [
+      "(e: unknown) => boolean"
+    ],
     "kpiDef": [
       "(k: KpiSpec, nodes: Map<string, FlowNode>) => KpiDef"
     ],
@@ -966,6 +969,9 @@
       "snapshot: () => Record<string, number>",
       "stat: (name: string) => Stat",
       "statNames: () => string[]"
+    ],
+    "missingThreeMessage": [
+      "(what?: string) => string"
     ],
     "mlpPolicy": [
       "(kind: \"fleet\" | \"crew\" | \"release\", net: MlpSpec, scale?: readonly number[]) => FleetPolicy | CrewPolicy | ReleasePolicy"
@@ -1997,6 +2003,9 @@
     ],
     "tCritical": [
       "(df: number, level?: number) => number"
+    ],
+    "THREE_RANGE": [
+      "\">=0.167.0\""
     ],
     "Timeline": [
       "new <T = void>(build: ScenarioBuilder<T>, opts?: TimelineOptions) => Timeline<T>",

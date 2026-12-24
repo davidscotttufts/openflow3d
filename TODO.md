@@ -53,7 +53,7 @@ Other areas, left as they are on purpose (each PR says why):
 
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
-- [ ] A missing `three` gives the runtime's own `ERR_MODULE_NOT_FOUND` from the entry points that draw (a static import fails before openflow3d code runs; a worded message needs a small wrapper module per entry point). Documented in docs/api.md under the entry-point table; the CLI's `usd` already names it
+- [x] A missing `three`: `isMissingThree` and `missingThreeMessage` for apps that load a drawing entry with `import()` (docs/api.md). A wrapper per entry point would need top-level await and every export listed again, changing how bundlers load them, so it isn't done; the CLI words it already
 - [ ] A "blocked divert" counter on `Track` (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
 - [ ] A public hook to change a `Source`'s rate during a run. `openflow3d/cosim` (`rateFactor`) and `openflow3d/sd` set it today by replacing the source's private options
 - [ ] Pick areas: an option to wait, up to a set time, for a full batch before a tour starts. Today a picker takes up to `batch` waiting orders and goes at once

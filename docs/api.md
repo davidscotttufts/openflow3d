@@ -49,6 +49,22 @@ The public API is everything exported from the package's entry points, and nothi
 
 The entry points that draw import three.js, an optional peer dependency: `openflow3d/three`, `openflow3d/synth`, `openflow3d/cinema`, `openflow3d/xr`, `openflow3d/splat`, `openflow3d/photoreal`, `openflow3d/cameras`, `openflow3d/usd`, `openflow3d/operations/three`, `openflow3d/editor/three` and `openflow3d/equipment-extra/three`. Install it beside openflow3d (`npm install three`). Without it, Node and bundlers stop at the import with their own error (`ERR_MODULE_NOT_FOUND` / "Cannot find package 'three'"), before any openflow3d code runs, so openflow3d cannot word that message itself; the CLI's `usd` command does. The container image (`Dockerfile`) leaves three out.
 
+An app that loads a drawing entry point with `import()` can word it (since 1.1): `isMissingThree(error)` (from `openflow3d`) tells a missing three.js from other errors, in Node and in browsers, and `missingThreeMessage(what)` gives the message with the install command for `THREE_RANGE`, the supported versions.
+
+```js
+import { isMissingThree, missingThreeMessage } from 'openflow3d';
+
+try {
+  const { FlowView } = await import('openflow3d/three');
+  // …
+} catch (e) {
+  if (isMissingThree(e)) showError(missingThreeMessage('The 3D view'));
+  else throw e;
+}
+```
+
+A wrapper in each drawing entry point can't do this for a static import without top-level await and listing every export again, which would change how bundlers load those entry points, so openflow3d doesn't.
+
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 
 These are also part of the contract and change only with a major version:
