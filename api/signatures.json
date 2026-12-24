@@ -14685,5 +14685,150 @@
       "gridOpacity?: number",
       "y?: number"
     ]
+  },
+  "./areas": {
+    "Area": [
+      "color?: string",
+      "figures?: Record<string, AreaFigure>",
+      "id: string",
+      "name?: string",
+      "polygon: [x: number, z: number][]"
+    ],
+    "AREA_LIMITS": [
+      "maxAreas: 2000",
+      "maxCorners: 2000",
+      "maxFigures: 64",
+      "maxIdLength: 128"
+    ],
+    "AreaApplyResult": [
+      "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\""
+    ],
+    "AreaFigure": [
+      "bad?: number",
+      "better?: \"higher\" | \"lower\"",
+      "good?: number",
+      "label?: string",
+      "staleAfter?: number",
+      "unit?: string"
+    ],
+    "areaFiguresJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/area-figures-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Figures for areas from any feed (docs/areas.md).\"",
+      "properties: { readonly areaFigures: { readonly const: 1; }; readonly source: { readonly type: \"string\"; readonly minLength: 1; }; readonly seq: { readonly type: \"integer\"; readonly minimum: 0; }; readonly values: { readonly type: \"array\"; readonly maxItems: 5000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"area\", \"figure\", \"t\", \"value\"]; readonly additionalProperties: false; readonly properties: { readonly area: { readonly type: \"string\"; }; readonly figure: { readonly type: \"string\"; }; readonly t: { readonly type: \"number\"; }; readonly value: { readonly type: \"number\"; }; }; }; }; }",
+      "required: readonly [\"areaFigures\", \"source\", \"values\"]",
+      "title: \"openflow3d area figures message\"",
+      "type: \"object\""
+    ],
+    "AreaFiguresMessage": [
+      "areaFigures: 1",
+      "seq?: number",
+      "source: string",
+      "values: { area: string; figure: string; t: number; value: number; }[]"
+    ],
+    "areasAt": [
+      "(f: AreasFile, x: number, z: number) => string[]"
+    ],
+    "AreasFile": [
+      "areas: 1",
+      "list: Area[]",
+      "name?: string"
+    ],
+    "areasJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/areas-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Areas on the plan with their figures and thresholds (docs/areas.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly areas: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly list: { readonly type: \"array\"; readonly maxItems: 2000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"polygon\"]; readonly additionalProperties: false; readonly properties: { readonly id: { type: string; minLength: number; maxLength: 128; }; readonly name: { readonly type: \"string\"; }; readonly polygon: { readonly type: \"array\"; readonly minItems: 3; readonly maxItems: 2000; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; readonly description: \"[x, z] metres\"; }; }; readonly color: { readonly type: \"string\"; readonly description: \"CSS colour.\"; }; readonly figures: { readonly type: \"object\"; readonly maxProperties: 64; readonly additionalProperties: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly label: { readonly type: \"string\"; }; readonly unit: { readonly type: \"string\"; }; readonly better: { readonly enum: readonly [\"higher\", \"lower\"]; readonly description: \"Default higher.\"; }; readonly good: { readonly type: \"number\"; readonly description: \"At or past this (the better way) the figure is good.\"; }; readonly bad: { readonly type: \"number\"; readonly description: \"Past this (the worse way) the figure is bad.\"; }; readonly staleAfter: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Seconds; default 300.\"; }; }; }; }; }; }; }; }",
+      "required: readonly [\"areas\", \"list\"]",
+      "title: \"openflow3d areas\"",
+      "type: \"object\""
+    ],
+    "AreaTime": [
+      "area: string",
+      "byTag: Record<string, number>",
+      "entries: number",
+      "seconds: number"
+    ],
+    "AreaTimeOptions": [
+      "from?: number",
+      "gap?: number",
+      "kind?: TagKind",
+      "step?: number",
+      "tags?: readonly string[]",
+      "team?: string",
+      "to?: number"
+    ],
+    "FigureNow": [
+      "age?: number",
+      "area: string",
+      "at?: number",
+      "figure: string",
+      "label: string",
+      "stale: boolean",
+      "status: FigureStatus",
+      "unit?: string",
+      "value?: number"
+    ],
+    "figureStatus": [
+      "(fig: AreaFigure | undefined, value: number | undefined) => FigureStatus"
+    ],
+    "FigureStatus": [
+      "\"warning\" | \"none\" | \"good\" | \"bad\""
+    ],
+    "insidePolygon": [
+      "(x: number, z: number, p: readonly [number, number][]) => boolean"
+    ],
+    "LiveAreas": [
+      "new (file: AreasFile, opts?: LiveAreasOptions) => LiveAreas",
+      "apply: (payload: unknown) => { result: AreaApplyResult; applied: number; reason?: string; }",
+      "areaStatus: (area: string, now?: number) => FigureStatus",
+      "dropped: number",
+      "figure: (area: string, figure: string, now?: number) => FigureNow",
+      "figures: (now?: number) => FigureNow[]",
+      "file: AreasFile",
+      "history: (area: string, figure: string, opts?: { from?: number; to?: number; }) => { t: number; value: number; }[]",
+      "now: number",
+      "onUpdate: (fn: (changed: readonly { area: string; figure: string; }[]) => void) => () => void",
+      "reasons: string[]",
+      "results: Record<AreaApplyResult, number>",
+      "set: (area: string, figure: string, t: number, value: number) => boolean"
+    ],
+    "LiveAreasOptions": [
+      "history?: number"
+    ],
+    "MAX_VALUES_PER_MESSAGE": [
+      "5000"
+    ],
+    "polygonArea": [
+      "(p: readonly [number, number][]) => number"
+    ],
+    "polygonCentroid": [
+      "(p: readonly [number, number][]) => { x: number; z: number; }"
+    ],
+    "timeInAreas": [
+      "(r: TracksRecording, areas: AreasFile, opts?: AreaTimeOptions) => AreaTime[]"
+    ],
+    "validateAreas": [
+      "(f: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./areas/three": {
+    "AreasLayer": [
+      "new (file: AreasFile, opts?: AreasLayerOptions) => AreasLayer",
+      "dispose: () => void",
+      "file: AreasFile",
+      "group: Group<Object3DEventMap>",
+      "setColor: (area: string, color: string) => void",
+      "setStatus: (area: string, status: FigureStatus) => void"
+    ],
+    "AreasLayerOptions": [
+      "opacity?: number",
+      "y?: number"
+    ],
+    "STATUS_COLORS": [
+      "Record<FigureStatus, string>"
+    ]
   }
 }
