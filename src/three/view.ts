@@ -901,7 +901,8 @@ export class FlowView {
     if (a.kind === 'load') {
       const load = sim.getLoad(Number(a.id));
       if (!load) return null;
-      const model = this.models?.forLoad(load.kind) ?? null;
+      const v = load.data.model;
+      const model = this.models?.forLoad(load.kind, typeof v === 'string' ? v : undefined) ?? null;
       let object: Object3D;
       if (model) object = model.instantiate();
       else {
