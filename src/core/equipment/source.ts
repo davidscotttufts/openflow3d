@@ -115,8 +115,11 @@ export class Source {
   private nextInterval(): number {
     const i = this.over?.interval ?? this.opts.interval;
     const gap = typeof i === 'number' ? i : i(this.sim, this.rng);
-    // Divided by setRate's factor, but never below the smallest gap a source takes.
-    return this.factor === 1 ? gap : Math.max(MIN_GAP, gap / this.factor);
+    // Divided by setRate's factor, but a positive gap never below the smallest a source takes. A gap of 0, a
+    // negative one or NaN goes through as it is, so arrive() still refuses it or counts it as it does without a factor.
+    if (this.factor === 1) return gap;
+    const g = gap / this.factor;
+    return g > 0 ? Math.max(MIN_GAP, g) : g;
   }
 
   private arrive(): void {

@@ -103,7 +103,10 @@ rules.watch(sim);
 
 `rules.results`, `rules.dropped` and `rules.reasons` count and explain what was
 refused, as for the other live feeds. `activeAlerts()` gives the alerts standing
-now, with their time and cost so far; `pastAlerts()` the last 1000 that ended.
+now, with their time and cost so far; `pastAlerts()` the last 1000 that ended
+(`keep` changes that). Readings with the same time in one message are taken
+together, so their order in it doesn't matter. `resetSource(source)` takes a
+feed's messages again after it restarts its numbers.
 
 ## Markers
 

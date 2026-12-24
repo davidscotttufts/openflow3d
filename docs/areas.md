@@ -138,6 +138,12 @@ refuses what would break it. `moveCorner`, `insertCorner`, `removeCorner`,
 `moveArea`, `updateArea` (name, colour, figures) and `removeArea` change an
 area; `undo` and `redo` step through the last 200 changes.
 
+Keys typed into a field elsewhere on the page are left alone. When the editor
+refuses a finished draft (three corners in a line, say), the draft is kept and
+`onError(error)` is called (by default the message goes to the console).
+`LiveAreas.resetSource(source)` takes a feed's messages again after it restarts
+its numbers.
+
 ## A panel of figures
 
 ```ts

@@ -7,9 +7,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 Fixes from grading round 15:
 
 - Proofs made by 1.0 verify again: the new `<track>.divertBlocked` counter only watches a run, so it is left out of the run fingerprint. A divert whose chosen exit is broken down is no longer counted as held by a full exit.
-- `Source.setRate`: a gap is never drawn below 1e-6 s, as with `interval` and `override`.
+- `Source.setRate`: a positive gap is never drawn below 1e-6 s, as with `interval` and `override`; a negative or zero gap still fails as it does without a factor.
 - `isMissingThree` also recognises Firefox's and Safari's messages (Firefox puts the name in curly quotes). A bundler dev server that fails to fetch a pre-bundled file names only a URL; that case is not recognised, and the docs now say so.
-- LiveSite: `order.loaded` onto a truck at a door that only unloads is refused, as `truck.progress` already was. The drop folder retries a file it can't read on each of the next polls, also with `settle` on (it skipped every other one).
+- LiveSite: `order.loaded` onto a truck at a door that only unloads is refused, as `truck.progress` already was, without recording the order. The drop folder retries a file it can't read on each of the next polls, also with `settle` on (it skipped every other one).
 - `sanityChecks` has its documentation again (a merge had moved it onto a private helper).
 - openflow3d/tracks: an omlox `course` becomes a heading the same way as the position for `zFrom: 'y'` (it was right only for `'-y'`). A tag keeps its colour whichever tags are drawn (`TracksLayer.setTags`, set by `attachTracks`), and there are 12 colours, not 8. `tracks_summary` refuses a window outside the recording, and `trackGrid` refuses bounds that aren't numbers.
 - openflow3d/areas: a figure is reported as it was at `now` (a later value isn't used), and `area_status` gives `now: null` with no values. The draw tool ignores keys typed into fields elsewhere on the page, and keeps the draft when the editor refuses the area (`onError`).

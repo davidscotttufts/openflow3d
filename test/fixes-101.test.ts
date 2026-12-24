@@ -79,6 +79,8 @@ describe('1.0.1 LiveSite feed checks', () => {
     expect(one({ t: 130, kind: 'truck.progress', truck: 'R01', loaded: 2 })).toBe('conflict: truck "R01" loaded 2 at door "door-1", which only unloads trucks (an inbound door)');
     // Nor is an order loaded onto it there (round 15).
     expect(one({ t: 135, kind: 'order.loaded', order: 'O1', truck: 'R01' })).toBe('conflict: order "O1" loaded on truck "R01" at door "door-1", which only unloads trucks (an inbound door)');
+    // Refused before anything changes: no order is made for it.
+    expect(live.orders.some((o) => o.id === 'O1')).toBe(false);
     expect(one({ t: 140, kind: 'truck.progress', truck: 'R01', unloaded: 2 })).toBe('applied');
     expect(one({ t: 200, kind: 'truck.departed', truck: 'R01' })).toBe('applied');
   });

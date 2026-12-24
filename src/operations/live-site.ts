@@ -585,6 +585,8 @@ export class LiveSite {
         if (typeof r === 'string') return unknown(r);
         truck = r;
       }
+      // A truck at a door that only unloads takes no loads (as for truck.progress). Refused before anything changes.
+      if (kind === 'order.loaded' && truck?.door && directionOf(truck, truck.door) === 'inbound') return conflict(`order "${m.order}" loaded on truck "${truck.id}" at door "${truck.door.id}", which only unloads trucks (an inbound door)`);
       let o = this.orderMap.get(m.order!);
       if (!o) {
         if (this.orderMap.size >= WMS_LIMITS.orders) return { result: 'dropped', reason: `a new order over the ${WMS_LIMITS.orders} followed` };
@@ -592,8 +594,6 @@ export class LiveSite {
       }
       const stage = kind.slice(6) as LiveOrderStage;
       if (o[stage] !== undefined) return conflict(`order "${o.id}" is already ${stage}`);
-      // A truck at a door that only unloads takes no loads (as for truck.progress).
-      if (stage === 'loaded' && truck?.door && directionOf(truck, truck.door) === 'inbound') return conflict(`order "${o.id}" loaded on truck "${truck.id}" at door "${truck.door.id}", which only unloads trucks (an inbound door)`);
       o[stage] = t;
       if (LIVE_ORDER_STAGES.indexOf(stage) >= LIVE_ORDER_STAGES.indexOf(o.stage)) o.stage = stage;
       if (truck) {

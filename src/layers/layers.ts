@@ -155,9 +155,13 @@ const originals = new WeakMap<Mesh, Material | Material[]>();
 
 // The solid and see-through materials, one per colour and opacity, shared by every call (not made anew each time).
 const modeMaterials = new Map<string, MeshBasicMaterial>();
+const MODE_MATERIALS_MAX = 64;
 const modeMaterial = (key: string, make: () => MeshBasicMaterial) => {
   let m = modeMaterials.get(key);
-  if (!m) modeMaterials.set(key, (m = make()));
+  if (m) return m;
+  m = make();
+  // Bounded, so a slider over many opacities doesn't keep a material for each: past the limit they aren't shared.
+  if (modeMaterials.size < MODE_MATERIALS_MAX) modeMaterials.set(key, m);
   return m;
 };
 

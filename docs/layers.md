@@ -43,7 +43,8 @@ layers.restore(saved);
 ```
 
 The bar is a toolbar of buttons with `aria-pressed`, so screen readers say
-which layers are on; it follows changes made in code too.
+which layers are on; it follows changes made in code too, including layers
+added or removed after it is made (`layers.onListChange(fn)` tells you of those).
 
 ## See-through building
 

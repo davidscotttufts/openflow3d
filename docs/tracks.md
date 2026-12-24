@@ -111,6 +111,9 @@ outOfOrder, invalid, tooMany), `live.late` counts dropped late positions, and
 counts positions that came faster than the tag can move: a sign of a bad
 anchor or a swapped tag.
 
+A gateway that restarts numbers its messages from 0 again; `live.resetSource('uwb')`
+forgets the last number from that source, so its next messages are taken.
+
 ### omlox Locations
 
 Pass `omlox: { epoch }` (milliseconds since 1970 that is second 0 on your site
@@ -169,8 +172,9 @@ layer.setGrid(trackGrid(recording, { cell: 1, dwell: true }));
 layer.setMarkers(positionsAt(recording, t), recording.tagMap); // call again as t moves
 ```
 
-Paths use each tag's colour from the tag map, or one of eight colours by tag
-id. The grid goes from light to the full colour as time grows (on a square-root
+Paths use each tag's colour from the tag map, or one of twelve colours by its
+place among the tags: `layer.setTags(ids)` fixes that order (`attachTracks`
+sets it from the recording), so a tag keeps its colour whichever tags are drawn. The grid goes from light to the full colour as time grows (on a square-root
 scale, so short stays still show), and cells with no time are clear.
 
 The [floor demo](https://davidscotttufts.github.io/openflow3d/floor.html) shows this on an invented warehouse.

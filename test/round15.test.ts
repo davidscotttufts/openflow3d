@@ -152,6 +152,19 @@ describe('Source.setRate', () => {
     expect(sim.loadsCreated).toBeLessThanOrEqual(10_002);
     await breathe();
   });
+  it('still refuses a negative gap, and still stops on zero gaps, with a factor set', async () => {
+    const mk = (interval: () => number) => {
+      const sim = new Simulation({ seed: 1 });
+      const built = buildScenario(sim, { version: 1, nodes: [{ type: 'source', id: 'in', output: 'out', interval: 1 }, { type: 'sink', id: 'out' }] } as never);
+      const src = built.nodes.get('in') as unknown as { setRate(f: number): void; override(o: { interval: () => number }): void };
+      src.override({ interval });
+      src.setRate(2);
+      return sim;
+    };
+    expect(() => mk(() => -1).run(1)).toThrow(/interval must be/);
+    expect(() => mk(() => 0).run(1)).toThrow(/returned 0/);
+    await breathe();
+  });
 });
 
 describe('capacity worker', () => {
