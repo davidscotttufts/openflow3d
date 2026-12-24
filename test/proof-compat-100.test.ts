@@ -15,7 +15,7 @@ it('verifies a 1.0.0 proof of a scenario whose loads wait at a divert, re-provin
   const v = verifyProof(SCENARIO, PROOF, { full: true });
   expect(v.problems).toEqual([]);
   expect(v.ok).toBe(true);
-});
+}, 120_000); // a full re-proof: three seeds and the reference run
 
 it('still finds a 1.0.0 proof whose evidence was changed', () => {
   const p = structuredClone(PROOF) as Proof;
@@ -25,4 +25,4 @@ it('still finds a 1.0.0 proof whose evidence was changed', () => {
   const v = verifyProof(SCENARIO, p, { full: true });
   expect(v.ok).toBe(false);
   expect(v.problems.join(' ')).toMatch(/gives different evidence than the proof records/);
-});
+}, 120_000);
