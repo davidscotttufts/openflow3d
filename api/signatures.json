@@ -2712,7 +2712,8 @@
     "ModelLibrary": [
       "new () => ModelLibrary",
       "dispose: () => void",
-      "forLoad: (kind: string, variant?: string) => PreparedModel | undefined",
+      "forLoad: (kind: string) => PreparedModel | undefined",
+      "forLoadOf: (load: { kind: string; data?: Record<string, unknown>; }) => PreparedModel | undefined",
       "get: (slot: string) => PreparedModel | undefined",
       "has: (slot: string) => boolean",
       "owns: (resource: unknown) => boolean",

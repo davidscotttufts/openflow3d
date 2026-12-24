@@ -59,9 +59,10 @@ describe('model slots', () => {
 
   it('picks a load\'s variant slot when it has one, else its kind\'s', async () => {
     const lib = await loadModels({ 'load:tote': toteGlb(), 'load:tote:empty': toteGlb() });
-    expect(lib.forLoad('tote', 'empty')).toBe(lib.forLoad('tote', 'empty'));
-    expect(lib.forLoad('tote', 'empty')).not.toBe(lib.forLoad('tote'));
-    expect(lib.forLoad('tote', 'nosuch')).toBe(lib.forLoad('tote'));
+    expect(lib.forLoadOf({ kind: 'tote', data: { model: 'empty' } })).toBe(lib.forLoadOf({ kind: 'tote', data: { model: 'empty' } }));
+    expect(lib.forLoadOf({ kind: 'tote', data: { model: 'empty' } })).not.toBe(lib.forLoad('tote'));
+    expect(lib.forLoadOf({ kind: 'tote', data: { model: 'nosuch' } })).toBe(lib.forLoad('tote'));
+    expect(lib.forLoadOf({ kind: 'tote', data: {} })).toBe(lib.forLoad('tote'));
   });
 
   it('keeps real size with fit none, after scale and rotation', async () => {

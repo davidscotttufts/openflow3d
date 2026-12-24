@@ -380,12 +380,18 @@ export class ModelLibrary {
     return [...this.bySlot.keys()];
   }
 
+  /** The model for a load of a kind: `load:<kind>`, else `load`. */
+  forLoad(kind: string): PreparedModel | undefined {
+    return this.bySlot.get(`load:${kind}`) ?? this.bySlot.get('load');
+  }
+
   /**
-   * The model for a load of a kind: `load:<kind>:<variant>` when a variant is given and that slot exists (a load
-   * names its variant in `data.model`, for example an empty tote and a full one), else `load:<kind>`, else `load`.
+   * The model for one load: `load:<kind>:<variant>` when it names a variant in `data.model` (an empty tote and a full
+   * one, say) and that slot exists, else `forLoad(kind)`.
    */
-  forLoad(kind: string, variant?: string): PreparedModel | undefined {
-    return (variant !== undefined ? this.bySlot.get(`load:${kind}:${variant}`) : undefined) ?? this.bySlot.get(`load:${kind}`) ?? this.bySlot.get('load');
+  forLoadOf(load: { kind: string; data?: Record<string, unknown> }): PreparedModel | undefined {
+    const v = load.data?.model;
+    return (typeof v === 'string' ? this.bySlot.get(`load:${load.kind}:${v}`) : undefined) ?? this.forLoad(load.kind);
   }
 
   /** True if a geometry, material or texture belongs to one of the models (views must not free it). */
