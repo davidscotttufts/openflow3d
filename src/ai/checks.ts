@@ -129,6 +129,16 @@ const past = (d: number, limit: number) => (r1(d) > limit ? r1(d) : Math.ceil(d 
  * none, which is a warning: a run with nothing measured proves little). Leave
  * `kpis` out and the KPI check is not made.
  */
+/** Tracks where loads waited at a divert because the exit their route chose was full (`<id>.divertBlocked`), most first, and a sentence naming them ('' if none); `skip` holds quoted ids already named otherwise. */
+function divertsHeld(sim: Simulation, skip: readonly string[] = []): [[string, number][], string] {
+  const held = Object.entries(sim.metrics.snapshot())
+    .filter(([k, n]) => k.endsWith('.divertBlocked') && n > 0 && !skip.includes(`"${k.slice(0, -14)}"`))
+    .sort((a, b) => b[1] - a[1]);
+  if (!held.length) return [held, ''];
+  const at = held.slice(0, 3).map(([k, n]) => `${n} at "${k.slice(0, -14)}"`);
+  return [held, ` Loads waited at diverts because the exit their route chose was full: ${at.join(', ')}${held.length > 3 ? ` and ${held.length - 3} more` : ''}; what is past that exit can't keep up.`];
+}
+
 export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Record<string, number>): SanityCheck[] {
   const out: SanityCheck[] = [];
   const sinks = [...sim.nodes].filter((n): n is Sink => n instanceof Sink);
@@ -208,11 +218,13 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       if (e > m * 1.25 && e - m >= min) grows.push(`${what} grow from ${r3(m)} to ${r3(e)}`);
     }
     growing = grows.length > 0;
+    const [held, cause] = divertsHeld(sim);
+    if (growing) for (const [k, n] of held) values[k] = n;
     out.push({
       name: 'keeping up',
       status: growing ? 'warn' : 'pass',
       detail: growing
-        ? `${grows.join('; ')} on average (middle vs last third of the run): demand is above capacity somewhere, so averages depend on run length.`
+        ? `${grows.join('; ')} on average (middle vs last third of the run): demand is above capacity somewhere, so averages depend on run length.${cause}`
         : `Loads in the system${values.ordersMiddleThird !== undefined ? ', open orders' : ''}${values.tasksMiddleThird !== undefined ? ', waiting crew tasks' : ''}${values.trucksMiddleThird !== undefined ? ', trucks in the yard' : ''} are steady (loads ${r3(mid)} then ${r3(end)} on average).`,
       values,
     });
@@ -228,8 +240,8 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       ? {
           name: 'arrivals turned away',
           status: 'warn',
-          detail: `${blocked.map(([k, v]) => `${k.slice(0, -8)}: ${v}`).join(', ')} arrivals found no room and were dropped, so throughput is below demand. Add a buffer or capacity after the source.${shared.length ? ` At the end of ${shared.join(', ')} a load waits for its station and holds up those behind, even while another station is free: give each station its own short spur.` : ''}`,
-          values: Object.fromEntries(blocked),
+          detail: `${blocked.map(([k, v]) => `${k.slice(0, -8)}: ${v}`).join(', ')} arrivals found no room and were dropped, so throughput is below demand. Add a buffer or capacity after the source.${shared.length ? ` At the end of ${shared.join(', ')} a load waits for its station and holds up those behind, even while another station is free: give each station its own short spur.` : ''}${divertsHeld(sim, shared)[1]}`,
+          values: Object.fromEntries([...blocked, ...divertsHeld(sim, shared)[0]]),
         }
       : { name: 'arrivals turned away', status: 'pass', detail: 'No source dropped an arrival.' },
   );
