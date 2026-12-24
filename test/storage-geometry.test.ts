@@ -39,6 +39,16 @@ describe('StorageAisle rack geometry options', () => {
     expect(a.slotLocal(a.slotIndex({ level: 1, side: 1, bay: 0, deep: 0 }))[1]).toBeCloseTo(a.levelY(1) - 0.045);
   });
 
+  it('keeps a load at that height on the shuttle and the buffers (pulled, not lifted)', () => {
+    const { sim, a } = aisle({ levels: 1, slotOffset: -0.045, transferHeight: 0.555, firstLevel: 0.6 });
+    const l = sim.createLoad({ kind: 'tote', length: 0.6, width: 0.4, height: 0.25 });
+    a.place(l, a.slotIndex({ level: 0, side: 1, bay: 6, deep: 0 }));
+    a.retrieve(l);
+    const seen = new Map<string, number[]>(), p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    for (let t = 0.1; t < 60 && l.holder === a; t += 0.1) { sim.advanceTo(t); const at = a.locate(l)?.at ?? '-'; (seen.get(at) ?? seen.set(at, []).get(at)!).push(a.poseOf(l, p as never).y); }
+    for (const at of ['shuttle', 'outBuffer']) { expect(seen.get(at)?.length).toBeGreaterThan(0); for (const y of seen.get(at)!) expect(y).toBeCloseTo(0.555, 3); }
+  });
+
   it('fills, stores and retrieves through every tier', () => {
     const { sim, a } = aisle({ levels: 1, bays: 4, tiers: 2, tierHeight: 0.5, levelHeight: 1 });
     // All but two slots full: a deep load can come out once its front one moves aside.
