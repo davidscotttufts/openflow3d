@@ -2345,6 +2345,7 @@
     "validateSdModel": "function"
   },
   "./tracks": {
+    "checkTracksSummaryArgs": "function",
     "compareMovement": "function",
     "DEFAULT_MAX_SPEED": "const",
     "LiveTracks": "class",
@@ -2382,9 +2383,12 @@
     "TrackPath": "interface",
     "trackPaths": "function",
     "TrackPoint": "type",
+    "TRACKS_SUMMARY_TOOL": "const",
     "tracksJsonSchema": "const",
     "TracksPlayer": "class",
     "TracksRecording": "interface",
+    "tracksSummaryAnswer": "function",
+    "TracksSummaryArgs": "interface",
     "validateRecording": "function",
     "validateTagMap": "function"
   },
@@ -2400,6 +2404,7 @@
   "./areas": {
     "Area": "interface",
     "AREA_LIMITS": "const",
+    "AREA_STATUS_TOOL": "const",
     "AreaApplyResult": "type",
     "AreaFigure": "interface",
     "areaFiguresJsonSchema": "const",
@@ -2409,8 +2414,11 @@
     "AreasEditor": "class",
     "AreasFile": "interface",
     "areasJsonSchema": "const",
+    "areaStatusAnswer": "function",
+    "AreaStatusArgs": "interface",
     "AreaTime": "interface",
     "AreaTimeOptions": "interface",
+    "checkAreaStatusArgs": "function",
     "FigureNow": "interface",
     "figureStatus": "function",
     "FigureStatus": "type",

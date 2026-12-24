@@ -151,3 +151,10 @@ Each area gets a heading and a row per figure: its value and unit, its status
 value came. It updates as values arrive, from a message or `set()`. It is plain
 HTML, so in React give it the element of a ref. `sparkline(points)` gives just
 the chart, as SVG markup.
+
+## Assistants: the `area_status` tool
+
+The MCP server (`openflow3d-mcp`) has a `area_status` tool; see [AI assistants](ai.md)
+for what it takes and gives. An in-page assistant can use the same definition
+and answer: `AREA_STATUS_TOOL` and `areaStatusAnswer(args, { areas, messages })` from
+`openflow3d/areas`.

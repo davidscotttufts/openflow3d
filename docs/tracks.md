@@ -210,3 +210,10 @@ pickers walking the aisles from a desk and 4 forklifts between the dock and the
 racks, a position every 2 s for 30 minutes, with a little position noise. It is
 computed from a seed, so it is the same everywhere. Nothing in it comes from a
 real site.
+
+## Assistants: the `tracks_summary` tool
+
+The MCP server (`openflow3d-mcp`) has a `tracks_summary` tool; see [AI assistants](ai.md)
+for what it takes and gives. An in-page assistant can use the same definition
+and answer: `TRACKS_SUMMARY_TOOL` and `tracksSummaryAnswer(args, { recording, areas })` from
+`openflow3d/tracks`.

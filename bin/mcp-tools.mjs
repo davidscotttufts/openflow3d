@@ -43,6 +43,8 @@ import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { CAMERA_COVERAGE_TOOL, cameraCoverageAnswer } from '../dist/cameras/tool.js';
+import { TRACKS_SUMMARY_TOOL, tracksSummaryAnswer } from '../dist/tracks/tool.js';
+import { AREA_STATUS_TOOL, areaStatusAnswer } from '../dist/areas/tool.js';
 
 /**
  * Sensitive cameras (openflow3d/cameras: security cameras by default) are
@@ -488,6 +490,33 @@ export const TOOLS = [
         cameras: { type: 'object', description: 'The cameras file beside the scenario (openflow3d/cameras, `cameras: 1`). Give this or `camerasPath`, not both.' },
         camerasPath: { type: 'string', description: "Path to a cameras .json file under this server's working folder. Give this or `cameras`, not both." },
         ...CAMERA_COVERAGE_TOOL.parameters.properties,
+      },
+    },
+  },
+  {
+    name: TRACKS_SUMMARY_TOOL.name,
+    description: TRACKS_SUMMARY_TOOL.description,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        recording: { type: 'object', description: 'The tracks recording (openflow3d/tracks, `tracks: 1`). Give this or `recordingPath`, not both.' },
+        recordingPath: { type: 'string', description: "Path to a tracks recording .json file under this server's working folder. Give this or `recording`, not both." },
+        areas: { type: 'object', description: 'An areas file (openflow3d/areas, `areas: 1`), for the time spent in each area. Optional; give this or `areasPath`.' },
+        areasPath: { type: 'string', description: "Path to an areas .json file under this server's working folder. Optional; give this or `areas`." },
+        ...TRACKS_SUMMARY_TOOL.parameters.properties,
+      },
+    },
+  },
+  {
+    name: AREA_STATUS_TOOL.name,
+    description: AREA_STATUS_TOOL.description,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        areas: { type: 'object', description: 'The areas file (openflow3d/areas, `areas: 1`). Give this or `areasPath`, not both.' },
+        areasPath: { type: 'string', description: "Path to an areas .json file under this server's working folder. Give this or `areas`, not both." },
+        messages: { type: 'array', items: { type: 'object' }, maxItems: 1000, description: 'The figure messages the feed sent, oldest first: { areaFigures: 1, source, seq?, values: [{ area, figure, t, value }] }. At most 1000.' },
+        ...AREA_STATUS_TOOL.parameters.properties,
       },
     },
   },
@@ -1039,6 +1068,20 @@ const RANGES = {
       if (a.cell !== undefined && !(a.cell >= 0.1 && a.cell <= 5)) problems.push(`cell: must be metres from 0.1 to 5, got ${a.cell}`);
       if (a.height !== undefined && !(a.height >= 0 && a.height <= 5)) problems.push(`height: must be metres from 0 to 5, got ${a.height}`);
       for (const [k, lo, hi] of [['atLeast', 1, 50], ['top', 1, 100]]) if (a[k] !== undefined && !(a[k] >= lo && a[k] <= hi)) problems.push(`${k}: must be from ${lo} to ${hi}, got ${a[k]}`);
+    },
+  ],
+  tracks_summary: [
+    (a, problems) => {
+      if (a.recording === undefined && a.recordingPath === undefined) problems.push('Give `recording` (the tracks recording) or `recordingPath`.');
+      else if (a.recording !== undefined && a.recordingPath !== undefined) problems.push('Give `recording` or `recordingPath`, not both.');
+      if (a.areas !== undefined && a.areasPath !== undefined) problems.push('Give `areas` or `areasPath`, not both.');
+    },
+  ],
+  area_status: [
+    (a, problems) => {
+      if (a.areas === undefined && a.areasPath === undefined) problems.push('Give `areas` (the areas file) or `areasPath`.');
+      else if (a.areas !== undefined && a.areasPath !== undefined) problems.push('Give `areas` or `areasPath`, not both.');
+      if (a.messages !== undefined && !Array.isArray(a.messages)) problems.push('messages: must be a list of figure messages');
     },
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
@@ -1742,6 +1785,21 @@ const toolHandlers = {
     }
     return { ...answer, note: 'Figures are from the scenario and cameras file given, not measured at a real site.' };
   },
+  tracks_summary: (a) => {
+    const { recording, recordingPath, areas, areasPath, ...rest } = a;
+    const rec = recordingPath === undefined ? recording : readJsonUnderRoot(recordingPath);
+    // Only a file shaped like a recording goes further, as errors would reveal what another holds.
+    if (recordingPath !== undefined && (!rec || typeof rec !== 'object' || Array.isArray(rec) || !Object.hasOwn(rec, 'tracks'))) throw new Error(`recordingPath "${recordingPath}": the file does not hold a tracks recording (an object with "tracks": 1).`);
+    const ar = areasPath === undefined ? areas : readJsonUnderRoot(areasPath);
+    if (areasPath !== undefined && (!ar || typeof ar !== 'object' || Array.isArray(ar) || !Object.hasOwn(ar, 'areas'))) throw new Error(`areasPath "${areasPath}": the file does not hold areas (an object with "areas": 1).`);
+    return { ...tracksSummaryAnswer(rest, { recording: rec, ...(ar !== undefined && { areas: ar }) }), note: 'Figures are from the recording given, not measured here.' };
+  },
+  area_status: (a) => {
+    const { areas, areasPath, messages, ...rest } = a;
+    const ar = areasPath === undefined ? areas : readJsonUnderRoot(areasPath);
+    if (areasPath !== undefined && (!ar || typeof ar !== 'object' || Array.isArray(ar) || !Object.hasOwn(ar, 'areas'))) throw new Error(`areasPath "${areasPath}": the file does not hold areas (an object with "areas": 1).`);
+    return areaStatusAnswer(rest, { areas: ar, ...(messages !== undefined && { messages }) });
+  },
   agent_step: (a) => {
     const operations = loadOperations(a);
     const spec = checked(load(a), undefined, operations);
@@ -1792,6 +1850,15 @@ export function provenance(name, args) {
       p.camerasHash = hashOf(args.camerasPath === undefined ? args.cameras : readJsonUnderRoot(args.camerasPath));
     } catch {
       p.camerasHash = null;
+    }
+  }
+  for (const [key, inline, path] of [['recordingHash', 'recording', 'recordingPath'], ['areasHash', 'areas', 'areasPath']]) {
+    if ((name === 'tracks_summary' || name === 'area_status') && (args[inline] !== undefined || args[path] !== undefined)) {
+      try {
+        p[key] = hashOf(args[path] === undefined ? args[inline] : readJsonUnderRoot(args[path]));
+      } catch {
+        p[key] = null;
+      }
     }
   }
   if (name === 'energy_report' && (args.energy !== undefined || args.energyPath !== undefined)) {

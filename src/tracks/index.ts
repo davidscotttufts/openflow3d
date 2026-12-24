@@ -13,3 +13,4 @@ export { trackPaths, trackGrid, trackMovement, compareMovement, STILL_SPEED, typ
 export { recordSimTracks, SimTracksRecorder, type SimTracksOptions } from './from-sim.js';
 export { TracksPlayer } from './player.js';
 export { tagPositionsJsonSchema, tagMapJsonSchema, tracksJsonSchema } from './schema.js';
+export { TRACKS_SUMMARY_TOOL, checkTracksSummaryArgs, tracksSummaryAnswer, type TracksSummaryArgs } from './tool.js';
