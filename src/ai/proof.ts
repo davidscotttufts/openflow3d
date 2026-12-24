@@ -123,6 +123,43 @@ export interface ProofOptions {
   streams?: 'shared' | 'separate';
 }
 
+/** Whether release `v` (as `1.0.0` or `1.0.0-rc.10`) comes before `than` (a release without a pre-release part). */
+function beforeVersion(v: string, than: string): boolean {
+  const m = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(v);
+  const t = than.split('.').map(Number);
+  if (!m) return false;
+  for (let i = 0; i < 3; i++) {
+    const a = Number(m[i + 1]);
+    if (a !== t[i]) return a < t[i]!;
+  }
+  return m[4] !== undefined;
+}
+
+// 1.1.0 names the diverts that held loads in the "keeping up" check (and counts them in its values).
+// Found by plain search, not a regular expression, so a crafted detail can't make it slow.
+const DIVERT_HEAD = ' Loads waited at diverts because the exit their route chose was full: ';
+const DIVERT_TAIL = "; what is past that exit can't keep up.";
+function dropDivertCause(detail: string): string {
+  for (let from = 0; ; ) {
+    const i = detail.indexOf(DIVERT_HEAD, from);
+    if (i < 0) return detail;
+    const j = detail.indexOf(DIVERT_TAIL, i + DIVERT_HEAD.length);
+    if (j < 0) return detail;
+    detail = detail.slice(0, i) + detail.slice(j + DIVERT_TAIL.length);
+    from = i;
+  }
+}
+function withoutLaterEvidence(p: Proof): Proof {
+  return {
+    ...p,
+    checks: p.checks.map((c) => {
+      const detail = dropDivertCause(c.detail);
+      const values = c.values && Object.fromEntries(Object.entries(c.values).filter(([k]) => !k.endsWith('.divertBlocked')));
+      return { ...c, detail, ...(values ? { values } : {}) };
+    }),
+  };
+}
+
 /** The evidence for a scenario's figures. Deterministic: the same scenario and options give the same proof, digest included. */
 export interface Proof {
   format: typeof PROOF_FORMAT;
@@ -820,7 +857,10 @@ export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boole
     // Without the equipment records, compare everything but what was read from them: the equipment checks, and
     // so the verdict, are then not proved again (`rerun` false).
     const partial = !opts.equipment && proof.equipment.length > 0;
-    const comparable = (p: Proof) => {
+    // Evidence a later engine adds to a check, not there when an earlier one made the proof: left out of both.
+    const older = beforeVersion(proof.engine, '1.1.0');
+    const comparable = (q: Proof) => {
+      const p = older ? withoutLaterEvidence(q) : q;
       if (!partial) return proofDigest({ ...p, engine: proof.engine });
       const estimate = (l: string) => / equipment records used are estimates/.test(l);
       const { verdict: _v, ...rest } = p;
