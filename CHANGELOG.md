@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `openflow3d/tracks/three` replays a recording in a view: `attachTracks(view, layer, recording)` moves each tag's marker to where it was at the view's time (or a `TracksPlayer` clock, for a recording with no simulation), with an optional trail, and can follow a tag with the camera. `TracksPlayer` (play, pause, speed, seek) is in `openflow3d/tracks`.
 - `openflow3d capacity --workers` and `plan-capacity --workers` run scenarios with stacker cranes, cube-grid storage and tugger trains: they use the new `openflow3d/network/worker-extra`, the capacity-curve worker with `openflow3d/equipment-extra` registered. Before, the worker threads refused those nodes. The curve is the same as without workers.
 
 - New experimental entry point `openflow3d/layers` ([docs/layers.md](docs/layers.md)): `LayerSet` and `layerBar` to show and hide groups of a 3D view together (`flowViewLayers` finds a FlowView's equipment, loads, heat map and floor); `setBuildingMode` draws a building model in its own colours, one solid colour or see-through; `measureTool`, `floorPoint` and `measure` for distances; a site file (`schema/site-v1.json`) with `planToLatLon` and `latLonToPlan` to place the plan on the earth, and `groundImage` for a map image you supply. `FlowView` now names its `equipment`, `loads` and `heat` groups; nothing else changes. Not part of any page bundle.

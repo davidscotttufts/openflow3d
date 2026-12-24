@@ -4,7 +4,8 @@
  * dwell grid as a coloured floor layer, and a marker per tag. Experimental (v1.x).
  */
 import { BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, RGBAFormat, SRGBColorSpace } from 'three';
-import type { TrackGrid, TrackPath } from './analysis.js';
+import { trackPaths, type TrackGrid, type TrackPath } from './analysis.js';
+import { positionsAt, type TracksRecording } from './recording.js';
 import type { TagMap } from './tags.js';
 
 /** Colours used for tags with none in the tag map, in order (one per tag, by id order). */
@@ -142,3 +143,75 @@ export function gridLegend(grid: TrackGrid, label = 'Time here'): string {
   return `${label}: 0 → ${fmt} per ${grid.cell} m cell`;
 }
 
+
+/** What `attachTracks` needs of a view: a frame event, the time, and (to follow a tag) the camera. FlowView has all of these. */
+export interface TracksViewLike {
+  on(event: 'frame', fn: () => void): () => void;
+  readonly time: number;
+  readonly camera?: { position: { x: number; y: number; z: number } };
+  readonly controls?: { target: { x: number; y: number; z: number } };
+  setCamera?(position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }): void;
+}
+
+export interface AttachTracksOptions {
+  /** Added to the view's time to get the recording's time (when the recording started at another clock). Default 0. */
+  offset?: number;
+  /** A clock to use in place of the view's time, such as a `TracksPlayer` for a recording with no simulation. */
+  clock?: { readonly time: number };
+  /** Seconds between positions above which a tag is unseen (no marker). Default 10. */
+  gap?: number;
+  /** Seconds of path drawn behind each tag; 0 draws none. Default 0. */
+  trail?: number;
+  /** The tag to follow with the camera. */
+  follow?: string | null;
+}
+
+/**
+ * Replay a recording in a view: each frame, the markers move to where the tags
+ * were at the view's time (a FlowView's simulation time, or `clock`), with an
+ * optional trail behind each, and the camera can follow one tag, keeping its
+ * distance and angle. Returns controls to change the followed tag and to stop.
+ */
+export function attachTracks(view: TracksViewLike, layer: TracksLayer, recording: TracksRecording, opts: AttachTracksOptions = {}): { follow(tag: string | null): void; readonly following: string | null; update(): void; detach(): void } {
+  const gap = opts.gap ?? 10;
+  const trail = opts.trail ?? 0;
+  if (!(trail >= 0)) throw new RangeError('attachTracks: trail must be 0 or more seconds');
+  let following: string | null = null;
+  let offset: { x: number; y: number; z: number } | null = null;
+  let lastTrail = NaN;
+  const time = () => (opts.clock ? opts.clock.time : view.time + (opts.offset ?? 0));
+  const follow = (tag: string | null) => {
+    if (tag !== null && !(tag in recording.points)) throw new Error(`attachTracks: no tag "${tag}" in the recording`);
+    if (tag !== null && !(view.setCamera && view.camera && view.controls)) throw new Error('attachTracks: following needs a view with a camera, controls and setCamera');
+    following = tag;
+    offset = null;
+  };
+  const update = () => {
+    const t = time();
+    const at = positionsAt(recording, t, gap);
+    layer.setMarkers(at, recording.tagMap);
+    if (trail > 0 && (Number.isNaN(lastTrail) || Math.abs(t - lastTrail) >= 0.25)) {
+      lastTrail = t;
+      layer.setPaths(trackPaths(recording, { from: t - trail, to: t, gap }), recording.tagMap);
+    }
+    if (following && view.camera && view.controls && view.setCamera) {
+      const p = at[following];
+      if (p) {
+        const tgt = view.controls.target;
+        offset ??= { x: view.camera.position.x - tgt.x, y: view.camera.position.y - tgt.y, z: view.camera.position.z - tgt.z };
+        view.setCamera({ x: p.x + offset.x, y: offset.y + tgt.y, z: p.z + offset.z }, { x: p.x, y: tgt.y, z: p.z });
+      }
+    }
+  };
+  if (opts.follow !== undefined) follow(opts.follow);
+  const off = view.on('frame', update);
+  update();
+  return {
+    follow,
+    get following() {
+      return following;
+    },
+    update,
+    detach: () => off(),
+  };
+}
