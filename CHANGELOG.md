@@ -4,6 +4,21 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+Fixes from grading round 15:
+
+- Proofs made by 1.0 verify again: the new `<track>.divertBlocked` counter only watches a run, so it is left out of the run fingerprint. A divert whose chosen exit is broken down is no longer counted as held by a full exit.
+- `Source.setRate`: a gap is never drawn below 1e-6 s, as with `interval` and `override`.
+- `isMissingThree` also recognises Firefox's and Safari's messages (Firefox puts the name in curly quotes). A bundler dev server that fails to fetch a pre-bundled file names only a URL; that case is not recognised, and the docs now say so.
+- LiveSite: `order.loaded` onto a truck at a door that only unloads is refused, as `truck.progress` already was. The drop folder retries a file it can't read on each of the next polls, also with `settle` on (it skipped every other one).
+- `sanityChecks` has its documentation again (a merge had moved it onto a private helper).
+- openflow3d/tracks: an omlox `course` becomes a heading the same way as the position for `zFrom: 'y'` (it was right only for `'-y'`). A tag keeps its colour whichever tags are drawn (`TracksLayer.setTags`, set by `attachTracks`), and there are 12 colours, not 8. `tracks_summary` refuses a window outside the recording, and `trackGrid` refuses bounds that aren't numbers.
+- openflow3d/areas: a figure is reported as it was at `now` (a later value isn't used), and `area_status` gives `now: null` with no values. The draw tool ignores keys typed into fields elsewhere on the page, and keeps the draft when the editor refuses the area (`onError`).
+- openflow3d/building: readings of the same moment in one message are taken together, so their order in it doesn't matter. `keep` is checked. The markers example shows a sensor's most serious alert.
+- openflow3d/layers: the site's latitude and longitude come from the exact tangent plane (by way of earth-centred coordinates); the flat approximation was 0.1 m out at 1 km and 2 m at 4 km. The layer bar follows layers added and removed after it is made (`LayerSet.onListChange`), and `setBuildingMode` reuses its materials.
+- `LiveTracks`, `LiveAreas` and `BuildingRules` take `resetSource(source)`, for a gateway that restarts its message numbers.
+- The layout editor draws the stacker crane from its P/D station forward and the cube grid from its corner, where the simulation and the 3D view put them (`ExtraPaletteKind.offset`), and draws and picks a tugger train by its route (`ExtraPaletteKind.line`).
+- A capacity worker without the extra equipment names `openflow3d/network/worker-extra`. The in-page assistant's `scenario_schema` follows a schema registered again in place of another.
+
 - `openflow3d build` pages with stacker cranes, cube storage or tugger trains may carry cameras, a film or an operations file: they run a new page script, `scene-extra-site.js` (410.8 KiB gzipped, budget 415). Before, such pages were refused.
 - Fixed: camera labels on built pages (`scene-cameras.js`). The page scripts left out three.js's sprite shader, which the labels need, so the labels didn't draw and the browser logged a shader error. The scripts that show cameras now keep it (0.2 KiB). The "All cameras" button moved to the bottom right, where it no longer covers the toolbar.
 

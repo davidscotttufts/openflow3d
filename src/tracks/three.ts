@@ -9,7 +9,7 @@ import { positionsAt, type TracksRecording } from './recording.js';
 import type { TagMap } from './tags.js';
 
 /** Colours used for tags with none in the tag map, in order (one per tag, by id order). */
-export const TRACK_COLORS = ['#2a6fdb', '#d9582b', '#1f9e74', '#8a55c9', '#c9a227', '#d23f80', '#3a9fbf', '#6b7a1f'] as const;
+export const TRACK_COLORS = ['#2a6fdb', '#d9582b', '#1f9e74', '#8a55c9', '#c9a227', '#d23f80', '#3a9fbf', '#6b7a1f', '#a0522d', '#5b6ee1', '#2e8b57', '#b03a2e'] as const;
 
 export interface TracksLayerOptions {
   /** Height of the path lines and markers' base above the floor, metres. Default 0.03. */
@@ -35,9 +35,21 @@ export class TracksLayer {
     this.group.add(this.pathGroup, this.markerGroup);
   }
 
-  /** The colour a tag is drawn in: its tag map colour, else one of `TRACK_COLORS` by its place among `tags`. */
+  private palette: string[] | null = null;
+
+  /**
+   * The tags colours are given by (their place in id order), so a tag keeps its
+   * colour whichever tags are drawn at the moment. `attachTracks` sets the
+   * recording's tags. Without it, a colour is by place among the tags drawn.
+   */
+  setTags(tags: readonly string[] | null): void {
+    this.palette = tags ? [...new Set(tags)].sort() : null;
+  }
+
+  /** The colour a tag is drawn in: its tag map colour, else one of `TRACK_COLORS` by its place among the tags set with `setTags` (else among `tags`). */
   colorOf(tag: string, tags: readonly string[], map?: TagMap): string {
-    return map?.tags[tag]?.color ?? TRACK_COLORS[Math.max(0, [...tags].sort().indexOf(tag)) % TRACK_COLORS.length]!;
+    const order = this.palette ?? [...tags].sort();
+    return map?.tags[tag]?.color ?? TRACK_COLORS[Math.max(0, order.indexOf(tag)) % TRACK_COLORS.length]!;
   }
 
   /** Draw these paths (replacing any drawn before). */
@@ -176,6 +188,7 @@ export function attachTracks(view: TracksViewLike, layer: TracksLayer, recording
   const gap = opts.gap ?? 10;
   const trail = opts.trail ?? 0;
   if (!(trail >= 0)) throw new RangeError('attachTracks: trail must be 0 or more seconds');
+  layer.setTags(Object.keys(recording.points));
   let following: string | null = null;
   let offset: { x: number; y: number; z: number } | null = null;
   let lastTrail = NaN;

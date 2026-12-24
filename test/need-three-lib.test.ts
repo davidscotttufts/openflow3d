@@ -15,6 +15,10 @@ describe('a missing three.js', () => {
     expect(isMissingThree(Object.assign(new Error("Cannot find package 'three-gpu-pathtracer' imported from x"), { code: 'ERR_MODULE_NOT_FOUND' }))).toBe(false);
     expect(isMissingThree(new Error('three is not defined'))).toBe(false);
     expect(isMissingThree(undefined)).toBe(false);
+    // Firefox and Safari word a bare specifier that doesn't resolve their own way (Firefox in curly quotes).
+    expect(isMissingThree(new TypeError('The specifier \u201cthree\u201d was a bare specifier, but was not remapped to anything. Relative module specifiers must start with \u201c./\u201d, \u201c../\u201d or \u201c/\u201d.'))).toBe(true);
+    expect(isMissingThree(new TypeError("Module name, 'three' does not resolve to a valid URL."))).toBe(true);
+    expect(isMissingThree(new TypeError('The specifier \u201cthree-gpu-pathtracer\u201d was a bare specifier, but was not remapped to anything.'))).toBe(false);
   });
 
   it('names what needs it and the install command, with the package range', () => {

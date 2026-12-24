@@ -89,8 +89,11 @@ console.log(back.x.toFixed(3), back.z.toFixed(3)); // 150.000 -40.000
 
 `bearingX` is the compass bearing of the plan's +x axis in degrees clockwise
 from true north; the default, 90, has +x pointing east and so +z south. The
-conversion uses a flat plane touching the WGS 84 ellipsoid at the origin, which
-is within a few centimetres over a site a few kilometres across.
+conversion uses the flat plane touching the WGS 84 ellipsoid at the origin
+(east, north, up, by way of earth-centred coordinates): the plan is that plane,
+so distances on it are true distances. A point of the plan is matched with the
+ground under it, which over 3 km sits about 0.7 m below the plane; across the
+site, east and north stay within a millimetre of the exact conversion.
 
 ```ts
 import { TextureLoader } from 'three';

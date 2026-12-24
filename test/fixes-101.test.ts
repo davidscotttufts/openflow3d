@@ -77,6 +77,8 @@ describe('1.0.1 LiveSite feed checks', () => {
     expect(one({ t: 120, kind: 'truck.at-door', truck: 'R01', door: 'door-1' })).toBe('applied');
     // Both doors only receive: loading a truck there is not something they do.
     expect(one({ t: 130, kind: 'truck.progress', truck: 'R01', loaded: 2 })).toBe('conflict: truck "R01" loaded 2 at door "door-1", which only unloads trucks (an inbound door)');
+    // Nor is an order loaded onto it there (round 15).
+    expect(one({ t: 135, kind: 'order.loaded', order: 'O1', truck: 'R01' })).toBe('conflict: order "O1" loaded on truck "R01" at door "door-1", which only unloads trucks (an inbound door)');
     expect(one({ t: 140, kind: 'truck.progress', truck: 'R01', unloaded: 2 })).toBe('applied');
     expect(one({ t: 200, kind: 'truck.departed', truck: 'R01' })).toBe('applied');
   });
@@ -114,6 +116,33 @@ describe('1.0.1 drop folder', () => {
       fs.chmodSync(g, 0o644);
       expect(w.poll()).toEqual([]);
       expect(w.stats.errors).toBe(4);
+    } finally {
+      w.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('with settling on (the default), tries an unreadable file again on each of the next polls', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'of3d-drop-'));
+    const w = dropFolderWatcher({ dir, every: 60000, onFile: () => {} });
+    try {
+      const f = path.join(dir, 'a.csv');
+      fs.writeFileSync(f, 'x\n');
+      fs.chmodSync(f, 0o000);
+      let readable = true;
+      try {
+        fs.readFileSync(f, 'utf8');
+      } catch {
+        readable = false;
+      }
+      if (readable) return; // running as root
+      w.poll(); // first look: its size and time are noted
+      w.poll();
+      expect(w.lastError).toMatch(/try 1 of 3/);
+      w.poll();
+      expect(w.lastError).toMatch(/try 2 of 3/);
+      w.poll();
+      expect(w.lastError).toMatch(/gave up after 3 tries/);
     } finally {
       w.stop();
       fs.rmSync(dir, { recursive: true, force: true });

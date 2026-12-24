@@ -16,18 +16,31 @@ export interface LayerEntry {
 export class LayerSet {
   private readonly entries = new Map<string, LayerEntry>();
   private readonly listeners: ((id: string, shown: boolean) => void)[] = [];
+  private readonly listListeners: (() => void)[] = [];
 
   /** Add a layer (or more objects to one already there). */
   add(id: string, label: string, ...objects: Object3D[]): this {
     if (typeof id !== 'string' || !id) throw new TypeError('LayerSet.add: id must be a non-empty string');
     const e = this.entries.get(id);
     if (e) e.objects.push(...objects);
-    else this.entries.set(id, { id, label, objects: [...objects] });
+    else {
+      this.entries.set(id, { id, label, objects: [...objects] });
+      for (const fn of this.listListeners) fn();
+    }
     return this;
   }
 
   remove(id: string): void {
-    this.entries.delete(id);
+    if (this.entries.delete(id)) for (const fn of this.listListeners) fn();
+  }
+
+  /** Call `fn` when a layer is added or removed (a layer bar uses it to stay in step). Returns a function that stops it. */
+  onListChange(fn: () => void): () => void {
+    this.listListeners.push(fn);
+    return () => {
+      const i = this.listListeners.indexOf(fn);
+      if (i >= 0) this.listListeners.splice(i, 1);
+    };
   }
 
   /** The layers, in the order added. */
@@ -103,21 +116,34 @@ export function layerBar(container: HTMLElement, set: LayerSet, opts: { label?: 
     b.setAttribute('aria-pressed', String(on));
     b.style.opacity = on ? '1' : '0.55';
   };
-  for (const l of set.list()) {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    b.textContent = l.label;
-    b.dataset.layer = l.id;
-    b.style.cssText = 'padding:3px 8px;border-radius:4px;border:1px solid #9aa3b2;background:#fff;cursor:pointer';
-    b.addEventListener('click', () => set.toggle(l.id));
-    buttons.set(l.id, b);
-    bar.append(b);
-    paint(l.id, l.shown);
-  }
+  // The buttons follow the set: a layer added later gets one, a removed one loses it.
+  const sync = () => {
+    const ids = new Set(set.list().map((l) => l.id));
+    for (const [id, b] of buttons)
+      if (!ids.has(id)) {
+        b.remove();
+        buttons.delete(id);
+      }
+    for (const l of set.list()) {
+      if (buttons.has(l.id)) continue;
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.textContent = l.label;
+      b.dataset.layer = l.id;
+      b.style.cssText = 'padding:3px 8px;border-radius:4px;border:1px solid #9aa3b2;background:#fff;cursor:pointer';
+      b.addEventListener('click', () => set.toggle(l.id));
+      buttons.set(l.id, b);
+      bar.append(b);
+      paint(l.id, l.shown);
+    }
+  };
+  sync();
+  const offList = set.onListChange(sync);
   const off = set.onChange(paint);
   container.append(bar);
   return () => {
     off();
+    offList();
     bar.remove();
   };
 }
@@ -127,11 +153,19 @@ export type BuildingMode = 'color' | 'solid' | 'transparent';
 
 const originals = new WeakMap<Mesh, Material | Material[]>();
 
+// The solid and see-through materials, one per colour and opacity, shared by every call (not made anew each time).
+const modeMaterials = new Map<string, MeshBasicMaterial>();
+const modeMaterial = (key: string, make: () => MeshBasicMaterial) => {
+  let m = modeMaterials.get(key);
+  if (!m) modeMaterials.set(key, (m = make()));
+  return m;
+};
+
 /** Draw the meshes under these objects in a mode; 'color' puts their own materials back. */
 export function setBuildingMode(objects: readonly Object3D[], mode: BuildingMode, opts: { solidColor?: string; opacity?: number } = {}): void {
   if (!['color', 'solid', 'transparent'].includes(mode)) throw new RangeError(`setBuildingMode: mode must be color, solid or transparent, not ${String(mode)}`);
-  const solid = new MeshBasicMaterial({ color: new Color(opts.solidColor ?? '#d9dde3') });
-  const glass = new MeshBasicMaterial({ color: new Color(opts.solidColor ?? '#c4ccd8'), transparent: true, opacity: opts.opacity ?? 0.18, depthWrite: false });
+  const solid = modeMaterial(`solid|${opts.solidColor ?? '#d9dde3'}`, () => new MeshBasicMaterial({ color: new Color(opts.solidColor ?? '#d9dde3') }));
+  const glass = modeMaterial(`glass|${opts.solidColor ?? '#c4ccd8'}|${opts.opacity ?? 0.18}`, () => new MeshBasicMaterial({ color: new Color(opts.solidColor ?? '#c4ccd8'), transparent: true, opacity: opts.opacity ?? 0.18, depthWrite: false }));
   for (const root of objects)
     root.traverse((o) => {
       const m = o as Mesh;

@@ -17,7 +17,9 @@ export function handleCurveJob(m: unknown): CurveReply | undefined {
   try {
     return { of3dCurve: 1, id: r.id, sample: runCurveJob(r.job) };
   } catch (e) {
-    return { of3dCurve: 1, id: r.id, error: e instanceof Error ? e.message : String(e) };
+    const msg = e instanceof Error ? e.message : String(e);
+    // A node type this worker lacks: name the capacity worker that has it.
+    return { of3dCurve: 1, id: r.id, error: msg.includes('is in openflow3d/equipment-extra') ? `${msg} (in a capacity worker: use openflow3d/network/worker-extra, or import openflow3d/equipment-extra in your own worker script)` : msg };
   }
 }
 

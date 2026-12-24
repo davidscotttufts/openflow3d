@@ -227,7 +227,15 @@ describe('the state the feed tells', () => {
   });
 
   it('orders by stage, loads on a truck from its orders, tasks and shifts', () => {
-    const live = site();
+    // Loads go on a truck only at a door that loads trucks: door-1 is an outbound door here.
+    const sc = structuredClone(SCENARIO);
+    const door = sc.nodes.find((n: { id: string }) => n.id === 'door-1');
+    door.mode = 'outbound';
+    delete door.output;
+    delete door.load;
+    const ops = structuredClone(OPS);
+    for (const a of ops.yards[0].appointments) a.direction = a.doors?.includes('door-1') ? 'outbound' : 'inbound';
+    const live = new LiveSite(sc, ops);
     const e = sender();
     live.feed([e({ t: 1300, kind: 'truck.at-door', truck: 'R01', door: 'door-1' })]);
     for (let i = 1; i <= 10; i++) live.feed(e({ t: 1300 + i, kind: 'order.released', order: `O${i}` }));

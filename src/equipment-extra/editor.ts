@@ -21,10 +21,15 @@ export const EXTRA_PALETTE_KINDS: readonly ExtraPaletteKind[] = [
         n({ type: 'sink', id: out, position: [x - 1.5, 0.8, z] }),
       ];
     },
-    // Rack length: bays × 1.4 m pitch (the crane's default), two racks and its aisle wide.
+    // Rack length: bays × 1.4 m pitch (the crane's default), two racks and its aisle wide; the
+    // position is the P/D station at the rack's near end, so the box runs forward from it.
     size: (node) => {
       const o = node as unknown as { bays?: number; bayPitch?: number };
       return [num(o.bays, 20) * num(o.bayPitch, 1.4), 3.2];
+    },
+    offset: (node) => {
+      const o = node as unknown as { bays?: number; bayPitch?: number };
+      return [(num(o.bays, 20) * num(o.bayPitch, 1.4)) / 2, 0];
     },
   },
   {
@@ -37,10 +42,16 @@ export const EXTRA_PALETTE_KINDS: readonly ExtraPaletteKind[] = [
         n({ type: 'sink', id: out, position: [x - 2, 0.8, z + 1] }),
       ];
     },
+    // The position is the grid's corner: columns run along its heading, rows across it.
     size: (node) => {
       const o = node as unknown as { columns?: number; rows?: number; cellSize?: number };
       const c = num(o.cellSize, 0.7);
       return [num(o.columns, 8) * c, num(o.rows, 6) * c];
+    },
+    offset: (node) => {
+      const o = node as unknown as { columns?: number; rows?: number; cellSize?: number };
+      const c = num(o.cellSize, 0.7);
+      return [(num(o.columns, 8) * c) / 2, (num(o.rows, 6) * c) / 2];
     },
   },
   {
@@ -52,6 +63,13 @@ export const EXTRA_PALETTE_KINDS: readonly ExtraPaletteKind[] = [
         n({ type: 'tugger', id, route: [[x, z], [x + 20, z], [x + 20, z + 10], [x, z + 10]], interval: 600, stops: [{ id: `${id}-stop`, at: 1, output: out, pickInterval: { exp: 400 } }] }),
         n({ type: 'sink', id: out, position: [x + 21, 0.8, z] }),
       ];
+    },
+    // Drawn and picked by its route, a closed loop.
+    line: (node) => {
+      const r = (node as unknown as { route?: unknown }).route;
+      if (!Array.isArray(r) || r.length < 2 || !r.every((q) => Array.isArray(q) && q.length === 2 && q.every((v) => typeof v === 'number'))) return null;
+      const pts = r as [number, number][];
+      return [...pts, pts[0]!];
     },
   },
 ];

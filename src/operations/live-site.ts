@@ -592,6 +592,8 @@ export class LiveSite {
       }
       const stage = kind.slice(6) as LiveOrderStage;
       if (o[stage] !== undefined) return conflict(`order "${o.id}" is already ${stage}`);
+      // A truck at a door that only unloads takes no loads (as for truck.progress).
+      if (stage === 'loaded' && truck?.door && directionOf(truck, truck.door) === 'inbound') return conflict(`order "${o.id}" loaded on truck "${truck.id}" at door "${truck.door.id}", which only unloads trucks (an inbound door)`);
       o[stage] = t;
       if (LIVE_ORDER_STAGES.indexOf(stage) >= LIVE_ORDER_STAGES.indexOf(o.stage)) o.stage = stage;
       if (truck) {

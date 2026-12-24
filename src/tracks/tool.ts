@@ -65,6 +65,7 @@ export function tracksSummaryAnswer(args: unknown, files: { recording: unknown; 
   const [first, last] = recordingSpan(rec);
   const from = a.from ?? first;
   const to = a.to ?? last;
+  if (from > last || to < first) throw new RangeError(`tracks_summary: the window ${from}–${to} s is outside the recording (${first}–${last} s)`);
   const top = a.top ?? 20;
   const f = { from, to, ...(a.kind && { kind: a.kind }), ...(a.team && { team: a.team }) };
   const moves = trackMovement(rec, f);

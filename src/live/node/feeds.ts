@@ -317,12 +317,12 @@ export function dropFolderWatcher(opts: DropFolderOptions): DropFolderWatcher {
         seen.set(name, mark);
         continue;
       }
-      seen.delete(name);
       let text: string;
       try {
         text = fs.readFileSync(path, 'utf8');
       } catch (e) {
-        // A file still locked by its writer, or briefly unreadable: try it again on the next polls, then give up on it.
+        // A file still locked by its writer, or briefly unreadable: try it again on the next polls (its size and time stay
+        // noted, so an unchanged file is read again on the very next one), then give up on it.
         const n = (tries.get(name) ?? 0) + 1;
         if (n >= READ_TRIES) {
           tries.delete(name);
@@ -331,6 +331,7 @@ export function dropFolderWatcher(opts: DropFolderOptions): DropFolderWatcher {
         fail(`${who}: can't read ${name}${n >= READ_TRIES ? ` (gave up after ${n} tries)` : ` (try ${n} of ${READ_TRIES})`}: ${(e as Error).message}`);
         continue;
       }
+      seen.delete(name);
       tries.delete(name);
       done.add(name);
       stats.read++;

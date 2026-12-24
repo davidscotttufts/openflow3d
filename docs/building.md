@@ -113,10 +113,12 @@ import { SensorMarkers, sensorsOf } from 'openflow3d/building/three';
 const markers = new SensorMarkers(building);
 view.scene.add(markers.group);
 rules.onAlert(() => {
+  // A sensor in several alerts shows the most serious.
+  const rank = { info: 0, warning: 1, critical: 2 } as const;
   const at: Record<string, 'info' | 'warning' | 'critical'> = {};
   for (const a of rules.activeAlerts()) {
     const rule = building.rules.find((r) => r.id === a.rule)!;
-    for (const s of sensorsOf(rule.when)) at[s] = a.level;
+    for (const s of sensorsOf(rule.when)) if (!at[s] || rank[a.level] > rank[at[s]]) at[s] = a.level;
   }
   markers.setAlerts(at);
 });

@@ -56,7 +56,7 @@ The public API is everything exported from the package's entry points, and nothi
 
 The entry points that draw import three.js, an optional peer dependency: `openflow3d/three`, `openflow3d/synth`, `openflow3d/cinema`, `openflow3d/xr`, `openflow3d/splat`, `openflow3d/photoreal`, `openflow3d/cameras`, `openflow3d/usd`, `openflow3d/operations/three`, `openflow3d/editor/three` and `openflow3d/equipment-extra/three`. Install it beside openflow3d (`npm install three`). Without it, Node and bundlers stop at the import with their own error (`ERR_MODULE_NOT_FOUND` / "Cannot find package 'three'"), before any openflow3d code runs, so openflow3d cannot word that message itself; the CLI's `usd` command does. The container image (`Dockerfile`) leaves three out.
 
-An app that loads a drawing entry point with `import()` can word it (since 1.1): `isMissingThree(error)` (from `openflow3d`) tells a missing three.js from other errors, in Node and in browsers, and `missingThreeMessage(what)` gives the message with the install command for `THREE_RANGE`, the supported versions.
+An app that loads a drawing entry point with `import()` can word it (since 1.1): `isMissingThree(error)` (from `openflow3d`) tells a missing three.js from other errors, in Node and in Chromium, Firefox and Safari (not a bundler's dev server that fails to fetch a pre-bundled file, whose message names only a URL), and `missingThreeMessage(what)` gives the message with the install command for `THREE_RANGE`, the supported versions.
 
 ```js
 import { isMissingThree, missingThreeMessage } from 'openflow3d';

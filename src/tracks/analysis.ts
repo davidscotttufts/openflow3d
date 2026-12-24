@@ -103,6 +103,8 @@ export function trackGrid(r: TracksRecording, f: TrackFilter & { cell?: number; 
   const cell = f.cell ?? 1;
   const step = f.step ?? 1;
   if (!(cell > 0) || !(step > 0)) throw new RangeError('trackGrid: cell and step must be above 0');
+  if (f.bounds && !(['x0', 'z0', 'x1', 'z1'] as const).every((k) => Number.isFinite(f.bounds![k]))) throw new RangeError('trackGrid: bounds x0, z0, x1 and z1 must be numbers');
+  if (f.bounds && !(f.bounds.x1 >= f.bounds.x0 && f.bounds.z1 >= f.bounds.z0)) throw new RangeError('trackGrid: bounds x1 and z1 must not be below x0 and z0');
   const list = chosen(r, f);
   let b = f.bounds;
   if (!b) {

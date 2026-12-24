@@ -23,6 +23,13 @@ export interface ExtraPaletteKind {
   template(at: XZ, id: string, fresh: (base: string) => string): NodeSpec[];
   /** Plan size [length, width] in metres of a node with a `position`, for drawing and picking it. */
   size?(node: NodeSpec): [number, number];
+  /**
+   * Where that box's centre is from `position`, in metres [along the node's
+   * heading, across it (toward +90°)]. Default [0, 0]: centred on it.
+   */
+  offset?(node: NodeSpec): [number, number];
+  /** The floor points to draw as its line in the plan (and to pick it by), for a node laid out along a route. */
+  line?(node: NodeSpec): [number, number][] | null;
 }
 
 const extraKinds = new Map<string, ExtraPaletteKind>();
