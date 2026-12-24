@@ -113,7 +113,7 @@ export interface StorageAisleOptions {
   uprightGap?: number;
   /** Clear width of the shuttle aisle between the two racks' front positions, in metres. Default 1. */
   aisleWidth?: number;
-  /** Height of a stored load's base above its level's rail height (where the shuttle carries it), in metres. Default 0. */
+  /** Height of a load's base above its level's rail height, in metres: in its slot, on the shuttle and on the level's in and out buffers (a shuttle that pulls loads along rather than lifting them). Default 0. */
   slotOffset?: number;
   /** Height of level 0 in metres. Default 0.6. */
   firstLevel?: number;
@@ -617,15 +617,15 @@ export class StorageAisle implements FlowNode {
         // First in, first out: the shuttle takes index 0, so it waits nearest the shuttle (a tote arriving from the
         // lift stops behind the ones already there instead of passing through them).
         const i = (this.inBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, this.handoverX - (i + 1) * BUFFER_PITCH, this.levelY(s.level), -SIDE_OFFSET, out);
+        return toWorld(this.frame, this.handoverX - (i + 1) * BUFFER_PITCH, this.levelY(s.level) + this.slotOffset, -SIDE_OFFSET, out);
       }
       case 'outBuffer': {
         const i = (this.outBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, this.bufferX + i * BUFFER_PITCH, this.levelY(s.level), SIDE_OFFSET, out);
+        return toWorld(this.frame, this.bufferX + i * BUFFER_PITCH, this.levelY(s.level) + this.slotOffset, SIDE_OFFSET, out);
       }
       case 'shuttle': {
         const sh = this.shuttleList[s.level] as Shuttle;
-        return toWorld(this.frame, sh.mover.positionAt(t), this.levelY(s.level), 0, out);
+        return toWorld(this.frame, sh.mover.positionAt(t), this.levelY(s.level) + this.slotOffset, 0, out);
       }
       case 'slot': {
         const [x, y, z] = this.slotLocal(s.slot);
@@ -1067,7 +1067,7 @@ export class StorageAisle implements FlowNode {
             if (k >= stops.length) return this.liftDone(lift);
             const level = stops[k] as number;
             const off = acts.filter((_, i) => inbound[i]!.level === level);
-            this.moveThen(lift.mover, this.levelY(level), () => {
+            this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => {
               this.note(off, 'delivered');
               this.after(h, () => {
                 this.note(off, 'ended');
@@ -1125,7 +1125,7 @@ export class StorageAisle implements FlowNode {
       }
       const level = stops[k] as number;
       const on = acts.filter((_, i) => picks[i]!.level === level);
-      this.moveThen(lift.mover, this.levelY(level), () => {
+      this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => {
         this.note(on, 'reached');
         this.after(h, () => {
           this.note(on, 'lifted');
@@ -1221,7 +1221,7 @@ export class StorageAisle implements FlowNode {
       const act = [this.begin(`shuttle/${level}`, 'store', load)];
       this.moveThen(sh.mover, this.handoverX, () => {
         this.note(act, 'reached');
-        this.transfer(load, h, [this.handoverX, this.levelY(level), 0]);
+        this.transfer(load, h, [this.handoverX, this.levelY(level) + this.slotOffset, 0]);
         this.after(h, () => {
           this.note(act, 'lifted');
           const buf = this.inBuf[level] as Load[];
@@ -1364,7 +1364,7 @@ export class StorageAisle implements FlowNode {
         this.spot.set(load, { k: 'shuttle', level });
         this.moveThen(sh.mover, this.handoverX, () => {
           this.note(act, 'delivered');
-          this.transfer(load, h, () => [this.bufferX + (this.outBuf[level] as Load[]).length * BUFFER_PITCH, this.levelY(level), SIDE_OFFSET]);
+          this.transfer(load, h, () => [this.bufferX + (this.outBuf[level] as Load[]).length * BUFFER_PITCH, this.levelY(level) + this.slotOffset, SIDE_OFFSET]);
           this.after(h, () => {
             this.note(act, 'ended');
             this.outBufReserved[level] = (this.outBufReserved[level] as number) - 1;
