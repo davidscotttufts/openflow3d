@@ -14,9 +14,11 @@ vehicles, stock moved, and shifts begun and ended.
   the site as it is, so a truck already at a door goes on with the loads it has
   left and is not queued again; `live.tryChanges(plans)` tries changes on what
   is left of the day; `live.planAgainstActual()` gives work booked against
-  work done, with the trucks' real arrival times from the feed and the work
-  done by them simulated from those (the loads the feed reports unloaded and
-  loaded are not used yet; `truckStates` shows those).
+  work done. Up to now, the work done is the loads the feed reported unloaded
+  and loaded, at the times it told them (on trucks with a `leaveBy`; an order
+  loaded on a truck that tells no progress counts as one load). The forecast
+  from now starts from the site as it is, as `forecastTrucks` does, and what
+  is booked comes from the trucks' real arrival times.
 - `live.observedState()` gives `startFromState` the stock in the scenario's
   storage aisles ([data.md](data.md)).
 

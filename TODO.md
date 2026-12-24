@@ -55,7 +55,7 @@ Other areas, left as they are on purpose (each PR says why):
   - a sorter with too many carriers is caught only at build time;
   - LiveSite: refuse a departure before its arrival and `loaded` progress at an inbound door; retry a drop-folder file after a read error
 
-- [ ] `LiveSite.planAgainstActual()`: use the loads the feed reports unloaded and loaded (and departures) for the work done up to `now`, and forecast from the site as it is, as `forecastTrucks` does; today it uses only the real arrival times (documented)
+- [x] `LiveSite.planAgainstActual()` uses the reported loads for the work done up to `now` and forecasts from the site as it is
 
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 

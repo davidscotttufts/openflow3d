@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `LiveSite.planAgainstActual()` uses the loads the feed reported unloaded and loaded, at the times they were told, for the work done up to now, and forecasts from the site as it is (trucks at doors go on with the loads they have left), as `forecastTrucks` does. Before, the work done was simulated from the real arrival times only, so its figures change: they now follow the feed. `planAgainstActual` itself is unchanged.
+
 ## 1.0.0 (23 December 2026)
 
 The first stable release. The core API (`openflow3d`, `openflow3d/three`, `openflow3d/react`, `openflow3d/worker` and the other entry points docs/api.md lists as stable) and the scenario format (`schema/scenario-v1.json`) now follow semantic versioning: a breaking change needs 2.0. Entry points marked **Experimental (v1.x)** in docs/api.md may still change in a minor release, with a note here. Since rc.10: round 14's fixes (four independent graders of rc.10; #304, #310), a check that every import from openflow3d in the docs names a real export (#309), and wave 5 on the roadmap (#306).
