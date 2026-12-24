@@ -137,6 +137,8 @@ export interface PickAreaSpec {
   desk?: [number, number];
   /** Orders on one tour, at most. Default 1. */
   batch?: number;
+  /** Seconds to wait for a full batch before a picker is called (from when the oldest order not on a tour came). Default 0. */
+  batchWait?: number;
   route?: 'serpentine' | 'return' | 'short';
   slotting?: 'spread' | 'near';
   /** Id of the scenario's node each picked order goes to, as one load. */

@@ -19,10 +19,10 @@ Open work for openflow3d, as of December 23, 2026 (1.0.0). The current state is 
 
 ## Assistant benchmark
 
-Next benchmark round (each changes a task, so the published rates of 22 December 2026 stay as run until the next paid run):
+Next benchmark round (each changes a task, so the published rates of 22 December 2026 stay as run until the next paid run, which needs the maintainer's yes):
 
-- [ ] `shared-crew`: "mean crew work per tote" counts walking to a task as work, because a person's busy time includes walking. A crew that walks home between totes (`returnHome: true`, a fair reading of the prompt) measures 49.2 s against the 43–48 s band (seeds 1–30; the reference gives 45.2 s), so the final run graded a correct Haiku attempt silent. Grade work only (busy time less walking time, or work counted at the crew stations), keep the band around 45 s so 30 s and 60 s still fail, regrade the published scenarios with `bench/agents/regrade.ts`, and correct the comment above the task in `bench/agents/tasks.ts` ("walking is not counted")
-- [ ] A sanity check, or a sharper "keeping up" detail, for pick stations placed one after another on a release loop: loads released to one station are worked at every station they pass (Haiku, `gtp-multi-line` try 1: 578 totes released, each worked at all three stations). It was flagged by "keeping up", but nothing named the cause
+- [x] `shared-crew` grades work only (from reaching a station to finishing), so a crew that walks home measures 45 s like the reference; regraded offline: the final run's silent Haiku attempt is correct, the rest unchanged
+- [x] "keeping up" names stations placed one after another (each load worked at every one) when work piles up, with the spur fix
 
 Done:
 
@@ -53,11 +53,11 @@ Other areas, left as they are on purpose (each PR says why):
 
 Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
-- [ ] A missing `three` gives the runtime's own `ERR_MODULE_NOT_FOUND` from the entry points that draw (a static import fails before openflow3d code runs; a worded message needs a small wrapper module per entry point). Documented in docs/api.md under the entry-point table; the CLI's `usd` already names it
-- [ ] A "blocked divert" counter on `Track` (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
-- [ ] A public hook to change a `Source`'s rate during a run. `openflow3d/cosim` (`rateFactor`) and `openflow3d/sd` set it today by replacing the source's private options
-- [ ] Pick areas: an option to wait, up to a set time, for a full batch before a tour starts. Today a picker takes up to `batch` waiting orders and goes at once
-- [ ] Stepwise variants (step by step, with a progress callback and a way to stop, for a page or a worker) of `tryChanges`, `delayImpact`, `planAgainstActual`, `proveScenario` and `forecastTrucks`, which today run all their replications in one call
+- [x] A missing `three`: `isMissingThree` and `missingThreeMessage` for apps that load a drawing entry with `import()` (docs/api.md). A wrapper per entry point would need top-level await and every export listed again, changing how bundlers load them, so it isn't done; the CLI words it already
+- [x] A "blocked divert" counter on `Track` (`<id>.divertBlocked`, named by the sanity checks) (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
+- [x] A public hook to change a `Source`'s rate during a run (`setRate`, `override`), used by `openflow3d/cosim` and `openflow3d/sd`
+- [x] Pick areas: an option to wait, up to a set time, for a full batch before a tour starts (`batchWait`)
+- [x] Stepwise variants (`…Async` and `…Steps`; step by step, with a progress callback and a way to stop, for a page or a worker) of `tryChanges`, `delayImpact`, `planAgainstActual`, `proveScenario` and `forecastTrucks`, which today run all their replications in one call
 
 ## Known limitations
 

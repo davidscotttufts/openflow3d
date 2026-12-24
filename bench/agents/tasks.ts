@@ -371,9 +371,11 @@ export const TASKS: Task[] = [
   // sd 11 (9.1%) a seed and 5.3% for the mean of 3 seeds. The floor is
   // 0.375 × (1 − 3.8 × 0.053) ≈ 0.30, 3.8 sd below, so a correct scenario
   // misses it under 1 time in 10,000 (0.35 was 1.3 sd below: about 1 in 10). What the band
-  // tested, 45 s of crew work a tote, is checked without that noise: person
-  // busy × duration / totes processed at crew stations, 43–48 s (exactly the
-  // work time whatever the arrivals; 30 s or 60 s of work falls outside).
+  // tested, 45 s of crew work a tote, is checked without that noise: the
+  // crew's work in finished tasks (from reaching the station to finishing,
+  // so walking is not counted) / totes processed at crew stations, 43–48 s
+  // (exactly the work time whatever the arrivals or where people wait between
+  // totes, such as a crew that walks home; 30 s or 60 s of work falls outside).
   // Throughput ≈ 60/h into the outbound sink the prompt names.
   {
     id: 'shared-crew',
@@ -392,9 +394,9 @@ export const TASKS: Task[] = [
       throughput({ min: 52, max: 68 }),
       busy('crew busy (per person)', /\/person\//, { min: 0.3, max: 0.9 }),
       perRun('mean crew work per tote (s)', (x) => {
-        const busySeconds = Object.entries(x.busy).filter(([k]) => /\/person\//.test(k)).reduce((a, [, b]) => a + b * x.duration, 0);
+        const work = Object.values(x.crewWork).reduce((a, b) => a + b, 0);
         const done = x.stations.filter((s) => s.crew !== null).reduce((a, s) => a + s.processed, 0);
-        return done ? busySeconds / done : NaN;
+        return done ? work / done : NaN;
       }, { min: 43, max: 48 }),
     ],
     reference: scenario('Shared crew', 7200, [
