@@ -14830,5 +14830,138 @@
     "STATUS_COLORS": [
       "Record<FigureStatus, string>"
     ]
+  },
+  "./building": {
+    "AlertLevel": [
+      "\"warning\" | \"info\" | \"critical\""
+    ],
+    "BUILDING_LIMITS": [
+      "maxDepth: 12",
+      "maxIdLength: 128",
+      "maxRules: 1000",
+      "maxSensors: 5000"
+    ],
+    "BuildingAlert": [
+      "cost?: number",
+      "from: number",
+      "kWh?: number",
+      "kgCO2?: number",
+      "level: AlertLevel",
+      "rule: string",
+      "seconds: number",
+      "text: string",
+      "to?: number"
+    ],
+    "BuildingFile": [
+      "building: 1",
+      "name?: string",
+      "rules: Rule[]",
+      "sensors: Record<string, Sensor>"
+    ],
+    "buildingJsonSchema": [
+      "$defs: { readonly condition: { readonly oneOf: readonly [{ readonly type: \"object\"; readonly required: readonly [\"sensor\", \"is\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly is: { type: string[]; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"sensor\", \"above\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly above: { readonly type: \"number\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"sensor\", \"below\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly below: { readonly type: \"number\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"all\"]; readonly additionalProperties: false; readonly properties: { readonly all: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly $ref: \"#/$defs/condition\"; }; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"any\"]; readonly additionalProperties: false; readonly properties: { readonly any: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly $ref: \"#/$defs/condition\"; }; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"not\"]; readonly additionalProperties: false; readonly properties: { readonly not: { readonly $ref: \"#/$defs/condition\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"for\", \"when\"]; readonly additionalProperties: false; readonly properties: { readonly for: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Seconds the condition must hold without a break.\"; }; readonly when: { readonly $ref: \"#/$defs/condition\"; }; }; }]; }; }",
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/building-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"A building's sensors and rules over them (docs/building.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly building: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly sensors: { readonly type: \"object\"; readonly maxProperties: 5000; readonly additionalProperties: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly properties: { readonly kind: { readonly enum: readonly import(\"./model.js\").SensorKind[]; }; readonly name: { readonly type: \"string\"; }; readonly position: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; readonly states: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"string\"; readonly minLength: 1; }; }; readonly unit: { readonly type: \"string\"; }; }; }; }; readonly rules: { readonly type: \"array\"; readonly maxItems: 1000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"when\", \"alert\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 128; }; readonly name: { readonly type: \"string\"; }; readonly when: { readonly $ref: \"#/$defs/condition\"; }; readonly alert: { readonly type: \"object\"; readonly required: readonly [\"level\", \"text\"]; readonly additionalProperties: false; readonly properties: { readonly level: { readonly enum: readonly [\"info\", \"warning\", \"critical\"]; }; readonly text: { readonly type: \"string\"; readonly minLength: 1; }; }; }; readonly wasteKW: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"Power wasted while the alert stands, kW.\"; }; }; }; }; }",
+      "required: readonly [\"building\", \"sensors\", \"rules\"]",
+      "title: \"openflow3d building sensors and rules\"",
+      "type: \"object\""
+    ],
+    "buildingReadingsJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/building-readings-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Sensor readings for building rules (docs/building.md).\"",
+      "properties: { readonly buildingReadings: { readonly const: 1; }; readonly source: { readonly type: \"string\"; readonly minLength: 1; }; readonly seq: { readonly type: \"integer\"; readonly minimum: 0; }; readonly readings: { readonly type: \"array\"; readonly maxItems: 5000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"sensor\", \"t\", \"value\"]; readonly additionalProperties: false; readonly properties: { readonly sensor: { readonly type: \"string\"; }; readonly t: { readonly type: \"number\"; }; readonly value: { type: string[]; }; }; }; }; }",
+      "required: readonly [\"buildingReadings\", \"source\", \"readings\"]",
+      "title: \"openflow3d building readings message\"",
+      "type: \"object\""
+    ],
+    "BuildingReadingsMessage": [
+      "buildingReadings: 1",
+      "readings: { sensor: string; t: number; value: ReadingValue; }[]",
+      "seq?: number",
+      "source: string"
+    ],
+    "BuildingRules": [
+      "new (file: BuildingFile, opts?: BuildingRulesOptions) => BuildingRules",
+      "activeAlerts: () => BuildingAlert[]",
+      "advance: (t: number) => void",
+      "apply: (payload: unknown) => { result: ReadingsApplyResult; applied: number; reason?: string; }",
+      "dropped: number",
+      "file: BuildingFile",
+      "onAlert: (fn: (a: BuildingAlert, change: \"start\" | \"end\") => void) => () => void",
+      "pastAlerts: () => BuildingAlert[]",
+      "reading: (sensor: string, t: number, value: ReadingValue) => boolean",
+      "reasons: string[]",
+      "results: Record<ReadingsApplyResult, number>",
+      "time: number",
+      "value: (sensor: string) => ReadingValue | undefined",
+      "watch: (sim: Simulation) => void"
+    ],
+    "BuildingRulesOptions": [
+      "carbon?: number",
+      "keep?: number",
+      "price?: number"
+    ],
+    "Condition": [
+      "{ sensor: string; is: ReadingValue; } | { sensor: string; above: number; } | { sensor: string; below: number; } | { all: Condition[]; } | { any: Condition[]; } | { not: Condition; } | { for: number; when: Condition; }"
+    ],
+    "MAX_READINGS_PER_MESSAGE": [
+      "5000"
+    ],
+    "ReadingsApplyResult": [
+      "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\""
+    ],
+    "ReadingValue": [
+      "string | number | boolean"
+    ],
+    "Rule": [
+      "alert: { level: AlertLevel; text: string; }",
+      "id: string",
+      "name?: string",
+      "wasteKW?: number",
+      "when: Condition"
+    ],
+    "Sensor": [
+      "kind: SensorKind",
+      "name?: string",
+      "position?: [number, number, number]",
+      "states?: string[]",
+      "unit?: string"
+    ],
+    "SENSOR_KINDS": [
+      "readonly SensorKind[]"
+    ],
+    "SensorKind": [
+      "\"lighting\" | \"other\" | \"door\" | \"weather\" | \"heating\" | \"cooling\""
+    ],
+    "validateBuilding": [
+      "(f: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./building/three": {
+    "ALERT_COLORS": [
+      "Record<AlertLevel, string>"
+    ],
+    "SENSOR_COLORS": [
+      "number: \"#2a6fdb\"",
+      "off: \"#5c6b80\"",
+      "on: \"#d9582b\"",
+      "unknown: \"#b8c0cc\""
+    ],
+    "SensorMarkers": [
+      "new (file: BuildingFile) => SensorMarkers",
+      "dispose: () => void",
+      "file: BuildingFile",
+      "group: Group<Object3DEventMap>",
+      "setAlerts: (at: Readonly<Record<string, AlertLevel>>) => void",
+      "setValue: (sensor: string, value: ReadingValue | undefined) => void"
+    ],
+    "sensorsOf": [
+      "(c: unknown) => string[]"
+    ]
   }
 }

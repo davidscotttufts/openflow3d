@@ -2421,5 +2421,31 @@
     "AreasLayer": "class",
     "AreasLayerOptions": "interface",
     "STATUS_COLORS": "const"
+  },
+  "./building": {
+    "AlertLevel": "type",
+    "BUILDING_LIMITS": "const",
+    "BuildingAlert": "interface",
+    "BuildingFile": "interface",
+    "buildingJsonSchema": "const",
+    "buildingReadingsJsonSchema": "const",
+    "BuildingReadingsMessage": "interface",
+    "BuildingRules": "class",
+    "BuildingRulesOptions": "interface",
+    "Condition": "type",
+    "MAX_READINGS_PER_MESSAGE": "const",
+    "ReadingsApplyResult": "type",
+    "ReadingValue": "type",
+    "Rule": "interface",
+    "Sensor": "interface",
+    "SENSOR_KINDS": "const",
+    "SensorKind": "type",
+    "validateBuilding": "function"
+  },
+  "./building/three": {
+    "ALERT_COLORS": "const",
+    "SENSOR_COLORS": "const",
+    "SensorMarkers": "class",
+    "sensorsOf": "function"
   }
 }

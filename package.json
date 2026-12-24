@@ -204,6 +204,14 @@
       "types": "./dist/areas/three.d.ts",
       "import": "./dist/areas/three.js"
     },
+    "./building": {
+      "types": "./dist/building/index.d.ts",
+      "import": "./dist/building/index.js"
+    },
+    "./building/three": {
+      "types": "./dist/building/three.d.ts",
+      "import": "./dist/building/three.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

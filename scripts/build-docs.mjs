@@ -58,6 +58,7 @@ const pages = [
   ['docs/system-dynamics.md', 'system-dynamics.html', 'System dynamics'],
   ['docs/tracks.md', 'tracks.html', 'Tracks: what really happened'],
   ['docs/areas.md', 'areas.html', 'Areas with live figures'],
+  ['docs/building.md', 'building.html', 'Building systems and rules'],
   ['docs/kinematics.md', 'kinematics.html', 'Robot arms: kinematics and move times'],
   ['docs/equipment-extra.md', 'equipment-extra.html', 'Stacker cranes, cube-grid storage and tugger trains'],
   ['docs/network.md', 'network.html', 'Capacity curves for network planning'],
