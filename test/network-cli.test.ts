@@ -22,6 +22,19 @@ const cli = async (...args: string[]) => {
 };
 const curveArgs = ['--operations', ops, '--volumes', '60,140', '--levels', '3,6', '--target-time', '900', '--duration', '3600', '--warmup', '600', '--seeds', '1-2'];
 
+describe.skipIf(!built)('openflow3d capacity --workers with equipment-extra nodes', () => {
+  it('runs a scenario with a stacker crane on workers, with the same curve as without', async () => {
+    const extra = new URL('./fixtures/stacker-crew.json', import.meta.url).pathname;
+    const args = ['capacity', extra, '--volumes', '40,80', '--levels', '1,2', '--target-time', '600', '--seeds', '2', '--duration', '1800', '--json'];
+    const one = await cli(...args);
+    const two = await cli(...args, '--workers', '2');
+    expect(one.code).toBe(0);
+    expect(two.err).toBe('');
+    expect(two.code).toBe(0);
+    expect(JSON.parse(two.out)).toEqual(JSON.parse(one.out));
+  });
+});
+
 describe.skipIf(!built)('openflow3d capacity and plan-capacity', () => {
   it('prints the curve, writes the facility capacity file in JSON and CSV, and gives the same on workers', async () => {
     const r = await cli('capacity', scenario, ...curveArgs, '--labour-cost', '28', '--fixed-cost', '150', '--currency', 'EUR', '-o', at('curve.json'), '--csv', at('curve.csv'));
