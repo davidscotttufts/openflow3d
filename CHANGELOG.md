@@ -4,6 +4,13 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `check`, MCP `check_scenario` and proofs warn, under "settings", about an inbound dock with no `output` (it keeps every load), a station whose `output` is itself, a track listed among its own `exits`, and order streams asking for more SKUs than the aisles they are released from stock (orders for the rest never finish). None of the examples are affected; a proof of a scenario that has one of these gains its warning.
+- A sorter with carriers closer than 0.3 m apart is refused when the scenario is checked, with the most carriers its loop takes; before, only building it failed. The layout editor shows it on the sorter without building.
+- `openflow3d run --csv` adds an end-of-run row when the run ends between two `--every` samples, so the final figures are in the file.
+- LiveSite refuses, as a `conflict`, a truck that leaves before it has come, and loads put on at a door that only unloads trucks (or taken off at one that only loads them).
+- `dropFolderWatcher` tries a file it can't read again on the next two looks before skipping it, instead of skipping it at once.
+- docs/statistics.md: a `mean` KPI with no recorded values reads 0.
+
 ## 1.0.0 (23 December 2026)
 
 The first stable release. The core API (`openflow3d`, `openflow3d/three`, `openflow3d/react`, `openflow3d/worker` and the other entry points docs/api.md lists as stable) and the scenario format (`schema/scenario-v1.json`) now follow semantic versioning: a breaking change needs 2.0. Entry points marked **Experimental (v1.x)** in docs/api.md may still change in a minor release, with a note here. Since rc.10: round 14's fixes (four independent graders of rc.10; #304, #310), a check that every import from openflow3d in the docs names a real export (#309), and wave 5 on the roadmap (#306).
