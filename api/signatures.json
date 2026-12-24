@@ -14531,5 +14531,251 @@
     "validateSdModel": [
       "(model: unknown) => SdIssue[]"
     ]
+  },
+  "./tracks": {
+    "compareMovement": [
+      "(planned: TracksRecording, real: TracksRecording, opts?: { by?: \"kind\" | \"team\" | \"all\"; gap?: number; }) => MovementComparison[]"
+    ],
+    "DEFAULT_MAX_SPEED": [
+      "Record<TagKind, number>"
+    ],
+    "LiveTracks": [
+      "new (opts?: LiveTracksOptions) => LiveTracks",
+      "apply: (payload: unknown) => { result: TrackApplyResult; applied: number; reason?: string; }",
+      "card: (tag: string, now?: number) => TagCard | undefined",
+      "cards: (now?: number) => TagCard[]",
+      "late: number",
+      "now: number",
+      "onUpdate: (fn: (changed: readonly string[]) => void) => () => void",
+      "reasons: string[]",
+      "recording: (opts?: { from?: number; to?: number; name?: string; source?: string; }) => TracksRecording",
+      "results: Record<TrackApplyResult, number>"
+    ],
+    "LiveTracksOptions": [
+      "keep?: number",
+      "omlox?: OmloxOptions",
+      "staleAfter?: number",
+      "tagMap?: TagMap"
+    ],
+    "maxSpeedOf": [
+      "(map: TagMap | undefined, tag: string) => number"
+    ],
+    "MovementComparison": [
+      "group: string",
+      "planned: { tags: number; metresPerHour: number; movingShare: number; }",
+      "real: { tags: number; metresPerHour: number; movingShare: number; }"
+    ],
+    "OmloxOptions": [
+      "epoch: number",
+      "zFrom?: \"y\" | \"-y\""
+    ],
+    "positionAt": [
+      "(points: readonly TrackPoint[], t: number, gap?: number) => { x: number; z: number; y?: number; } | undefined"
+    ],
+    "positionsAt": [
+      "(r: TracksRecording, t: number, gap?: number) => Record<string, { x: number; z: number; y?: number; }>"
+    ],
+    "ReadResult": [
+      "{ ok: true; source: string; seq?: number; positions: TagPosition[]; } | { ok: false; reason: string; }"
+    ],
+    "readTagMessage": [
+      "(payload: unknown, omlox?: OmloxOptions) => ReadResult"
+    ],
+    "recordingSpan": [
+      "(r: TracksRecording) => [from: number, to: number]"
+    ],
+    "recordSimTracks": [
+      "(sim: Simulation, opts?: SimTracksOptions) => SimTracksRecorder"
+    ],
+    "SimTracksOptions": [
+      "every?: number",
+      "only?: readonly string[]"
+    ],
+    "SimTracksRecorder": [
+      "new (sim: Simulation, opts?: SimTracksOptions) => SimTracksRecorder",
+      "recording: (name?: string) => TracksRecording",
+      "step: () => void"
+    ],
+    "STILL_SPEED": [
+      "0.2"
+    ],
+    "TAG_KINDS": [
+      "readonly TagKind[]"
+    ],
+    "TagCard": [
+      "battery?: number",
+      "color?: string",
+      "heading?: number",
+      "jumps: number",
+      "kind?: TagKind",
+      "lastSeen: number",
+      "name?: string",
+      "speed: number",
+      "status: \"stale\" | \"moving\" | \"still\"",
+      "stillFor: number",
+      "tag: string",
+      "team?: string",
+      "x: number",
+      "y?: number",
+      "z: number"
+    ],
+    "TagInfo": [
+      "color?: string",
+      "kind: TagKind",
+      "maxSpeed?: number",
+      "name?: string",
+      "team?: string"
+    ],
+    "TagKind": [
+      "\"robot\" | \"forklift\" | \"person\" | \"vehicle\" | \"asset\""
+    ],
+    "TagMap": [
+      "tagMap: 1",
+      "tags: Record<string, TagInfo>"
+    ],
+    "tagMapJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tag-map-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Who or what each tag is on (docs/tracks.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly tagMap: { readonly const: 1; }; readonly tags: { readonly type: \"object\"; readonly additionalProperties: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly properties: { readonly kind: { readonly enum: readonly import(\"./tags.js\").TagKind[]; }; readonly name: { readonly type: \"string\"; }; readonly color: { readonly type: \"string\"; readonly description: \"CSS colour.\"; }; readonly maxSpeed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"m/s; faster moves are jumps.\"; }; readonly team: { readonly type: \"string\"; }; }; }; }; }",
+      "required: readonly [\"tagMap\", \"tags\"]",
+      "title: \"openflow3d tag map\"",
+      "type: \"object\""
+    ],
+    "TagMessage": [
+      "positions: 1",
+      "seq?: number",
+      "source: string",
+      "tags: TagPosition[]"
+    ],
+    "TagMovement": [
+      "kind?: TagKind",
+      "metres: number",
+      "moving: number",
+      "movingShare: number",
+      "still: number",
+      "tag: string",
+      "team?: string",
+      "unseen: number"
+    ],
+    "TagPosition": [
+      "battery?: number",
+      "heading?: number",
+      "speed?: number",
+      "t: number",
+      "tag: string",
+      "x: number",
+      "y?: number",
+      "z: number"
+    ],
+    "tagPositionsJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tag-positions-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Where tags were, from a location system (docs/tracks.md). omlox hub Location objects are read too, with LiveTracks' omlox option.\"",
+      "properties: { readonly positions: { readonly const: 1; readonly description: \"The format version.\"; }; readonly source: { readonly description: \"Which system or gateway sent it.\"; readonly type: string; readonly minLength: number; readonly maxLength: 128; }; readonly seq: { readonly type: \"integer\"; readonly minimum: 0; readonly description: \"Counts the source's messages: a repeated or lower number is refused.\"; }; readonly tags: { readonly type: \"array\"; readonly maxItems: 5000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"tag\", \"t\", \"x\", \"z\"]; readonly additionalProperties: false; readonly properties: { readonly tag: { type: string; minLength: number; maxLength: 128; }; readonly t: { readonly type: \"number\"; readonly description: \"Seconds on the site's clock.\"; }; readonly x: { readonly type: \"number\"; readonly description: \"Metres, on the floor.\"; }; readonly z: { readonly type: \"number\"; readonly description: \"Metres, on the floor.\"; }; readonly y: { readonly type: \"number\"; readonly description: \"Metres above the floor.\"; }; readonly heading: { readonly type: \"number\"; readonly description: \"Degrees, 0 along +x, counter-clockwise seen from above.\"; }; readonly speed: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"m/s.\"; }; readonly battery: { readonly type: \"number\"; readonly minimum: 0; readonly maximum: 1; }; }; }; }; }",
+      "required: readonly [\"positions\", \"source\", \"tags\"]",
+      "title: \"openflow3d tag positions message\"",
+      "type: \"object\""
+    ],
+    "TRACK_LIMITS": [
+      "maxCoordinate: 1000000",
+      "maxIdLength: 128",
+      "maxTags: 20000",
+      "maxTagsPerMessage: 5000"
+    ],
+    "TrackApplyResult": [
+      "\"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\" | \"tooMany\""
+    ],
+    "TrackFilter": [
+      "from?: number",
+      "gap?: number",
+      "kind?: TagKind",
+      "tags?: readonly string[]",
+      "team?: string",
+      "to?: number"
+    ],
+    "trackGrid": [
+      "(r: TracksRecording, f?: TrackFilter & { cell?: number; step?: number; dwell?: boolean; bounds?: { x0: number; z0: number; x1: number; z1: number; }; }) => TrackGrid"
+    ],
+    "TrackGrid": [
+      "cell: number",
+      "cols: number",
+      "max: number",
+      "rows: number",
+      "seconds: number[]",
+      "x0: number",
+      "z0: number"
+    ],
+    "TrackIssue": [
+      "kind: \"stale\" | \"gap\" | \"jump\"",
+      "t: number",
+      "tag: string",
+      "text: string",
+      "value: number"
+    ],
+    "trackIssues": [
+      "(r: TracksRecording, opts?: { gap?: number; stale?: number; }) => TrackIssue[]"
+    ],
+    "trackMovement": [
+      "(r: TracksRecording, f?: TrackFilter) => TagMovement[]"
+    ],
+    "TrackPath": [
+      "lines: [x: number, z: number][][]",
+      "metres: number",
+      "tag: string"
+    ],
+    "trackPaths": [
+      "(r: TracksRecording, f?: TrackFilter) => TrackPath[]"
+    ],
+    "TrackPoint": [
+      "[t: number, x: number, z: number, y?: number]"
+    ],
+    "tracksJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tracks-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Per tag, its positions in time order (docs/tracks.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly tracks: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly source: { readonly type: \"string\"; }; readonly tagMap: { readonly $ref: \"tag-map-v1.json\"; }; readonly points: { readonly type: \"object\"; readonly additionalProperties: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 4; readonly description: \"[t, x, z] or [t, x, z, y]\"; }; }; }; }",
+      "required: readonly [\"tracks\", \"points\"]",
+      "title: \"openflow3d tracks recording\"",
+      "type: \"object\""
+    ],
+    "TracksRecording": [
+      "name?: string",
+      "points: Record<string, TrackPoint[]>",
+      "source?: string",
+      "tagMap?: TagMap",
+      "tracks: 1"
+    ],
+    "validateRecording": [
+      "(r: unknown) => { path: string; message: string; }[]"
+    ],
+    "validateTagMap": [
+      "(m: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./tracks/three": {
+    "gridLegend": [
+      "(grid: TrackGrid, label?: string) => string"
+    ],
+    "TRACK_COLORS": [
+      "readonly [\"#2a6fdb\", \"#d9582b\", \"#1f9e74\", \"#8a55c9\", \"#c9a227\", \"#d23f80\", \"#3a9fbf\", \"#6b7a1f\"]"
+    ],
+    "TracksLayer": [
+      "new (opts?: TracksLayerOptions) => TracksLayer",
+      "colorOf: (tag: string, tags: readonly string[], map?: TagMap) => string",
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "setGrid: (grid: TrackGrid | null) => void",
+      "setMarkers: (at: Readonly<Record<string, { x: number; z: number; }>>, map?: TagMap) => void",
+      "setPaths: (paths: readonly TrackPath[], map?: TagMap) => void"
+    ],
+    "TracksLayerOptions": [
+      "gridColor?: string",
+      "gridOpacity?: number",
+      "y?: number"
+    ]
   }
 }

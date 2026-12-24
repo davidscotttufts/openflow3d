@@ -18,6 +18,7 @@ await build({
                export { capacityCurveJsonSchema } from './src/network/schema.ts';
                export { composeJsonSchema } from './src/compose/schema.ts';
                export { sdJsonSchema } from './src/sd/schema.ts';
+               export { tagPositionsJsonSchema, tagMapJsonSchema, tracksJsonSchema } from './src/tracks/schema.ts';
                export { camerasJsonSchema } from './src/cameras/schema.ts';
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
                export { bridgeMapJsonSchema } from './src/live/node/schema.ts';
@@ -39,7 +40,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { scenarioExtraJsonSchema, goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, describeScenarioSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
+const { scenarioExtraJsonSchema, goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, describeScenarioSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, tagPositionsJsonSchema, tagMapJsonSchema, tracksJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -75,6 +76,9 @@ writeFileSync(join(root, 'schema/cinema-v1.json'), `${JSON.stringify(cinemaJsonS
 writeFileSync(join(root, 'schema/operations-v1.json'), `${JSON.stringify(operationsJsonSchema, null, 2)}\n`);
 // System dynamics models (docs/system-dynamics.md).
 writeFileSync(join(root, 'schema/sd-v1.json'), `${JSON.stringify(sdJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/tag-positions-v1.json'), `${JSON.stringify(tagPositionsJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/tag-map-v1.json'), `${JSON.stringify(tagMapJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/tracks-v1.json'), `${JSON.stringify(tracksJsonSchema, null, 2)}\n`);
 // Scenario fragments and sites (docs/compose.md).
 writeFileSync(join(root, 'schema/compose-v1.json'), `${JSON.stringify(composeJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/capacity-curve-v1.json'), `${JSON.stringify(capacityCurveJsonSchema, null, 2)}\n`);

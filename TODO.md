@@ -45,7 +45,7 @@ Other areas, left as they are on purpose (each PR says why):
 
 ## After 1.0
 
-- [ ] ROADMAP v1.z wave 5 (tracks from location systems, paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
+- [ ] ROADMAP v1.z wave 5 (tracks from location systems: core and drawing in `openflow3d/tracks`, timeline replay, follow and a demo page to come; paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
 
 - [x] Round 14 minor findings, for 1.0.x: the SKU, dock and self-loop warnings, the sorter carrier check, the `run --csv` end row, the empty `mean` KPI documented, and the LiveSite and drop-folder fixes (1.0.1)
 

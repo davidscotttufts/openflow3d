@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/tracks-v1.json",
+  "title": "openflow3d tracks recording",
+  "description": "Per tag, its positions in time order (docs/tracks.md).",
+  "type": "object",
+  "required": [
+    "tracks",
+    "points"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "tracks": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "tagMap": {
+      "$ref": "tag-map-v1.json"
+    },
+    "points": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 4,
+          "description": "[t, x, z] or [t, x, z, y]"
+        }
+      }
+    }
+  }
+}

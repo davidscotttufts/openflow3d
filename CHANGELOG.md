@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- New experimental entry points `openflow3d/tracks` and `openflow3d/tracks/three` ([docs/tracks.md](docs/tracks.md)): tag positions from a location system, as a generic JSON message (`schema/tag-positions-v1.json`) or omlox hub Locations, checked per message (format, per-source sequence, late positions, limits) by `LiveTracks`, which keeps a card per tag and a history; a tag map (`schema/tag-map-v1.json`); recordings (`schema/tracks-v1.json`) checked for gaps, jumps and stale tags; paths, occupancy and dwell grids and movement figures (`trackPaths`, `trackGrid`, `trackMovement`); `recordSimTracks` for a simulation's people and vehicles and `compareMovement` for planned against real; and `TracksLayer` to draw paths, a grid and markers in a three.js scene. An invented example is in `examples/tracks/warehouse.ts`. Not part of any page bundle; the scenario format is unchanged.
+
 - The "keeping up" sanity check, when it warns, names stations placed one after another (a station's output leading over single-exit tracks to the next), where every load is worked at each, and suggests a spur per station.
 - Benchmark (bench/agents): `shared-crew` grades the crew's work per tote from the simulation's task records (reaching the station to finishing), so walking, including walks home between totes, isn't counted; the published rates of 22 December 2026 stay as run until the next paid run.
 - `isMissingThree(error)`, `missingThreeMessage(what)` and `THREE_RANGE` (openflow3d): an app that loads a drawing entry point with `import()` can tell a missing three.js from other errors and show the install command (docs/api.md).

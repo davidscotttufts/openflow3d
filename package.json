@@ -188,6 +188,14 @@
       "types": "./dist/sd/index.d.ts",
       "import": "./dist/sd/index.js"
     },
+    "./tracks": {
+      "types": "./dist/tracks/index.d.ts",
+      "import": "./dist/tracks/index.js"
+    },
+    "./tracks/three": {
+      "types": "./dist/tracks/three.d.ts",
+      "import": "./dist/tracks/three.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
