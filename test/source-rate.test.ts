@@ -1,6 +1,7 @@
 // Source.setRate and Source.override: the public hooks that co-simulation and system dynamics drive sources with.
 import { describe, expect, it } from 'vitest';
 import { Simulation, Sink, Source } from '../src/core/index.js';
+import { breathe } from './helpers/yielding.js';
 
 const make = (interval: number | ((s: Simulation) => number) = 10) => {
   const sim = new Simulation({ seed: 1, dt: 0.1 });
@@ -11,7 +12,8 @@ const make = (interval: number | ((s: Simulation) => number) = 10) => {
 };
 
 describe('Source.setRate', () => {
-  it('divides every later gap by the factor; 1 goes back', () => {
+  it('divides every later gap by the factor; 1 goes back', async () => {
+    await breathe();
     const { sim, src } = make(10);
     expect(src.rateFactor).toBe(1);
     sim.run(100); // arrivals at 0, 10, …, 100: 11
@@ -29,7 +31,8 @@ describe('Source.setRate', () => {
 });
 
 describe('Source.override', () => {
-  it('draws gaps and loads another way until cleared, and setRate still applies', () => {
+  it('draws gaps and loads another way until cleared, and setRate still applies', async () => {
+    await breathe();
     const { sim, src, kinds } = make(10);
     // Before the first arrival (at 0): it makes cases every 2 s, then every 1 s at twice the rate.
     src.override({ interval: 2, make: () => ({ kind: 'case' }) });
