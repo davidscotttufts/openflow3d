@@ -47,26 +47,26 @@ Round 13's grades: engine A or B on every feature; data and interop A to C (even
 
 ## Bundle sizes
 
-Sizes in 1.0.0, December 23, 2026 (`node scripts/build-standalone.mjs`). Eight bundles are within 2 KiB of their budgets, so the next feature that lands in one of them needs trims or a decision: `openflow3d.js`, `openflow3d-tools.js`, `openflow3d-editor.js`, `scene-extra.js`, `mcp-app.js`, `view.js`, `live-worker.js` and `bundle-page.js`.js`, `openflow3d-tools.js`, `openflow3d-editor.js`, `scene-extra.js`, `mcp-app.js`, `view.js`, `live-worker.js` and `bundle-page.js`.
+Sizes on main, December 24, 2026 (`node scripts/build-standalone.mjs`), after the core budgets were raised about 5% for the 1.1 work. Within 2 KiB of their budgets: `scene-extra.js`, `bundle-page.js`.
 
 | Bundle | Size (gzipped) | Budget | Headroom |
 |---|---|---|---|
-| `openflow3d.js` | 309.4 KiB | 310 KiB | 0.6 KiB |
-| `openflow3d-tools.js` | 39.6 KiB | 40 KiB | 0.4 KiB |
-| `openflow3d-editor.js` | 27.8 KiB | 28 KiB | 0.2 KiB |
+| `openflow3d.js` | 309.5 KiB | 325 KiB | 15.5 KiB |
+| `openflow3d-tools.js` | 39.9 KiB | 42 KiB | 2.1 KiB |
+| `openflow3d-editor.js` | 27.8 KiB | 30 KiB | 2.2 KiB |
 | `scene.js` | 272.2 KiB | 285 KiB | 12.8 KiB |
 | `scene-extra.js` | 285.9 KiB | 287 KiB | 1.1 KiB |
 | `scene-evidence.js` | 275.4 KiB | 287 KiB | 11.6 KiB |
 | `scene-cameras.js` | 287.1 KiB | 298 KiB | 10.9 KiB |
 | `scene-cinema.js` | 350.1 KiB | 358 KiB | 7.9 KiB |
-| `scene-operations.js` | 313.3 KiB | 330 KiB | 16.7 KiB |
-| `scene-operations-cinema.js` | 389.3 KiB | 405 KiB | 15.7 KiB |
-| `openwop-viewer.js` | 282.3 KiB | 285 KiB | 2.7 KiB |
-| `mcp-app.js` | 284.0 KiB | 285 KiB | 1.0 KiB |
-| `view.js` | 284.0 KiB | 285 KiB | 1.0 KiB |
-| `worker.js` | 73.5 KiB | 80 KiB | 6.5 KiB |
-| `live-worker.js` | 79.8 KiB | 80 KiB | 0.2 KiB |
-| `worker-extra.js` | 91.7 KiB | 95 KiB | 3.3 KiB |
+| `scene-operations.js` | 313.4 KiB | 330 KiB | 16.6 KiB |
+| `scene-operations-cinema.js` | 389.4 KiB | 405 KiB | 15.6 KiB |
+| `openwop-viewer.js` | 282.4 KiB | 295 KiB | 12.6 KiB |
+| `mcp-app.js` | 284.2 KiB | 295 KiB | 10.8 KiB |
+| `view.js` | 284.1 KiB | 295 KiB | 10.9 KiB |
+| `worker.js` | 73.6 KiB | 84 KiB | 10.4 KiB |
+| `live-worker.js` | 79.9 KiB | 84 KiB | 4.1 KiB |
+| `worker-extra.js` | 91.8 KiB | 100 KiB | 8.2 KiB |
 | `bundle-page.js` | 6.4 KiB | 7.5 KiB | 1.1 KiB |
 
-Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Pages built with `--cinema` load `scene-cinema.js`, with `--operations` `scene-operations.js` (or `scene-operations-cinema.js` with both), and with `--cameras` `scene-cameras.js`. A page made with `build --bundle` starts with `bundle-page.js`, the lock screen that checks and opens the bundle. `live-worker.js` is fetched on demand by `WorkerTimeline`. None carries the scenario validator: `openflow3d build` validates a scenario before it writes the page. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision; #234 then took 2 KiB out of it with the same surface.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Pages built with `--cinema` load `scene-cinema.js`, with `--operations` `scene-operations.js` (or `scene-operations-cinema.js` with both), and with `--cameras` `scene-cameras.js`. A page made with `build --bundle` starts with `bundle-page.js`, the lock screen that checks and opens the bundle. `live-worker.js` is fetched on demand by `WorkerTimeline`. None carries the scenario validator: `openflow3d build` validates a scenario before it writes the page. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, then 325 for the 1.1 work (24 December 2026), each time by the maintainer's decision; #234 then took 2 KiB out of it with the same surface.
