@@ -24,8 +24,9 @@ export function isMissingThree(e: unknown): boolean {
     code === 'ERR_MODULE_NOT_FOUND' ||
     code === 'MODULE_NOT_FOUND' ||
     /Failed to resolve module specifier|Cannot find (?:package|module)|was a bare specifier|does not resolve to a valid URL/.test(msg);
-  // The name in straight or curly quotes (Firefox writes “three”).
-  return notFound && /['"\u201c\u2018]three(?:\/[^'"\u201d\u2019]*)?['"\u201d\u2019]/.test(msg);
+  // The name in straight or curly quotes (Firefox writes “three”), alone or with a subpath ('three/…');
+  // not another package whose name starts with it. One pass, no backtracking.
+  return notFound && /['"\u201c\u2018]three(?:['"\u201d\u2019]|\/)/.test(msg);
 }
 
 /** The message to show: what needs three.js and the command that installs it. */
