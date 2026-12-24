@@ -111,6 +111,8 @@ export class Track implements FlowNode {
   readonly feeders: Track[] = [];
   /** True if the front load reached the end but could not leave during the last step. */
   blocked = false;
+  /** The front load last counted in `<id>.divertBlocked`, so a load held for many steps counts once. */
+  private divertHeld: Load | null = null;
   /** When false, nothing on this track moves (a stopped or failed conveyor). */
   running = true;
   private downFlag = false;
@@ -1365,6 +1367,11 @@ export class Track implements FlowNode {
       const next = sim.route(this, front);
       if (!next || !next.canAccept(front) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front) || !this.winsHandoff(next)))) {
         this.blocked = true;
+        // At a divert, a load held because the exit its route chose is full: counted once per load.
+        if (next && this.exits.length > 1 && this.divertHeld !== front && !next.canAccept(front)) {
+          this.divertHeld = front;
+          sim.metrics.inc(`${this.id}.divertBlocked`);
+        }
         break;
       }
       loads.shift();

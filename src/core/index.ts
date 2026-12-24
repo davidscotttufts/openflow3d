@@ -5,6 +5,7 @@ export { Path, PathBuilder } from './path.js';
 export { Load, type LoadInit, type LoadSize, type FlowNode, type HistoryEntry, type BusySource, type Failable, type FailableParts } from './load.js';
 export { Metrics, Stat, BusyTracker } from './metrics.js';
 export { Rng, streamSeed } from './rng.js';
+export { THREE_RANGE, isMissingThree, missingThreeMessage } from './need-three.js';
 export { EventQueue, type ScheduledEvent } from './events.js';
 export { Mover, travelTime, travelledAt, type MotionLimits } from './motion.js';
 export { type Vec3, type Pose, type Frame, vec3, pose, setPose, toWorld, distance, DEG } from './math.js';

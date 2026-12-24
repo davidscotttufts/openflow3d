@@ -48,6 +48,12 @@ export interface PickAreaOptions {
   /** Orders picked on one tour, at most. A tour takes what is waiting when it starts. Default 1. */
   batch?: number;
   /**
+   * Seconds to wait for a full batch before a picker is called: with fewer than
+   * `batch` orders waiting, the call waits until the oldest of them has waited
+   * this long (or the batch fills). Default 0: a picker is called at once.
+   */
+  batchWait?: number;
+  /**
    * The way round: "serpentine" (default) goes through every aisle with a pick
    * in it, up one and down the next; "return" goes in and comes back out at the
    * front; "short" takes the shortest of those two and a nearest-next tour,
@@ -117,6 +123,11 @@ export class PickArea implements FlowNode {
   readonly rng: Rng;
   private readonly crew: Crew;
   private readonly batch: number;
+  private readonly batchWait: number;
+  /** When each order in the backlog came, in the same order (for `batchWait`). */
+  private readonly addedAt: number[] = [];
+  /** A call to look again for a batch is scheduled. */
+  private waiting = false;
   /** Picked orders' loads, waiting at the desk for room. */
   private readonly ready: LoadInit[] = [];
   private asked = 0;
@@ -131,7 +142,7 @@ export class PickArea implements FlowNode {
     private readonly opts: PickAreaOptions,
   ) {
     const id = (this.id = assertId('PickArea', opts));
-    warnUnknownKeys((m) => sim.warn(m), `PickArea "${id}"`, opts, ['id', 'position', 'yaw', 'aisles', 'bays', 'levels', 'bayPitch', 'aislePitch', 'crossAisle', 'crew', 'pickTime', 'setupTime', 'dropTime', 'desk', 'batch', 'route', 'slotting', 'locate', 'output', 'load', 'priority', 'needs']);
+    warnUnknownKeys((m) => sim.warn(m), `PickArea "${id}"`, opts, ['id', 'position', 'yaw', 'aisles', 'bays', 'levels', 'bayPitch', 'aislePitch', 'crossAisle', 'crew', 'pickTime', 'setupTime', 'dropTime', 'desk', 'batch', 'batchWait', 'route', 'slotting', 'locate', 'output', 'load', 'priority', 'needs']);
     assertPoint(id, 'position', opts.position, true);
     assertFinite(id, 'yaw', opts.yaw);
     for (const k of ['aisles', 'bays'] as const) if (opts[k] === undefined) throw new TypeError(`"${id}": ${k} is required`);
@@ -161,6 +172,8 @@ export class PickArea implements FlowNode {
     this.crossAisle = opts.crossAisle ?? 1.5;
     this.desk = opts.desk ?? [-2, 0];
     this.batch = opts.batch ?? 1;
+    if (opts.batchWait !== undefined && !(typeof opts.batchWait === 'number' && opts.batchWait >= 0 && Number.isFinite(opts.batchWait))) throw new RangeError(`"${id}": batchWait must be a number of seconds, 0 or more (got ${String(opts.batchWait)})`);
+    this.batchWait = opts.batchWait ?? 0;
     this.crew = opts.crew;
     // Steps of about 0.618 of the places, sharing no factor with them, reach each place once and spread neighbours out.
     const n = this.places;
@@ -300,12 +313,28 @@ export class PickArea implements FlowNode {
     if (!order || !Array.isArray(order.lines) || !order.lines.length) throw new TypeError(`"${this.id}": add needs an order with at least one line`);
     this.open++;
     this.backlog.push(order);
+    this.addedAt.push(this.sim.time);
     this.ask();
   }
 
   /** Ask for a person for each tour the backlog needs. */
   private ask(): void {
     while (this.asked * this.batch < this.backlog.length) {
+      // Fewer than a batch not yet on a tour: wait for more, until the oldest of them has waited batchWait.
+      const first = this.asked * this.batch;
+      if (this.batchWait > 0 && this.backlog.length - first < this.batch) {
+        const due = this.addedAt[first]! + this.batchWait;
+        if (this.sim.time < due - 1e-9) {
+          if (!this.waiting) {
+            this.waiting = true;
+            this.sim.schedule(due - this.sim.time, () => {
+              this.waiting = false;
+              this.ask();
+            });
+          }
+          return;
+        }
+      }
       this.asked++;
       const tour: { orders: Order[]; stops: Stop[]; began: number; metres: number } = { orders: [], stops: [], began: 0, metres: 0 };
       const base = { from: this.id, priority: this.opts.priority ?? 0, needs: this.opts.needs };
@@ -350,6 +379,7 @@ export class PickArea implements FlowNode {
           this.asked--;
           tour.began = this.sim.time;
           tour.orders = this.backlog.splice(0, this.batch);
+          this.addedAt.splice(0, tour.orders.length);
           about.orders = tour.orders.map(orderKey);
           tour.stops = this.sequence(tour.orders.flatMap((o) => o.lines));
         },
