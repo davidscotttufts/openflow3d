@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schema/bridge-map-v1.json",
+  "version": 1,
+  "name": "Soft-PLC bench: Modbus TCP layout of conveyor.st (invented)",
+  "source": "bench-plc",
+  "heartbeat": 10,
+  "modbus": { "host": "127.0.0.1", "port": 502, "every": 0.25, "timeout": 1, "retry": { "min": 0.5, "max": 5 } },
+  "points": [
+    { "kind": "state", "tag": "BENCH.CV1.STATE", "modbus": { "table": "holding", "address": 0 }, "reason": { "modbus": { "table": "holding", "address": 1 } } },
+    { "kind": "occupancy", "tag": "BENCH.CV1.PE1", "modbus": { "table": "coil", "address": 2 } },
+    { "kind": "counter", "tag": "BENCH.CNT.OUT", "modbus": { "table": "holding", "address": 2 } }
+  ]
+}

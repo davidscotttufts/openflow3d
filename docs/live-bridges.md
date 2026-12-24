@@ -78,6 +78,18 @@ node bin/openflow3d.mjs live-bridge --map examples/live/parcel-hub-opcua-client.
   --scenario examples/live/parcel-hub-palletizer.json --mode shadow --speed 10 --duration 290
 ```
 
+### On a soft PLC
+
+The tests and the examples above use simulated PLCs that run in the same
+process. [bench/plc](../bench/plc/README.md) is a kit for trying the Modbus
+bridge against a real soft PLC on your own machine (OpenPLC Runtime, say): a
+small Structured Text program for one conveyor, a bridge map whose addresses
+match it, and `bench/plc/run-bench.mjs`, a checklist that connects, reads,
+mirrors, writes the program's command coils only with `--allow-writes`, and
+checks a lost connection and a reconnect, printing PASS or FAIL per step. Its
+checklist is tested against the simulated PLC; it has not yet been run
+against a real one.
+
 ## The bridge map
 
 A bridge map ([schema/bridge-map-v1.json](../schema/bridge-map-v1.json)) is
