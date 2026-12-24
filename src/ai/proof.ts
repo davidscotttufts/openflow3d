@@ -136,12 +136,24 @@ function beforeVersion(v: string, than: string): boolean {
 }
 
 // 1.1.0 names the diverts that held loads in the "keeping up" check (and counts them in its values).
-const DIVERT_CAUSE = / Loads waited at diverts because the exit their route chose was full: [^;]*?; what is past that exit can't keep up\./g;
+// Found by plain search, not a regular expression, so a crafted detail can't make it slow.
+const DIVERT_HEAD = ' Loads waited at diverts because the exit their route chose was full: ';
+const DIVERT_TAIL = "; what is past that exit can't keep up.";
+function dropDivertCause(detail: string): string {
+  for (let from = 0; ; ) {
+    const i = detail.indexOf(DIVERT_HEAD, from);
+    if (i < 0) return detail;
+    const j = detail.indexOf(DIVERT_TAIL, i + DIVERT_HEAD.length);
+    if (j < 0) return detail;
+    detail = detail.slice(0, i) + detail.slice(j + DIVERT_TAIL.length);
+    from = i;
+  }
+}
 function withoutLaterEvidence(p: Proof): Proof {
   return {
     ...p,
     checks: p.checks.map((c) => {
-      const detail = c.detail.replace(DIVERT_CAUSE, '');
+      const detail = dropDivertCause(c.detail);
       const values = c.values && Object.fromEntries(Object.entries(c.values).filter(([k]) => !k.endsWith('.divertBlocked')));
       return { ...c, detail, ...(values ? { values } : {}) };
     }),
