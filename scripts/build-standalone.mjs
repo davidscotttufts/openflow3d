@@ -24,6 +24,7 @@ const entries = [
   ['src/standalone/scene.ts', 'scene.js', undefined],
   // Pages whose scenario has openflow3d/equipment-extra nodes: scene.js plus their builders and renderers.
   ['src/standalone/scene-extra.ts', 'scene-extra.js', undefined],
+  ['src/standalone/scene-extra-site.ts', 'scene-extra-site.js', undefined],
   ['src/standalone/scene-evidence.ts', 'scene-evidence.js', undefined],
   // Pages built with --cameras: scene-evidence.js plus the site's cameras (openflow3d/cameras).
   ['src/standalone/scene-cameras.ts', 'scene-cameras.js', undefined],
@@ -125,16 +126,18 @@ const NO_XR = `class WebXRManager extends EventDispatcher {
 // standard, physical, line and points materials. openflow3d.js keeps them, for pages with
 // renderers of their own.
 const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
-const dropShaders = (src) => {
+// Camera labels are sprites, so the scripts that show cameras keep the sprite shaders.
+const CAMERA_PAGES = new Set(['scene-cameras.js', 'scene-extra-site.js']);
+const dropShaders = (src, keepSprite) => {
   const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
   let n = 0;
   for (const [, key, name] of chunks?.matchAll(/^\t(\w+): ([\w$]+)/gm) ?? []) {
-    if (!PAGE_UNUSED.test(key)) continue;
+    if (!PAGE_UNUSED.test(key) || (keepSprite && /^sprite_/.test(key))) continue;
     const line = new RegExp(`^(const|var) ${name.replace('$', '\\$')} = ".*";$`, 'm');
     if (line.test(src)) n++;
     src = src.replace(line, () => `const ${name} = "";`);
   }
-  if (n !== 23) throw new Error(`build-standalone: expected 23 unused shader chunks in three.module.js, found ${n}; check the three-trim step after the three.js upgrade`);
+  if (n !== (keepSprite ? 21 : 23)) throw new Error(`build-standalone: expected ${keepSprite ? 21 : 23} unused shader chunks in three.module.js, found ${n}; check the three-trim step after the three.js upgrade`);
   return src;
 };
 /** Replace one part of a three.js file; an upgrade that moves it fails the build instead of quietly growing the scripts. */
@@ -154,21 +157,21 @@ const oneMeshopt = {
   },
 };
 // three.js's shader strings lose their spaces, comments and blank lines (scripts/glsl-trim.mjs).
-const threeTrim = (page) => ({
+const threeTrim = (page, keepSprite = false) => ({
   name: 'three-trim',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.(module|core)\.js$/ }, (a) => {
       let src = readFileSync(a.path, 'utf8');
       if (a.path.endsWith('three.module.js')) {
         if (page) src = swap(src, /^class WebXRManager extends EventDispatcher \{[\s\S]*?^\}\n/m, NO_XR, 'WebXRManager');
-        if (page) src = dropShaders(src);
+        if (page) src = dropShaders(src, keepSprite);
       }
       src = src.replace(/(\/\* glsl \*\/ ?`)([^`]*)`/g, (_, open, body) => `${open}${trimLines(body.split('\n')).join('\n')}`.concat('`'));
       return { contents: src.replace(/"(?:[^"\\\n]|\\.)*"/g, trimShader), loader: 'js' };
     });
   },
 });
-const pages = new Set(['scene.js', 'scene-extra.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
+const pages = new Set(['scene.js', 'scene-extra.js', 'scene-extra-site.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
 for (const [entry, file, globalName] of entries) {
@@ -185,7 +188,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

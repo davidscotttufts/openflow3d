@@ -7,8 +7,7 @@ import { loadModels } from '../three/models.js';
 import { mountScene } from './mount.js';
 import { serveEmbed } from '../embed/scene-side.js';
 import { showEvidence } from './evidence.js';
-import { CameraLayer } from '../cameras/three.js';
-import { openCameraGrid } from '../cameras/grid.js';
+import { showCameras } from './cameras-ui.js';
 import type { SceneData } from './scene-data.js';
 
 const node = document.getElementById('of3d-scene');
@@ -17,16 +16,4 @@ const q = new URLSearchParams(location.search);
 const data = JSON.parse(node.textContent) as SceneData;
 const view = mountScene(data, { capture: q.has('capture'), loadModels, embed: serveEmbed, evidence: showEvidence });
 if (q.has('embed')) document.body.classList.add('capture');
-// Checked when the page was built (validateCameras), so the page carries no validator.
-if (data.cameras?.list.length) {
-  const layer = new CameraLayer(view, data.cameras, {});
-  (globalThis as { cameras?: CameraLayer }).cameras = layer;
-  if (!q.has('capture')) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = layer.strings.gridLabel;
-    b.setAttribute('style', 'position:absolute;right:10px;top:10px;z-index:6;font:13px system-ui,sans-serif;border:1px solid #c9d1da;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer');
-    b.addEventListener('click', () => openCameraGrid(layer));
-    view.renderer.domElement.parentElement!.append(b);
-  }
-}
+showCameras(view, data, q.has('capture'));

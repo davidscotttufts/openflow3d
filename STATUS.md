@@ -56,9 +56,10 @@ Sizes on main, December 24, 2026 (`node scripts/build-standalone.mjs`), after th
 | `openflow3d-equipment-extra.js` | 14.7 KiB | 15 KiB | 0.3 KiB |
 | `openflow3d-editor.js` | 28.2 KiB | 30 KiB | 1.8 KiB |
 | `scene.js` | 272.2 KiB | 285 KiB | 12.8 KiB |
+| `scene-extra-site.js` | 410.8 KiB | 415 KiB | 4.2 KiB |
 | `scene-extra.js` | 285.9 KiB | 287 KiB | 1.1 KiB |
 | `scene-evidence.js` | 275.4 KiB | 287 KiB | 11.6 KiB |
-| `scene-cameras.js` | 287.1 KiB | 298 KiB | 10.9 KiB |
+| `scene-cameras.js` | 287.3 KiB | 298 KiB | 10.7 KiB |
 | `scene-cinema.js` | 350.1 KiB | 358 KiB | 7.9 KiB |
 | `scene-operations.js` | 313.4 KiB | 330 KiB | 16.6 KiB |
 | `scene-operations-cinema.js` | 389.4 KiB | 405 KiB | 15.6 KiB |
@@ -70,4 +71,4 @@ Sizes on main, December 24, 2026 (`node scripts/build-standalone.mjs`), after th
 | `worker-extra.js` | 91.8 KiB | 100 KiB | 8.2 KiB |
 | `bundle-page.js` | 6.4 KiB | 7.5 KiB | 1.1 KiB |
 
-Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Pages built with `--cinema` load `scene-cinema.js`, with `--operations` `scene-operations.js` (or `scene-operations-cinema.js` with both), and with `--cameras` `scene-cameras.js`. A page made with `build --bundle` starts with `bundle-page.js`, the lock screen that checks and opens the bundle. `live-worker.js` is fetched on demand by `WorkerTimeline`. None carries the scenario validator: `openflow3d build` validates a scenario before it writes the page. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, then 325 for the 1.1 work (24 December 2026), each time by the maintainer's decision; #234 then took 2 KiB out of it with the same surface.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Pages built with `--cinema` load `scene-cinema.js`, with `--operations` `scene-operations.js` (or `scene-operations-cinema.js` with both), and with `--cameras` `scene-cameras.js`. With stacker cranes, cube storage or tugger trains, a page loads `scene-extra.js`, or `scene-extra-site.js` if it also has cameras, a film or an operations file. A page made with `build --bundle` starts with `bundle-page.js`, the lock screen that checks and opens the bundle. `live-worker.js` is fetched on demand by `WorkerTimeline`. None carries the scenario validator: `openflow3d build` validates a scenario before it writes the page. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, then 325 for the 1.1 work (24 December 2026), each time by the maintainer's decision; #234 then took 2 KiB out of it with the same surface.

@@ -4,6 +4,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `openflow3d build` pages with stacker cranes, cube storage or tugger trains may carry cameras, a film or an operations file: they run a new page script, `scene-extra-site.js` (410.8 KiB gzipped, budget 415). Before, such pages were refused.
+- Fixed: camera labels on built pages (`scene-cameras.js`). The page scripts left out three.js's sprite shader, which the labels need, so the labels didn't draw and the browser logged a shader error. The scripts that show cameras now keep it (0.2 KiB). The "All cameras" button moved to the bottom right, where it no longer covers the toolbar.
+
 - `registerNodeSchema` and `registeredNodeSchemas` (experimental): a node type registered from outside the core can give its JSON Schema, and the in-page assistant's `scenario_schema` includes it. `openflow3d/equipment-extra` registers its three.
 
 - The layout editor takes more node types: `registerPaletteKind` in `openflow3d/editor` adds a type to the palette (drawn by its size or route, moved and turned, its properties edited by their values), and `EXTRA_PALETTE_KINDS` in `openflow3d/equipment-extra` holds the stacker crane, cube storage and tugger train.

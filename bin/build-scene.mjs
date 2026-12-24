@@ -268,13 +268,8 @@ export function buildScenePage(o) {
   // Stacker cranes, cube-grid storage and tugger trains (openflow3d/equipment-extra) are drawn by scene-extra.js only,
   // which has the evidence panel and the equipment card too (a proof, equipment records).
   const extra = [...new Set(o.scenario.nodes.filter((n) => EXTRA_TYPES.includes(n.type)).map((n) => n.type))];
-  if (extra.length) {
-    if (runtimeFile !== 'scene.js' && runtimeFile !== 'scene-evidence.js') {
-      const what = [data.operations && 'an operations file (--operations)', data.cinema && 'a film (--cinema)', data.cameras && 'cameras (--cameras)'].filter(Boolean);
-      throw new Error(`a page with ${extra.join(', ')} nodes (openflow3d/equipment-extra, experimental) can't yet carry ${what.join(', ')}: their page scripts have no room for these nodes. Leave ${what.length > 1 ? 'those' : 'it'} out (a proof and equipment records are fine), or show the scenario with openflow3d.js and openflow3d/equipment-extra/three in a page of your own`);
-    }
-    runtimeFile = 'scene-extra.js';
-  }
+  // With cameras, a film or an operations file too, scene-extra-site.js, which has all of those as well.
+  if (extra.length) runtimeFile = runtimeFile === 'scene.js' || runtimeFile === 'scene-evidence.js' ? 'scene-extra.js' : 'scene-extra-site.js';
   const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);
   if (!existsSync(runtimePath)) throw new Error(`dist/standalone/${runtimeFile} is missing: run npm run build`);
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
