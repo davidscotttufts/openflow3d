@@ -148,7 +148,8 @@ describe('OpcUaClientBridge without a server', () => {
   });
 });
 
-describe('OpcUaClientBridge against a simulated PLC', () => {
+// Each test waits up to 5 s for a step, and the client may first create a certificate: 30 s per test.
+describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () => {
   let plc: SimulatedOpcUaPlc;
   beforeAll(async () => {
     plc = new SimulatedOpcUaPlc({ variables: SPACE.variables, namespaceUri: SPACE.namespaceUri });

@@ -345,11 +345,9 @@ class DrivenSource {
   ) {
     if (driven.has(src)) throw new Error(`attachSd: source "${src.id}" is already driven by a model`);
     driven.add(src);
-    const inner = src as unknown as SourceInternals;
-    this.own = inner.opts;
+    this.own = (src as unknown as SourceInternals).opts;
     const make = this.own.make;
-    inner.opts = {
-      ...this.own,
+    src.override({
       interval: (_s, rng) => this.gap(rng),
       make: (s, i, rng) => {
         if (this.hollow) {
@@ -358,7 +356,7 @@ class DrivenSource {
         }
         return make ? make(s, i, rng) : {};
       },
-    };
+    });
     // Before its first arrival: that one only starts the rate's clock.
     if (src.count === 0 && sim.time <= (this.own.startAt ?? 0)) this.hollow = this.marked = true;
   }
@@ -373,7 +371,7 @@ class DrivenSource {
   }
 
   release(): void {
-    (this.src as unknown as SourceInternals).opts = this.own;
+    this.src.override(null);
     driven.delete(this.src);
   }
 

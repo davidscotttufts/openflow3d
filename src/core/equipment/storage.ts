@@ -100,6 +100,21 @@ export interface StorageAisleOptions {
   bayPitch?: number;
   /** Rack depth per storage position in metres. Default 0.65. */
   slotDepth?: number;
+  /**
+   * Storage heights one level's shuttle reaches (a shuttle with a lifting load handler serves its own rail height
+   * and the ones above it). Default 1. Slots gain a `tier` (0 = the rail's own height).
+   */
+  tiers?: number;
+  /** Vertical distance between a level's tiers in metres. Default `levelHeight / tiers`. */
+  tierHeight?: number;
+  /** Bays per rack section: an upright of `uprightGap` metres stands after every `bayGroup` bays. Default: no gaps. */
+  bayGroup?: number;
+  /** Extra length an upright between two rack sections takes, in metres. Default 0. */
+  uprightGap?: number;
+  /** Clear width of the shuttle aisle between the two racks' front positions, in metres. Default 1. */
+  aisleWidth?: number;
+  /** Height of a stored load's base above its level's rail height (where the shuttle carries it), in metres. Default 0. */
+  slotOffset?: number;
   /** Height of level 0 in metres. Default 0.6. */
   firstLevel?: number;
   /** Vertical distance between levels in metres. Default 0.5. */
@@ -182,6 +197,8 @@ export interface SlotAddress {
   bay: number;
   /** 0 = next to the aisle, 1 = the deeper position (double-deep only). */
   deep: number;
+  /** Storage height on the level's shuttle: 0 = its rail's own height (see `tiers`). Default 0. */
+  tier?: number;
 }
 
 const BUFFER_PITCH = 0.7;
@@ -216,6 +233,13 @@ export class StorageAisle implements FlowNode {
   readonly slotDepth: number;
   readonly firstLevel: number;
   readonly levelHeight: number;
+  /** Storage heights per level (see `StorageAisleOptions.tiers`). */
+  readonly tiers: number;
+  readonly tierHeight: number;
+  readonly bayGroup: number;
+  readonly uprightGap: number;
+  readonly aisleWidth: number;
+  readonly slotOffset: number;
   readonly transferHeight: number;
   readonly frontLength: number;
   readonly bufferCapacity: number;
@@ -290,7 +314,7 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'transferHeight', 'frontLength', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
     for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime']);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
@@ -305,7 +329,11 @@ export class StorageAisle implements FlowNode {
     assertType(id, 'onRetrieved', opts.onRetrieved, 'function');
     if (opts.depth !== undefined && opts.depth !== 1 && opts.depth !== 2) throw new Error(`"${id}": depth must be 1 or 2 (got ${opts.depth})`);
     if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
-    for (const k of ['bayPitch', 'slotDepth', 'levelHeight'] as const) assertPositive(id, k, opts[k]);
+    for (const k of ['bayPitch', 'slotDepth', 'levelHeight', 'tierHeight', 'aisleWidth'] as const) assertPositive(id, k, opts[k]);
+    assertBounded(id, 'tiers', opts.tiers, 1, 8);
+    assertBounded(id, 'bayGroup', opts.bayGroup, 1, SCENARIO_LIMITS.maxBays);
+    assertNonNegative(id, 'uprightGap', opts.uprightGap);
+    assertFinite(id, 'slotOffset', opts.slotOffset);
     for (const k of ['firstLevel', 'transferHeight'] as const) assertFinite(id, k, opts[k]);
     assertNonNegative(id, 'frontLength', opts.frontLength);
     for (const h of ['shuttle', 'lift'] as const) {
@@ -322,6 +350,12 @@ export class StorageAisle implements FlowNode {
     this.slotDepth = opts.slotDepth ?? 0.65;
     this.firstLevel = opts.firstLevel ?? 0.6;
     this.levelHeight = opts.levelHeight ?? 0.5;
+    this.tiers = opts.tiers ?? 1;
+    this.tierHeight = opts.tierHeight ?? this.levelHeight / this.tiers;
+    this.bayGroup = opts.bayGroup ?? this.bays;
+    this.uprightGap = opts.uprightGap ?? 0;
+    this.aisleWidth = opts.aisleWidth ?? 1;
+    this.slotOffset = opts.slotOffset ?? 0;
     this.transferHeight = opts.transferHeight ?? 0.8;
     this.bufferCapacity = opts.bufferCapacity ?? 2;
     this.liftLoads = Math.max(1, Math.floor(opts.liftLoads ?? 1));
@@ -337,7 +371,7 @@ export class StorageAisle implements FlowNode {
     this.shuttleSpec = { speed: opts.shuttle?.speed ?? 2, accel: opts.shuttle?.accel ?? 2, handlingTime: opts.shuttle?.handlingTime ?? 3 };
     this.liftSpec = { speed: opts.lift?.speed ?? 3, accel: opts.lift?.accel ?? 2, handlingTime: opts.lift?.handlingTime ?? 1.5 };
 
-    const n = this.levels * 2 * this.bays * this.depth;
+    const n = this.levels * 2 * this.bays * this.tiers * this.depth;
     this.slots = new Array<Load | null>(n).fill(null);
     this.reserved = new Array<boolean>(n).fill(false);
     this.inBuf = Array.from({ length: this.levels }, () => []);
@@ -384,34 +418,36 @@ export class StorageAisle implements FlowNode {
   }
 
   bayX(bay: number): number {
-    return this.frontLength + (bay + 0.5) * this.bayPitch;
+    return this.frontLength + (bay + 0.5) * this.bayPitch + Math.floor(bay / this.bayGroup) * this.uprightGap;
   }
 
   /** Length of the rack along the aisle, from the first bay to the last. */
   get rackLength(): number {
-    return this.bays * this.bayPitch;
+    return this.bays * this.bayPitch + Math.floor((this.bays - 1) / this.bayGroup) * this.uprightGap;
   }
 
   slotIndex(a: SlotAddress): number {
     const sideIdx = a.side < 0 ? 0 : 1;
-    return ((a.level * 2 + sideIdx) * this.bays + a.bay) * this.depth + a.deep;
+    return (((a.level * 2 + sideIdx) * this.bays + a.bay) * this.tiers + (a.tier ?? 0)) * this.depth + a.deep;
   }
 
   slotAddress(slot: number): SlotAddress {
     const deep = slot % this.depth;
     let r = (slot - deep) / this.depth;
+    const tier = r % this.tiers;
+    r = (r - tier) / this.tiers;
     const bay = r % this.bays;
     r = (r - bay) / this.bays;
     const sideIdx = r % 2;
     const level = (r - sideIdx) / 2;
-    return { level, side: sideIdx === 0 ? -1 : 1, bay, deep };
+    return { level, side: sideIdx === 0 ? -1 : 1, bay, deep, tier };
   }
 
   /** Local coordinates of a slot centre: [x along aisle, y height, z across]. */
   slotLocal(slot: number): [number, number, number] {
     const a = this.slotAddress(slot);
-    const z = a.side * (0.5 + (a.deep + 0.5) * this.slotDepth);
-    return [this.bayX(a.bay), this.levelY(a.level), z];
+    const z = a.side * (this.aisleWidth / 2 + (a.deep + 0.5) * this.slotDepth);
+    return [this.bayX(a.bay), this.levelY(a.level) + this.slotOffset + (a.tier ?? 0) * this.tierHeight, z];
   }
 
   /** Lift states for rendering: local z and current height. */
@@ -545,10 +581,19 @@ export class StorageAisle implements FlowNode {
       const acrossFirst = Math.abs(a[2]) < 1e-6, k1 = x.k1 >= 0 ? x.k1 : (acrossFirst ? lz : la) / tot;
       const p1 = k1 > 0 ? Math.min(1, u / k1) : 1, p2 = k1 < 1 ? Math.max(0, (u - k1) / (1 - k1)) : 1;
       const fx = acrossFirst ? ease(p2) : ease(p1), fz = acrossFirst ? ease(p1) : ease(p2);
-      return toWorld(this.frame, a[0] + dx * fx, a[1] + (b[1] - a[1]) * ease(u), a[2] + dz * fz, out);
+      return toWorld(this.frame, a[0] + dx * fx, a[1] + (b[1] - a[1]) * ease(u), a[2] + dz * fz, out, this.crossYaw(load));
     }
     const [lx, ly, lz] = this.localPose(load, t);
-    return toWorld(this.frame, lx, ly, lz, out);
+    const k = this.spot.get(load)?.k;
+    return toWorld(this.frame, lx, ly, lz, out, k === 'slot' || k === 'shuttle' || k === 'inBuffer' || k === 'outBuffer' ? this.crossYaw(load) : 0);
+  }
+
+  /**
+   * Inside the rack a load that fits a bay only crosswise (longer than `bayPitch`, its width within it) stands
+   * across the aisle, as it lies in its slot; others keep the aisle's heading.
+   */
+  private crossYaw(load: Load): number {
+    return load.length > this.bayPitch + 1e-9 && (load.width ?? 0) <= this.bayPitch + 1e-9 ? Math.PI / 2 : 0;
   }
 
   /** Where a load is in the aisle's own frame (x along the aisle, z across it). */
@@ -764,16 +809,16 @@ export class StorageAisle implements FlowNode {
     return best;
   }
 
-  private chooseFreeSlot(level: number | null, exclude?: { bay: number; side: number }, store = false): number | null {
+  private chooseFreeSlot(level: number | null, exclude?: { bay: number; side: number; tier?: number }, store = false): number | null {
     const levels = level === null ? [...Array(this.levels).keys()] : [level];
     for (const lv of levels) {
       for (let bay = 0; bay < this.bays; bay++) {
-        for (const side of [-1, 1] as const) {
-          if (exclude && exclude.bay === bay && exclude.side === side) continue;
-          const front = this.slotIndex({ level: lv, side, bay, deep: 0 });
+        for (let tier = 0; tier < this.tiers; tier++) for (const side of [-1, 1] as const) {
+          if (exclude && exclude.bay === bay && exclude.side === side && (exclude.tier ?? 0) === tier) continue;
+          const front = this.slotIndex({ level: lv, side, bay, deep: 0, tier });
           const frontFree = !this.slots[front] && !this.reserved[front];
           if (this.depth === 2) {
-            const back = this.slotIndex({ level: lv, side, bay, deep: 1 });
+            const back = this.slotIndex({ level: lv, side, bay, deep: 1, tier });
             // The deep position is reachable only past an empty front position.
             if (frontFree && !this.slots[back] && !this.reserved[back]) return back;
             // Don't block a load that is on its way to the deep position, nor (`store`) one that was asked for.
@@ -808,7 +853,7 @@ export class StorageAisle implements FlowNode {
     const W = load.width ?? 0;
     const H = load.height ?? 0;
     const flat = (L <= this.bayPitch + 1e-9 && W <= this.slotDepth + 1e-9) || (W <= this.bayPitch + 1e-9 && L <= this.slotDepth + 1e-9);
-    return flat && H <= this.levelHeight + 1e-9;
+    return flat && H <= (this.tiers > 1 ? this.tierHeight : this.levelHeight) + 1e-9;
   }
 
   canAccept(_load: LoadSize): boolean {
@@ -1115,7 +1160,7 @@ export class StorageAisle implements FlowNode {
     if (a.deep !== 1) return false;
     const blocker = this.slots[this.slotIndex({ ...a, deep: 0 })];
     if (!blocker || this.requested.has(blocker)) return false;
-    return this.chooseFreeSlot(level, { bay: a.bay, side: a.side }, true) === null;
+    return this.chooseFreeSlot(level, { bay: a.bay, side: a.side, tier: a.tier }, true) === null;
   }
 
   /** Deep loads counted in `<id>.relocationBlocked` (once each). */
@@ -1232,7 +1277,7 @@ export class StorageAisle implements FlowNode {
           this.dispatchShuttle(sh, level);
           return;
         }
-        const to = this.chooseFreeSlot(level, { bay: addr.bay, side: addr.side }, true);
+        const to = this.chooseFreeSlot(level, { bay: addr.bay, side: addr.side, tier: addr.tier }, true);
         if (to === null) {
           // Nowhere to move the front load (walledIn rules this out): wait rather than pass through it.
           sh.retrieveQueue.unshift(load);
@@ -1257,9 +1302,9 @@ export class StorageAisle implements FlowNode {
   private compact(sh: Shuttle, level: number): void {
     if (this.depth !== 2 || this.chooseFreeSlot(level) !== null) return;
     for (let bay = 0; bay < this.bays; bay++) {
-      for (const side of [-1, 1] as const) {
-        const front = this.slotIndex({ level, side, bay, deep: 0 });
-        const back = this.slotIndex({ level, side, bay, deep: 1 });
+      for (let tier = 0; tier < this.tiers; tier++) for (const side of [-1, 1] as const) {
+        const front = this.slotIndex({ level, side, bay, deep: 0, tier });
+        const back = this.slotIndex({ level, side, bay, deep: 1, tier });
         const load = this.slots[front];
         if (!load || this.reserved[front] || this.slots[back] || this.reserved[back] || this.requested.has(load)) continue;
         sh.active = true;
