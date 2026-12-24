@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **A soft-PLC test bench for the live bridges** (`bench/plc`, not in the package): a Structured Text program for one invented conveyor (run and stop, a photo-eye, a fault with its code, a counter), a bridge map and controller map whose addresses match it, and `bench/plc/run-bench.mjs`, which points the Modbus bridge at a soft PLC (127.0.0.1:502 unless told otherwise) and checks connect, read, mirror, a write step (only with `--allow-writes`, only the program's command coils, and to another machine only with `--allow-remote-writes`), a lost connection and a reconnect, with PASS or FAIL per step and a JSON summary. The README walks through running OpenPLC Runtime with it. Its checklist is tested against the in-process simulated PLC (`test/plc-bench.test.ts`); it has not been run against a real soft PLC yet, and the OPC UA part is a by-hand outline, untested.
+
 Fixes from grading round 15:
 
 - Proofs made by 1.0 verify again: the new `<track>.divertBlocked` counter only watches a run, so it is left out of the run fingerprint. A divert whose chosen exit is broken down is no longer counted as held by a full exit.
