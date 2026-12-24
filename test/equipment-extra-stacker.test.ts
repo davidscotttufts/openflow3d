@@ -248,8 +248,15 @@ describe.skipIf(!distFresh())('the built library: CLI and pages', () => {
     const proved = buildScenePage({ scenario: example(), proof }).html;
     expect(proved).toContain(runtime('scene-extra.js'));
     expect(runtime('scene-extra.js')).toContain('This proof was changed after it was written');
-    // Cameras, a film or an operations file: still refused, saying which and what to do.
+    // Cameras, a film or an operations file: scene-extra-site.js, which has those parts too.
     const cameras = { cameras: 1, list: [{ id: 'c1', kind: 'tracking', position: [0, 6, 0], target: [10, 0, 0] }] };
-    expect(() => buildScenePage({ scenario: example(), cameras })).toThrow(/stacker nodes \(openflow3d\/equipment-extra, experimental\) can't yet carry cameras \(--cameras\): their page scripts have no room for these nodes\. Leave it out \(a proof and equipment records are fine\)/);
+    const withCameras = buildScenePage({ scenario: example(), cameras }).html;
+    expect(withCameras).toContain(runtime('scene-extra-site.js'));
+    expect(withCameras).not.toContain(runtime('scene-cameras.js'));
+    const withOperations = buildScenePage({ scenario: example(), operations: { operations: 1, name: 'No changes', kpis: [] } }).html;
+    expect(withOperations).toContain(runtime('scene-extra-site.js'));
+    // Camera labels are sprites: the scripts that show cameras keep three.js's sprite shader (other page scripts drop it).
+    for (const f of ['scene-cameras.js', 'scene-extra-site.js']) expect(runtime(f), f).toContain('uniform float rotation');
+    expect(runtime('scene.js')).not.toContain('uniform float rotation');
   }, 120_000);
 });
