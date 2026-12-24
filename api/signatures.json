@@ -13528,6 +13528,7 @@
     ]
   },
   "./network/worker": {},
+  "./network/worker-extra": {},
   "./equipment-extra": {
     "bozerWhite": [
       "(T: number, b: number, handlingTime: number) => { single: number; dual: number; }"

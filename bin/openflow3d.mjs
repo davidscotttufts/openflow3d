@@ -2082,7 +2082,7 @@ switch (cmd) {
     const workers = num('workers');
     if (workers !== undefined) {
       if (!Number.isInteger(workers)) fail(`--workers must be a whole number, not ${flags.workers}`);
-      pool = curveWorkers(nodeWorker(new URL('../dist/network/worker.js', import.meta.url)), workers);
+      pool = curveWorkers(nodeWorker(new URL('../dist/network/worker-extra.js', import.meta.url)), workers);
     }
     const fmtNum = (x, d = 1) => (x === null || x === undefined || !Number.isFinite(x) ? '–' : x.toFixed(d));
     try {
