@@ -10,7 +10,7 @@
 import { failures } from '../core/failures.js';
 import type { FlowNode, Load } from '../core/load.js';
 import { Simulation } from '../core/simulation.js';
-import { Source, type SourceOptions } from '../core/equipment/source.js';
+import { Source } from '../core/equipment/source.js';
 import { Station } from '../core/equipment/station.js';
 import { type Router, Track } from '../core/track.js';
 import type { BuiltScenario } from '../scenario/assemble.js';
@@ -192,17 +192,10 @@ export class SimParticipant extends ParticipantBase {
       const src = this.findSource(b.source);
       if (!src) throw new CosimError(`${where}: no source "${b.source}" in the model`);
       if (b.field === 'count') return { get: () => src.count };
-      const opts = (src as unknown as { opts: SourceOptions }).opts;
-      const base = opts.interval;
-      let factor = 1;
       return {
-        get: () => factor,
-        set: (x) => {
-          factor = x as number;
-          const f = factor;
-          // The next gap drawn is the source's own divided by the factor; one already scheduled stays.
-          (src as unknown as { opts: SourceOptions }).opts = { ...opts, interval: typeof base === 'number' ? base / f : (s, rng) => base(s, rng) / f };
-        },
+        get: () => src.rateFactor,
+        // The next gap drawn is the source's own divided by the factor; one already scheduled stays.
+        set: (x) => src.setRate(x as number),
       };
     }
     if (b.station !== undefined) {

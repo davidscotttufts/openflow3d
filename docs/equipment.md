@@ -107,6 +107,7 @@ Utilisation is the share of carriers that are loaded.
 - **Without data:** each pair gets one pick.
 - **In code:** the matching rules can be replaced with the `picks` and `orderDone` options.
 - **Robot arm:** `operator: "robot"` draws a robot arm, and the arm swings while picking.
+- **Changing a source's rate during a run:** `source.setRate(2)` makes arrivals twice as often from the next gap drawn (an arrival already scheduled keeps its time; `rateFactor` reads it back, 1 being the source's own rate). `source.override({ interval, make })` draws the gaps or describes the loads another way from now on, and `source.override(null)` goes back to the source's own; `setRate` still divides the gaps. `openflow3d/cosim` (`rateFactor`) and `openflow3d/sd` drive sources through these.
 - **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function. With several source ports, a held source doesn't hold up the others: the operator picks from any source an order at the station needs, oldest first.
 - **Checked quantities:** with the built-in `picks` or `orderDone`, an order whose `data.need` is not an object, or lists a quantity that is not a finite number (NaN, `"3"`), throws when it reaches the order port, naming the station, the load and the SKU.
 - **Failures:** the station's id is a failure target. While it is down, no new pick starts and the ports take nothing; a pick under way finishes. Picking resumes on repair.
@@ -327,6 +328,8 @@ Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(na
 - the dock's `arrivals`, `loads` and `trucks`;
 - the palletizer's `cases` and `pallets`;
 - the workstation's `picks`, `lines`, `orders` and `sources`.
+
+A track with two or more exits also counts `<id>.divertBlocked` (since 1.1): loads held at its end because the exit their route chose had no room, each load once however long it waits. The counter exists only once a load has been held, so other runs' counters are unchanged. The sanity checks (`openflow3d/ai`) name the tracks with the most such loads when arrivals are turned away or work piles up.
 
 ## Writing your own
 
