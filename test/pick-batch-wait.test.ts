@@ -4,6 +4,7 @@ import { Crew, Simulation, vec3 } from '../src/core/index.js';
 import { PickArea, validateOperations } from '../src/operations/index.js';
 import type { Order } from '../src/core/index.js';
 import type { PickAreaOptions } from '../src/operations/index.js';
+import { breathe } from './helpers/yielding.js';
 
 const order = (id: number, skus: string[]): Order => {
   const o: Order = { id, createdAt: 0, lines: [] };
@@ -28,7 +29,8 @@ const feed = (o: Partial<PickAreaOptions>, at: number[], until = 2000) => {
 };
 
 describe('pick area batchWait', () => {
-  it('waits for a full batch, up to batchWait from the oldest waiting order', () => {
+  it('waits for a full batch, up to batchWait from the oldest waiting order', async () => {
+    await breathe();
     // batch 3, orders at 0, 10, 20 and two pickers: without waiting, each order goes on a tour of its own;
     // with batchWait 60 they go together.
     const at = [0, 10, 20];
@@ -36,7 +38,8 @@ describe('pick area batchWait', () => {
     expect(feed({ batch: 3, batchWait: 60 }, at).tours).toBe(1);
   });
 
-  it('calls a picker once the oldest order has waited batchWait, with what is there', () => {
+  it('calls a picker once the oldest order has waited batchWait, with what is there', async () => {
+    await breathe();
     // batch 4, two orders at 0 and 5: the call goes at 60 with both.
     const { sim, area } = setup({ batch: 4, batchWait: 60 });
     sim.schedule(0, () => area.add(order(1, ['a2'])));
@@ -49,7 +52,8 @@ describe('pick area batchWait', () => {
     expect(area.openOrders).toBe(0);
   });
 
-  it('is the same as before with batchWait 0, and refuses a bad value', () => {
+  it('is the same as before with batchWait 0, and refuses a bad value', async () => {
+    await breathe();
     const at = [0, 10, 20, 400, 410];
     expect(feed({ batch: 3, batchWait: 0 }, at)).toEqual(feed({ batch: 3 }, at));
     expect(() => setup({ batchWait: -1 })).toThrow(/batchWait must be a number of seconds/);
