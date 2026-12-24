@@ -14755,8 +14755,27 @@
       "source: string",
       "values: { area: string; figure: string; t: number; value: number; }[]"
     ],
+    "areaPanel": [
+      "(container: HTMLElement, live: LiveAreas, opts?: { now?: () => number; digits?: number; }) => () => void"
+    ],
     "areasAt": [
       "(f: AreasFile, x: number, z: number) => string[]"
+    ],
+    "AreasEditor": [
+      "new (file?: AreasFile) => AreasEditor",
+      "addArea: (area: Area) => void",
+      "canRedo: boolean",
+      "canUndo: boolean",
+      "insertCorner: (id: string, index: number, at?: [number, number]) => void",
+      "moveArea: (id: string, dx: number, dz: number) => void",
+      "moveCorner: (id: string, index: number, x: number, z: number) => void",
+      "onChange: (fn: (f: AreasFile) => void) => () => void",
+      "redo: () => boolean",
+      "removeArea: (id: string) => void",
+      "removeCorner: (id: string, index: number) => void",
+      "undo: () => boolean",
+      "updateArea: (id: string, patch: Partial<Omit<Area, \"id\" | \"polygon\">>) => void",
+      "value: AreasFile"
     ],
     "AreasFile": [
       "areas: 1",
@@ -14835,6 +14854,9 @@
     "polygonCentroid": [
       "(p: readonly [number, number][]) => { x: number; z: number; }"
     ],
+    "sparkline": [
+      "(points: readonly { t: number; value: number; }[], opts?: { width?: number; height?: number; color?: string; }) => string"
+    ],
     "timeInAreas": [
       "(r: TracksRecording, areas: AreasFile, opts?: AreaTimeOptions) => AreaTime[]"
     ],
@@ -14843,6 +14865,9 @@
     ]
   },
   "./areas/three": {
+    "areaDrawTool": [
+      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; }) => () => void"
+    ],
     "AreasLayer": [
       "new (file: AreasFile, opts?: AreasLayerOptions) => AreasLayer",
       "dispose: () => void",

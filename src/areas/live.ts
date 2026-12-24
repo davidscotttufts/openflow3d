@@ -84,14 +84,20 @@ export class LiveAreas {
       this.seqs.set(m.source, m.seq);
     }
     const changed: { area: string; figure: string }[] = [];
-    for (const v of m.values) if (this.set(v.area, v.figure, v.t, v.value)) changed.push({ area: v.area, figure: v.figure });
+    for (const v of m.values) if (this.store(v.area, v.figure, v.t, v.value)) changed.push({ area: v.area, figure: v.figure });
     this.results.applied++;
     if (changed.length) for (const fn of this.listeners) fn(changed);
     return { result: 'applied', applied: changed.length };
   }
 
-  /** Set one value directly (from a bridge or a simulation). Returns false if dropped. */
+  /** Set one value directly (from a bridge or a simulation), telling `onUpdate`. Returns false if dropped. */
   set(area: string, figure: string, t: number, value: number): boolean {
+    const ok = this.store(area, figure, t, value);
+    if (ok) for (const fn of this.listeners) fn([{ area, figure }]);
+    return ok;
+  }
+
+  private store(area: string, figure: string, t: number, value: number): boolean {
     const key = `${area}\u0000${figure}`;
     if (!this.figs.has(key) || !Number.isFinite(t) || !Number.isFinite(value)) {
       this.dropped++;

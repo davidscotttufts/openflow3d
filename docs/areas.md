@@ -22,7 +22,10 @@ each area.
 - **Time in areas:** tag-seconds and entries per area from a tracks recording,
   real or simulated.
 - **Drawing** (`openflow3d/areas/three`): each area as a filled shape on the
-  floor, coloured by status or any colour, with an outline.
+  floor, coloured by status or any colour, with an outline; and a tool to draw
+  new areas on the floor, with an editor (`AreasEditor`) that checks and undoes
+  every change.
+- **A panel** (`areaPanel`) of each area's figures with a small history chart.
 
 The module is experimental (v1.x): it may change in a minor release, with a
 CHANGELOG note. It is not part of `openflow3d.js` or any page bundle, and the
@@ -108,5 +111,41 @@ live.onUpdate(() => {
 });
 ```
 
-Still to come: drawing areas in the layout editor, and a panel with each
-area's figures and a history chart.
+## Drawing and editing areas
+
+```ts
+import { AreasEditor } from 'openflow3d/areas';
+import { AreasLayer, areaDrawTool } from 'openflow3d/areas/three';
+
+const editor = new AreasEditor(areas); // or new AreasEditor() for an empty file
+const stop = areaDrawTool(view.renderer.domElement, view.camera, editor, {
+  snap: 0.5, // metres
+  onDraft: (corners) => drawPreview(corners),
+});
+editor.onChange((file) => {
+  // Redraw, save, or hand to LiveAreas.
+  localStorage.setItem('areas', JSON.stringify(file));
+});
+```
+
+Click the corners on the floor, then double-click, press Enter or click the
+first corner again to close the area; Backspace takes back the last corner and
+Escape drops the draft. The editor checks every change against the file's rules
+(at least three corners, no duplicate ids, thresholds the right way round) and
+refuses what would break it. `moveCorner`, `insertCorner`, `removeCorner`,
+`moveArea`, `updateArea` (name, colour, figures) and `removeArea` change an
+area; `undo` and `redo` step through the last 200 changes.
+
+## A panel of figures
+
+```ts
+import { areaPanel } from 'openflow3d/areas';
+
+const stop = areaPanel(document.querySelector('#areas')!, live);
+```
+
+Each area gets a heading and a row per figure: its value and unit, its status
+(or "Out of date"), a small chart of its history, and how long ago the last
+value came. It updates as values arrive, from a message or `set()`. It is plain
+HTML, so in React give it the element of a ref. `sparkline(points)` gives just
+the chart, as SVG markup.

@@ -2404,7 +2404,9 @@
     "AreaFigure": "interface",
     "areaFiguresJsonSchema": "const",
     "AreaFiguresMessage": "interface",
+    "areaPanel": "function",
     "areasAt": "function",
+    "AreasEditor": "class",
     "AreasFile": "interface",
     "areasJsonSchema": "const",
     "AreaTime": "interface",
@@ -2418,10 +2420,12 @@
     "MAX_VALUES_PER_MESSAGE": "const",
     "polygonArea": "function",
     "polygonCentroid": "function",
+    "sparkline": "function",
     "timeInAreas": "function",
     "validateAreas": "function"
   },
   "./areas/three": {
+    "areaDrawTool": "function",
     "AreasLayer": "class",
     "AreasLayerOptions": "interface",
     "STATUS_COLORS": "const"

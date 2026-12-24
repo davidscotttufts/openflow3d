@@ -4,7 +4,10 @@
  * outline. Experimental (v1.x).
  */
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector2 } from 'three';
+import type { Camera } from 'three';
 import type { AreasFile, FigureStatus } from './areas.js';
+import type { AreasEditor } from './edit.js';
+import { floorPoint } from '../layers/layers.js';
 
 /** Fill colours by status. */
 export const STATUS_COLORS: Record<FigureStatus, string> = { good: '#1f9e74', warning: '#d9a21b', bad: '#d23f3f', none: '#8a94a6' };
@@ -66,4 +69,69 @@ export class AreasLayer {
     }
     this.fills.clear();
   }
+}
+
+/**
+ * Draw a new area on the floor: click its corners, then double-click, press
+ * Enter or click the first corner again to close it (three corners at least);
+ * Escape drops it. The area goes to the editor with the id `newId()` gives.
+ * `onDraft` gets the corners so far, to draw a preview. Returns a function that stops it.
+ */
+export function areaDrawTool(
+  canvas: HTMLElement,
+  camera: Camera,
+  editor: AreasEditor,
+  opts: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number } = {},
+): () => void {
+  let corners: [number, number][] = [];
+  let n = editor.value.list.length;
+  const newId = opts.newId ?? (() => {
+    const ids = new Set(editor.value.list.map((a) => a.id));
+    let id: string;
+    do id = `area-${++n}`;
+    while (ids.has(id));
+    return id;
+  });
+  // + 0 turns −0 into 0.
+  const snap = (v: number) => (opts.snap ? Math.round(v / opts.snap) * opts.snap : v) + 0;
+  const draft = () => opts.onDraft?.(corners.map((c) => [...c] as [number, number]));
+  const close = () => {
+    if (corners.length >= 3) editor.addArea({ id: newId(), polygon: corners });
+    corners = [];
+    draft();
+  };
+  const at = (e: MouseEvent) => {
+    const r = canvas.getBoundingClientRect();
+    return floorPoint(camera, ((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  };
+  const click = (e: MouseEvent) => {
+    const p = at(e);
+    if (!p) return;
+    const c: [number, number] = [snap(p.x), snap(p.z)];
+    const first = corners[0];
+    if (first && corners.length >= 3 && Math.hypot(c[0] - first[0], c[1] - first[1]) <= (opts.closeWithin ?? 0.5)) return close();
+    const last = corners[corners.length - 1];
+    if (last && last[0] === c[0] && last[1] === c[1]) return;
+    corners.push(c);
+    draft();
+  };
+  const dbl = () => close();
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') close();
+    else if (e.key === 'Escape') {
+      corners = [];
+      draft();
+    } else if (e.key === 'Backspace' && corners.length) {
+      corners.pop();
+      draft();
+    }
+  };
+  canvas.addEventListener('click', click);
+  canvas.addEventListener('dblclick', dbl);
+  canvas.ownerDocument.addEventListener('keydown', key);
+  return () => {
+    canvas.removeEventListener('click', click);
+    canvas.removeEventListener('dblclick', dbl);
+    canvas.ownerDocument.removeEventListener('keydown', key);
+  };
 }

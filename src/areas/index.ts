@@ -7,4 +7,6 @@
 export { validateAreas, insidePolygon, areasAt, polygonArea, polygonCentroid, figureStatus, AREA_LIMITS, type Area, type AreaFigure, type AreasFile, type FigureStatus } from './areas.js';
 export { LiveAreas, MAX_VALUES_PER_MESSAGE, type AreaFiguresMessage, type AreaApplyResult, type FigureNow, type LiveAreasOptions } from './live.js';
 export { timeInAreas, type AreaTime, type AreaTimeOptions } from './time.js';
+export { AreasEditor } from './edit.js';
+export { areaPanel, sparkline } from './panel.js';
 export { areasJsonSchema, areaFiguresJsonSchema } from './schema.js';

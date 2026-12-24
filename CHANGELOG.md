@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `openflow3d/areas` edits and shows areas: `AreasEditor` (add, move, insert and remove corners, rename, recolour, move and remove areas, each checked, with undo and redo), `areaDrawTool` in `openflow3d/areas/three` to draw an area by clicking its corners on the floor, and `areaPanel` (with `sparkline`) for each area's figures, status, age and history in a page. `LiveAreas.set()` now tells `onUpdate`, as `apply()` does.
+
 - `openflow3d/tracks/three` replays a recording in a view: `attachTracks(view, layer, recording)` moves each tag's marker to where it was at the view's time (or a `TracksPlayer` clock, for a recording with no simulation), with an optional trail, and can follow a tag with the camera. `TracksPlayer` (play, pause, speed, seek) is in `openflow3d/tracks`.
 
 - New experimental entry point `openflow3d/layers` ([docs/layers.md](docs/layers.md)): `LayerSet` and `layerBar` to show and hide groups of a 3D view together (`flowViewLayers` finds a FlowView's equipment, loads, heat map and floor); `setBuildingMode` draws a building model in its own colours, one solid colour or see-through; `measureTool`, `floorPoint` and `measure` for distances; a site file (`schema/site-v1.json`) with `planToLatLon` and `latLonToPlan` to place the plan on the earth, and `groundImage` for a map image you supply. `FlowView` now names its `equipment`, `loads` and `heat` groups; nothing else changes. Not part of any page bundle.
