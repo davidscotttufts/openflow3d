@@ -1673,7 +1673,10 @@
       "new (sim: Simulation, opts: SourceOptions) => Source",
       "count: number",
       "id: string",
+      "override: (over: Partial<Pick<SourceOptions, \"interval\" | \"make\">> | null) => void",
+      "rateFactor: number",
       "rng: Rng",
+      "setRate: (factor: number) => void",
       "sim: Simulation",
       "step: () => void",
       "stop: () => void"

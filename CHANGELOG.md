@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- `Source.setRate(factor)`, `Source.rateFactor` and `Source.override({ interval?, make? } | null)`: change a source's rate, or how it draws gaps and loads, during a run (docs/equipment.md). `openflow3d/cosim` and `openflow3d/sd` now use them instead of replacing the source's private options; their results are unchanged.
+
 ## 1.0.0 (23 December 2026)
 
 The first stable release. The core API (`openflow3d`, `openflow3d/three`, `openflow3d/react`, `openflow3d/worker` and the other entry points docs/api.md lists as stable) and the scenario format (`schema/scenario-v1.json`) now follow semantic versioning: a breaking change needs 2.0. Entry points marked **Experimental (v1.x)** in docs/api.md may still change in a minor release, with a note here. Since rc.10: round 14's fixes (four independent graders of rc.10; #304, #310), a check that every import from openflow3d in the docs names a real export (#309), and wave 5 on the roadmap (#306).
