@@ -20,7 +20,7 @@ hosted service, is not currently offered.
 Before you open one, look through the [docs](https://davidscotttufts.github.io/openflow3d/docs/),
 the [open and closed issues](https://github.com/davidscotttufts/openflow3d/issues?q=is%3Aissue)
 and the [changelog](../CHANGELOG.md): a fix may already be on main and in
-the next release candidate (`openflow3d@latest`).
+the next release (`openflow3d@latest`).
 
 ## What to include
 

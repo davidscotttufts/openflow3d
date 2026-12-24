@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 23, 2026 (1.0.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 24, 2026 (1.1.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -10,11 +10,12 @@ Open work for openflow3d, as of December 23, 2026 (1.0.0). The current state is 
 - [x] Round 12, with the features of #210–#217: every finding fixed (#218–#227, #239, #240)
 - [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
 - [x] Round 14 (main 3a64c9b, rc.10, before 1.0.0): four areas graded (engine B+, operations and live data B, 3D view B, AI and docs A−), every real bug fixed (#304, #310); the minor findings are under "After 1.0"
+- [x] Round 15 (main after the 1.1, wave 5 and extra-equipment merges, before 1.1.0): three graders (core A− to B, wave 5 B to A−, extra equipment A, the editor palette B), every bug and docs finding fixed (#338)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.0.0 release (the maintainer)
+## After the 1.1.0 release (the maintainer)
 
-- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.0.0; the docs install `@latest`
+- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.1.0; the docs install `@latest`
 - [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
 
 ## Assistant benchmark
@@ -45,13 +46,13 @@ Other areas, left as they are on purpose (each PR says why):
 
 ## After 1.0
 
-- [ ] ROADMAP v1.z wave 5 (tracks from location systems: core and drawing in `openflow3d/tracks`, timeline replay, follow and a demo page to come; paths and heat maps from them, areas with live figures, building systems and rules, layers): planned 23 December 2026, after 1.0
+- [x] ROADMAP v1.z wave 5 (tracks from location systems with replay and follow, paths and heat maps from them, areas with live figures, building systems and rules, layers, and the floor demo page): in 1.1.0 (#322–#325, #327–#329, #332, #338)
 
-- [x] Round 14 minor findings, for 1.0.x: the SKU, dock and self-loop warnings, the sorter carrier check, the `run --csv` end row, the empty `mean` KPI documented, and the LiveSite and drop-folder fixes (1.0.1)
+- [x] Round 14 minor findings, for 1.0.x: the SKU, dock and self-loop warnings, the sorter carrier check, the `run --csv` end row, the empty `mean` KPI documented, and the LiveSite and drop-folder fixes (1.0.1, released in 1.1.0)
 
-- [x] `LiveSite.planAgainstActual()` uses the reported loads for the work done up to `now` and forecasts from the site as it is
+- [x] `LiveSite.planAgainstActual()` uses the reported loads for the work done up to `now` and forecasts from the site as it is (1.1.0)
 
-Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
+Each changes counters, results or the frozen API, so it waited for 1.0 (docs/api.md); all are in 1.1.0:
 
 - [x] A missing `three`: `isMissingThree` and `missingThreeMessage` for apps that load a drawing entry with `import()` (docs/api.md). A wrapper per entry point would need top-level await and every export listed again, changing how bundlers load them, so it isn't done; the CLI words it already
 - [x] A "blocked divert" counter on `Track` (`<id>.divertBlocked`, named by the sanity checks) (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)

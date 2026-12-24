@@ -4,6 +4,23 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.1.0 (24 December 2026)
+
+A minor release, backwards compatible with 1.0.0: the core API and the scenario format are unchanged, and everything new is an addition. It has the 1.0.1 fixes (round 14's minor findings: new `check` warnings, the sorter carrier check, the `run --csv` end row, the LiveSite and drop-folder fixes, `LiveSite.planAgainstActual()` from the feed), the 1.1 API additions (`Source.setRate` and `Source.override`, the `<track>.divertBlocked` counter, pick areas' `batchWait`, step-by-step runs with progress and a way to stop, `isMissingThree` and `missingThreeMessage`, and the "keeping up" check naming stations placed one after another), wave 5's experimental entry points (`openflow3d/tracks`, `openflow3d/areas`, `openflow3d/building` and `openflow3d/layers`, with the `tracks_summary` and `area_status` MCP tools and the floor demo page `floor.html`), the extra equipment in more places (the layout editor's palette, the in-page assistant's schema, capacity workers, a no-bundler script and built pages with cameras, a film or an operations file), and grading round 15's fixes.
+
+### Results change
+
+None in the KPIs: the example scenarios' KPIs (the golden snapshot, `scripts/kpi-snapshot.mjs`) are the same as in 1.0.0, and so is every counter 1.0.0 had. Runs where a load was held at a divert gain the new `<id>.divertBlocked` counters (four of the six examples do). Proofs made by 1.0.0 still verify, and their report notes the engine that wrote them, unless their evidence gains a line: a proof whose "keeping up" or "arrivals turned away" check warns in a run where loads were held at a divert (that check now names the diverts; the goods-to-person examples are such scenarios), or whose scenario has one of the new `check` warnings, no longer verifies and says the evidence differs; make it again with 1.1.0. `LiveSite.planAgainstActual()` now follows the feed for the work done, so its figures change (above).
+
+Refused or warned where 1.0.0 accepted silently:
+
+- `check` (and MCP `check_scenario` and proofs) warns about an inbound dock with no `output`, a station whose `output` is itself, a track listed among its own `exits`, and order streams asking for more SKUs than their aisles stock.
+- A sorter with carriers closer than 0.3 m apart is refused when the scenario is checked (before, only building it failed).
+- LiveSite refuses, as a `conflict`, a truck that leaves before it has come, loads put on (`truck.progress`) at a door that only unloads trucks (or taken off at one that only loads them), and `order.loaded` onto a truck at such a door (no order is recorded).
+- `tracks_summary` refuses a window outside the recording, and `trackGrid` bounds that aren't numbers (both new since 1.0.0).
+
+### Changes
+
 Fixes from grading round 15:
 
 - Proofs made by 1.0 verify again: the new `<track>.divertBlocked` counter only watches a run, so it is left out of the run fingerprint. A divert whose chosen exit is broken down is no longer counted as held by a full exit.
@@ -19,13 +36,13 @@ Fixes from grading round 15:
 - The layout editor draws the stacker crane from its P/D station forward and the cube grid from its corner, where the simulation and the 3D view put them (`ExtraPaletteKind.offset`), and draws and picks a tugger train by its route (`ExtraPaletteKind.line`).
 - A capacity worker without the extra equipment names `openflow3d/network/worker-extra`. The in-page assistant's `scenario_schema` follows a schema registered again in place of another.
 
-- `openflow3d build` pages with stacker cranes, cube storage or tugger trains may carry cameras, a film or an operations file: they run a new page script, `scene-extra-site.js` (410.8 KiB gzipped, budget 415). Before, such pages were refused.
+- `openflow3d build` pages with stacker cranes, cube storage or tugger trains may carry cameras, a film or an operations file: they run a new page script, `scene-extra-site.js` (411.8 KiB gzipped in 1.1.0, budget 415). Before, such pages were refused.
 - Fixed: camera labels on built pages (`scene-cameras.js`). The page scripts left out three.js's sprite shader, which the labels need, so the labels didn't draw and the browser logged a shader error. The scripts that show cameras now keep it (0.2 KiB). The "All cameras" button moved to the bottom right, where it no longer covers the toolbar.
 
 - `registerNodeSchema` and `registeredNodeSchemas` (experimental): a node type registered from outside the core can give its JSON Schema, and the in-page assistant's `scenario_schema` includes it. `openflow3d/equipment-extra` registers its three.
 
 - The layout editor takes more node types: `registerPaletteKind` in `openflow3d/editor` adds a type to the palette (drawn by its size or route, moved and turned, its properties edited by their values), and `EXTRA_PALETTE_KINDS` in `openflow3d/equipment-extra` holds the stacker crane, cube storage and tugger train.
-- A no-bundler script for the extra equipment: `openflow3d-equipment-extra.js` (14.7 KiB gzipped, budget 15; with `openflow3d-editor.js`, in either order, it also fills the editor's palette), loaded after `openflow3d.js`, adds stacker cranes, cube-grid storage and tugger trains to the global's library (`buildScenario`, `runScenario`, `FlowView`, the tools), with the same results as the npm package. `openflow3d.js` grows by 0.1 KiB; without the script, a scenario with these nodes names it.
+- A no-bundler script for the extra equipment: `openflow3d-equipment-extra.js` (14.8 KiB gzipped in 1.1.0, budget 15; with `openflow3d-editor.js`, in either order, it also fills the editor's palette), loaded after `openflow3d.js`, adds stacker cranes, cube-grid storage and tugger trains to the global's library (`buildScenario`, `runScenario`, `FlowView`, the tools), with the same results as the npm package. `openflow3d.js` grows by 0.1 KiB; without the script, a scenario with these nodes names it.
 
 - Two MCP tools: `tracks_summary` (metres, moving and still time per tag and kind from a tracks recording, its gaps and jumps, and time per area) and `area_status` (each area's status and figures from an areas file and a feed's messages). Their definitions and answers are exported for in-page assistants (`TRACKS_SUMMARY_TOOL`, `tracksSummaryAnswer` in `openflow3d/tracks`; `AREA_STATUS_TOOL`, `areaStatusAnswer` in `openflow3d/areas`).
 
@@ -50,6 +67,8 @@ Fixes from grading round 15:
 - Step-by-step runs: `tryChangesAsync`, `delayImpactAsync`, `planAgainstActualAsync`, `forecastTrucksAsync` (openflow3d/operations) and `proveScenarioAsync` (openflow3d/ai) run one simulation at a time, with `{ onProgress, signal }`, and give the same result as the one-call functions, which now run the same steps at once. The `…Steps` generators, `runSteps` and `drain` are exported for a worker that runs the steps itself (docs/operations.md, Running in steps).
 - Pick areas take `batchWait` (seconds): with fewer than `batch` orders waiting, a picker is called only once the oldest has waited that long (or the batch fills). The default, 0, is today's behaviour, so results don't change. In `PickAreaOptions`, the operations file (`pickAreas[].batchWait`) and its schema.
 - A track with two or more exits counts `<id>.divertBlocked`: loads held at its end because the exit their route chose was full, each load once. The "arrivals turned away" and "keeping up" sanity checks name the tracks with the most, as a likely cause. Runs where no load was held have the same counters as before; for those where one was, the new counter appears and those two checks' text gains a sentence (so a proof of such a scenario changes).
+- Storage aisles take optional rack geometry, so a model can follow a rack drawing: `tiers` and `tierHeight` (heights one level's shuttle reaches; slot addresses gain an optional `tier`), `bayGroup` and `uprightGap` (a gap after every N bays), `aisleWidth` (was fixed at 1 m) and `slotOffset` (a stored load's base against the shuttle's rail height, kept on the shuttle, the buffers and the level lift too). A load that fits a bay only crosswise now stands across the aisle instead of overlapping its neighbours, and the 3D rack draws uprights at section edges and beams under each tier. Every option defaults to the old behaviour (#330, #335).
+- A load can name its model variant in `data.model`: `forLoadOf(load)` picks `load:<kind>:<variant>` when that model slot exists, else `load:<kind>`, else `load` (#330).
 - `Source.setRate(factor)`, `Source.rateFactor` and `Source.override({ interval?, make? } | null)`: change a source's rate, or how it draws gaps and loads, during a run (docs/equipment.md). `openflow3d/cosim` and `openflow3d/sd` now use them instead of replacing the source's private options; their results are unchanged.
 - Size budgets of the core page scripts raised about 5% for the 1.1 work, with the maintainer's agreement (24 December 2026): `openflow3d.js` 310 → 325 KiB, `worker.js` and `live-worker.js` 80 → 84, `worker-extra.js` 95 → 100, `view.js`, `mcp-app.js` and `openwop-viewer.js` 285 → 295, `openflow3d-tools.js` 40 → 42, `openflow3d-editor.js` 28 → 30 (gzipped). They were within 1 KiB of their budgets.
 
