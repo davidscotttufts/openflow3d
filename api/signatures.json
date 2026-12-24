@@ -15055,5 +15055,94 @@
     "sensorsOf": [
       "(c: unknown) => string[]"
     ]
+  },
+  "./layers": {
+    "BuildingMode": [
+      "\"color\" | \"solid\" | \"transparent\""
+    ],
+    "eastNorthToPlan": [
+      "(site: SiteFile, east: number, north: number) => { x: number; z: number; }"
+    ],
+    "floorPoint": [
+      "(camera: Camera, ndcX: number, ndcY: number, height?: number) => Vector3 | null"
+    ],
+    "flowViewLayers": [
+      "(view: { scene: Object3D; }) => LayerSet"
+    ],
+    "groundImage": [
+      "(o: GroundImageOptions) => Mesh"
+    ],
+    "GroundImageOptions": [
+      "depth: number",
+      "opacity?: number",
+      "rotation?: number",
+      "texture: Texture<unknown, TextureEventMap>",
+      "width: number",
+      "x: number",
+      "y?: number",
+      "z: number"
+    ],
+    "latLonToPlan": [
+      "(site: SiteFile, lat: number, lon: number) => { x: number; z: number; }"
+    ],
+    "layerBar": [
+      "(container: HTMLElement, set: LayerSet, opts?: { label?: string; }) => () => void"
+    ],
+    "LayerEntry": [
+      "id: string",
+      "label: string",
+      "objects: Object3D<Object3DEventMap>[]"
+    ],
+    "LayerSet": [
+      "new () => LayerSet",
+      "add: (id: string, label: string, ...objects: Object3D[]) => LayerSet",
+      "list: () => { id: string; label: string; shown: boolean; }[]",
+      "onChange: (fn: (id: string, shown: boolean) => void) => () => void",
+      "remove: (id: string) => void",
+      "restore: (state: Readonly<Record<string, boolean>>) => void",
+      "show: (id: string, on?: boolean) => void",
+      "shown: (id: string) => boolean",
+      "state: () => Record<string, boolean>",
+      "toggle: (id: string) => boolean"
+    ],
+    "measure": [
+      "(a: { x: number; y?: number; z: number; }, b: { x: number; y?: number; z: number; }) => { distance: number; floor: number; dx: number; dz: number; }"
+    ],
+    "measureTool": [
+      "(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void) => () => void"
+    ],
+    "metresPerDegree": [
+      "(latDeg: number) => { lat: number; lon: number; }"
+    ],
+    "planToEastNorth": [
+      "(site: SiteFile, x: number, z: number) => { east: number; north: number; }"
+    ],
+    "planToLatLon": [
+      "(site: SiteFile, x: number, z: number) => { lat: number; lon: number; }"
+    ],
+    "setBuildingMode": [
+      "(objects: readonly Object3D[], mode: BuildingMode, opts?: { solidColor?: string; opacity?: number; }) => void"
+    ],
+    "SiteFile": [
+      "altitude?: number",
+      "bearingX?: number",
+      "lat: number",
+      "lon: number",
+      "name?: string",
+      "site: 1"
+    ],
+    "siteJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/site-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Where the plan's origin is and which way it faces (docs/layers.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly site: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly lat: { readonly type: \"number\"; readonly minimum: -89.9; readonly maximum: 89.9; readonly description: \"Latitude of the plan origin, degrees.\"; }; readonly lon: { readonly type: \"number\"; readonly minimum: -180; readonly maximum: 180; readonly description: \"Longitude of the plan origin, degrees.\"; }; readonly bearingX: { readonly type: \"number\"; readonly description: \"Compass bearing of the plan's +x axis, degrees clockwise from true north. Default 90.\"; }; readonly altitude: { readonly type: \"number\"; readonly description: \"Floor height above sea level, metres.\"; }; }",
+      "required: readonly [\"site\", \"lat\", \"lon\"]",
+      "title: \"openflow3d site on the earth\"",
+      "type: \"object\""
+    ],
+    "validateSite": [
+      "(f: unknown) => { path: string; message: string; }[]"
+    ]
   }
 }

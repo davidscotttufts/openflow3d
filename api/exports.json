@@ -2470,5 +2470,26 @@
     "SENSOR_COLORS": "const",
     "SensorMarkers": "class",
     "sensorsOf": "function"
+  },
+  "./layers": {
+    "BuildingMode": "type",
+    "eastNorthToPlan": "function",
+    "floorPoint": "function",
+    "flowViewLayers": "function",
+    "groundImage": "function",
+    "GroundImageOptions": "interface",
+    "latLonToPlan": "function",
+    "layerBar": "function",
+    "LayerEntry": "interface",
+    "LayerSet": "class",
+    "measure": "function",
+    "measureTool": "function",
+    "metresPerDegree": "function",
+    "planToEastNorth": "function",
+    "planToLatLon": "function",
+    "setBuildingMode": "function",
+    "SiteFile": "interface",
+    "siteJsonSchema": "const",
+    "validateSite": "function"
   }
 }
