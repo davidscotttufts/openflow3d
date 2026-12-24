@@ -189,6 +189,7 @@ skills and fatigue apply, and the same crew can also work at stations.
 
 - **Layout.** Aisles run along the area's x axis, `aislePitch` apart, with a cross-aisle at the front and the back and a rack on either side of each. `desk` is where tours start and end.
 - **A tour.** The picker takes up to `batch` waiting orders at the desk (`setupTime`), walks to each line's place, picks it (`pickTime`) and returns to the desk (`dropTime`). Walks follow the aisles, never through a rack.
+- **Waiting for a full batch.** With `batchWait` (seconds, since 1.1), a picker isn't called while fewer than `batch` orders are waiting, until the oldest of them has waited that long; then the picker takes what is there. The default, 0, calls a picker at once, as before. Longer waits make fuller tours (less walking per order) and later orders: sweep it against your due times.
 - **Routes.** `serpentine` goes up one aisle and down the next. `return` goes in and comes out at the front. `short` takes the best of those two and a nearest-next tour, improved by swapping stops: never longer than either, though not proven the shortest.
 - **Places.** `slotting` is `"spread"` (default) or `"near"`: best sellers closest to the desk. An item's place follows the number at the end of its SKU; in code, `locate` sets it yourself.
 - **Riding.** For pickers on an order-picking truck, give their crew the truck's speed.
@@ -688,6 +689,22 @@ numbers.
 - A truck that comes late but in time for its slot, with slack behind it, changes nothing: the report says the rest of the schedule absorbs it.
 - `chain` follows trucks that waited at a door for another. A delay can also make others late through the work, such as forklifts busy with its pallets when the next truck comes: those are in `pushed` and `teams`, not in `chain`.
 - The MCP tool `delay_impact` gives the same, with lists cut at `top` rows.
+
+## Running in steps
+
+`tryChanges`, `delayImpact`, `planAgainstActual` and `forecastTrucks` run many simulations in one call, which holds up a page for that long. Each has an `…Async` form (since 1.1) that runs one simulation at a time, gives the page a turn after each, reports progress and can be stopped. It returns the same result as the one-call form:
+
+```js
+import { forecastTrucksAsync } from 'openflow3d/operations';
+
+const stop = new AbortController();
+const forecast = await forecastTrucksAsync(scenario, operations, { now: 3600 }, {
+  onProgress: ({ done, total }) => (bar.value = done / total),
+  signal: stop.signal, // stop.abort() rejects the promise with an AbortError
+});
+```
+
+While `delayImpact` looks for fixes, `total` changes as it learns how many runs are left. For a worker that wants to decide when to run the next simulation, the `…Steps` forms are generators: each `next()` runs one simulation and yields `{ done, total }`, and the result is the generator's return value. `runSteps(steps, { onProgress, signal })` and `drain(steps)` run one for you.
 
 ## Planned maintenance
 

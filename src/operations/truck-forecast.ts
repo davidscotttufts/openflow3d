@@ -1,3 +1,4 @@
+import { drain, runSteps, type StepOptions, type Steps } from '../core/steps.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { streamSeed } from '../core/rng.js';
 import { Simulation } from '../core/simulation.js';
@@ -77,6 +78,16 @@ interface Booking {
  * have come by then are those that came in the run with `seed`.
  */
 export function forecastTrucks(scenario: unknown, operations: unknown, opts: ForecastTrucksOptions = {}): TrucksForecast {
+  return drain(forecastTrucksSteps(scenario, operations, opts));
+}
+
+/** `forecastTrucks` one simulation run at a time, with progress and a way to stop (see `runSteps`); the same result. */
+export function forecastTrucksAsync(scenario: unknown, operations: unknown, opts: ForecastTrucksOptions = {}, steps: StepOptions = {}): Promise<TrucksForecast> {
+  return runSteps(forecastTrucksSteps(scenario, operations, opts), steps, 'forecastTrucks');
+}
+
+/** `forecastTrucks` as a generator that yields after each simulation run. */
+export function* forecastTrucksSteps(scenario: unknown, operations: unknown, opts: ForecastTrucksOptions = {}): Steps<TrucksForecast> {
   const who = 'forecastTrucks';
   assertKnownKeys(opts, ['now', 'arrivals', 'seed', 'seeds', 'until'], who);
   const ops = assertOperations(operations, scenario);
@@ -106,7 +117,8 @@ export function forecastTrucks(scenario: unknown, operations: unknown, opts: For
   };
 
   const out = bookings.map((b) => ({ b, state: 'due' as TruckForecast['now'], door: undefined as string | undefined, left: [] as number[], late: 0, missing: 0, shortRuns: 0, gone: 0, behind: 0, planned: false }));
-  seeds.forEach((seed, run) => {
+  for (let run = 0; run < seeds.length; run++) {
+    const seed = seeds[run]!;
     const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const built = buildOperations(sim, spec, ops, { news });
     if (now > 0) sim.run(now);
@@ -140,7 +152,8 @@ export function forecastTrucks(scenario: unknown, operations: unknown, opts: For
         if (n) o.shortRuns++;
       }
     });
-  });
+    yield { done: run + 1, total: seeds.length };
+  }
 
   return {
     now,

@@ -132,6 +132,7 @@ export const operationsJsonSchema: Record<string, unknown> = {
         dropTime: seconds,
         desk: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[x, z] offset where tours start and end; x at 0 or below. Default [-2, 0].' },
         batch: { ...count, description: 'Orders on one tour, at most. Default 1.' },
+        batchWait: { ...seconds, description: 'Seconds to wait for a full batch before a picker is called, from when the oldest order not on a tour came. Default 0: at once.' },
         route: { enum: ['serpentine', 'return', 'short'] },
         slotting: { enum: ['spread', 'near'] },
         output: { type: 'string', description: 'Id of the scenario\'s node each picked order goes to.' },
