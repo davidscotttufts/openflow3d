@@ -44,8 +44,8 @@ describe('StorageAisle front', () => {
     expect([...yaws]).toEqual([Math.round((Math.PI / 2) * 1000)]);
   });
 
-  it('puts the in places on inSide and the feeds and lifts at feedX and liftX', () => {
-    const { sim, aisle, inTrack } = build({ inSide: 1, liftX: 0.2, feedX: 0.2 });
+  it('puts the in places on inSide and the feeds and lifts at feedX', () => {
+    const { sim, aisle, inTrack } = build({ inSide: 1, feedX: 0.2 });
     const zs = new Map<string, Set<number>>(), xs = new Map<string, Set<number>>();
     traffic(sim, aisle, inTrack, (_l, p, at) => {
       (zs.get(at) ?? zs.set(at, new Set()).get(at)!).add(Math.round(p.z * 100));

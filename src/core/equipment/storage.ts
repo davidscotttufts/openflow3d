@@ -125,9 +125,7 @@ export interface StorageAisleOptions {
   frontLength?: number;
   /** The side of the aisle (+1 or −1 on its local z) the in-feed, in-buffers and in-lift are on; the out ones are on the other side. Default −1. */
   inSide?: 1 | -1;
-  /** Where along the front the lift(s) stand, in metres from the aisle's start. Default: 0 for a one-load lift (the default spacing otherwise). */
-  liftX?: number;
-  /** Where along the front the in- and out-feed's first place is, in metres from the aisle's start; later places queue towards the start. Default −0.8. */
+  /** Where along the front the in- and out-feed's first place is, in metres from the aisle's start (later places queue towards the start); given, the lift(s) stand there too, the feeds handing over to them sideways. Default −0.8, the lift 0.8 m further in. */
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it (a front that moves totes sideways). Default false: it turns where it enters the rack's buffers. */
   frontCrosswise?: boolean;
@@ -167,7 +165,7 @@ export type AisleSpot =
   | { at: 'shuttle'; level: number }
   | { at: 'slot'; slot: number };
 
-type Transfer = { t0: number; h: number; to: () => [number, number, number]; k1: number; from: [number, number, number]; across: boolean; spot: unknown };
+type Transfer = { t0: number; h: number; to: () => [number, number, number]; k1: number; from: [number, number, number]; spot: unknown };
 
 type Spot =
   | { k: 'infeed' }
@@ -281,8 +279,7 @@ export class StorageAisle implements FlowNode {
    * and the in-rack buffers start behind it.
    */
   readonly liftX: number;
-  /** First in-/out-feed place along the front. */
-  readonly feedX: number;
+  private readonly feedX: number;
   /** Local z of the in-side places (feed, buffers, in-lift); the out side is its negative. */
   private readonly inZ: number;
   readonly liftHalf: number;
@@ -328,7 +325,7 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'liftX', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
     for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime']);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
@@ -348,8 +345,8 @@ export class StorageAisle implements FlowNode {
     assertBounded(id, 'bayGroup', opts.bayGroup, 1, SCENARIO_LIMITS.maxBays);
     assertNonNegative(id, 'uprightGap', opts.uprightGap);
     assertFinite(id, 'slotOffset', opts.slotOffset);
-    for (const k of ['firstLevel', 'transferHeight', 'liftX', 'feedX'] as const) assertFinite(id, k, opts[k]);
-    if (opts.inSide !== undefined && opts.inSide !== 1 && opts.inSide !== -1) throw new RangeError(`"${id}": inSide must be 1 or -1 (got ${String(opts.inSide)})`);
+    for (const k of ['firstLevel', 'transferHeight', 'feedX'] as const) assertFinite(id, k, opts[k]);
+    if (opts.inSide !== undefined && opts.inSide ** 2 !== 1) throw new RangeError(`"${id}": inSide must be 1 or -1`);
     assertNonNegative(id, 'frontLength', opts.frontLength);
     for (const h of ['shuttle', 'lift'] as const) {
       assertPositive(id, `${h}.speed`, opts[h]?.speed);
@@ -378,7 +375,7 @@ export class StorageAisle implements FlowNode {
     this.output = opts.output;
     this.liftHalf = this.liftLoads > 1 ? ((this.liftLoads - 1) / 2) * LIFT_PITCH + 0.35 : 0.4;
     const liftX0 = this.liftHalf - 0.4;
-    this.liftX = opts.liftX ?? liftX0;
+    this.liftX = opts.feedX ?? liftX0;
     this.feedX = opts.feedX ?? -0.8;
     this.inZ = (opts.inSide ?? -1) * SIDE_OFFSET;
     this.bufferX = 0.8 + 2 * liftX0;
@@ -590,7 +587,7 @@ export class StorageAisle implements FlowNode {
     // A load that fits a bay only crosswise stands crosswise in the rack (slots, shuttle, buffers) and, with
     // frontCrosswise, in the feeds and on the lifts too.
     const k = this.spot.get(load)?.k;
-    const cross = k === 'slot' || k === 'shuttle' || k === 'inBuffer' || k === 'outBuffer' || (k !== undefined && this.opts.frontCrosswise === true);
+    const cross = k !== undefined && (this.opts.frontCrosswise || /^(slot|shuttle|inBuffer|outBuffer)$/.test(k));
     return toWorld(this.frame, lx, ly, lz, out, cross ? this.crossYaw(load) : 0);
   }
 
@@ -605,16 +602,12 @@ export class StorageAisle implements FlowNode {
     if (!x || t < x.t0) return this.localPose(load, t);
     // a move that has ended leaves the load at its end until the load takes its new place
     if (t >= x.t0 + x.h) return this.spot.get(load) === x.spot ? x.to() : this.localPose(load, t);
-    const a = x.from, b = x.to(), u = (t - x.t0) / x.h;
-    const dx = b[0] - a[0], dz = b[2] - a[2], la = Math.abs(dx), lz = Math.abs(dz), tot = la + lz;
+    // the split between the two legs (k1) is fixed when the move starts: a place moving meanwhile moves the end of the
+    // second leg, not the moment the legs change over
+    const a = x.from, b = x.to(), u = (t - x.t0) / x.h, k1 = x.k1, across = Math.abs(a[2]) < 1e-6;
     const ease = (v: number) => v * v * (3 - 2 * v);
-    if (tot < 1e-9) return [a[0], a[1] + (b[1] - a[1]) * ease(u), a[2]];
-    // the split between the two legs is fixed when the transfer starts (a buffer place freeing up meanwhile moves the
-    // end of the along leg, not the moment the legs change over)
-    const acrossFirst = x.across, k1 = x.k1 >= 0 ? x.k1 : (acrossFirst ? lz : la) / tot;
-    const p1 = k1 > 0 ? Math.min(1, u / k1) : 1, p2 = k1 < 1 ? Math.max(0, (u - k1) / (1 - k1)) : 1;
-    const fx = acrossFirst ? ease(p2) : ease(p1), fz = acrossFirst ? ease(p1) : ease(p2);
-    return [a[0] + dx * fx, a[1] + (b[1] - a[1]) * ease(u), a[2] + dz * fz];
+    const f1 = ease(k1 > 0 ? Math.min(1, u / k1) : 1), f2 = ease(k1 < 1 ? Math.max(0, (u - k1) / (1 - k1)) : 1);
+    return [a[0] + (b[0] - a[0]) * (across ? f2 : f1), a[1] + (b[1] - a[1]) * ease(u), a[2] + (b[2] - a[2]) * (across ? f1 : f2)];
   }
 
   /**
@@ -629,37 +622,27 @@ export class StorageAisle implements FlowNode {
   private localPose(load: Load, t: number): [number, number, number] {
     const s = this.spot.get(load);
     if (!s) return [0, 0, 0];
-    const out: [number, number, number] = [0, 0, 0];
-    const toWorld = (_f: unknown, x: number, y: number, z: number, _o: unknown) => { out[0] = x; out[1] = y; out[2] = z; return out; };
+    const y = 'level' in s ? this.levelY(s.level) + this.slotOffset : this.transferHeight;
     switch (s.k) {
       case 'infeed':
-        return toWorld(this.frame, this.feedX - this.infeed.indexOf(load) * BUFFER_PITCH, this.transferHeight, this.inZ, out);
+        return [this.feedX - this.infeed.indexOf(load) * BUFFER_PITCH, y, this.inZ];
       case 'outfeed':
-        return toWorld(this.frame, this.feedX - this.outfeed.indexOf(load) * BUFFER_PITCH, this.transferHeight, -this.inZ, out);
+        return [this.feedX - this.outfeed.indexOf(load) * BUFFER_PITCH, y, -this.inZ];
       case 'lift': {
-        const l = this.liftList[s.lift] as Lift;
         // Several loads ride side by side along the aisle.
-        const x = this.liftX + (s.i - (this.liftLoads - 1) / 2) * LIFT_PITCH;
-        return toWorld(this.frame, x, l.mover.positionAt(t), l.z, out);
+        const l = this.liftList[s.lift] as Lift;
+        return this.liftPlace(l, s.i, l.mover.positionAt(t));
       }
-      case 'inBuffer': {
+      case 'inBuffer':
         // First in, first out: the shuttle takes index 0, so it waits nearest the shuttle (a tote arriving from the
         // lift stops behind the ones already there instead of passing through them).
-        const i = (this.inBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, this.handoverX - (i + 1) * BUFFER_PITCH, this.levelY(s.level) + this.slotOffset, this.inZ, out);
-      }
-      case 'outBuffer': {
-        const i = (this.outBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, this.bufferX + i * BUFFER_PITCH, this.levelY(s.level) + this.slotOffset, -this.inZ, out);
-      }
-      case 'shuttle': {
-        const sh = this.shuttleList[s.level] as Shuttle;
-        return toWorld(this.frame, sh.mover.positionAt(t), this.levelY(s.level) + this.slotOffset, 0, out);
-      }
-      case 'slot': {
-        const [x, y, z] = this.slotLocal(s.slot);
-        return toWorld(this.frame, x, y, z, out);
-      }
+        return [this.handoverX - ((this.inBuf[s.level] as Load[]).indexOf(load) + 1) * BUFFER_PITCH, y, this.inZ];
+      case 'outBuffer':
+        return [this.bufferX + (this.outBuf[s.level] as Load[]).indexOf(load) * BUFFER_PITCH, y, -this.inZ];
+      case 'shuttle':
+        return [(this.shuttleList[s.level] as Shuttle).mover.positionAt(t), y, 0];
+      case 'slot':
+        return this.slotLocal(s.slot);
     }
   }
 
@@ -668,8 +651,7 @@ export class StorageAisle implements FlowNode {
     for (const [l, x] of this.xfer) if (this.sim.time >= x.t0 + x.h && this.spot.get(l) !== x.spot) this.xfer.delete(l);
     if (!(h > 0)) return;
     const f = typeof to === 'function' ? to : () => to, a = from ?? this.seenLocal(load, this.sim.time), b = f(), la = Math.abs(b[0] - a[0]), lz = Math.abs(b[2] - a[2]);
-    const across = Math.abs(a[2]) < 1e-6;
-    this.xfer.set(load, { t0: this.sim.time, h, to: f, k1: la + lz > 1e-9 ? (across ? lz : la) / (la + lz) : -1, from: a, across, spot: this.spot.get(load) });
+    this.xfer.set(load, { t0: this.sim.time, h, to: f, k1: la + lz > 1e-9 ? (Math.abs(a[2]) < 1e-6 ? lz : la) / (la + lz) : 0, from: a, spot: this.spot.get(load) });
   }
 
   /**
@@ -677,14 +659,12 @@ export class StorageAisle implements FlowNode {
    * jumping there.
    */
   private shifting(list: Load[], change: () => void, joining: Load[] = []): void {
-    const t = this.sim.time, was = [...list, ...joining].map((l) => [l, this.seenLocal(l, t), this.spot.get(l) && joining.includes(l) ? null : this.localPose(l, t)] as const);
+    const t = this.sim.time, was = [...list, ...joining].map((l) => [l, this.seenLocal(l, t), joining.includes(l) ? NaN : this.localPose(l, t)[0]] as const);
     change();
     for (const [l, a, place] of was) {
-      if (!list.includes(l)) continue;
-      const b = this.localPose(l, t);
-      if (place && place[0] === b[0] && place[2] === b[2]) continue; // its place is the same: a move it is on goes on
-      const d = Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]);
-      if (d > 1e-6) this.transfer(l, d / QUEUE_SPEED, () => this.localPose(l, this.sim.time), a);
+      const b = this.localPose(l, t), d = Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]);
+      // (a load whose place is the same goes on with the move it is on)
+      if (list.includes(l) && place !== b[0] && d > 1e-6) this.transfer(l, d / QUEUE_SPEED, () => this.localPose(l, this.sim.time), a);
     }
   }
 
@@ -927,22 +907,9 @@ export class StorageAisle implements FlowNode {
   }
 
   accept(load: Load): void {
-    // A load coming off a conveyor that ends short of its place rolls on to it (as the one ahead moves up) instead
-    // of appearing there.
-    const prev = load.holder as { poseOf?: (l: Load, o: Pose) => Pose } | null, w = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
-    let from: [number, number, number] | null = null;
-    if (prev && prev !== this && typeof prev.poseOf === 'function') {
-      prev.poseOf(load, w);
-      const c = Math.cos(this.frame.yaw), sn = Math.sin(this.frame.yaw), dx = w.x - this.frame.origin.x, dz = w.z - this.frame.origin.z;
-      from = [dx * c + dz * sn, w.y - this.frame.origin.y, -dx * sn + dz * c];
-    }
     load.holder = this;
     this.infeed.push(load);
     this.spot.set(load, { k: 'infeed' });
-    if (from) {
-      const b = this.localPose(load, this.sim.time), d = Math.abs(b[0] - from[0]) + Math.abs(b[2] - from[2]);
-      if (d > 1e-6 && d < 3 && Math.abs(b[1] - from[1]) < 0.05) this.transfer(load, d / QUEUE_SPEED, () => this.localPose(load, this.sim.time), from);
-    }
     load.log(this.sim.time, this.id, 'enter');
     this.dispatch();
   }
@@ -1137,11 +1104,10 @@ export class StorageAisle implements FlowNode {
             const off = acts.filter((_, i) => inbound[i]!.level === level);
             this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => {
               this.note(off, 'delivered');
-              const buf = this.inBuf[level] as Load[], y = this.levelY(level) + this.slotOffset;
-              inbound.filter((x) => x.level === level).forEach(({ load }, j) => this.transfer(load, h, [this.handoverX - (buf.length + j + 1) * BUFFER_PITCH, y, this.inZ]));
+              const buf = this.inBuf[level] as Load[], here = inbound.filter((x) => x.level === level).map((x) => x.load);
+              here.forEach((load, j) => this.transfer(load, h, [this.handoverX - (buf.length + j + 1) * BUFFER_PITCH, this.levelY(level) + this.slotOffset, this.inZ]));
               this.after(h, () => {
                 this.note(off, 'ended');
-                const here = inbound.filter((x) => x.level === level).map((x) => x.load);
                 this.shifting(buf, () => {
                   for (const load of here) {
                     this.inBufReserved[level] = (this.inBufReserved[level] as number) - 1;
@@ -1203,12 +1169,13 @@ export class StorageAisle implements FlowNode {
       const on = acts.filter((_, i) => picks[i]!.level === level);
       this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => {
         this.note(on, 'reached');
-        picks.filter((x) => x.level === level).forEach(({ load }, j) => this.transfer(load, h, this.liftPlace(lift, carried + j, this.levelY(level) + this.slotOffset)));
+        const here = picks.filter((x) => x.level === level);
+        here.forEach(({ load }, j) => this.transfer(load, h, this.liftPlace(lift, carried + j, this.levelY(level) + this.slotOffset)));
         this.after(h, () => {
           this.note(on, 'lifted');
           const buf = this.outBuf[level] as Load[];
           this.shifting(buf, () => {
-            for (const { load } of picks.filter((x) => x.level === level)) {
+            for (const { load } of here) {
               buf.splice(buf.indexOf(load), 1);
               this.spot.set(load, { k: 'lift', lift: liftIdx, i: carried++ });
             }
