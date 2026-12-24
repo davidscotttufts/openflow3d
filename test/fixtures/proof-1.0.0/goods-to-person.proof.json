@@ -1,0 +1,329 @@
+{
+  "format": "openflow3d.proof/1",
+  "engine": "1.0.0",
+  "revision": 2,
+  "scenario": {
+    "name": "Goods-to-person, 3 stations",
+    "digest": "eb460cbe1492f4b235507fc364ce015f1e7198539a2ffe8160c00a27e6cc8d15",
+    "nodes": 18
+  },
+  "settings": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "duration": 3600,
+    "warmup": 0,
+    "level": 0.95,
+    "precision": 0.1,
+    "dt": 0.02,
+    "streams": "separate",
+    "selfTest": true
+  },
+  "references": [],
+  "equipment": [],
+  "reference": {
+    "seed": 1,
+    "fingerprint": "4eb309897a2e4f185018a3062f9fa019a9c0105bd7e279b578c0bb89821737f9",
+    "kpis": {
+      "Lines picked / h": 838,
+      "Orders completed": 476,
+      "Order cycle time (s)": 530.8318020723135,
+      "pick1 busy": 0.6464575577710444,
+      "pick2 busy": 0.6197471710660598,
+      "pick3 busy": 0.598916058268843,
+      "Lift in busy": 0.9014920342545875,
+      "Lift out busy": 0.9130872208689108
+    }
+  },
+  "determinism": {
+    "status": "pass",
+    "detail": "Seed 1 run twice ended in the same state (fingerprint 4eb309897a2e…)."
+  },
+  "checks": [
+    {
+      "name": "valid",
+      "kind": "static",
+      "status": "pass",
+      "detail": "The scenario is valid."
+    },
+    {
+      "name": "KPI names",
+      "kind": "static",
+      "status": "pass",
+      "detail": "Every KPI reads something the simulation records."
+    },
+    {
+      "name": "reachable",
+      "status": "pass",
+      "detail": "Every load destination can be reached from where its loads enter.",
+      "kind": "static"
+    },
+    {
+      "name": "time step",
+      "status": "pass",
+      "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+      "values": {
+        "dt": 0.02
+      },
+      "kind": "static"
+    },
+    {
+      "name": "conservation",
+      "kind": "run",
+      "status": "pass",
+      "detail": "326 created = 326 in the system + 0 into sinks.",
+      "values": {
+        "created": 326,
+        "inSystem": 326,
+        "consumed": 0,
+        "removedElsewhere": 0
+      }
+    },
+    {
+      "name": "Little's law",
+      "kind": "run",
+      "status": "pass",
+      "detail": "No load has left yet; load-seconds in the system 1173600 match the 326 loads' ages (1173600).",
+      "values": {
+        "meanInSystem": 326,
+        "throughputPerHour": 0,
+        "meanTimeInSystem": 0,
+        "loadSeconds": 1173600,
+        "expectedLoadSeconds": 1173600
+      }
+    },
+    {
+      "name": "keeping up",
+      "kind": "run",
+      "status": "warn",
+      "detail": "open orders (created, not completed) grow from 99 to 176.571 on average (middle vs last third of the run): demand is above capacity somewhere, so averages depend on run length.",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "values": {
+        "middleThird": 326,
+        "lastThird": 326,
+        "ordersMiddleThird": 99,
+        "ordersLastThird": 176.571
+      }
+    },
+    {
+      "name": "arrivals turned away",
+      "kind": "run",
+      "status": "pass",
+      "detail": "No source dropped an arrival."
+    },
+    {
+      "name": "utilisation",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Every busy share is between 0 and 100%."
+    },
+    {
+      "name": "KPIs",
+      "kind": "run",
+      "status": "pass",
+      "detail": "8 KPIs are finite numbers."
+    },
+    {
+      "name": "stations used",
+      "kind": "run",
+      "status": "pass",
+      "detail": "All 3 stations processed loads."
+    },
+    {
+      "name": "connected",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Every track and station a conveyor feeds starts at that conveyor's end. Every track a station, aisle or dock puts loads on starts where it hands them over."
+    },
+    {
+      "name": "loads conserved",
+      "kind": "run",
+      "status": "pass",
+      "detail": "On every seed, loads created = loads that left + loads in the system, counted where they are. Seed 1: 326 = 0 + 326.",
+      "values": {
+        "created": 326,
+        "left": 0,
+        "inSystem": 326,
+        "rejected": 0,
+        "unplaced": 0,
+        "duplicated": 0
+      }
+    },
+    {
+      "name": "precision",
+      "kind": "run",
+      "status": "warn",
+      "detail": "Order cycle time (s) is 547.3 ± 16.51%: wider than ±10%. Use more seeds or a longer run before quoting it.",
+      "values": {
+        "Order cycle time (s)": 0.1651
+      }
+    },
+    {
+      "name": "demand",
+      "kind": "reference",
+      "status": "skip",
+      "detail": "The scenario has no source, so there is no arrival rate to compare with."
+    },
+    {
+      "name": "utilisation law: pick1",
+      "kind": "reference",
+      "status": "pass",
+      "detail": "pick1 was busy 64.33% of the run, as its 290.3 loads × 8 s mean process time give (64.52%).",
+      "values": {
+        "simulated": 0.6433,
+        "expected": 0.6452,
+        "tolerance": 0.09689
+      }
+    },
+    {
+      "name": "utilisation law: pick2",
+      "kind": "reference",
+      "status": "pass",
+      "detail": "pick2 was busy 61.63% of the run, as its 276.3 loads × 8 s mean process time give (61.41%).",
+      "values": {
+        "simulated": 0.6163,
+        "expected": 0.6141,
+        "tolerance": 0.09476
+      }
+    },
+    {
+      "name": "utilisation law: pick3",
+      "kind": "reference",
+      "status": "pass",
+      "detail": "pick3 was busy 59.39% of the run, as its 267 loads × 8 s mean process time give (59.33%).",
+      "values": {
+        "simulated": 0.5939,
+        "expected": 0.5933,
+        "tolerance": 0.0933
+      }
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Lines picked / h",
+      "n": 3,
+      "mean": 833.6666666666666,
+      "sd": 4.041451884327381,
+      "half": 10.040333333333335,
+      "low": 823.6263333333333,
+      "high": 843.707,
+      "relative": 0.012043582566973212
+    },
+    {
+      "name": "Orders completed",
+      "n": 3,
+      "mean": 484.3333333333333,
+      "sd": 7.637626158259733,
+      "half": 18.97444648585156,
+      "low": 465.35888684748176,
+      "high": 503.3077798191849,
+      "relative": 0.03917642082419455
+    },
+    {
+      "name": "Order cycle time (s)",
+      "n": 3,
+      "mean": 547.3393685568752,
+      "sd": 36.366430886317005,
+      "half": 90.34651375121354,
+      "low": 456.9928548056617,
+      "high": 637.6858823080888,
+      "relative": 0.16506489198725605
+    },
+    {
+      "name": "pick1 busy",
+      "n": 3,
+      "mean": 0.6433444003437369,
+      "sd": 0.0029814846725438756,
+      "half": 0.007407016289530019,
+      "low": 0.6359373840542069,
+      "high": 0.6507514166332669,
+      "relative": 0.011513298764351525
+    },
+    {
+      "name": "pick2 busy",
+      "n": 3,
+      "mean": 0.6162705723670139,
+      "sd": 0.00848305511411219,
+      "half": 0.021074777943298397,
+      "low": 0.5951957944237155,
+      "high": 0.6373453503103123,
+      "relative": 0.034197281013034514
+    },
+    {
+      "name": "pick3 busy",
+      "n": 3,
+      "mean": 0.5938598369765268,
+      "sd": 0.00445918011262243,
+      "half": 0.011078111531581782,
+      "low": 0.582781725444945,
+      "high": 0.6049379485081086,
+      "relative": 0.01865442119807752
+    },
+    {
+      "name": "Lift in busy",
+      "n": 3,
+      "mean": 0.8946262572432527,
+      "sd": 0.005953764626047884,
+      "half": 0.014791164943852417,
+      "low": 0.8798350922994003,
+      "high": 0.9094174221871052,
+      "relative": 0.016533345432349227
+    },
+    {
+      "name": "Lift out busy",
+      "n": 3,
+      "mean": 0.909563718631858,
+      "sd": 0.004047033845260019,
+      "half": 0.010054200812155654,
+      "low": 0.8995095178197023,
+      "high": 0.9196179194440137,
+      "relative": 0.01105387187967317
+    }
+  ],
+  "selfTest": [
+    {
+      "name": "Deterministic line: loads per hour",
+      "expected": 360,
+      "got": 360,
+      "error": 0,
+      "tolerance": 0.002,
+      "status": "pass"
+    },
+    {
+      "name": "Deterministic line: busy share",
+      "expected": 0.6,
+      "got": 0.6,
+      "error": 0,
+      "tolerance": 0.002,
+      "status": "pass"
+    },
+    {
+      "name": "M/M/1 at 80% load: busy share",
+      "expected": 0.8,
+      "got": 0.804597,
+      "error": 0.00575,
+      "tolerance": 0.02,
+      "status": "pass"
+    },
+    {
+      "name": "M/M/1 at 80% load: mean wait (s)",
+      "expected": 240,
+      "got": 249.724,
+      "error": 0.0405,
+      "tolerance": 0.15,
+      "status": "pass"
+    }
+  ],
+  "limits": [
+    "The checks show that the model is consistent with itself and with the figures in the scenario. They do not show that the scenario describes the real plant: process times, rates and routing are the author's inputs.",
+    "The reference checks are worked out by hand formulas (arrival rates, process times), not by a second simulator. Give outside figures as `references` to compare KPIs with another tool or with measurements."
+  ],
+  "verdict": "warn",
+  "digest": "320db9b21af5c7ffa92fa1cef1911adda14eebbf733f8f89e416a5361e1e94fc"
+}
