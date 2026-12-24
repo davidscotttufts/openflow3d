@@ -57,7 +57,7 @@ Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.
 - [x] A "blocked divert" counter on `Track` (`<id>.divertBlocked`, named by the sanity checks) (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
 - [x] A public hook to change a `Source`'s rate during a run (`setRate`, `override`), used by `openflow3d/cosim` and `openflow3d/sd`
 - [x] Pick areas: an option to wait, up to a set time, for a full batch before a tour starts (`batchWait`)
-- [ ] Stepwise variants (step by step, with a progress callback and a way to stop, for a page or a worker) of `tryChanges`, `delayImpact`, `planAgainstActual`, `proveScenario` and `forecastTrucks`, which today run all their replications in one call
+- [x] Stepwise variants (`…Async` and `…Steps`; step by step, with a progress callback and a way to stop, for a page or a worker) of `tryChanges`, `delayImpact`, `planAgainstActual`, `proveScenario` and `forecastTrucks`, which today run all their replications in one call
 
 ## Known limitations
 
