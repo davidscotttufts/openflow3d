@@ -175,3 +175,5 @@ const check = verifyProof(scenario, proof); // { ok, problems, notes, rerun }
 
 `scenarioDigest`, `runFingerprint`, `canonicalJson` and `sha256Hex` are in `openflow3d`. The MCP tool is
 `prove_scenario` ([ai.md](ai.md)).
+
+`proveScenarioAsync(scenario, opts, { onProgress, signal })` (since 1.1) makes the same proof one simulation at a time, so a page stays responsive: each seed's run, the repeat run and the engine self-test are a step each. `proveScenarioSteps` is the same as a generator (see docs/operations.md, Running in steps).
