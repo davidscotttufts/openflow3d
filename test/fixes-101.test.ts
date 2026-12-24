@@ -1,9 +1,8 @@
 // 1.0.1: checks and feed fixes from round 14's minor findings. Each test fails without its fix.
 import { describe, expect, it } from 'vitest';
-import { Simulation } from '../src/core/index.js';
 import { dropFolderWatcher } from '../src/live/node/index.js';
 import { LiveSite } from '../src/operations/index.js';
-import { buildScenario, validateScenario } from '../src/scenario/index.js';
+import { staticChecks, validateScenario } from '../src/scenario/index.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mod = (m: string) => import(m) as Promise<any>;
@@ -14,7 +13,7 @@ const read = (f: string): string => fs.readFileSync(new URL(`../${f}`, import.me
 const SCENARIO = JSON.parse(read('examples/operations/forklift-dock.json'));
 const OPS = JSON.parse(read('examples/operations/forklift-dock-operations.json'));
 
-const warningsOf = (s: unknown): string[] => buildScenario(new Simulation({ seed: 1 }), s).warnings;
+const warningsOf = (s: unknown): string[] => staticChecks(s).filter((c) => c.name === 'settings').map((c) => c.detail);
 
 describe('1.0.1 scenario warnings', () => {
   const ex = (f: string) => JSON.parse(read(f));
