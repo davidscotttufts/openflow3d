@@ -1,0 +1,12 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Soft-PLC bench: one conveyor with a photo-eye near its end (invented)",
+  "seed": 1,
+  "duration": 600,
+  "nodes": [
+    { "type": "source", "id": "in", "output": "cv1", "rate": 1800, "load": { "kind": "carton", "length": 0.4, "width": 0.3, "height": 0.25 } },
+    { "type": "track", "id": "cv1", "path": { "start": [0, 0.8, 0], "segments": [{ "to": [10, 0.8, 0] }] }, "speed": 1, "exits": ["out"] },
+    { "type": "sink", "id": "out", "position": [10.6, 0.8, 0] }
+  ]
+}

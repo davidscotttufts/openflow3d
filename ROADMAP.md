@@ -316,7 +316,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 - [~] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table: Claude Desktop 19.56994.1 passed on 22 December 2026; a second host not yet checked (the table is in docs/ai.md, "3D in the chat")
 - [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates (planned; needs a headset. Built and tested against a fake WebXR device)
 - [~] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only: two open logs done (BPI Challenge 2019 and a warehouse picking data set, docs/real-data.md, #250, #257); the anonymised site log is planned and needs a pilot site
-- [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench (planned; needs an IP-reachable PLC or soft PLC and a recorded site feed. Tested today against simulated PLCs)
+- [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench (planned; needs an IP-reachable PLC or soft PLC and a recorded site feed. Tested today against simulated PLCs. A soft-PLC bench kit is ready to run: [bench/plc](bench/plc/README.md))
 - [x] One recorded run with a real model as the in-run decision maker, replayed exactly in CI (#232, #269; `examples/ai/llm-recorded`)
 - [x] Learned dispatch at 10, 25 and 50 vehicles, with paired intervals and a null control (#248; `bench/dispatch-scale.ts`, see Phase 3 above)
 - [ ] Shared viewing across machines and a phone: lag and recovery measured (planned; the clock and recovery are tested in one process and over a local relay)
@@ -347,7 +347,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 - [x] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock (`openflow3d/emulate`, experimental; docs/emulate.md)
   - [x] Modbus TCP server (FC 1-6, 15, 16; local only by default, allow-list, limits) and OPC UA PubSub JSON over MQTT; one bridge map for both directions
   - [x] Lockstep, real-time and scan-cycle clocks; sensor, jam and motor faults; JSON test cases with deadlines and a JUnit report (`openflow3d emulate --test`)
-  - [ ] Tried against a soft PLC or bench PLC (planned; needs a soft PLC or bench PLC)
+  - [ ] Tried against a soft PLC or bench PLC (planned; needs a soft PLC or bench PLC. The bridges' bench kit, [bench/plc](bench/plc/README.md), is a start: the emulator direction still needs its own program)
 - [x] Co-simulation: a step interface for other tools to drive or be driven by openflow3d (`openflow3d/cosim`, docs/cosim.md)
   - [x] A step interface on FMI 3.0 Co-Simulation lines: initialisation, `doStep` with early return, typed variables, saved states, terminate; a model description with its JSON Schema (`schema/cosim-model-v1.json`)
   - [x] openflow3d as a participant (`SimParticipant`): inputs and outputs bound to track speed, running and divert, equipment down, source rate, counts, photo-eyes, loads entering a track, stations, counters and KPIs; saved states replayed exactly from the seed; no engine change
