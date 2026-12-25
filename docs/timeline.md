@@ -214,7 +214,8 @@ track per address. `assertTimeline(json)` throws a `RangeError` with every issue
 - `keysAt(kind, keys, local)` returns the value of a list of keys at a local time.
 - `curveAt(curve, u)` and `bezierEase(handles, x)` give the curves themselves, for drawing them in a panel.
 
-`t` is not limited to 0 to `duration`. Clips hold beyond the ends.
+`t` is not limited to 0 to `duration`. Clips hold beyond the ends. It must be a finite number:
+`evaluateTimeline` and `evaluateTrack` throw a `RangeError` for `NaN` or an infinity.
 
 ## Frames
 
@@ -248,6 +249,9 @@ values come from a user.
 ## Limits
 
 - `fps` is from 0.001 to 1000. `timelineFrames` lists at most 1,000,000 frames.
+- A timeline holds at most 10,000 tracks, 10,000 clips in a track, 100,000 keys in a clip and 10,000 markers.
+  Any text (an address, a name, a title, a note, a string value) is at most 10,000 characters. These are
+  `TIMELINE_LIMITS`, and the schema has the same caps. A list over its limit is one issue; it is not looked into.
 - `speed` is more than 0: a clip does not play backwards.
 - A clip that loops holds its last key until the loop wraps. It does not blend the last key into the first.
 - The format has no nested timelines and no expressions.

@@ -63,11 +63,15 @@ export function keysAt(kind: TimelineValueKind, keys: readonly TimelineKey[], lo
   }
   const a = keys[lo]!;
   const b = keys[hi]!;
-  const stepped = kind === 'boolean' || kind === 'string' || isStepCurve(a.curve);
-  if (stepped || !(b.t > a.t)) return plain(kind, a.value);
+  // Booleans and strings need no check here: `mix` gives them the earlier key's value.
+  if (isStepCurve(a.curve) || !(b.t > a.t)) return plain(kind, a.value);
   const w = curveAt(a.curve ?? 'linear', (local - a.t) / (b.t - a.t));
   return w === 0 ? plain(kind, a.value) : mix(kind, a.value, b.value, w);
 }
+
+const finiteTime = (fn: string, t: number) => {
+  if (typeof t !== 'number' || !Number.isFinite(t)) throw new RangeError(`${fn}: t must be a finite number of seconds, got ${String(t)}`);
+};
 
 const endOf = (c: TimelineClip) => c.start + c.duration;
 
@@ -93,7 +97,8 @@ function localAtEnd(clip: TimelineClip): number {
 
 /**
  * A track's value at timeline time `t`, or undefined when it has none there
- * (muted, no clips, or outside clips that give `none`).
+ * (muted, no clips, or outside clips that give `none`). A `t` that is not a
+ * finite number throws a RangeError.
  *
  * - Inside clips (`start <= t < start + duration`): where clips overlap, the
  *   later one in the track's list wins.
@@ -102,6 +107,7 @@ function localAtEnd(clip: TimelineClip): number {
  *   its starting value when its `before` is `hold` (the default).
  */
 export function evaluateTrack(track: TimelineTrack, t: number): TimelineValue | undefined {
+  finiteTime('evaluateTrack', t);
   if (track.muted) return undefined;
   const clips = track.clips;
   let active: TimelineClip | undefined;
@@ -128,10 +134,12 @@ export function evaluateTrack(track: TimelineTrack, t: number): TimelineValue | 
  *
  * A pure function of `timeline` and `t`: nothing is remembered between calls,
  * so any order of calls gives the same values. `t` is not limited to
- * 0..duration (clips hold beyond it). The timeline is not checked here: run
+ * 0..duration (clips hold beyond it), but it must be a finite number: NaN or
+ * an infinity throws a RangeError. The timeline is not checked here: run
  * `validateTimeline` first on a file you did not write.
  */
 export function evaluateTimeline(timeline: Timeline, t: number): Map<string, TimelineValue> {
+  finiteTime('evaluateTimeline', t);
   const out = new Map<string, TimelineValue>();
   for (const track of timeline.tracks) {
     const v = evaluateTrack(track, t);

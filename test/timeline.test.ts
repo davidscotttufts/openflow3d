@@ -6,6 +6,7 @@ import { EASES, ease } from '../src/cinema/math.js';
 import {
   TIMELINE_CURVES,
   TIMELINE_FIELDS,
+  TIMELINE_LIMITS,
   TIMELINE_VALUE_KINDS,
   type Timeline,
   type TimelineClip,
@@ -135,6 +136,56 @@ describe('validateTimeline', () => {
 
   it('allows overlapping clips: the later one wins, it is not an issue', () => {
     expect(validateTimeline({ timeline: 1, duration: 10, tracks: [numberTrack([ramp(0, 10, 0, 10), ramp(2, 4, 100, 200)])] })).toEqual([]);
+  });
+});
+
+describe('size limits', () => {
+  const L = TIMELINE_LIMITS;
+  const paths = (t: unknown) => validateTimeline(t).map((i) => i.path);
+  const key = { t: 0, value: 1 };
+  const clip = { start: 0, duration: 1, keys: [key] };
+  const keys = (n: number) => Array.from({ length: n }, (_, i) => ({ t: i, value: i }));
+  const timeline = (more: Record<string, unknown>) => ({ timeline: 1, duration: 1, tracks: [], ...more });
+
+  it('has the caps the schema has', () => {
+    const s = timelineJsonSchema as Loose;
+    const track = s.properties.tracks.items;
+    const c = track.properties.clips.items;
+    expect(L).toMatchObject({ maxTracks: 10_000, maxClips: 10_000, maxKeys: 100_000, maxMarkers: 10_000, maxText: 10_000 });
+    expect(s.properties.tracks.maxItems).toBe(L.maxTracks);
+    expect(s.properties.markers.maxItems).toBe(L.maxMarkers);
+    expect(track.properties.clips.maxItems).toBe(L.maxClips);
+    expect(c.properties.keys.maxItems).toBe(L.maxKeys);
+    const texts = [s.properties.title, s.properties.$schema, track.properties.target, track.properties.name, c.properties.name, s.properties.markers.items.properties.name, s.properties.markers.items.properties.note, c.properties.keys.items.properties.value.anyOf[3]];
+    for (const t of texts) expect(t).toMatchObject({ type: 'string', maxLength: L.maxText });
+  });
+
+  it('takes a list at its limit and refuses one over it, once', () => {
+    expect(paths(timeline({ tracks: [{ target: 'x', kind: 'number', clips: [{ start: 0, duration: 1, keys: keys(L.maxKeys) }] }] }))).toEqual([]);
+    expect(validateTimeline(timeline({ tracks: [{ target: 'x', kind: 'number', clips: [{ start: 0, duration: 1, keys: keys(L.maxKeys + 1) }] }] }))).toEqual([{ path: 'tracks[0].clips[0].keys', message: 'has 100001 keys: the most is 100000' }]);
+    // Two million keys, none of them a key at all: one issue, and no time spent on each.
+    expect(paths(timeline({ tracks: [{ target: 'x', kind: 'number', clips: [{ start: 0, duration: 1, keys: new Array(2_000_000).fill(null) }] }] }))).toEqual(['tracks[0].clips[0].keys']);
+
+    const clips = (n: number) => new Array(n).fill(clip);
+    expect(paths(timeline({ tracks: [{ target: 'x', kind: 'number', clips: clips(L.maxClips) }] }))).toEqual([]);
+    expect(validateTimeline(timeline({ tracks: [{ target: 'x', kind: 'number', clips: clips(L.maxClips + 1) }] }))).toEqual([{ path: 'tracks[0].clips', message: 'has 10001 clips: the most is 10000' }]);
+
+    const tracks = (n: number) => Array.from({ length: n }, (_, i) => ({ target: `p${i}`, kind: 'number', clips: [] }));
+    expect(paths(timeline({ tracks: tracks(L.maxTracks) }))).toEqual([]);
+    expect(validateTimeline(timeline({ tracks: tracks(L.maxTracks + 1) }))).toEqual([{ path: 'tracks', message: 'has 10001 tracks: the most is 10000' }]);
+
+    const markers = (n: number) => new Array(n).fill({ t: 0, name: 'm' });
+    expect(paths(timeline({ markers: markers(L.maxMarkers) }))).toEqual([]);
+    expect(validateTimeline(timeline({ markers: markers(L.maxMarkers + 1) }))).toEqual([{ path: 'markers', message: 'has 10001 markers: the most is 10000' }]);
+  }, 60_000);
+
+  it('takes text at its limit and refuses longer text', () => {
+    const at = 'x'.repeat(L.maxText);
+    const over = `${at}x`;
+    const full = (text: string) => timeline({ title: text, $schema: text, tracks: [{ target: text, name: text, kind: 'string', clips: [{ name: text, start: 0, duration: 1, keys: [{ t: 0, value: text }] }] }], markers: [{ t: 0, name: text, note: text }] });
+    expect(paths(full(at))).toEqual([]);
+    expect(paths(full(over))).toEqual(['$schema', 'title', 'tracks[0].target', 'tracks[0].name', 'tracks[0].clips[0].name', 'tracks[0].clips[0].keys[0].value', 'markers[0].name', 'markers[0].note']);
+    expect(validateTimeline(full(over))[1]).toEqual({ path: 'title', message: 'is 10001 characters long: the most is 10000' });
   });
 });
 
@@ -380,6 +431,17 @@ describe('evaluateTimeline is a pure function of t', () => {
     // Asking twice, and asking a copy of the file, changes nothing.
     const copy = JSON.parse(JSON.stringify(t)) as Timeline;
     for (const i of [0, 57, 240, 57]) expect([...evaluateTimeline(copy, times[i]!)]).toEqual(inOrder[i]);
+  });
+
+  it('refuses a time that is not a finite number', () => {
+    const t = sample();
+    for (const bad of [NaN, Infinity, -Infinity, '3' as never, undefined as never]) {
+      expect(() => evaluateTimeline(t, bad)).toThrow(/evaluateTimeline: t must be a finite number of seconds/);
+      expect(() => evaluateTrack(t.tracks[0]!, bad)).toThrow(/evaluateTrack: t must be a finite number of seconds/);
+    }
+    expect(() => evaluateTimeline(t, NaN)).toThrow(RangeError);
+    expect(evaluateTimeline(t, -1e9).get('camera.focalLength')).toBe(35);
+    expect(evaluateTimeline(t, 1e9).get('camera.focalLength')).toBe(50);
   });
 
   it('does not change the timeline, and returns values the caller may change', () => {

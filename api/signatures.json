@@ -16052,7 +16052,12 @@
     ],
     "TIMELINE_LIMITS": [
       "fps: readonly [0.001, 1000]",
-      "frames: readonly [1, 1000000]"
+      "frames: readonly [1, 1000000]",
+      "maxClips: 10000",
+      "maxKeys: 100000",
+      "maxMarkers: 10000",
+      "maxText: 10000",
+      "maxTracks: 10000"
     ],
     "TIMELINE_VALUE_KINDS": [
       "readonly TimelineValueKind[]"

@@ -103,5 +103,19 @@ export const TIMELINE_FIELDS = {
   marker: ['t', 'name', 'duration', 'color', 'note'],
 } as const;
 
-/** Limits a timeline must keep: frames per second, and how many frames `timelineFrames` lists. */
-export const TIMELINE_LIMITS = { fps: [1e-3, 1000], frames: [1, 1_000_000] } as const;
+/**
+ * The most a timeline may hold, so a mistake or a hostile file is an issue
+ * rather than a run out of memory: frames per second and how many frames
+ * `timelineFrames` lists (each `[least, most]`), tracks, clips in one track,
+ * keys in one clip, markers, and the characters of any text (an address, a
+ * name, a title, a note, a string value). The JSON Schema has the same caps.
+ */
+export const TIMELINE_LIMITS = {
+  fps: [1e-3, 1000],
+  frames: [1, 1_000_000],
+  maxTracks: 10_000,
+  maxClips: 10_000,
+  maxKeys: 100_000,
+  maxMarkers: 10_000,
+  maxText: 10_000,
+} as const;
