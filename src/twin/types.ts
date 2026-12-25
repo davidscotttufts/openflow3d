@@ -1,0 +1,18 @@
+// The twin artifact's type ids: the ids an OpenWOP host gives the artifact
+// kind whose payload is a scene (`{ scenario, title?, view?, models?, files? }`),
+// read by openwop-viewer.js. No imports, so any page or backend can use them.
+
+/**
+ * The host type ids of a twin artifact (experimental): the current id first,
+ * then the legacy `canvas.twin3d`, still accepted.
+ */
+export const TWIN_ARTIFACT_TYPES = ['community.openflow3d.canvas.twin3d', 'canvas.twin3d'] as const;
+
+/** A twin artifact type id. */
+export type TwinArtifactType = (typeof TWIN_ARTIFACT_TYPES)[number];
+
+/** The current twin artifact type id: `community.openflow3d.canvas.twin3d`. */
+export const TWIN_ARTIFACT_TYPE: TwinArtifactType = TWIN_ARTIFACT_TYPES[0];
+
+/** Whether `type` is a twin artifact type id, the current one or the legacy one. */
+export const isTwinArtifactType = (type: unknown): type is TwinArtifactType => typeof type === 'string' && (TWIN_ARTIFACT_TYPES as readonly string[]).includes(type);

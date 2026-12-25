@@ -84,7 +84,7 @@ To answer the protocol in a page of your own, call `serveEmbed(view, { title, du
 npx openflow3d build --target openwop-plugin -o entry.html
 ```
 
-This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "artifact-viewer"`, `hostApi: ["artifact.read"]`). It holds no scene. On `host.init` it reads the artifact over `ui-plugin/1`, expects a payload of `{ scenario, title?, view?, models?, files? }`, validates the scenario, and shows it. If the scenario is invalid, it shows the problems in the frame. It makes no network requests and is about 1,022 KiB, under the 2 MiB entry limit. It keeps the full validator, because its scenarios come from the host. `examples/browser/openwop-host.html` is a stand-in host that runs the handshake.
+This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "artifact-viewer"`, `hostApi: ["artifact.read"]`). It holds no scene. On `host.init` it reads the artifact over `ui-plugin/1`, expects a twin artifact (type `community.openflow3d.canvas.twin3d`, or the legacy `canvas.twin3d`): a payload of `{ scenario, title?, view?, models?, files? }`. It checks it with `validateTwinArtifact` ([twin.md](twin.md); `schema/twin-artifact-v1.json`) and shows it. If the payload is invalid, it shows the problems in the frame, each with its path. It makes no network requests and is about 1,022 KiB, under the 2 MiB entry limit. It keeps the full validator, because its scenarios come from the host. `examples/browser/openwop-host.html` is a stand-in host that runs the handshake.
 
 ## Filming: a scripted camera
 
