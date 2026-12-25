@@ -1371,7 +1371,7 @@ export class StorageAisle implements FlowNode {
     const act = [this.begin(`shuttle/${level}`, 'relocate', blocker)];
     this.moveThen(sh.mover, this.slotLocal(from)[0], () => {
       this.note(act, 'reached');
-      this.transfer(blocker, h, [this.slotLocal(from)[0], this.slotLocal(from)[1], 0]);
+      this.transfer(blocker, h, [this.slotLocal(from)[0], this.levelY(level) + this.slotOffset, 0]);
       this.after(h, () => {
         this.note(act, 'lifted');
         this.slots[from] = null;
@@ -1402,7 +1402,7 @@ export class StorageAisle implements FlowNode {
     const act = [this.begin(`shuttle/${level}`, 'retrieve', load)];
     this.moveThen(sh.mover, this.slotLocal(slot)[0], () => {
       this.note(act, 'reached');
-      this.transfer(load, h, [this.slotLocal(slot)[0], this.slotLocal(slot)[1], 0]);
+      this.transfer(load, h, [this.slotLocal(slot)[0], this.levelY(level) + this.slotOffset, 0]); // onto the deck, from any tier
       this.after(h, () => {
         this.note(act, 'lifted');
         this.slots[slot] = null;

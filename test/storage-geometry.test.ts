@@ -62,6 +62,18 @@ describe('StorageAisle rack geometry options', () => {
     sim.run(600);
     expect(a.stored).toBe(a.slotCount - 3);
   });
+
+  it('brings a tote from an upper tier down onto the shuttle while pulling it, never in one step', () => {
+    const { sim, a } = aisle({ levels: 1, bays: 4, tiers: 2, tierHeight: 0.5, levelHeight: 1 });
+    const l = sim.createLoad({ kind: 'tote', length: 0.6, width: 0.4, height: 0.25 });
+    a.place(l, a.slotIndex({ level: 0, side: 1, bay: 2, deep: 0, tier: 1 }));
+    a.retrieve(l);
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 } as never as { y: number };
+    let last = a.poseOf(l, p as never).y, worst = 0;
+    for (let t = 0.05; t < 60 && a.locate(l)?.at !== 'outBuffer'; t += 0.05) { sim.advanceTo(t); const y = a.poseOf(l, p as never).y; worst = Math.max(worst, Math.abs(y - last)); last = y; }
+    expect(a.locate(l)?.at).toBe('outBuffer');
+    expect(worst).toBeLessThan(0.05);
+  });
 });
 
 describe('StorageAisle crosswise loads', () => {
