@@ -9,8 +9,8 @@ const path = {
   type: 'string',
   minLength: 1,
   maxLength: L.maxPath,
-  // Not absolute, no backslash, no scheme or drive, no control characters. `..` is checked by validateProject.
-  pattern: '^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$',
+  // Not absolute, no backslash, no "%", no scheme or drive, no control characters. `..` is checked by validateProject.
+  pattern: '^(?![A-Za-z][A-Za-z0-9+.-]*:)[^%/\\\\\\u0000-\\u001f\\u007f][^%\\\\\\u0000-\\u001f\\u007f]*$',
 };
 
 /** The JSON Schema of a project manifest (`schema/project-v1.json`). */

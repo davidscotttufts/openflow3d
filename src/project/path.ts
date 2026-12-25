@@ -13,9 +13,10 @@ const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
  * URL or a drive, with a backslash or a control character, with an empty
  * part (`a//b`, a `/` at the end), leaving the project folder through `..`,
  * or naming the folder itself. It also refuses what only some readers take
- * for `..`: a part of percent-encoded dots (`%2e%2e`, which a URL parser
- * reads as `..`), a part that ends in a space or a dot (which Windows drops),
- * and a space at either end of the path.
+ * for `..` or `/`: any `%` (a reader that goes through a URL decodes `%2e%2e`
+ * to `..` and `%2f` to `/`, and one that decodes twice does the same to
+ * `%252e`), a part that ends in a space or a dot (which Windows drops), and a
+ * space at either end of the path.
  */
 export function projectPath(path: unknown): string {
   const problem = (message: string): never => {
@@ -27,14 +28,15 @@ export function projectPath(path: unknown): string {
   if (CONTROL.test(path)) return problem('must not hold control characters');
   if (path !== path.trim()) return problem('must not start or end with a space');
   if (path.includes('\\')) return problem('must use "/" between folders, not "\\"');
+  if (path.includes('%')) return problem('must not hold "%": a reader that decodes it could leave the project folder');
   if (SCHEME.test(path)) return problem(/^[A-Za-z]:/.test(path) ? 'must be relative to the project folder, not a drive' : 'must be a relative path, not a URL (a file kept elsewhere goes in "url")');
   if (path.startsWith('/')) return problem('must be relative to the project folder, not absolute');
   const out: string[] = [];
   for (const part of path.split('/')) {
     if (part === '') return problem(path.endsWith('/') ? 'must name a file, not a folder (it ends in "/")' : 'has an empty part ("//")');
     if (part === '.') continue;
-    // What a URL parser or Windows would read as "." or "..": "%2e%2e", ".. ", "...".
-    if (/^(\.|%2e)+$/i.test(part) && part !== '..') return problem('has a part that is only dots, plain or percent-encoded');
+    // What Windows would read as "." or "..": "...", ".. ".
+    if (/^\.+$/.test(part) && part !== '..') return problem('has a part that is only dots');
     if (/[ .]$/.test(part) && part !== '..') return problem('has a part that ends in a space or a dot');
     if (part === '..') {
       if (!out.length) return problem('leaves the project folder ("..")');

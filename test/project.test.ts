@@ -118,10 +118,16 @@ describe('validateProject', () => {
       ['a/..', 'must name a file, not the project folder'],
       ['', 'must not be empty'],
       // What a URL parser or Windows would read as "..".
-      ['%2e%2e/a.json', 'has a part that is only dots, plain or percent-encoded'],
-      ['a/%2E%2e/%2e./b.json', 'has a part that is only dots, plain or percent-encoded'],
-      ['a/.../b.json', 'has a part that is only dots, plain or percent-encoded'],
-      ['a/%2e/b.json', 'has a part that is only dots, plain or percent-encoded'],
+      ['%2e%2e/a.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['a/%2E%2e/%2e./b.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['..%2f..%2fsecret.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['a/%2F..%2Fb.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['..%5c..%5ca.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['%252e%252e/x', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['%25252e/x', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['50%.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
+      ['a/.../b.json', 'has a part that is only dots'],
+      ['a/%2e/b.json', 'must not hold "%": a reader that decodes it could leave the project folder'],
       ['.. /a.json', 'has a part that ends in a space or a dot'],
       ['a/b./c.json', 'has a part that ends in a space or a dot'],
       [' ../a.json', 'must not start or end with a space'],
@@ -368,13 +374,30 @@ describe('checkProject', () => {
     expect(issues).toHaveLength(3);
     expect(issues[0]).toEqual({ file: 'parts/site.json', path: '$', message: 'could not be read: no such file' });
     expect(issues[1]!.file).toBe('film/film.json');
-    expect(issues[1]!.message).toMatch(/^is not JSON \(/);
+    expect(issues[1]!.message).toBe('is not JSON');
     expect(issues[2]).toEqual({ file: 'cameras.json', path: '$', message: 'could not be read: no such file: cameras.json' });
     // A read that rejects, with a very long reason.
     const long = await checkProject({ project: 1, scenario: 's.json' }, () => Promise.reject(new Error('x'.repeat(5000))));
     expect(long).toHaveLength(1);
     expect(long[0]!.message.length).toBeLessThan(330);
   }, 60_000);
+
+  it('never repeats the text of a file that is not JSON', async () => {
+    const one = { project: 1, scenario: 's.json' };
+    const text = 'secret-user:x:0:0:/home/secret';
+    const expected = [{ file: 's.json', path: '$', message: 'is not JSON' }];
+    expect(await checkProject(one, () => text)).toEqual(expected);
+    // The same when the caller's read does the parsing.
+    expect(await checkProject(one, () => JSON.parse(text))).toEqual(expected);
+  });
+
+  it('cuts a very long path inside a file short', async () => {
+    const issues = await checkProject({ project: 1, scenario: 's.json' }, () => ({}), {
+      validators: { scenario: () => [{ path: 'x'.repeat(5000), message: 'bad' }] },
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.path.length).toBe(300 - 2);
+  });
 
   it('does not read from a manifest that is not valid', async () => {
     const { read, asked } = reader(disk());

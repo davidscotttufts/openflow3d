@@ -16,6 +16,8 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const clip = (s: string) => (s.length > 300 ? `${s.slice(0, 297)}…` : s);
 const reason = (e: unknown) => clip(e instanceof Error ? e.message : String(e));
+/** Why a file could not be read. A JSON parser's message quotes the text it failed on, so it is never passed on: the file may not be the caller's to show. */
+const whyNotRead = (e: unknown) => (e instanceof SyntaxError ? 'is not JSON' : `could not be read: ${reason(e)}`);
 
 /** One problem `checkProject` found: the file it is in, and the path to the field inside that file. */
 export interface ProjectFileIssue {
@@ -32,6 +34,10 @@ export interface ProjectFileIssue {
  * text, now or as a promise. Throw (or give `undefined`) when there is no
  * such file. It is never given a URL, an absolute path or a path that leaves
  * the project folder.
+ *
+ * Those are rules about the text of the path. A link on disk can still lead
+ * out of the folder, so a `read` over real files must resolve the file's real
+ * path and check that it is inside the folder (docs/project.md has one).
  */
 export type ProjectRead = (path: string) => unknown | Promise<unknown>;
 
@@ -139,12 +145,12 @@ export async function checkProject(project: unknown, read: ProjectRead, options:
     const check = Object.hasOwn(checks, file.kind) ? checks[file.kind] : undefined;
     if (!check || file.path === undefined) continue;
     const at = file.path;
-    const say = (path: string, message: string) => void out.push({ file: at, path, message });
+    const say = (path: string, message: string) => void out.push({ file: at, path: clip(path), message });
     let json: unknown;
     try {
       json = await read(at);
     } catch (e) {
-      say('$', `could not be read: ${reason(e)}`);
+      say('$', whyNotRead(e));
       continue;
     }
     if (json === undefined || json === null) {
@@ -155,7 +161,7 @@ export async function checkProject(project: unknown, read: ProjectRead, options:
       try {
         json = JSON.parse(json);
       } catch (e) {
-        say('$', `is not JSON (${reason(e)})`);
+        say('$', whyNotRead(e));
         continue;
       }
     }

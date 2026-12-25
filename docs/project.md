@@ -78,9 +78,10 @@ folders. These rules keep a manifest from naming a file outside its project:
   `../b.json` is refused.
 - It uses `/`, not `\`. It names a file, not a folder.
 - It is not a URL. A file kept elsewhere goes in `url`.
-- No part is `%2e%2e` or ends in a space or a dot. A URL parser reads the first
-  as `..`, and Windows drops the others, so a path that looks safe here could
-  leave the folder there.
+- It holds no `%`, and no part ends in a space or a dot. A reader that goes
+  through a URL decodes `%2e%2e` to `..` and `%2f` to `/`, and Windows drops a
+  space or a dot at the end, so a path that looks safe here could leave the
+  folder there.
 
 A `url` starts with `https://` or `http://`. It may not hold a user name or a
 password (`https://me:secret@example.com/…` is refused). Give credentials to
@@ -143,8 +144,7 @@ that file. An empty list means the manifest and every checked file are valid.
 ```ts run
 import { checkProject } from 'openflow3d/project';
 
-// The project's files. In Node, read would be
-// (path) => readFile(join(folder, path), 'utf8').
+// The project's files. "Reading a folder" below has a read for files on disk.
 const files: Record<string, unknown> = {
   'scenario.json': {
     version: 1,
@@ -177,13 +177,48 @@ Some details:
 - `read` is only ever given a cleaned-up relative path inside the project. It
   is never given a URL: an entry with a `url` is listed and not fetched.
 - A file that is missing (`read` throws or gives `undefined`) or is not JSON is
-  one issue at `$`.
+  one issue at `$`. The issue does not quote the file.
 - Kinds with no check are not read: `timeline`, `rig` and `other`.
 - An operations file is checked against the scenario, so it is checked once the
   scenario is valid. A cinema script, a cameras file and a `models.json` use the
   scenario when it is valid, and are checked on their own when it is not.
 - A scenario that uses `openflow3d/equipment-extra` node types needs that entry
   imported first, as everywhere.
+
+### Reading a folder
+
+The rules above are about the text of a path. A symbolic link inside the folder
+can still lead out of it, and `readFile` follows links. So a `read` over real
+files must find the file's real path and check that it is inside the folder:
+
+```ts run
+import { mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, relative, sep } from 'node:path';
+
+function folderReader(folder: string) {
+  return async (path: string) => {
+    const root = await realpath(folder);
+    const file = await realpath(join(root, path));
+    const inside = relative(root, file);
+    if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) throw new Error('is a link out of the project folder');
+    return readFile(file, 'utf8');
+  };
+}
+
+// A project whose scenario is a link to a file somewhere else.
+const elsewhere = await mkdtemp(join(tmpdir(), 'elsewhere-'));
+await writeFile(join(elsewhere, 'private.txt'), 'not yours to read');
+const folder = await mkdtemp(join(tmpdir(), 'project-'));
+await symlink(join(elsewhere, 'private.txt'), join(folder, 'scenario.json'));
+
+const linked = await checkProject({ project: 1, scenario: 'scenario.json' }, folderReader(folder));
+console.log(linked[0]!.message); // could not be read: is a link out of the project folder
+if (linked.length !== 1 || !linked[0]!.message.includes('link out of')) throw new Error('expected the link to be refused');
+```
+
+Use it only on a folder nobody else can change while you read: a link put there
+between the check and the read is not caught.
 
 ### Your own checks
 
