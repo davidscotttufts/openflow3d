@@ -7,7 +7,7 @@ import { FlowViewContext, type ViewLike } from './context.js';
 import { isDev } from '../core/dev.js';
 
 /** Options applied to the live view when they change (the rest are read only when it is built). */
-const LIVE = new Set(['models', 'heat', 'bottlenecks']);
+const LIVE = new Set(['models', 'heat', 'bottlenecks', 'motion']);
 const plain = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 /** Same value: plain objects and arrays compared deeply, functions ignored (inline callbacks change identity every render), anything else by identity. */
@@ -22,7 +22,7 @@ function sameValue(a: unknown, b: unknown, depth = 0): boolean {
 
 /**
  * Props of `<OpenFlowView>`. Changing `source` rebuilds the view. `speed`,
- * `models`, `heat`, `bottlenecks` and `initialView` are applied to the live
+ * `models`, `heat`, `bottlenecks`, `motion` and `initialView` are applied to the live
  * view when they change. Every other option (theme, lighting, renderer,
  * renderers, quality, strings, ...) is read only when the view is built, so a
  * change takes effect on the next rebuild (give the component a new `key` to
@@ -48,17 +48,17 @@ export interface OpenFlowViewProps extends Omit<FlowViewOptions, 'container' | '
  * react-three-fiber. The ref gives the underlying FlowView.
  */
 export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(function OpenFlowView(props, ref) {
-  const { source, onReady, onSelect, initialView, className, style, children, speed, ...options } = props;
-  const { models, heat, bottlenecks } = options;
+  const { source, onReady, onSelect, onContextLost, onContextRestored, initialView, className, style, children, speed, ...options } = props;
+  const { models, heat, bottlenecks, motion } = options;
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<FlowView | null>(null);
   const optionsRef = useRef(options);
   optionsRef.current = options;
-  const cb = useRef({ onReady, onSelect });
-  cb.current = { onReady, onSelect };
+  const cb = useRef({ onReady, onSelect, onContextLost, onContextRestored });
+  cb.current = { onReady, onSelect, onContextLost, onContextRestored };
   // What the live view already shows, so the effects below skip a redundant first call.
   const bottleneckKey = JSON.stringify(bottlenecks ?? false);
-  const applied = useRef({ models, heat, bottleneckKey, initialView });
+  const applied = useRef({ models, heat, bottleneckKey, initialView, motion });
   /** The options the live view was built with, and the props already warned about. */
   const built = useRef<{ options: Record<string, unknown>; warned: Set<string> } | null>(null);
   /** The view the build effect made last (effects of a render may still hold a disposed one). */
@@ -67,17 +67,26 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const fv = new FlowView({ ...optionsRef.current, container: el, source, speed: speed ?? 1 });
+    // The context callbacks go through cb, so the latest ones are called (no rebuild).
+    const fv = new FlowView({
+      ...optionsRef.current,
+      container: el,
+      source,
+      speed: speed ?? 1,
+      onContextLost: (v) => cb.current.onContextLost?.(v),
+      onContextRestored: (v) => cb.current.onContextRestored?.(v),
+    });
     live.current = fv;
     built.current = { options: { ...optionsRef.current }, warned: built.current?.warned ?? new Set() };
     if (initialView) fv.setView(initialView);
     const o = optionsRef.current;
-    applied.current = { models: o.models, heat: o.heat, bottleneckKey: JSON.stringify(o.bottlenecks ?? false), initialView };
+    applied.current = { models: o.models, heat: o.heat, bottleneckKey: JSON.stringify(o.bottlenecks ?? false), initialView, motion: o.motion };
     const off = fv.on('select', (l) => cb.current.onSelect?.(l));
     setView(fv);
     cb.current.onReady?.(fv);
     return () => {
       off();
+      // Frees the scene and, unless a renderer prop was given, the renderer and its WebGL context.
       fv.dispose();
       if (live.current === fv) live.current = null;
       setView(null);
@@ -123,6 +132,13 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
     // The prop itself, not its JSON key: JSON turns NaN into null, which would make the error unclear.
     view.setBottlenecks(optionsRef.current.bottlenecks ?? false);
   }, [view, bottleneckKey]);
+
+  useEffect(() => {
+    // A new motion function (keep it in useMemo to avoid redrawing a paused view each render) replaces the old one.
+    if (!view || view !== live.current || applied.current.motion === motion) return;
+    applied.current.motion = motion;
+    view.setMotion(motion ?? null);
+  }, [view, motion]);
 
   useEffect(() => {
     if (!view || view !== live.current || applied.current.initialView === initialView) return;
