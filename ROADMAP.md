@@ -354,7 +354,8 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
   - [x] Jacobi and Gauss-Seidel masters with event-aware stepping and rollback (`CoSimulation`); checked against a closed-form tank, deterministic
   - [x] Line-delimited JSON-RPC over stdio and local TCP (127.0.0.1, size limits), `openflow3d cosim`; Python and plain-JS participants using only their standard libraries
   - [x] An FMI 3.0 modelDescription.xml writer (`modelDescriptionXml`, `openflow3d cosim --xml`)
-  - [ ] FMU import and export through a native FMU runtime (binary FMUs): planned; needs a decision on an optional package
+  - [x] FMU import through a native FMU runtime: FMI 2.0 and 3.0 co-simulation FMUs as participants (`loadFmu`, `openflow3d/cosim/node`), through the optional peer koffi, only with `allowNativeCode: true`; run in the tests with FMUs compiled from C (`test/fixtures/fmu/`), not yet with an FMU exported by a modelling tool (`OPENFLOW3D_TEST_FMU` runs one)
+  - [ ] FMU export (openflow3d packaged as a binary FMU): planned
 - [~] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
   - [x] Simulated vehicles and a local test broker (`openflow3d/fleet-control`, experimental; docs/fleet-control.md): dry run by default, allow-list, geofence, rate limits, watchdog, stop switch, audit log, no retries; `openflow3d fleet-control` refuses `--live` without an explicit flag
   - [ ] A test fleet manager (planned; needs a test fleet manager, and the owner's yes before any real site)

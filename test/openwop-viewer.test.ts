@@ -32,6 +32,6 @@ describe('OpenWOP viewer', () => {
     await import('../src/standalone/openwop-viewer.js');
     host({ openwop: 'ui-plugin/1', type: 'event', event: 'host.init', data: { artifactId: 'a' } });
     await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).toBeTruthy());
-    expect(document.querySelector('[role="alert"]')!.textContent).toMatch(/could not be shown.*heat/);
+    expect(document.querySelector('[role="alert"]')!.textContent).toMatch(/not valid: view\.heat/);
   });
 });

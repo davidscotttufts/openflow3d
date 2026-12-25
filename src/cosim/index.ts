@@ -2,7 +2,8 @@
 // on FMI 3.0 Co-Simulation so other tools can drive openflow3d and openflow3d
 // can drive them; Jacobi and Gauss-Seidel masters with event-aware stepping;
 // line-delimited JSON-RPC so a participant in any language can join; an FMI
-// 3.0 modelDescription.xml writer. Physics stays out of the flow engine: the
+// 3.0 modelDescription.xml writer and an FMU modelDescription.xml reader
+// (binary FMUs run through openflow3d/cosim/node). Physics stays out of the flow engine: the
 // topple check runs beside it as a participant. Experimental (v1.x).
 export {
   BIND_FIELDS,
@@ -53,6 +54,21 @@ export {
   type ServeOptions,
 } from './rpc.js';
 export { modelDescriptionXml, type ModelDescriptionXmlOptions } from './fmi.js';
+export {
+  FmuError,
+  cosimTypeOf,
+  fmuCosimModel,
+  fmuPlatform,
+  parseFmuModelDescription,
+  type FmiVersion,
+  type FmuCoSimulation,
+  type FmuCosimModel,
+  type FmuDescription,
+  type FmuPlatform,
+  type FmuVariable,
+  type FmuVariableBinding,
+  type FmuVariableType,
+} from './fmu-description.js';
 export { cosimModelJsonSchema } from './schema.js';
 export { TankParticipant, tankModel } from './tank.js';
 export { GRAVITY, ToppleCheck, toppleCheck, toppleModel, type ToppleCheckOptions, type ToppleInput, type TopplePlace, type ToppleVerdict } from './topple.js';

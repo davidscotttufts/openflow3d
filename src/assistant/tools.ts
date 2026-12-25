@@ -20,6 +20,7 @@ import type { ScenarioSpec } from '../scenario/spec.js';
 import { staticChecks } from '../scenario/static-checks.js';
 import { validateScenario } from '../scenario/validate.js';
 import { runMeasured } from '../scenario/warmup.js';
+import { toolProvenance } from './provenance.js';
 
 /** A tool as the model is given it: a name, what it does, and a JSON Schema of its arguments. */
 export interface AssistantTool {
@@ -35,6 +36,14 @@ export interface ToolLimits {
   maxDuration: number;
   /** Most wall-clock milliseconds one tool call may take; a run over it is stopped and answered with an error. */
   maxRunMs: number;
+  /**
+   * Not a limit: when true, an object result gets the `provenance` block the
+   * MCP server attaches (engine version, tool, scenario hash, the run's seed,
+   * duration, warm-up and streams), so a backend can tie a result to its input.
+   * It travels with the limits to a worker (`workerToolRunner`). Default false:
+   * results as before.
+   */
+  provenance?: boolean;
 }
 
 /** The names of the simulation tools, in the order the model gets them. */
@@ -349,9 +358,23 @@ const handlers: Record<SimulationToolName, Handler> = {
  * Run one simulation tool in this thread: check the arguments, then do what the
  * MCP tool of the same name does. Throws an Error (a ToolLimitError past a
  * limit) with a message for the model. Default scenarios (the page's) must be
- * filled in by the caller. Works in browsers, workers and Node.
+ * filled in by the caller. Works in browsers, workers and Node: a backend
+ * calls it directly, or off the event loop with `workerToolRunner(nodeWorker(file))`.
+ * With `limits.provenance` true, an object result gets the MCP server's
+ * `provenance` block (`ToolProvenance`); otherwise results are unchanged.
  */
 export function runSimulationTool(name: string, args: unknown, limits: ToolLimits): unknown {
   const a = checkToolArguments(name, args);
-  return handlers[name as SimulationToolName](a, limits);
+  const out = handlers[name as SimulationToolName](a, limits);
+  if (limits.provenance !== true || !out || typeof out !== 'object' || Array.isArray(out)) return out;
+  // As the MCP server: the hashes, then the seed, duration, warm-up and random streams a run used.
+  return { ...out, provenance: { ...toolProvenance(name, args), ...runSettings(name, out as Record<string, unknown>) } };
+}
+
+/** The run settings the MCP server puts in a result's provenance, read back from the result. */
+function runSettings(name: string, r: Record<string, unknown>): Record<string, unknown> {
+  if (name === 'run_scenario') return { seed: r.seed, duration: r.simulated, warmup: r.warmup, streams: r.streams };
+  if (name === 'check_scenario') return { seed: r.seed, duration: r.simulated, streams: r.streams };
+  if (name === 'explain_bottleneck') return { seed: r.seed, duration: r.duration, warmup: r.warmup, streams: r.streams };
+  return {};
 }
