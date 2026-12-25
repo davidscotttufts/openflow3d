@@ -415,7 +415,7 @@ again, not even to free it. A Discard from `doStep` ends the run
 - Asynchronous FMI 2.0 steps (`fmi2Pending`) are not supported. Serialized
   FMU states are not used.
 - Tested with FMI 2.0 and FMI 3.0 FMUs compiled from C in the tests
-  (`test/fixtures/fmu/`, on macOS arm64 and Linux x86-64 in CI), not yet with an FMU
+  (`test/fixtures/fmu/`; run on macOS arm64, and wherever the tests find `cc` and koffi), not yet with an FMU
   exported by a modelling tool.
 
 To run the test suite's check against an FMU of your own, set
