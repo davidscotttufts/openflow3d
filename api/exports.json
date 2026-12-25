@@ -2176,6 +2176,7 @@
     "ToolCall": "interface",
     "ToolLimitError": "class",
     "ToolLimits": "interface",
+    "ToolProvenance": "interface",
     "ToolRunner": "type",
     "TurnResult": "interface",
     "workerToolRunner": "function",
@@ -2613,6 +2614,18 @@
     "SiteFile": "interface",
     "siteJsonSchema": "const",
     "validateSite": "function"
+  },
+  "./twin": {
+    "isTwinArtifactType": "const",
+    "TWIN_ARTIFACT_TYPE": "const",
+    "TWIN_ARTIFACT_TYPES": "const",
+    "TwinArtifact": "interface",
+    "TwinArtifactIssue": "interface",
+    "twinArtifactJsonSchema": "const",
+    "TwinArtifactModel": "interface",
+    "TwinArtifactType": "type",
+    "validateTwinArtifact": "function",
+    "ValidateTwinArtifactOptions": "interface"
   },
   "./timeline": {
     "addClip": "function",

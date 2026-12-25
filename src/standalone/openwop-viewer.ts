@@ -1,8 +1,10 @@
 // Viewer for an OpenWOP `kind:"frontend-plugin"` pack (surface "artifact-viewer"):
 // runs in the host's sandboxed iframe, reads the artifact over ui-plugin/1
 // postMessage RPC (`artifact.read`), and shows it. The artifact payload is a
-// scene: { scenario, title?, view?, models?, files? } (see SceneData).
-import { validateScenario } from '../scenario/validate.js';
+// twin artifact (type community.openflow3d.canvas.twin3d, or the legacy
+// canvas.twin3d): { scenario, title?, view?, models?, files? }, checked by
+// validateTwinArtifact (openflow3d/twin; schema/twin-artifact-v1.json).
+import { validateTwinArtifact } from '../twin/validate.js';
 import { loadModels } from '../three/models.js';
 import { extraRefusal } from './extra-refusal.js';
 import { mountScene } from './mount.js';
@@ -49,8 +51,8 @@ window.addEventListener('message', async (ev) => {
     if (!payload || typeof payload !== 'object' || !payload.scenario) return fail('This artifact has no scenario to show.');
     const extra = extraRefusal(payload.scenario);
     if (extra) return fail(extra);
-    const issues = validateScenario(payload.scenario);
-    if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
+    const issues = validateTwinArtifact(payload);
+    if (issues.length) return fail(`The artifact is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     try {
       mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { loadModels });
     } catch (e) {

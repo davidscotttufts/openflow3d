@@ -220,6 +220,10 @@
       "types": "./dist/layers/index.d.ts",
       "import": "./dist/layers/index.js"
     },
+    "./twin": {
+      "types": "./dist/twin/index.d.ts",
+      "import": "./dist/twin/index.js"
+    },
     "./timeline": {
       "types": "./dist/timeline/index.d.ts",
       "import": "./dist/timeline/index.js"
@@ -244,6 +248,7 @@
     "./dist/network/worker-extra.js",
     "./dist/equipment-extra/index.js",
     "./dist/equipment-extra/three.js",
+    "./dist/twin/index.js",
     "./dist/standalone/*",
     "./src/core/policies.ts",
     "./src/core/learned.ts",
@@ -251,7 +256,8 @@
     "./src/network/worker.ts",
     "./src/network/worker-extra.ts",
     "./src/equipment-extra/index.ts",
-    "./src/equipment-extra/three.ts"
+    "./src/equipment-extra/three.ts",
+    "./src/twin/index.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",
