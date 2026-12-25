@@ -20,6 +20,12 @@ It reports, per stop, per pallet and per compartment:
   truck or a tractor-trailer, the gross, the centre of the load and findings
   against your limits, leaving the depot and after each stop (see "Weight
   and balance").
+- optionally, the round's timing and cost: arrival, wait, service and
+  departure at each stop against its time windows, breaks and duty-hour
+  findings against your limits, a cost breakdown from your rates, the same
+  over seeded runs with variable travel and service times, and a small
+  heuristic for the stop order that counts each order's rehandles again
+  (see "Timing and cost of the round").
 
 It also checks that every case comes off exactly once, and `checkDelivery`
 counts everything again in a separate, simpler way. The module is
@@ -229,6 +235,7 @@ width and z up from the deck (z = 0).
 | `cases[].order`, `.stop` | The order it belongs to and the stop it goes to. |
 | `trailer.compartments` | Front (nose) to back (door). Each has `rows`, front to back; each row lists pallet ids side by side, lane 0 first, with `null` for an empty place. |
 | `vehicle` | Optional. The truck, for the weight and balance check (see "Weight and balance"). |
+| `round` | Optional. The round's departure, windows, travel times, limits and rates (see "Timing and cost of the round"). |
 
 `validateLoadPlan(plan)` returns every problem with its path, such as
 `cases[12].position: case "c13" floats: its base at z 0.5 is 0.02 m above
@@ -606,6 +613,223 @@ on the round is not tracked). A group's load is not split between its axles.
 Only the loads that the plan's cases, the pallets and the extras put on the
 floor count; a case without a `weight` counts as 0 kg.
 
+## Timing and cost of the round
+
+A `round` says when the truck leaves the depot, how long it drives between
+stops, each stop's time windows, the duty-hour limits that apply and your
+rates. `simulateDelivery(plan, { round })` (or a plan with its own `round`)
+then adds `round` to the result: each stop's arrival, wait, service and
+departure, lateness, breaks, findings and a cost breakdown, and with
+`variability`, the same over seeded runs. Without a round nothing changes.
+
+**Every figure is yours.** Travel times, distances, tolls, windows, duty-hour
+limits and rates are inputs. The library has no road network, no traffic
+data and no legal limits, and it calls no map, routing or traffic service.
+The figures on this page are invented examples, labelled as such: not any
+real rule, road or rate.
+
+**The round** (`DeliveryRound`, JSON for the CLI's `--round`). Clock times are
+seconds after midnight or `"HH:MM"` (`"HH:MM:SS"`; hours up to 47, so
+`"25:30"` is 01:30 the next day). Durations are seconds unless the field
+name says otherwise.
+
+| Field | Meaning |
+|---|---|
+| `depart` | Leaving the depot (clock time). |
+| `depot` | The depot's id in a travel matrix. Default `"depot"`. |
+| `fixedSeconds` | Fixed time at every stop, s (parking, paperwork): a number or a `Dist`. |
+| `stops[]` | Per stop, by id: `windows` (`[open, close]` pairs, earliest first), `early` (`"wait"`, the default, or `"serve"`), `lateGraceMinutes`, `fixedSeconds` (replaces the round's), `fixedCost` (parking, say), `fixedPosition` (for the re-order heuristic). Stops not listed have no window. |
+| `travel` | A matrix `{ ids, seconds, km?, tolls? }` over the depot and every stop, or `legs: [{ seconds, km?, toll? }]`: depot → first stop, stop to stop, last stop → depot, in the plan's order. `byHour`: 24 time-of-day factors. |
+| `duty` | `maxDrivingHours`, `maxOnDutyHours`, `breakAfterDrivingHours` with `breakMinutes`; all optional. |
+| `cost` | Your rates (below). |
+| `variability` | `{ replications, seed?, travelFactor?, serviceFactor? }` (below). |
+| `fixedOrder` | `suggestRoundOrder` keeps the plan's order. |
+
+`roundIssues(round, plan)` lists every problem as `path: message`
+(`stops[2].windows[0]: closes (09:00) before it opens (10:00)`), and a plan's
+own round is checked with the plan (`round.travel.legs[2].seconds: …`).
+
+**Travel.** A leg's `seconds` is its driving time at a factor of 1. With
+`byHour` (one factor per clock hour, 0.1 to 10, index 0 for 00:00–01:00),
+driving in an hour with factor f takes f times as long, and a leg that
+crosses into the next hour goes at that hour's factor from then on: a 60
+min leg leaving 08:30 with factor 2 until 09:00 and 1 after covers 15 min
+of it by 09:00 and arrives 09:45 (`legDuration`). Only a matrix lets the
+stop order change.
+
+**Service time** at a stop is the unload's own time for that stop (`time`,
+with `timing`: park, doors, cases, rehandles, pallets, hand-truck trips; see
+"Timing"), plus the stop's fixed time. Without `timing`, it is the fixed
+time alone.
+
+**Windows.** The window that applies is the first one that closes at or
+after the arrival.
+
+- Arriving before it opens: with `early: "wait"` the service starts when it
+  opens (`early-wait`, in minutes; for information, not a failure); with
+  `"serve"` it starts at once.
+- Arriving after the last window closed: the stop is `late`, by the minutes
+  from the close to the arrival, and is served late.
+- With `lateGraceMinutes`, arriving later than that after the close is a
+  `missed` window: the stop is not served (no service time), the truck goes
+  on, and the cost counts a missed window and a redelivery. The rehandle
+  counts still assume its cases came off.
+
+**Duty hours and the break rule.** Driving since the last break is counted.
+
+1. A wait for a window at least `breakMinutes` long counts as the break,
+   and the count starts again.
+2. Otherwise, before each leg, if that leg would take the driving since the
+   last break past `breakAfterDrivingHours`, the break is taken first, at
+   the stop just served (or the depot), and the leg starts after it. Exactly
+   at the limit is allowed.
+3. No break is taken at the roadside. A single leg longer than the limit
+   on its own is driven after a break and reported (`leg-over-break-limit`).
+
+`driving-over`: the round drives more than `maxDrivingHours` (the finding
+names the leg on which the total passes it). `on-duty-over`: the round
+cannot finish within `maxOnDutyHours`, counted from leaving the depot to
+coming back, breaks and waits included (it names the first stop left after
+the limit, or the way back). The result's `ok` is false on any finding but
+`early-wait`. Break time inserted before legs is in `totals.breakSeconds`;
+a break taken in a wait stays in `waitingSeconds`.
+
+**Cost** (`roundCost`), in your currency (`currency` is a label only):
+
+| Rate | Charged |
+|---|---|
+| `driverPerHour` | per hour from leaving to coming back (breaks and waits included) |
+| `overtimeAfterHours`, `overtimePerHour` | hours past the first, at the overtime rate (default `driverPerHour`) |
+| `perKm` | per km driven (needs `km`); a distance or fuel cost |
+| tolls | the legs' `tolls` / `toll`, as given |
+| `perStop`, stop `fixedCost` | for every stop visited, missed ones included |
+| `perLateMinute` | per minute late at a stop served late |
+| `perMissedWindow`, `redelivery` | per missed window |
+
+The breakdown has each part, the `total`, and `paidHours`, `overtimeHours`,
+`km`, `lateMinutes` and `missed`.
+
+**Variability.** With `variability`, the round is run `replications` times.
+Each run draws a factor per leg from `travelFactor` and per stop from
+`serviceFactor` (any `Dist`, such as `{ "triangular": [0.9, 1, 1.5] }`),
+and draws the stops' `fixedSeconds`. If the unload's `timing` has
+distributions, each run unloads again with its own timing seed. Every draw
+comes from streams derived from `seed`, so the same inputs and seed give
+the same figures. The report has, per stop, the share of runs on time
+(neither late nor missed), late and missed, and the mean and 95th
+percentile of the late minutes (0 for a run on time; nearest rank: the
+⌈0.95·n⌉-th smallest); and the return time, duty hours, the share of runs
+with a duty-hour finding and the mean of each cost part. The timeline
+itself is the run with every factor at 1.
+
+**Another stop order** (`suggestRoundOrder(plan, { round, timing })`). A
+small heuristic: from the plan's order, it scores every swap of two stops
+and every 2-opt reversal of the stops between two places, moves to the
+cheapest that lowers the round's cost, and repeats until none does or
+`maxEvaluations` orders (default 200) have been scored. Stops with
+`fixedPosition` keep their place; with `fixedOrder` nothing moves. Changing
+the order changes which cases are on top of which, so each order is
+unloaded again: its rehandles, pallet moves and service times are its own,
+and the suggestion reports them before and after. It needs a travel
+matrix and cost rates, it is deterministic (no variability in the score),
+and it is not an optimum.
+
+A worked example, invented: three stops, one case each, with example
+windows, limits and rates.
+
+```ts run
+import { suggestRoundOrder, type DeliveryRound } from 'openflow3d/delivery';
+
+const roundPlan: LoadPlan = {
+  stops: ['S1', 'S2', 'S3'],
+  pallets: [{ id: 'P1', size: [1.2, 0.8], maxHeight: 1.8 }],
+  cases: ['S1', 'S2', 'S3'].map((stop, i): CaseSpec => ({ id: `r${i}`, size: [0.4, 0.3, 0.25], position: [i * 0.4, 0, 0], pallet: 'P1', order: `o${i}`, stop })),
+  trailer: { compartments: [{ id: 'main', rows: [['P1']] }] },
+};
+// Example figures only: not real travel times, rules or rates.
+const myRound: DeliveryRound = {
+  depart: '08:00',
+  fixedSeconds: 300,
+  stops: [
+    { stop: 'S1', windows: [['08:45', '10:00']] },
+    { stop: 'S2', windows: [['09:00', '09:50']] },
+    { stop: 'S3', windows: [['10:30', '12:00']] },
+  ],
+  travel: { legs: [{ seconds: 2400, km: 30 }, { seconds: 2400, km: 28 }, { seconds: 1200, km: 12 }, { seconds: 3000, km: 35, toll: 2.5 }] },
+  duty: { breakAfterDrivingHours: 1, breakMinutes: 30, maxOnDutyHours: 4 },
+  cost: { driverPerHour: 30, perKm: 0.4, perLateMinute: 1 },
+};
+const timed = simulateDelivery(roundPlan, { timing: { handle: 60 }, round: myRound }).round!;
+const hhmm = (s: number) => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`;
+for (const s of timed.stops) console.log(s.stop, 'arrives', hhmm(s.arrival), 'starts', hhmm(s.serviceStart), 'leaves', hhmm(s.departure), s.status, s.lateMinutes, 'min late');
+// S1: arrive 08:40, wait 5 min (too short to count as the break), serve 1 + 5 min, leave 08:51.
+// 40 min driven; the next 40 would make 80 > 60: break 08:51–09:21 at S1. S2 at 10:01, 11 min after 09:50: late.
+// S3: 20 min more makes exactly 60, allowed; arrive 10:27, wait for 10:30, leave 10:36.
+// Home: 50 more would pass 60: break 10:36–11:06 at S3, back 11:56, 3 h 56 min on duty, inside the example's 4 h.
+for (const b of timed.breaks) console.log('break', hhmm(b.start), '–', hhmm(b.end), 'at', b.at);
+if (timed.stops.map((s) => hhmm(s.arrival)).join() !== '08:40,10:01,10:27' || hhmm(timed.return.arrival) !== '11:56') throw new Error('unexpected timeline');
+if (timed.breaks.map((b) => `${b.at} ${hhmm(b.start)}`).join() !== 'S1 08:51,S3 10:36' || timed.findings.map((f) => f.code).join() !== 'early-wait,late,early-wait') throw new Error('unexpected breaks or findings');
+// Cost: 3 h 56 min × 30 = 118, 105 km × 0.4 = 42, toll 2.5, 11 late minutes × 1 = 11: 173.5.
+console.log('cost', timed.cost);
+if (timed.cost!.total !== 173.5) throw new Error('unexpected cost');
+
+// The same round over 1000 seeded runs, travel times from 0.9 to 1.4 times the given ones.
+const varied = { ...myRound, variability: { replications: 1000, seed: 1, travelFactor: { triangular: [0.9, 1, 1.4] as [number, number, number] } } };
+const runs = simulateDelivery(roundPlan, { timing: { handle: 60 }, round: varied }).round!.variability!;
+for (const s of runs.stops) console.log(s.stop, 'on time', s.onTimeRate, 'p95 late', s.p95LateMinutes, 'min');
+if (JSON.stringify(simulateDelivery(roundPlan, { timing: { handle: 60 }, round: varied }).round!.variability) !== JSON.stringify(runs)) throw new Error('not repeatable');
+if (runs.stops[1]!.onTimeRate !== 0 || runs.stops[0]!.onTimeRate !== 1) throw new Error('unexpected on-time rates');
+```
+
+From the command line, with the invented
+[round.json](cookbook/delivery/round.json) for the example plan (a travel
+matrix, example windows, limits and rates, labelled as such in the file):
+
+```sh
+npx openflow3d deliver docs/cookbook/delivery/plan.json --timing --round docs/cookbook/delivery/round.json
+npx openflow3d deliver docs/cookbook/delivery/plan.json --timing --round docs/cookbook/delivery/round.json --reorder
+npx openflow3d deliver docs/cookbook/delivery/plan.json --timing --round docs/cookbook/delivery/round.json --strict   # exit 1: a late stop
+```
+
+```
+Round (docs/cookbook/delivery/round.json: Invented example round (example times, limits and rates; not real figures)): leaves 06:00, back 12:36; 6.60 h on duty, 2.96 h driving
+  stop    drive min  arrive       window  wait min   start  service min   leave  late min     status
+  stop-1       38.0   06:38  07:00–08:00      22.0   07:00         35.2   07:35         0     waited
+  stop-2       26.0   08:01  07:30–09:00       0.0   08:01         27.6   08:29         0    on-time
+  ...
+  stop-5       22.0   11:21  09:30–11:00       0.0   11:21         24.6   11:45      20.6       late
+  ...
+  break 09:34–10:04 at stop-3
+  late (stop-5): arrives at 11:20:39, 20.6 min after its window 09:30–11:00 closed
+  cost (your rates) example units: 319.58 = driver 150.00 + overtime 71.92 + distance 41.36 + stops 15.00 + late 41.30; 6.60 h paid (1.60 overtime), 103.4 km
+  500 seeded runs (seed 1): back at 13:01 on average, 13:15 at the 95th percentile; duty-hour findings in 51.8% of runs; mean cost 375.46
+  ...
+  Stop order (a heuristic, not an optimum): stop-1 → stop-2 → stop-3 → stop-5 → stop-4 → stop-6
+    cost 319.58 → 311.27, rehandles 117 → 117, late 1 → 0, missed 0 → 0, back 12:36 → 13:09; 26 orders tried; kept in place: stop-6
+```
+
+`--json` has it as `round` (and `reorder` with `--reorder`). `--strict`
+exits 1 on a late or missed window or a duty-hour finding, as it does for
+stacking and weight and balance findings. The service column is the
+`--timing` stop time plus the fixed time; without `--timing` (or
+`--handle` and the like) only the fixed time is used, and the CLI says so.
+
+**Checked by hand.** The tests work out small rounds by hand (waits, a
+late and a missed stop, a later window, both kinds of break, the duty
+findings, time-of-day factors), sum the cost again from the travel inputs
+for random rounds, check that the runs are the same for a seed, and check
+the re-order heuristic against every order of three stops.
+
+**What it leaves out.** Travel times are what you give: no traffic service,
+no live traffic, no road restrictions (heights, weights, low-emission or
+access zones, turn bans), no parking search beyond your fixed time, and no
+waiting at a toll. Time-of-day factors are by clock hour only. A leg's
+driving is not split by a break on the road. The duty limits are the
+simple ones above, not any regulation's full rules (no daily rest,
+weekly totals, split breaks or a break counted from on-duty time). A missed
+stop's cases are still counted as unloaded there. Only one truck and one
+round.
+
 ## Improving a plan (a heuristic)
 
 `improveLoadPlan(plan)` tries two greedy steps and reports the counts before
@@ -675,4 +899,7 @@ the page bundles, which are at their size limits.
   counts once per stop, however many it blocks.
 - The improvement heuristic only swaps identical cases and floor places. It
   does not repack pallets or move cases between pallets.
+- The round's travel times, limits and rates are inputs: no map, routing or
+  traffic service, no road restrictions, and only the simple duty limits
+  described (see "Timing and cost of the round").
 - Up to 200,000 cases, 5,000 per pallet (the overlap check is quadratic per pallet).

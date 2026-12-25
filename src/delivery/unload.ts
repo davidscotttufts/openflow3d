@@ -7,6 +7,7 @@ import { Rng } from '../core/rng.js';
 import { type BlockRule, blockingCases, buildOrder, caseBox, footprintOverlap, restsOn } from './geometry.js';
 import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, supportToleranceOf, toleranceOf } from './plan.js';
 import { type BalanceState, type VehicleSpec, assertVehicle, balanceOf, floorPlaces } from './balance.js';
+import { type DeliveryRound, type RoundReport, assertRound, roundReport, timingVaries } from './round.js';
 import { type StackingFinding, type StackingReport, type StackingRules, resolveStackingRules, settleCases, stackingOf } from './stacking.js';
 
 /** Where pallets come out: one rear door, or a door per compartment. */
@@ -118,6 +119,15 @@ export interface DeliveryOptions extends LoadPlanOptions {
    * Without one nothing changes.
    */
   vehicle?: VehicleSpec;
+  /**
+   * The round (see `DeliveryRound`); the plan's own `round` when left out.
+   * With one, the result has `round`: each stop's arrival, wait, service
+   * (this unload's stop time, with `timing`, plus the round's fixed time) and
+   * departure against its time windows, breaks and duty-hour findings, the
+   * cost from your rates, and with `variability` the seeded runs. Without
+   * one nothing changes.
+   */
+  round?: DeliveryRound;
 }
 
 /** The stacking check after one stop (only with `stacking` rules). */
@@ -221,6 +231,8 @@ export interface DeliveryResult {
   stacking?: StackingReport;
   /** Weight and balance leaving the depot (only with a vehicle). */
   balance?: BalanceState;
+  /** The round's timeline, findings and cost (only with a round). */
+  round?: RoundReport;
 }
 
 /**
@@ -461,6 +473,16 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   if (loadedStacking) result.stacking = loadedStacking;
   if (vehicle) result.balance = balanceOf(vehicle, floor!, plan.cases, 'depot', -1);
   if (plan.name !== undefined) result.name = plan.name;
+  const deliveryRound = opts.round === undefined ? plan.round : assertRound(opts.round, plan);
+  if (deliveryRound) {
+    const unload = new Map(stops.map((s) => [s.stop, s.time ?? 0]));
+    // With distributions in the timing, each run unloads again with its own seed.
+    const bare: LoadPlan = { ...plan, round: undefined, vehicle: undefined };
+    const again = timing && timingVaries(timing as unknown as Record<string, unknown>)
+      ? (seed: number) => new Map(simulateDelivery(bare, { access, rule, tolerance: tol, supportTolerance: support, timing: { ...timing, seed } }).stops.map((s) => [s.stop, s.time!]))
+      : undefined;
+    result.round = roundReport(deliveryRound, plan.stops, unload, again);
+  }
   return result;
 }
 

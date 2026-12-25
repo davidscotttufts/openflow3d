@@ -4,6 +4,7 @@
 // problem, `loadPlanFromCsv` reads the flat one-row-per-case form.
 import { editDistance } from '../core/keys.js';
 import { type VehicleSpec, vehicleIssues } from './balance.js';
+import { type DeliveryRound, roundIssues } from './round.js';
 import { DELIVERY_SUPPORT_TOLERANCE, DELIVERY_TOLERANCE, caseBox, footprintOverlap, type Box } from './geometry.js';
 
 export { DELIVERY_SUPPORT_TOLERANCE, DELIVERY_TOLERANCE };
@@ -74,6 +75,8 @@ export interface LoadPlan {
   trailer: TrailerSpec;
   /** Optional: the truck, for the weight and balance check (see `checkBalance`). */
   vehicle?: VehicleSpec;
+  /** Optional: the round's timing, windows, duty limits and rates (see `DeliveryRound`). */
+  round?: DeliveryRound;
 }
 
 /** A problem in a load plan. */
@@ -156,7 +159,7 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
   const issues: LoadPlanIssue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
   if (!isObj(input)) return [{ path: '', message: 'a load plan must be an object { stops, pallets, cases, trailer }' }];
-  const known = new Set(['version', 'name', 'stops', 'pallets', 'cases', 'trailer', 'vehicle']);
+  const known = new Set(['version', 'name', 'stops', 'pallets', 'cases', 'trailer', 'vehicle', 'round']);
   for (const k of Object.keys(input)) if (!known.has(k)) add(k, `unknown field${suggest(k, known)}`);
   if (input.version !== undefined && input.version !== 1) add('version', `must be 1, got ${JSON.stringify(input.version)}`);
   if (input.name !== undefined && typeof input.name !== 'string') add('name', 'must be a string');
@@ -309,6 +312,12 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
       }
     }
   }
+  // The round, against the plan's stops.
+  if (input.round !== undefined)
+    for (const i of roundIssues(input.round, Array.isArray(input.stops) && input.stops.every(isId) ? { stops: input.stops as string[] } : undefined)) {
+      const p = i.slice(0, i.indexOf(':'));
+      add(p === 'round' ? p : `round.${p}`, i.slice(i.indexOf(':') + 2));
+    }
   // The plan's rows on the vehicle's floor, once the rest is sound.
   if (input.vehicle !== undefined && !issues.length) vehicleIssues(input.vehicle, input as unknown as LoadPlan).forEach(vehicleIssue);
   return issues;
