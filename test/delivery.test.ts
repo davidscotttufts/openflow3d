@@ -129,8 +129,8 @@ describe('load plan checks', () => {
     expect(validateLoadPlan(plan([box('a', 'S1', [0.803, 0, 0])]), { tolerance: 0.005 })).toEqual([]);
     // A bigger tolerance accepts more; a bad one is an error.
     expect(validateLoadPlan(plan([box('a', 'S1', [0, 0, 0]), box('b', 'S1', [0, 0, 0.27])]), { supportTolerance: 0.03 })).toEqual([]);
-    expect(() => validateLoadPlan(plan([]), { supportTolerance: Number.NaN })).toThrow(/supportTolerance/);
-    expect(() => validateLoadPlan(plan([]), { tolerance: -1 })).toThrow(/tolerance/);
+    expect(() => validateLoadPlan(plan([]), { supportTolerance: Number.NaN })).toThrow(/^supportTolerance: must be a number of metres from 0 to 0\.5, got NaN$/);
+    expect(() => validateLoadPlan(plan([]), { tolerance: -1 })).toThrow(/^tolerance: must be a number of metres from 0 to 0\.5, got -1$/);
   });
 
   it('unknown stops and pallets, and duplicate ids', () => {

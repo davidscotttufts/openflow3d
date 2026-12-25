@@ -103,7 +103,7 @@ export interface RigidVehicle extends VehicleCommon {
  */
 export interface TractorTrailerVehicle extends VehicleCommon {
   kind: 'tractor-trailer';
-  /** The kingpin (fifth wheel): its position, the empty trailer's weight on it (`empty`) and an optional limit (a fifth-wheel rating). No `track`. */
+  /** The kingpin (fifth wheel): its position, the empty trailer's weight on it (`empty`) and an optional limit (a fifth-wheel rating). No `track`. Its position must be behind `steer` and at or ahead of `drive` (the tractor's axle groups). */
   kingpin: Omit<AxleGroupSpec, 'track'>;
   /** The trailer's axle group. */
   trailer: AxleGroupSpec;
@@ -303,6 +303,12 @@ export function vehicleIssues(input: unknown, plan?: Pick<LoadPlan, 'pallets' | 
   if (kind === 'tractor-trailer') {
     const [k, t] = [at('kingpin'), at('trailer')];
     if (k !== undefined && t !== undefined && !(t > k)) add('trailer.position', `must be behind the kingpin (more than ${k} m), got ${t} m`);
+    // The fifth wheel sits on the tractor between its axle groups: behind the
+    // steer group and at most at the drive group's centre. Outside that span
+    // the lever rule would lift the steer axle (behind the drive group) or
+    // put the trailer ahead of the cab (ahead of the steer group).
+    if (k !== undefined && s !== undefined && !(k > s)) add('kingpin.position', `must be behind the tractor's steer axle group (more than ${s} m), got ${k} m`);
+    else if (k !== undefined && d !== undefined && s !== undefined && d > s && k > d) add('kingpin.position', `must be at or ahead of the centre of the tractor's drive axle group (at most ${d} m), got ${k} m: a fifth wheel behind the drive axles would take weight off the steer axle`);
   }
   if (input.maxLateralShare !== undefined) {
     const tracks = (kind === 'rigid' ? ['steer', 'drive'] : ['steer', 'drive', 'trailer']).filter((g) => isObj(input[g]) && (input[g] as Obj).track !== undefined);

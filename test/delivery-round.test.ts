@@ -43,9 +43,30 @@ describe('clock times', () => {
     expect(clockSeconds('08:05')).toBe(h(8, 5));
     expect(clockSeconds('25:30:15')).toBe(h(25, 30, 15));
     expect(clockSeconds(3600)).toBe(3600);
-    for (const bad of ['8', '08:60', '48:00', '08:00:', ' 08:00', 'aa:bb', -1, '1'.repeat(40) + ':00']) expect(() => clockSeconds(bad as string)).toThrow(/not a time of day/);
+    for (const bad of ['8', '08:60', '168:01', '169:00', '1000:00', 604801, '08:00:', ' 08:00', 'aa:bb', -1, '1'.repeat(40) + ':00']) expect(() => clockSeconds(bad as string)).toThrow(/not a time of day/);
     expect(formatClock(h(9, 7))).toBe('09:07');
     expect(formatClock(h(25, 0, 30))).toBe('25:00:30');
+  });
+
+  it('strings and seconds share one maximum, seven days', () => {
+    expect(clockSeconds('48:00')).toBe(h(48));
+    expect(clockSeconds('167:59:59')).toBe(7 * 86400 - 1);
+    expect(clockSeconds('168:00')).toBe(7 * 86400);
+    expect(clockSeconds(7 * 86400)).toBe(7 * 86400);
+    expect(formatClock(clockSeconds('120:30'))).toBe('120:30');
+  });
+
+  it('reports every bad window, and shows NaN and Infinity as themselves', () => {
+    const legs = { legs: [{ seconds: 1 }, { seconds: 1 }] };
+    expect(roundIssues({ depart: '06:00', travel: legs, stops: [{ stop: 'S1', windows: [['10:00', '09:00'], ['08:00', '08:30']] }] })).toEqual([
+      'stops[0].windows[0]: closes (09:00) before it opens (10:00)',
+      'stops[0].windows[1]: opens (08:00) before the window before it closes (09:00): give windows earliest first, not overlapping',
+    ]);
+    expect(roundIssues({ depart: '06:00', travel: legs, stops: [{ stop: 'S1', windows: [['x', NaN], ['08:00', '08:30']] }] })).toEqual(['stops[0].windows[0][0]: not a time of day: "x"', 'stops[0].windows[0][1]: not a time of day: NaN']);
+    expect(roundIssues({ depart: NaN, travel: { legs: [{ seconds: Infinity }] } })).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^depart: .*got NaN$/), 'travel.legs[0].seconds: must be a number of seconds ≥ 0, got Infinity']),
+    );
+    expect(() => clockSeconds(-Infinity)).toThrow(/not a time of day: -Infinity/);
   });
 
   it('the "HH:MM" pattern stays fast on long hostile input', () => {
@@ -247,6 +268,17 @@ describe('variability: seeded runs', () => {
     expect(a.returnTime.p95).toBeGreaterThanOrEqual(a.returnTime.mean - 1e-6);
   });
 
+  it('the base timeline takes each fixed time at its mean, whatever the seed', () => {
+    const one = (r: DeliveryRound) => simulateDelivery(plan, { timing: { handle: 30 }, round: r }).round!;
+    const a = one(round);
+    // triangular [120, 300, 900]: mean 440 s at every stop.
+    expect(a.stops.map((s) => s.service.fixed)).toEqual([440, 440, 440]);
+    const b = one({ ...round, variability: { ...round.variability!, seed: 99 } });
+    expect(b.stops).toEqual(a.stops);
+    const own = one({ ...round, stops: [{ stop: 'S2', fixedSeconds: { uniform: [100, 200] } }], variability: undefined });
+    expect(own.stops.map((s) => s.service.fixed)).toEqual([440, 150, 440]);
+  });
+
   it('constant factors and fixed times give every run the base timeline', () => {
     const fixed: DeliveryRound = { ...round, fixedSeconds: 300, variability: { replications: 7, travelFactor: 1, serviceFactor: { const: 1 } } };
     const r = simulateDelivery(plan, { timing: { handle: 30 }, round: fixed }).round!;
@@ -285,6 +317,43 @@ describe('suggestRoundOrder', () => {
     expect(cheap.improved).toBe(true);
     expect(cheap.after.rehandled).toBeGreaterThan(0);
     expect(cheap.after.cost).toBeCloseTo(Math.min(...perms(['S1', 'S2', 'S3']).map((o) => simulateDelivery({ ...plan, stops: o }, { timing: { handle: 30, rehandle: 1 }, round }).round!.cost!.total)), 6);
+  });
+
+  it('scores every order when they fit the cap: the optimum on 60 random rounds of four stops', () => {
+    const rng = new Rng(23);
+    const stops = ['A', 'B', 'C', 'D'];
+    const rid = ['depot', ...stops];
+    for (let trial = 0; trial < 60; trial++) {
+      const bottomUp = [...stops].sort(() => rng.next() - 0.5);
+      const p = column(bottomUp, [...stops].sort(() => rng.next() - 0.5));
+      const sec = rid.map((_, i) => rid.map((_, j) => (i === j ? 0 : rng.int(300, 3600))));
+      const r: DeliveryRound = {
+        depart: '07:00',
+        fixedSeconds: rng.int(0, 600),
+        stops: stops.filter(() => rng.chance(0.5)).map((s) => ({ stop: s, windows: [[h(7) + rng.int(0, 7200), h(9) + rng.int(0, 7200)]] as [number, number][] })),
+        travel: { ids: rid, seconds: sec },
+        cost: { driverPerHour: 30, perLateMinute: rng.chance(0.5) ? 2 : 0 },
+      };
+      const tm = { handle: 20, rehandle: rng.int(10, 400) };
+      const s = suggestRoundOrder(p, { timing: tm, round: r });
+      const best = Math.min(...perms(p.stops).map((o) => simulateDelivery({ ...p, stops: o }, { timing: tm, round: r }).round!.cost!.total));
+      expect(s.exhaustive).toBe(true);
+      expect(s.evaluations).toBe(24);
+      expect(s.after.cost).toBeCloseTo(best, 9);
+      expect(s.heuristic).toMatch(/the optimum/);
+    }
+  });
+
+  it('keeps the heuristic past the cap, and a tie keeps the given order', () => {
+    const p = flat(['S1', 'S2', 'S3', 'S4']);
+    const rid = ['depot', 'S1', 'S2', 'S3', 'S4'];
+    const r: DeliveryRound = { depart: '06:00', travel: { ids: rid, seconds: rid.map(() => rid.map(() => 600)) }, cost: { driverPerHour: 60 } };
+    const tie = suggestRoundOrder(p, { round: r });
+    expect(tie).toMatchObject({ exhaustive: true, improved: false, evaluations: 24 });
+    expect(tie.after.order).toEqual(['S1', 'S2', 'S3', 'S4']);
+    const capped = suggestRoundOrder(p, { round: r, maxEvaluations: 23 });
+    expect(capped.exhaustive).toBe(false);
+    expect(capped.heuristic).toMatch(/not an optimum/);
   });
 
   it('keeps fixed stops, stops at the cap, and refuses legs or no rates', () => {

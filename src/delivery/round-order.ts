@@ -1,6 +1,7 @@
-// A small, bounded heuristic for the stop order of a round: swaps and 2-opt
-// reversals of the stops that may move, each order scored by the round's
-// cost. Changing the order changes which cases block which, so every order
+// The stop order of a round: every order when there are few enough to score
+// them all within the cap (the optimum), else a small, bounded heuristic of
+// swaps and 2-opt reversals of the stops that may move, each order scored by
+// the round's cost. Changing the order changes which cases block which, so every order
 // tried is unloaded again with `simulateDelivery` and its rehandles counted.
 import type { LoadPlan } from './plan.js';
 import { type DeliveryRound, type RoundTimeline, assertRound } from './round.js';
@@ -31,8 +32,10 @@ export interface RoundOrderScore {
 
 /** What `suggestRoundOrder` found. */
 export interface RoundOrderSuggestion {
-  /** Says what was tried: a heuristic, not an optimum. */
+  /** Says what was tried: every order (the optimum), or a heuristic (not an optimum). */
   heuristic: string;
+  /** True when every order of the free stops was scored, so `after` is the cheapest order there is. */
+  exhaustive: boolean;
   before: RoundOrderScore;
   /** The best order found (the given one if nothing scored lower). */
   after: RoundOrderScore;
@@ -47,8 +50,12 @@ export interface RoundOrderSuggestion {
 
 /**
  * Try other stop orders and report the cheapest found. Stops with
- * `fixedPosition` keep their place; with `fixedOrder` nothing moves. From
- * the given order, it scores every swap of two free stops and every 2-opt
+ * `fixedPosition` keep their place; with `fixedOrder` nothing moves. When
+ * the orders of the free stops number at most `maxEvaluations` (n! for n
+ * free stops), it scores every one and returns the cheapest: the optimum
+ * (`exhaustive: true`; on a tie within 1e-9, the given order, else the first
+ * in lexicographic order of the free places). Otherwise, from the given
+ * order, it scores every swap of two free stops and every 2-opt
  * reversal of the free stops between two places, moves to the best that
  * lowers the cost, and repeats until none does or `maxEvaluations` orders
  * have been scored. Each order is unloaded again, so its rehandles and its
@@ -88,6 +95,43 @@ export function suggestRoundOrder(plan: LoadPlan, opts: RoundOrderOptions = {}):
   const fixed = plan.stops.filter((_, i) => !free.includes(i));
   let best = score([...plan.stops]);
   const start = best;
+  let orders = 1;
+  for (let k = 2; k <= free.length && orders <= cap; k++) orders *= k;
+  const exhaustive = orders <= cap;
+  if (exhaustive) {
+    // Every order of the values at the free places, lexicographic in the places (the given order first).
+    const vals = free.map((i) => plan.stops[i]!);
+    const used = free.map(() => false);
+    const pick: number[] = [];
+    const walk = () => {
+      if (pick.length === free.length) {
+        const order = [...plan.stops];
+        pick.forEach((v, k) => (order[free[k]!] = vals[v]!));
+        const s = score(order);
+        if (s.score.cost < best.score.cost - 1e-9) best = s;
+        return;
+      }
+      for (let v = 0; v < vals.length; v++) {
+        if (used[v]) continue;
+        used[v] = true;
+        pick.push(v);
+        walk();
+        pick.pop();
+        used[v] = false;
+      }
+    };
+    walk();
+    return {
+      heuristic: `every order of the ${free.length} stops free to move (${orders}), scored by the round's cost: the optimum`,
+      exhaustive: true,
+      before: start.score,
+      after: best.score,
+      improved: best !== start,
+      evaluations,
+      fixed,
+      timeline: best.timeline,
+    };
+  }
   // Neighbours of an order: swap two free places; reverse the free stops between two free places.
   const neighbours = function* (order: string[]) {
     for (let a = 0; a < free.length; a++)
@@ -118,6 +162,7 @@ export function suggestRoundOrder(plan: LoadPlan, opts: RoundOrderOptions = {}):
     }
   }
   return {
+    exhaustive: false,
     heuristic: `best-improvement swaps and 2-opt reversals of the ${free.length} stops free to move, scored by the round's cost; ${evaluations} orders scored (cap ${cap}); not an optimum`,
     before: start.score,
     after: best.score,

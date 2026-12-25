@@ -138,6 +138,11 @@ describe('case properties and rules are checked', () => {
     ]);
     expect(() => checkStacking(p, { maxWeight: -1 })).toThrow(RangeError);
     expect(() => checkStacking({ ...p, cases: [] })).toThrow(LoadPlanError);
+    // NaN and Infinity show as themselves, not as JSON's null.
+    expect(stackingRulesIssues({ maxHeight: Number.NaN, maxWeight: Infinity }, p)).toEqual(['maxHeight: must be a height in metres, > 0 and at most 100, got NaN', 'maxWeight: must be a mass in kg, ≥ 0, got Infinity']);
+    // A bad tolerance in the rules names its field as a path, like the rest.
+    expect(() => checkStacking(p, { tolerance: 1 })).toThrow(/^tolerance: must be a number of metres from 0 to 0\.5, got 1$/);
+    expect(() => checkStacking(p, { supportTolerance: -1 })).toThrow(/^supportTolerance: must be a number of metres from 0 to 0\.5, got -1$/);
   });
 });
 

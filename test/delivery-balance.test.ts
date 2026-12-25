@@ -9,6 +9,7 @@ import fc from 'fast-check';
 import {
   DEFAULT_DELIVERY_TIMING,
   LoadPlanError,
+  assertVehicle,
   checkBalance,
   floorPlaces,
   simulateDelivery,
@@ -223,6 +224,22 @@ describe('the vehicle is checked', () => {
     expect(vehicleIssues({ kind: 'rigid', floor: { width: 2 }, steer: { position: -1, empty: 1 }, drive: { position: 4 }, empty: { weight: 1, position: 0 } })).toEqual(['empty: give the empty weight either as empty or as steer.empty and drive.empty, not both']);
     const tt = vehicleIssues({ kind: 'tractor-trailer', floor: { width: 2.5 }, steer: { position: -3 }, drive: { position: 1 }, kingpin: { position: 9, track: 1 }, trailer: { position: 8 }, extraLoads: [{ weight: 1, position: 0 }] });
     expect(tt).toEqual(expect.arrayContaining(['kingpin.track: unknown field (the fields are position, empty, limit)', 'trailer.position: must be behind the kingpin (more than 9 m), got 8 m', 'extraLoads[0].on: must be "tractor" or "trailer" (the body it rests on), got undefined']));
+  });
+
+  it('keeps the kingpin between the tractor\'s steer and drive groups', () => {
+    const tt = (kingpin: number): TractorTrailerVehicle => ({ kind: 'tractor-trailer', floor: { width: 2.5 }, steer: { position: 0 }, drive: { position: 4 }, kingpin: { position: kingpin }, trailer: { position: 12 } });
+    // Ahead of the steer axle (or at it): refused, with its path.
+    expect(vehicleIssues(tt(-1))).toEqual(["kingpin.position: must be behind the tractor's steer axle group (more than 0 m), got -1 m"]);
+    expect(vehicleIssues(tt(0))).toEqual(["kingpin.position: must be behind the tractor's steer axle group (more than 0 m), got 0 m"]);
+    expect(() => assertVehicle(tt(-1), twoRows())).toThrow(/Invalid vehicle:\n {2}kingpin\.position: must be behind the tractor's steer axle group/);
+    // Behind the drive group's centre: refused too (it would take weight off the steer axle).
+    expect(vehicleIssues(tt(4.5))).toEqual(["kingpin.position: must be at or ahead of the centre of the tractor's drive axle group (at most 4 m), got 4.5 m: a fifth wheel behind the drive axles would take weight off the steer axle"]);
+    expect(() => assertVehicle(tt(4.5), twoRows())).toThrow(/kingpin\.position: must be at or ahead/);
+    // Between them, or right over the drive group: accepted.
+    expect(vehicleIssues(tt(3.6))).toEqual([]);
+    expect(vehicleIssues(tt(4))).toEqual([]);
+    // In a plan's own vehicle, the path is under vehicle.
+    expect(validateLoadPlan({ ...twoRows(), vehicle: tt(-1) }).map((i) => `${i.path}: ${i.message}`)).toEqual(expect.arrayContaining([expect.stringMatching(/^vehicle\.kingpin\.position: must be behind/)]));
   });
 
   it('checks the plan fits the floor', () => {

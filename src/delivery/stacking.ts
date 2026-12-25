@@ -101,6 +101,8 @@ const round = (v: number, d = 6) => Math.round(v * 10 ** d) / 10 ** d;
 const fmt = (v: number) => String(Math.round(v * 1000) / 1000);
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 const q = (s: string) => JSON.stringify(s);
+/** A value for an error message: NaN and ±Infinity as themselves (JSON shows them as null). */
+const show = (v: unknown): string => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : JSON.stringify(v));
 /** Slack for comparing kilograms and shares, so rounding never makes a finding. */
 const EPS = 1e-9;
 
@@ -116,7 +118,7 @@ export function stackingRulesIssues(rules: unknown, plan?: Pick<LoadPlan, 'palle
     for (const k of Object.keys(o)) if (!fields.includes(k)) out.push(`${path}${k}: unknown field (the fields are ${fields.join(', ')})`);
     const num = (k: string, ok: (v: number) => boolean, what: string) => {
       const v = o[k];
-      if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && ok(v))) out.push(`${path}${k}: must be ${what}, got ${JSON.stringify(v)}`);
+      if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && ok(v))) out.push(`${path}${k}: must be ${what}, got ${show(v)}`);
     };
     num('maxHeight', (v) => v > 0 && v <= 100, 'a height in metres, > 0 and at most 100');
     num('maxWeight', (v) => v >= 0, 'a mass in kg, ≥ 0');
