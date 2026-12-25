@@ -113,6 +113,16 @@ const noLiveFleet = {
     b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
   },
 };
+// Nothing in a page script sets quality options or calls setQuality (the pages
+// expose no API), so there checking them is a pass-through and texture filtering
+// (off in every preset) does nothing: the views render the same. openflow3d.js and
+// the npm package have the real file.
+const noQualityOptions = {
+  name: 'no-quality-options',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]quality\.ts$/ }, () => ({ contents: 'export const qualityOf = (presets, base) => base, filterTextures = () => {};', loader: 'js' }));
+  },
+};
 // Nothing in a page script starts a VR or AR session, so there three's WebXR manager (about
 // 1,000 lines) is one that never presents. openflow3d.js and the npm package have the real one.
 const NO_XR = `class WebXRManager extends EventDispatcher {
@@ -165,6 +175,8 @@ const threeTrim = (page, keepSprite = false) => ({
       if (a.path.endsWith('three.module.js')) {
         if (page) src = swap(src, /^class WebXRManager extends EventDispatcher \{[\s\S]*?^\}\n/m, NO_XR, 'WebXRManager');
         if (page) src = dropShaders(src, keepSprite);
+        // The views draw PCF shadows (FlowView sets the type) and pages have no API to change it, so the VSM blur shader is never compiled there.
+        if (page) src = swap(src, /^const fragment = "uniform sampler2D shadow_pass;.*";$/m, 'const fragment = "";', 'the VSM shadow blur shader');
       }
       src = src.replace(/(\/\* glsl \*\/ ?`)([^`]*)`/g, (_, open, body) => `${open}${trimLines(body.split('\n')).join('\n')}`.concat('`'));
       return { contents: src.replace(/"(?:[^"\\\n]|\\.)*"/g, trimShader), loader: 'js' };
@@ -188,7 +200,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {
