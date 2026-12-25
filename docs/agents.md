@@ -7,6 +7,24 @@
 - It hands decisions to a decider **outside** the simulation, such as a person at
   a keyboard, a language model or a learning agent, without losing reproducibility.
 
+<!-- ts-prelude
+import { Crew, Fleet, ProximityMonitor, Simulation, type FleetPolicy, type Vec3 } from 'openflow3d';
+import { agentMarkers, combineMarkers, crewAgents, decisionMarkers, DecisionDriver, emptyLog, fleetAgents, languageModelDecider, nearMissMarkers, recordPolicy, ReplayCursor, replayPolicy, runDecisions, type AssignView, type DecisionLog } from 'openflow3d/ai';
+import type { FlowView } from 'openflow3d/three';
+import { writeFileSync } from 'node:fs';
+declare const sim: Simulation;
+declare const waypoints: Record<string, Vec3>;
+declare const lanes: [from: string, to: string][];
+declare const home: Vec3;
+declare const myPolicy: FleetPolicy;
+declare const forklifts: FleetPolicy;
+declare const log: DecisionLog;
+declare const driver: DecisionDriver;
+declare const safety: ProximityMonitor;
+declare const view: FlowView;
+declare function callYourProvider(prompt: string): Promise<string>;
+-->
+
 ```ts
 import { fleetAgents, crewAgents, recordPolicy, replayPolicy, ReplayCursor, DecisionDriver, runDecisions, languageModelDecider } from 'openflow3d/ai';
 ```
@@ -16,7 +34,7 @@ import { fleetAgents, crewAgents, recordPolicy, replayPolicy, ReplayCursor, Deci
 ```ts
 const forklifts = fleetAgents({
   attributes: (agent, rng) => ({ experience: rng.range(0, 10) }),
-  policyFor: (agent) => (agent.attrs.experience < 2 ? { propose: ({ oldest, distance }) => ({ pickup: oldest.id, score: distance(oldest) * 1.5 }) } : undefined),
+  policyFor: (agent) => ((agent.attrs.experience ?? 0) < 2 ? { propose: ({ oldest, distance }) => ({ pickup: oldest.id, score: distance(oldest) * 1.5 }) } : undefined),
 });
 new Fleet(sim, { id: 'forklifts', kind: 'forklift', vehicles: 6, waypoints, lanes, policy: forklifts });
 ```
@@ -47,7 +65,7 @@ Each agent has:
 
 ```ts
 const log = emptyLog();
-new Fleet(sim, { ..., policy: recordPolicy(myPolicy, log) });
+new Fleet(sim, { id: 'forklifts', kind: 'forklift', vehicles: 6, waypoints, lanes, policy: recordPolicy(myPolicy, log) });
 sim.run(8 * 3600);
 writeFileSync('decisions.json', JSON.stringify(log));
 ```
@@ -75,7 +93,7 @@ cursor. To make it an error instead, give the replay a cursor and call
 
 ```ts
 const cursor = new ReplayCursor(log);
-new Fleet(sim, { ..., policy: replayPolicy(log, ['assign', 'dropoff'], cursor) });
+new Fleet(sim, { id: 'forklifts', kind: 'forklift', vehicles: 6, waypoints, lanes, policy: replayPolicy<FleetPolicy>(log, ['assign', 'dropoff'], cursor) });
 sim.run(8 * 3600);  // warns "Replay stopped early: the run ended at t=... with 45 of 95 ..." if it did
 cursor.finish();    // throws "Replay stopped early: 45 of 95 recorded decisions replayed; ..."
 ```
@@ -85,6 +103,44 @@ check with `finish()` at the end, create the cursor with
 `new ReplayCursor(log, { warnAtEnd: false })`. The check listens to the
 simulation's `end` event, `sim.on('end', ({ time }) => ...)`, sent each time
 `sim.run()` returns (not by `advanceTo`, which views call in small pieces).
+
+Both ends on a small invented layout, recording a built-in rule:
+
+```ts run
+import { Simulation, buildScenario, fleetNearestLoad, type FleetPolicy, type ScenarioSpec } from 'openflow3d';
+import { emptyLog, recordPolicy, replayPolicy, ReplayCursor } from 'openflow3d/ai';
+
+// A tote arrives at A every 40 s; three robots take them to B by a north or a south lane.
+const layout: ScenarioSpec = {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'at-a', interval: 40 },
+    {
+      type: 'fleet', id: 'amr', vehicles: 3,
+      waypoints: { A: [0, 0, 0], B: [20, 0, 0], N: [10, 0, -5], S: [10, 0, 5], P1: [10, 0, -9], P2: [10, 0, 9], P3: [0, 0, -5] },
+      lanes: [['A', 'N'], ['N', 'B'], ['A', 'S'], ['S', 'B'], ['N', 'P1'], ['S', 'P2'], ['A', 'P3']],
+      homes: ['P1', 'P2', 'P3'],
+      pickups: [{ id: 'at-a', at: 'A' }],
+      dropoffs: [{ id: 'at-b', at: 'B', output: 'out' }],
+    },
+    { type: 'sink', id: 'out' },
+  ],
+};
+const run = (policy: FleetPolicy) => {
+  const sim = new Simulation({ seed: 1 });
+  buildScenario(sim, layout, { policy: (_kind, id) => (id === 'amr' ? policy : undefined) });
+  sim.run(1800);
+  return sim.metrics.count('out.consumed');
+};
+
+const log = emptyLog();
+const recorded = run(recordPolicy(fleetNearestLoad, log));
+const cursor = new ReplayCursor(log);
+const replayed = run(replayPolicy<FleetPolicy>(log, ['assign'], cursor));
+cursor.finish(); // throws if the replay left recorded decisions unused
+console.log(log.records.length, 'decisions;', recorded, 'and', replayed, 'delivered'); // 46 decisions; 45 and 45 delivered
+if (replayed !== recorded) throw new Error('the replay should give the same run');
+```
 
 Two uses:
 
@@ -104,11 +160,12 @@ The same answers to the same questions always give the same run.
 
 ```ts
 const driver = new DecisionDriver(sim);
-new Fleet(sim, { ..., policy: driver.fleet() });
+new Fleet(sim, { id: 'forklifts', kind: 'forklift', vehicles: 6, waypoints, lanes, policy: driver.fleet() });
 
 await runDecisions(driver, async (req) => {
   // req.view is plain JSON: send it to a person, a model, another process.
-  return { pickup: req.view.pickups[0].id, vehicle: req.view.vehicles[0].index };
+  const view = req.view as AssignView; // this driver only asks the fleet's assignments
+  return { pickup: view.pickups[0]!.id, vehicle: view.vehicles[0]!.index };
 }, 3600);
 ```
 

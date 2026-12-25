@@ -103,15 +103,18 @@ Drawing y becomes world −z, so the plan view looks like the drawing.
 
 ## From code, or from any other format
 
-```ts
-import { dxfToLayout, layoutToScenario } from 'openflow3d';
+```ts run
+import { dxfToLayout, layoutToScenario, validateScenario } from 'openflow3d';
 
-const scenario = layoutToScenario(dxfToLayout(text), { processTime: 25 });
-// or from your own data:
-layoutToScenario({
+// From a drawing: layoutToScenario(dxfToLayout(text), { processTime: 25 }), with the DXF file's text.
+// Or from your own data: a conveyor, a second one joining it, and a station at the end.
+const scenario = layoutToScenario({
   conveyors: [{ points: [[0, 0], [20, 0]] }, { points: [[10, 6], [10, 0]] }],
   stations: [{ at: [21, 0] }],
-});
+}, { processTime: 25 });
+console.log(scenario.nodes.map((n) => `${n.type} ${n.id}`).join(', '));
+// track conveyor1, source conveyor1-in, track conveyor1b, track conveyor2, source conveyor2-in, station station1, sink sink
+console.log(validateScenario(scenario)); // []
 ```
 
 A `Layout` is the neutral form: conveyor polylines and station points in metres, each `[x, y]`
@@ -181,6 +184,11 @@ default.
 Planning and CAD tools often export conveyors as loose pieces: in any order,
 drawn in either direction, with small gaps where modules sit and stray stubs
 from editing. `conveyorGraph` turns that into clean runs:
+
+<!-- ts-prelude
+declare const pieces: { x1: number; h1: number; z1: number; x2: number; h2: number; z2: number; type: string; width: number }[]; // rows of your own export
+declare const entries: { x: number; h: number; z: number }[];
+-->
 
 ```ts
 import { conveyorGraph, graphToScenario } from 'openflow3d';

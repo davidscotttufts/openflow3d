@@ -137,6 +137,14 @@ The alignment is saved next to the splat, for example `hall.ply` and `hall.align
 
 ## In a page
 
+<!-- ts-prelude
+import type { Timeline } from 'openflow3d';
+declare const container: HTMLElement;
+declare const source: Timeline;
+declare const bar: HTMLProgressElement;
+declare function download(text: string): void;
+-->
+
 ```ts
 import { FlowView } from 'openflow3d/three';
 import { loadSplatBackdrop, readSplatAlignment } from 'openflow3d/splat';
