@@ -604,10 +604,19 @@ export class StorageAisle implements FlowNode {
     if (t >= x.t0 + x.h) return this.spot.get(load) === x.spot ? x.to() : this.localPose(load, t);
     // the split between the two legs (k1) is fixed when the move starts: a place moving meanwhile moves the end of the
     // second leg, not the moment the legs change over
-    const a = x.from, b = x.to(), u = (t - x.t0) / x.h, k1 = x.k1, across = Math.abs(a[2]) < 1e-6;
+    const a = x.from, b = x.to(), u0 = (t - x.t0) / x.h, k1 = x.k1, across = Math.abs(a[2]) < 1e-6;
     const ease = (v: number) => v * v * (3 - 2 * v);
+    // A change of height between the shuttle's deck and a slot (an upper tier) is made on the deck, as a shuttle's
+    // load handler does: lifted (or lowered) first and then pushed in when storing, pulled out at the slot's height
+    // and then lowered onto the deck when retrieving. Changing height on the way in or out would take the load
+    // through the slot in front of it (a double-deep rack's front tote on the tier below). The height's share of the
+    // move's time is its share of the distance; moves with neither end on the deck change height all the way.
+    const dy = Math.abs(b[1] - a[1]), dxz = Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]), onDeck = (q: number[]) => Math.abs(q[2]!) < 1e-6;
+    const kv = dy > 1e-3 && dxz > 1e-6 && onDeck(a) !== onDeck(b) ? dy / (dy + dxz) : 0, first = kv > 0 && onDeck(a);
+    const fy = kv === 0 ? ease(u0) : first ? ease(Math.min(1, u0 / kv)) : ease(Math.max(0, (u0 - (1 - kv)) / kv));
+    const u = kv === 0 ? u0 : first ? Math.max(0, (u0 - kv) / (1 - kv)) : Math.min(1, u0 / (1 - kv));
     const f1 = ease(k1 > 0 ? Math.min(1, u / k1) : 1), f2 = ease(k1 < 1 ? Math.max(0, (u - k1) / (1 - k1)) : 1);
-    return [a[0] + (b[0] - a[0]) * (across ? f2 : f1), a[1] + (b[1] - a[1]) * ease(u), a[2] + (b[2] - a[2]) * (across ? f1 : f2)];
+    return [a[0] + (b[0] - a[0]) * (across ? f2 : f1), a[1] + (b[1] - a[1]) * fy, a[2] + (b[2] - a[2]) * (across ? f1 : f2)];
   }
 
   /**
