@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 24, 2026 (1.1.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 25, 2026 (1.2.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -11,11 +11,12 @@ Open work for openflow3d, as of December 24, 2026 (1.1.0). The current state is 
 - [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
 - [x] Round 14 (main 3a64c9b, rc.10, before 1.0.0): four areas graded (engine B+, operations and live data B, 3D view B, AI and docs A−), every real bug fixed (#304, #310); the minor findings are under "After 1.0"
 - [x] Round 15 (main after the 1.1, wave 5 and extra-equipment merges, before 1.1.0): three graders (core A− to B, wave 5 B to A−, extra equipment A, the editor palette B), every bug and docs finding fixed (#338)
+- [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.1.0 release (the maintainer)
+## After the 1.2.0 release (the maintainer)
 
-- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.1.0; the docs install `@latest`
+- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.2.0; the docs install `@latest`
 - [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
 
 ## Assistant benchmark
