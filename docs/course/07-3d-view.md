@@ -17,6 +17,11 @@ npx openflow3d build docs/cookbook/stations-along-line.json -o line.html
 `line.html` is one offline file: open it, drag to orbit, click a carton to
 follow it, press `2` for the plan view. In your own page:
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+declare const scenario: ScenarioSpec;
+-->
+
 ```ts
 import { Simulation, buildScenario } from 'openflow3d';
 import { FlowView } from 'openflow3d/three';

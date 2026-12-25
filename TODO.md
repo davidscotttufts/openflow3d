@@ -16,7 +16,7 @@ Open work for openflow3d, as of December 25, 2026 (1.2.0). The current state is 
 
 ## After the 1.2.0 release (the maintainer)
 
-- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.2.0; the docs install `@latest`
+- [x] `next` moved to 1.2.0 by the maintainer (25 December 2026); `latest` and `next` are both 1.2.0
 - [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
 
 ## Assistant benchmark
@@ -38,7 +38,7 @@ Done:
 
 Release readiness (`release` area):
 
-- [ ] `check:docs` runs and fully type-checks only ```` ```ts run ```` blocks; since 23 December it also checks that every import from openflow3d in any other code block names a real export (a wrong import like the one that was in docs/cinema.md now fails). Full type checks of fragments would need their surrounding declarations
+- [x] `check:docs` type-checks every ```` ```ts ```` and ```` ```tsx ```` block, not only ```` ```ts run ```` ones: fragments get their surrounding declarations from `<!-- ts-prelude -->` comments, and ```` ```ts no-check ```` marks a block that is partial on purpose (one, in docs/assistant.md). Pages with code but still no runnable example need a browser, a GPU, a broker or workers: accessibility, api, assets, capacity, embedding, learning, live, react
 
 Other areas, left as they are on purpose (each PR says why):
 

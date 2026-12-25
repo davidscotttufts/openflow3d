@@ -20,6 +20,14 @@ openflow3d has two React entry points:
 
 In development builds (unless your bundler sets `process.env.NODE_ENV` to `'production'`), changing one of these read-at-build props without a new `key` logs a console warning naming the prop, once per prop. Plain objects are compared by value (an inline `theme={{ ... }}` with the same values doesn't warn), and functions are not compared, since inline callbacks change identity on every render.
 
+<!-- ts-prelude
+import { runScenario, type HeatKind, type ScenarioSpec, type Simulation, type Timeline } from 'openflow3d';
+import { useState } from 'react';
+declare const timeline: Timeline;
+declare const heat: HeatKind;
+declare const scenario: ScenarioSpec;
+-->
+
 ```tsx
 import { OpenFlowView, ControlBar } from 'openflow3d/react';
 
