@@ -243,6 +243,35 @@ export function resolveStackingRules(plan: Pick<LoadPlan, 'pallets'>, rules: Sta
 }
 
 /**
+ * The cases left after a stop, settled: cases left hanging (the highest case
+ * top under their footprint, or the deck, more than `supportTolerance` below
+ * their base) drop straight down onto it, keeping x and y. Bottom up (by
+ * base height, then list order), so a case lands on cases that have already
+ * settled. Cases that were held up keep their place, so a valid plan is
+ * unchanged. Returns new objects only for the cases that moved, in the same
+ * order. Used by the stop-by-stop check and its second count alike.
+ */
+export function settleCases(cases: readonly CaseSpec[], tol: number, sup: number): CaseSpec[] {
+  const out = [...cases];
+  const order = cases.map((_, i) => i).sort((a, b) => cases[a]!.position[2] - cases[b]!.position[2] || a - b);
+  const placed: number[] = [];
+  for (const i of order) {
+    const c = out[i]!;
+    const b = caseBox(c);
+    let top = 0;
+    for (const j of placed) {
+      const o = out[j]!;
+      if (o.pallet !== c.pallet) continue;
+      const ob = caseBox(o);
+      if (ob.z1 <= b.z0 + tol && ob.z1 > top && footprintOverlap(b, ob, tol) > 0) top = ob.z1;
+    }
+    if (b.z0 - top > sup) out[i] = { ...c, position: [c.position[0], c.position[1], top] };
+    placed.push(i);
+  }
+  return out;
+}
+
+/**
  * Stacking figures and findings for the given cases of a valid plan (all of
  * them, or what is still on board after some stops). `only`: work out just
  * these pallets and take the others from `previous`.
@@ -310,9 +339,10 @@ export function recheckStacking(plan: LoadPlan, report: StackingReport, rules: S
 }
 
 /** The plain second count (see `recheckStacking`) for the given cases. */
-export function recountStacking(plan: LoadPlan, cases: readonly CaseSpec[], rules: StackingRules, tol: number, sup: number): { cases: Map<string, { load: number; support: number; restsOn: string[] }>; findings: string[] } {
+export function recountStacking(plan: LoadPlan, given: readonly CaseSpec[], rules: StackingRules, tol: number, sup: number, settle = false): { cases: Map<string, { load: number; support: number; restsOn: string[] }>; findings: string[] } {
   const figures = new Map<string, { load: number; support: number; restsOn: string[] }>();
   const findings: string[] = [];
+  const cases = settle ? settleCases(given, tol, sup) : given;
   for (const p of plan.pallets) {
     const here = cases.filter((c) => c.pallet === p.id);
     const lim = limitsOf(rules, p.id);

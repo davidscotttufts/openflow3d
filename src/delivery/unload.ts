@@ -6,7 +6,7 @@ import { type Dist, sample } from '../core/dist.js';
 import { Rng } from '../core/rng.js';
 import { type BlockRule, blockingCases, buildOrder, caseBox, footprintOverlap, restsOn } from './geometry.js';
 import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, supportToleranceOf, toleranceOf } from './plan.js';
-import { type StackingFinding, type StackingReport, type StackingRules, resolveStackingRules, stackingOf } from './stacking.js';
+import { type StackingFinding, type StackingReport, type StackingRules, resolveStackingRules, settleCases, stackingOf } from './stacking.js';
 
 /** Where pallets come out: one rear door, or a door per compartment. */
 export type AccessModel = 'rear' | 'doors';
@@ -96,8 +96,9 @@ export interface DeliveryOptions extends LoadPlanOptions {
   /**
    * Stacking rules (see `checkStacking`). With them, the result has the
    * loaded plan's `stacking` report, and each stop a `stacking` summary of
-   * what is still on board after its unload, the rehandled cases put back
-   * where they were. Their tolerances default to the unload's. Without them
+   * what is still on board after its unload: the rehandled cases put back
+   * where they were, then any case left hanging settled straight down onto
+   * what is under it (the unload's counts are not affected). Their tolerances default to the unload's. Without them
    * nothing changes.
    */
   stacking?: StackingRules;
@@ -398,9 +399,10 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       running: { ...running },
     };
     if (stackRules && stacked) {
-      // What is left, the rehandled cases back where they were; only the pallets worked here change.
+      // What is left, the rehandled cases back where they were, then settled: a case left
+      // hanging drops straight down onto what is under it. Only the pallets worked here change.
       const before = new Set(stacked.findings.map(findingKey));
-      stacked = stackingOf(plan, [...onBoard.values()].flat(), stackRules.rules, stackRules.tolerance, stackRules.supportTolerance, stacked, new Set(work.map((w) => w.pallet)));
+      stacked = stackingOf(plan, settleCases([...onBoard.values()].flat(), stackRules.tolerance, stackRules.supportTolerance), stackRules.rules, stackRules.tolerance, stackRules.supportTolerance, stacked, new Set(work.map((w) => w.pallet)));
       row.stacking = { ok: stacked.ok, findings: stacked.findings, appeared: stacked.findings.filter((f) => !before.has(findingKey(f))) };
     }
     if (timed) {

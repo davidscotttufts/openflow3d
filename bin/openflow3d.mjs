@@ -211,7 +211,7 @@ Usage:
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
-                     [--support-tolerance m] [--rules rules.json] [--improve [-o improved.json]]
+                     [--support-tolerance m] [--rules rules.json [--strict]] [--improve [-o improved.json]]
                                unload a multi-stop delivery load plan stop by stop: cases unloaded and
                                rehandled (moved off and put back to reach them) per stop, fill, totals, and a
                                check that every case comes off once (exit 1 if not); --access also counts
@@ -224,7 +224,8 @@ Usage:
                                case that still holds it up (layer-built pallets); --csv: one row per stop and pallet;
                                --improve: a greedy heuristic (restack, swap floor places), before and after;
                                --rules: stacking rules (maxHeight, maxWeight, supportFraction, per pallet too):
-                               findings when loaded and after each stop, checked again independently
+                               findings when loaded and after each stop (hanging cases settled), checked
+                               again independently; --strict: exit 1 if there is any stacking finding
                                (see docs/delivery.md)
   openflow3d energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--every 900]
                     [--carbon g-per-kWh] [--price per-kWh] [--json] [--csv equipment.csv]
@@ -451,7 +452,7 @@ const FOR = {
   cosim: ['model', 'seed', 'port', 'xml'],
   emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
   'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
-  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'rules'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'rules', 'strict'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
   usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate', 'embed-scenario'],
@@ -2190,6 +2191,7 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one load plan file${files.length ? `, not ${files.length}` : ''}`, syntax);
     if (flags.out && !flags.improve) fail('-o writes the improved plan: give --improve too');
     if (flags.rules === true) fail('--rules needs a file: --rules rules.json');
+    if (flags.strict && flags.rules === undefined) fail('--strict fails the run on stacking findings: give --rules too');
     noClobber([['the plan', files[0]], ['--rules', flags.rules]], [['--csv', flags.csv], ['-o', flags.out]]);
     const isCsv = /\.csv$/i.test(files[0]);
     let plan;
@@ -2236,6 +2238,7 @@ switch (cmd) {
     // The stacking report found again by the plain count, with the unload's tolerances unless the rules set their own.
     const stackCheck = r.stacking ? recheckStacking(plan, r.stacking, { tolerance: r.options.tolerance, supportTolerance: r.options.supportTolerance, ...rules }) : null;
     if (stackCheck && !stackCheck.ok) process.exitCode = 1;
+    if (flags.strict && r.stacking && (!r.stacking.ok || r.stops.some((s) => !s.stacking.ok))) process.exitCode = 1;
     const imp = flags.improve ? improveLoadPlan(plan, { ...(tolerance === undefined ? {} : { tolerance }), ...(supportTolerance === undefined ? {} : { supportTolerance }), ...(flags.rule ? { rule: flags.rule } : {}), access: flags.doors ? 'doors' : 'rear' }) : null;
     if (flags.csv) writeFileSync(flags.csv, deliveryCsv(r));
     if (imp && flags.out) writeFileSync(flags.out, `${JSON.stringify(imp.plan, null, 1)}\n`);
@@ -2271,7 +2274,7 @@ switch (cmd) {
         list(st.findings, 20);
         for (const s of r.stops) {
           if (!s.stacking.appeared.length) continue;
-          console.log(`  after ${s.stop}: ${s.stacking.appeared.length} new finding${s.stacking.appeared.length === 1 ? '' : 's'} (rehandled cases put back where they were)`);
+          console.log(`  after ${s.stop}: ${s.stacking.appeared.length} new finding${s.stacking.appeared.length === 1 ? '' : 's'} (rehandled cases put back, hanging cases settled)`);
           list(s.stacking.appeared, 5);
         }
         if (stackCheck.ok) console.log('Stacking check: loads, support and findings found again ✓');

@@ -19,7 +19,7 @@ import {
   type LoadPlan,
   type StackingRules,
 } from '../src/delivery/index.js';
-import { compareStacking, recountStacking } from '../src/delivery/stacking.js';
+import { compareStacking, recountStacking, settleCases } from '../src/delivery/stacking.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { readFileSync } = await mod('node:fs');
@@ -156,12 +156,29 @@ describe('stop by stop', () => {
     expect(r.stops[2]!.stacking).toEqual({ ok: true, findings: [], appeared: [] });
   });
 
-  it('a case left with nothing under it is flagged even with supportFraction 0', () => {
-    // y (for S2) rests only on A (for S1).
-    const p = plan([box('A', 'S1', [0, 0, 0]), box('y', 'S2', [0, 0, 0.25])]);
-    const r = simulateDelivery(p, { stacking: { supportFraction: 0 } });
-    expect(r.stops[0]!.stacking!.findings).toMatchObject([{ code: 'poorly-supported', case: 'y', value: 0 }]);
-    expect(r.stops[0]!.stacking!.findings[0]!.message).toMatch(/has nothing under it/);
+  it('a case left hanging settles straight down: no "nothing under it" finding', () => {
+    // y (for S2) rests only on A (for S1). After S1, y is put back and settles onto the deck.
+    const p = plan([box('A', 'S1', [0, 0, 0], undefined, { weight: 6 }), box('y', 'S2', [0, 0, 0.25], undefined, { weight: 4 }), box('z', 'S3', [0, 0, 0.5], undefined, { weight: 3, maxLoad: 0 })]);
+    const r = simulateDelivery(p, { stacking: { supportFraction: 0.6, maxHeight: 0.7 } });
+    // Loaded: 0.75 m tall over 0.7 m.
+    expect(r.stacking!.findings.map((f) => f.code)).toEqual(['too-tall']);
+    // After S1, y and z settle down by 0.25 m: 0.5 m tall, both fully supported.
+    expect(r.stops[0]!.stacking).toEqual({ ok: true, findings: [], appeared: [] });
+    expect(r.stops[0]!.rehandledIds).toEqual(['y', 'z']); // the counts are unchanged
+    expect(r.stops[0]!.stacking!.findings.some((f) => /nothing under it/.test(f.message))).toBe(false);
+    // The second count settles the same way.
+    const again = recountStacking(p, p.cases.slice(1), { supportFraction: 0.6, maxHeight: 0.7 }, 0.001, 0.005, true);
+    expect(again.findings).toEqual([]);
+    expect(again.cases.get('y')).toMatchObject({ support: 1, restsOn: [] });
+    expect(again.cases.get('z')).toMatchObject({ load: 0, restsOn: ['y'] });
+  });
+
+  it('settleCases leaves a valid plan alone and drops only hanging cases', () => {
+    const p = plan([box('A', 'S1', [0, 0, 0]), box('B', 'S1', [0, 0, 0.253]), box('C', 'S1', [0.5, 0, 0.4])]);
+    const out = settleCases(p.cases, 0.001, 0.005);
+    expect(out[0]).toBe(p.cases[0]);
+    expect(out[1]).toBe(p.cases[1]); // 3 mm over A, within the support gap: stays
+    expect(out[2]!.position).toEqual([0.5, 0, 0]); // hanging: onto the deck
   });
 
   it('per-stop findings agree with the plain count of what is left', () => {
@@ -169,7 +186,7 @@ describe('stop by stop', () => {
     let left = bridge.cases;
     for (const s of r.stops) {
       left = left.filter((c) => c.stop !== s.stop);
-      const again = recountStacking(bridge, left, {}, 0.001, 0.005);
+      const again = recountStacking(bridge, left, {}, 0.001, 0.005, true);
       expect(compareStacking({ cases: left.map((c) => ({ case: c.id, pallet: 'P1', weight: 0, load: again.cases.get(c.id)!.load, support: again.cases.get(c.id)!.support, restsOn: again.cases.get(c.id)!.restsOn })), findings: s.stacking!.findings }, again).ok).toBe(true);
     }
   });
@@ -245,7 +262,7 @@ describe('property: checkStacking agrees with the plain count on random invented
         const sup = rules.supportTolerance ?? 0.005;
         for (const s of sim.stops) {
           left = left.filter((c) => c.stop !== s.stop);
-          const again = recountStacking(p, left, rules, 0.001, sup);
+          const again = recountStacking(p, left, rules, 0.001, sup, true);
           const keys = s.stacking!.findings.map((f) => `${f.code} ${f.pallet}${f.case === undefined ? '' : ` ${f.case}`}`).sort();
           expect(keys).toEqual([...again.findings].sort());
         }

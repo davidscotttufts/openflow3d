@@ -320,18 +320,25 @@ the support gap shares its weight as if both touched it.
 result has the loaded plan's report as `stacking`, and each stop a
 `stacking` summary of what is still on board after its unload (`ok`,
 `findings`, and `appeared`: the findings that were not there before the
-stop). Rehandled cases go back where they were, so a case that rested on a
-case taken off at the stop may be left half over air, or over nothing: that
-stop reports it as `poorly-supported` ("has nothing under it"). A crew would
-restack it; the report shows where the plan relies on that.
+stop). Rehandled cases go back where they were. After a stop, cases left
+hanging are assumed to settle straight down onto what is under them: bottom
+up, a case whose highest support (a case top under its footprint, or the
+deck) is more than `supportTolerance` below its base drops onto it, keeping
+x and y. The check reports the settled pile. A case still held up keeps its
+place, so a case that rested half on a case taken off at the stop, and half
+on one still there, stays put and may be `poorly-supported`. Settling is for
+this check only: the rehandle counts, fills and every other figure use the
+plan as it is.
 
 **Independent check.** `recheckStacking(plan, report, rules)` works every
 case's load, support and rests-on list out again, and the findings: plain
 pairwise `restsOn` loops rather than the support graph, each case's weight
 pushed down every path of supports on its own, and support as the sum of the
 contact areas. It returns `{ ok, mismatches }`. The CLI runs it with
-`--rules` and exits 1 if it fails; findings themselves do not change the
-exit code.
+`--rules` and exits 1 if it fails. Findings themselves do not change the
+exit code unless `--strict` is given: then any stacking finding, when loaded
+or after a stop, exits 1. The stop-by-stop second count used in the tests
+settles the cases with the same small helper as the check.
 
 A worked example, invented: one pallet of drinks and snacks for three stops.
 
@@ -383,14 +390,14 @@ From the command line, with the invented [rules.json](cookbook/delivery/rules.js
 
 ```sh
 npx openflow3d deliver docs/cookbook/delivery/plan.json --rules docs/cookbook/delivery/rules.json
+npx openflow3d deliver docs/cookbook/delivery/plan.json --rules docs/cookbook/delivery/rules.json --strict   # exit 1 on any finding
 ```
 
 ```
 Stacking (docs/cookbook/delivery/rules.json), loaded: 35 findings (5 too-tall, 1 too-heavy, 29 poorly-supported)
     poorly-supported: only 50% of case "c0029"'s base is held up, less than 60%
     ...
-  after stop-1: 19 new findings (rehandled cases put back where they were)
-    poorly-supported: case "c0072" has nothing under it
+  after stop-1: 8 new findings (rehandled cases put back, hanging cases settled)
     ...
 Stacking check: loads, support and findings found again ✓
 ```

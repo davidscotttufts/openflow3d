@@ -82,12 +82,23 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/^Stacking \(.*rules\.json\), loaded: 35 findings \(5 too-tall, 1 too-heavy, 29 poorly-supported\)$/m);
     expect(r.out).toMatch(/too-tall: pallet "C1" is 1\.55 m tall, above its limit of 1\.3 m/);
-    expect(r.out).toMatch(/^ {2}after stop-1: \d+ new findings \(rehandled cases put back where they were\)$/m);
+    // Hanging cases settle after each stop: 8, 5, 3 and 2 new findings, none with nothing under it.
+    expect(r.out).toMatch(/^ {2}after stop-1: 8 new findings \(rehandled cases put back, hanging cases settled\)$/m);
+    expect(r.out).toMatch(/^ {2}after stop-4: 2 new findings/m);
+    expect(r.out).not.toMatch(/nothing under it/);
     expect(r.out).toMatch(/Stacking check: loads, support and findings found again ✓/);
     const j = JSON.parse((await cli('deliver', example('plan.json'), '--rules', example('rules.json'), '--json')).out);
     expect(j.stacking.counts).toEqual({ 'too-tall': 5, 'too-heavy': 1, overloaded: 0, 'poorly-supported': 29, 'on-no-stack': 0 });
     expect(j.stackingCheck).toEqual({ ok: true, mismatches: [] });
     expect(j.stops[0].stacking).toMatchObject({ ok: false, appeared: expect.any(Array) });
+    expect(j.stops.map((s: { stacking: { findings: unknown[] } }) => s.stacking.findings.length)).toEqual([30, 26, 16, 8, 2, 0]);
+    // --strict: exit 1 on any finding; with rules that nothing breaks, exit 0.
+    const strict = await cli('deliver', example('plan.json'), '--rules', example('rules.json'), '--strict');
+    expect(strict.code).toBe(1);
+    expect(strict.out).toMatch(/Stacking check: loads, support and findings found again ✓/);
+    writeFileSync(at('loose-rules.json'), JSON.stringify({ supportFraction: 0 }));
+    expect((await cli('deliver', example('plan.json'), '--rules', at('loose-rules.json'), '--strict')).code).toBe(0);
+    expect((await cli('deliver', example('plan.json'), '--strict')).err).toMatch(/--strict fails the run on stacking findings: give --rules too/);
     // Without --rules, nothing about stacking.
     const plain = JSON.parse((await cli('deliver', example('plan.json'), '--json')).out);
     expect(plain).not.toHaveProperty('stacking');
