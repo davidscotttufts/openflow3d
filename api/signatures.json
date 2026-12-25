@@ -2431,6 +2431,7 @@
       "container: HTMLElement",
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "drawnByModel?: readonly string[] | ((node: FlowNode) => boolean)",
       "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
       "keyboard?: boolean",
@@ -2537,6 +2538,7 @@
       "loads: LoadLayer",
       "maxSeekSteps: number",
       "maxStepsPerFrame: number",
+      "nodeDrawing: (id: string) => NodeDrawing",
       "on: { (event: \"select\", fn: Listener<Load | null>): () => void; (event: \"frame\", fn: Listener<FlowView>): () => void; (event: \"rider\", fn: Listener<RiderInfo | null>): () => void; (event: \"pick\", fn: Listener<PickedAsset | null>): () => void; }",
       "openGallery: (asset?: PickedAsset | null) => boolean",
       "pause: () => void",
@@ -2568,6 +2570,7 @@
       "setMarkers: (fn: ((sim: Simulation) => readonly ViewMarker[]) | null) => void",
       "setModels: (models: ModelLibrary | null) => void",
       "setMotion: (motion: LoadMotion | null) => void",
+      "setNodeDrawing: (ids: string | readonly string[], drawing: NodeDrawing) => void",
       "setQuality: (quality: QualityPreset | QualityOptions) => void",
       "setView: (mode: ViewMode) => void",
       "showStats: (show: boolean) => void",
@@ -2593,6 +2596,7 @@
       "container: HTMLElement",
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "drawnByModel?: readonly string[] | ((node: FlowNode) => boolean)",
       "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
       "keyboard?: boolean",
@@ -2809,6 +2813,9 @@
       "variant?: (key: number) => number",
       "variants?: ModelSource[]",
       "vary?: (copy: Object3D, key: number) => void"
+    ],
+    "NodeDrawing": [
+      "\"built-in\" | \"imported\" | \"hidden\""
     ],
     "orientedBox": [
       "(x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number, out?: Matrix4) => Matrix4"
@@ -3105,6 +3112,174 @@
       "(load: Load, pose: Pose, out: Matrix4) => Matrix4"
     ]
   },
+  "./three/imported": {
+    "checkTileManifest": [
+      "(m: unknown) => TileManifestIssue[]"
+    ],
+    "distanceToBox": [
+      "(p: { x: number; y: number; z: number; }, b: TileBounds) => number"
+    ],
+    "farShown": [
+      "(distance: number, before: boolean, far: { distance: number; near?: number; }) => boolean"
+    ],
+    "ImportedLoadOptions": [
+      "loader?: GLTFLoader",
+      "merge?: boolean | { cell?: number; }",
+      "meshopt?: boolean",
+      "nodeOf?: NodeOf",
+      "onError?: (error: Error) => void"
+    ],
+    "ImportedModel": [
+      "new (view: FlowView, spec: ImportedModelSpec) => ImportedModel",
+      "covers: readonly string[]",
+      "dispose: () => void",
+      "error: Error",
+      "merged: MergeResult",
+      "meshesOf: (id: string) => Mesh[]",
+      "nodeAt: (hit: Pick<Intersection, \"object\" | \"faceIndex\" | \"instanceId\">) => string | null",
+      "nodes: Set<string>",
+      "ready: Promise<void>",
+      "root: Group<Object3DEventMap>",
+      "status: \"loading\" | \"ready\" | \"failed\" | \"disposed\"",
+      "view: FlowView"
+    ],
+    "ImportedModelSpec": [
+      "covers?: readonly string[]",
+      "loader?: GLTFLoader",
+      "merge?: boolean | { cell?: number; }",
+      "meshopt?: boolean",
+      "nodeOf?: NodeOf",
+      "offset?: [number, number, number]",
+      "onError?: (error: Error) => void",
+      "rotateY?: number",
+      "rotation?: [number, number, number]",
+      "scale?: number | [number, number, number]",
+      "src: string | ArrayBuffer | Object3D<Object3DEventMap>",
+      "up?: \"y\" | \"z\""
+    ],
+    "importedNodeAt": [
+      "(hit: Pick<Intersection, \"object\" | \"faceIndex\" | \"instanceId\">) => string | null"
+    ],
+    "ImportedPlacement": [
+      "{ scale?: number | [number, number, number]; rotateY?: number; up?: \"y\" | \"z\"; rotation?: [number, number, number]; offset?: [number, number, number]; }"
+    ],
+    "importModel": [
+      "(view: FlowView, spec: ImportedModelSpec) => ImportedModel"
+    ],
+    "importModels": [
+      "(view: FlowView, specs: readonly ImportedModelSpec[]) => ImportedModel[]"
+    ],
+    "loadPlantTiles": [
+      "(view: FlowView, manifest: TileManifest | string, opts?: PlantTilesOptions) => PlantTiles"
+    ],
+    "MAX_MANIFEST_TILES": [
+      "100000"
+    ],
+    "mergeByMaterial": [
+      "(root: Object3D, opts?: { nodeOf?: NodeOf; cell?: number; keep?: (g: BufferGeometry) => boolean; }) => MergeResult"
+    ],
+    "MergeResult": [
+      "batches: number",
+      "group: Group<Object3DEventMap>",
+      "merged: number"
+    ],
+    "nodeIdOf": [
+      "NodeOf"
+    ],
+    "NodeOf": [
+      "(object: Object3D) => string | null | undefined"
+    ],
+    "PlantTiles": [
+      "new (view: FlowView, manifest: TileManifest | string, opts?: PlantTilesOptions) => PlantTiles",
+      "covers: readonly string[]",
+      "dispose: () => void",
+      "error: Error",
+      "failed: Map<string, Error>",
+      "farVisible: boolean",
+      "limits: TileLimits",
+      "loaded: string[]",
+      "loading: string[]",
+      "manifest: TileManifest",
+      "meshesOf: (id: string) => Mesh[]",
+      "nodeAt: (hit: Pick<Intersection, \"object\" | \"faceIndex\" | \"instanceId\">) => string | null",
+      "ready: Promise<void>",
+      "root: Group<Object3DEventMap>",
+      "update: (eye?: { x: number; y: number; z: number; }) => boolean",
+      "view: FlowView"
+    ],
+    "PlantTilesOptions": [
+      "baseUrl?: string",
+      "concurrency?: number",
+      "covers?: readonly string[]",
+      "limits?: Partial<TileLimits>",
+      "load?: (url: string, signal: AbortSignal) => Promise<Object3D>",
+      "loader?: GLTFLoader",
+      "merge?: boolean | { cell?: number; }",
+      "meshopt?: boolean",
+      "nodeOf?: NodeOf",
+      "onChange?: (tiles: PlantTiles) => void",
+      "onError?: (error: Error) => void"
+    ],
+    "readTileManifest": [
+      "(m: unknown) => TileManifest"
+    ],
+    "selectTiles": [
+      "(tiles: readonly TileEntry[], eye: { x: number; y: number; z: number; }, held: ReadonlySet<string>, limits: TileLimits) => TileSelection"
+    ],
+    "TILE_MANIFEST_SCHEMA": [
+      "\"https://github.com/davidscotttufts/openflow3d/schema/tiles-v1.json\""
+    ],
+    "TileBounds": [
+      "max: [number, number, number]",
+      "min: [number, number, number]"
+    ],
+    "TileEntry": [
+      "bounds: TileBounds",
+      "id: string",
+      "url: string"
+    ],
+    "tileLimits": [
+      "(m?: Pick<TileManifest, \"enter\" | \"exit\" | \"maxTiles\">, over?: Partial<TileLimits>) => TileLimits"
+    ],
+    "TileLimits": [
+      "enter: number",
+      "exit: number",
+      "maxTiles: number"
+    ],
+    "TileManifest": [
+      "$schema?: string",
+      "covers?: string[]",
+      "enter?: number",
+      "exit?: number",
+      "far?: { url: string; distance: number; near?: number; }",
+      "maxTiles?: number",
+      "note?: string",
+      "tiles: TileEntry[]",
+      "version: 1"
+    ],
+    "TileManifestIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "tileManifestJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/tiles-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"A whole-plant model in tiles: a GLB per tile with the box it fills, an optional far model, and when tiles load and unload (docs/assets.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly version: { readonly const: 1; }; readonly tiles: { readonly type: \"array\"; readonly maxItems: 100000; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"url\", \"bounds\"]; readonly properties: { readonly id: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 200; }; readonly url: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 2000; readonly description: \"Relative to the manifest, or absolute.\"; }; readonly bounds: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"min\", \"max\"]; readonly description: \"The box the tile lies in, layout metres (y up).\"; readonly properties: { readonly min: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; readonly max: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; }; }; }; }; }; readonly far: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"url\", \"distance\"]; readonly description: \"A low-detail stand-in shown beyond distance metres from the plant; tiles come back inside near.\"; readonly properties: { readonly url: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 2000; }; readonly distance: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly near: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; }; }; readonly enter: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Load a tile within this many metres of its box. Default 60.\"; }; readonly exit: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Unload a tile beyond this many metres (>= enter). Default 1.25 \\u00D7 enter.\"; }; readonly maxTiles: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 10000; readonly description: \"Tiles held at once. Default 16.\"; }; readonly covers: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; readonly minLength: 1; }; readonly description: \"Node ids the plant model draws.\"; }; readonly note: { readonly type: \"string\"; readonly maxLength: 2000; }; }",
+      "required: readonly [\"version\", \"tiles\"]",
+      "title: \"openflow3d tile manifest\"",
+      "type: \"object\""
+    ],
+    "tilesBounds": [
+      "(tiles: readonly { bounds: TileBounds; }[]) => TileBounds | null"
+    ],
+    "TileSelection": [
+      "load: string[]",
+      "unload: string[]",
+      "wanted: string[]"
+    ]
+  },
   "./react": {
     "CapacityCurve": [
       "(props: CapacityCurveProps) => JSX.Element | null"
@@ -3278,6 +3453,7 @@
       "colorOf?: (load: Load) => number | undefined",
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "drawnByModel?: readonly string[] | ((node: FlowNode) => boolean)",
       "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
       "initialView?: \"ride\" | \"orbit\" | \"plan\" | \"walk\"",
@@ -10695,7 +10871,7 @@
       "yaw: number"
     ],
     "XRMenuAction": [
-      "\"ride\" | \"play\" | \"pause\" | \"exit\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\""
+      "\"ride\" | \"exit\" | \"play\" | \"pause\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\""
     ],
     "XROptions": [
       "fade?: number",
@@ -10958,7 +11134,7 @@
       "topic?: string"
     ],
     "AuditOutcome": [
-      "\"sent\" | \"dry-run\" | \"disabled\" | \"suppressed\" | \"failed\""
+      "\"failed\" | \"sent\" | \"dry-run\" | \"disabled\" | \"suppressed\""
     ],
     "connectVda5050Mqtt": [
       "(url: string, opts?: Vda5050MqttOptions) => Vda5050MqttTransport"
@@ -12086,7 +12262,7 @@
       "wallTimeAt: (mediaTime: number) => number | null"
     ],
     "CameraSourceState": [
-      "\"idle\" | \"connecting\" | \"live\" | \"failed\" | \"stalled\" | \"ended\""
+      "\"idle\" | \"connecting\" | \"failed\" | \"live\" | \"stalled\" | \"ended\""
     ],
     "CameraSpec": [
       "alignment?: AlignmentSpec",
