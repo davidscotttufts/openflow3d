@@ -12933,6 +12933,9 @@
     "CosimType": [
       "\"Boolean\" | \"Int64\" | \"String\" | \"Float64\""
     ],
+    "cosimTypeOf": [
+      "(t: FmuVariableType) => CosimType | undefined"
+    ],
     "CoSimulation": [
       "new (opts: CoSimulationOptions) => CoSimulation",
       "algorithm: \"jacobi\" | \"gauss-seidel\"",
@@ -12978,6 +12981,69 @@
       "valueReference?: number",
       "variability?: CosimVariability"
     ],
+    "FmiVersion": [
+      "\"2.0\" | \"3.0\""
+    ],
+    "fmuCosimModel": [
+      "(desc: FmuDescription, opts?: { variables?: readonly string[]; }) => FmuCosimModel"
+    ],
+    "FmuCosimModel": [
+      "bindings: FmuVariableBinding[]",
+      "model: CosimModel",
+      "renamed: Record<string, string>",
+      "skipped: { name: string; why: string; }[]"
+    ],
+    "FmuCoSimulation": [
+      "canGetAndSetFMUState: boolean",
+      "canHandleVariableCommunicationStepSize: boolean",
+      "fixedInternalStepSize?: number",
+      "hasEventMode?: boolean",
+      "modelIdentifier: string"
+    ],
+    "FmuDescription": [
+      "coSimulation?: FmuCoSimulation",
+      "defaultExperiment?: { startTime?: number; stopTime?: number; tolerance?: number; stepSize?: number; }",
+      "description?: string",
+      "fmiVersion: FmiVersion",
+      "generationTool?: string",
+      "modelExchange?: { modelIdentifier: string; }",
+      "modelName: string",
+      "token: string",
+      "variables: FmuVariable[]"
+    ],
+    "FmuError": [
+      "new (message: string, options?: { cause?: unknown; }) => FmuError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "fmuPlatform": [
+      "(platform: string, arch: string) => FmuPlatform"
+    ],
+    "FmuPlatform": [
+      "extension: string",
+      "fmi2?: string",
+      "fmi3?: string"
+    ],
+    "FmuVariable": [
+      "array?: boolean",
+      "causality: string",
+      "description?: string",
+      "initial?: string",
+      "name: string",
+      "start?: string | number | boolean",
+      "type: FmuVariableType",
+      "unit?: string",
+      "valueReference: number",
+      "variability: string"
+    ],
+    "FmuVariableBinding": [
+      "fmu: FmuVariable",
+      "name: string"
+    ],
+    "FmuVariableType": [
+      "\"Boolean\" | \"Int16\" | \"UInt16\" | \"Int32\" | \"UInt32\" | \"Int64\" | \"UInt64\" | \"String\" | \"Float64\" | \"Real\" | \"Integer\" | \"Enumeration\" | \"Float32\" | \"Int8\" | \"UInt8\" | \"Binary\" | \"Clock\""
+    ],
     "GRAVITY": [
       "9.80665"
     ],
@@ -13003,6 +13069,9 @@
       "generationTool?: string",
       "instantiationToken?: string",
       "modelIdentifier?: string"
+    ],
+    "parseFmuModelDescription": [
+      "(xml: string) => FmuDescription"
     ],
     "ParticipantBase": [
       "new (name: string, model: CosimModel) => ParticipantBase",
@@ -13182,6 +13251,118 @@
   "./cosim/node": {
     "connectTcp": [
       "(opts: TcpConnectOptions) => Promise<RemoteParticipant>"
+    ],
+    "FmuLogMessage": [
+      "category: string",
+      "message: string",
+      "status: number"
+    ],
+    "FmuNativeInstance": [
+      "doStep: (currentTime: number, stepSize: number, noSetFMUStatePriorToCurrentPoint: boolean) => FmuNativeStep",
+      "enterInitializationMode: (startTime: number, stopTime: number | undefined, tolerance: number | undefined) => number",
+      "exitInitializationMode: () => number",
+      "free: () => void",
+      "freeState?: (state: unknown) => number",
+      "get: (kind: FmuNativeKind, valueReferences: Uint32Array) => { status: number; values: (number | boolean)[]; }",
+      "getState?: () => { status: number; state: unknown; }",
+      "set: (kind: FmuNativeKind, valueReferences: Uint32Array, values: readonly (number | boolean)[]) => number",
+      "setState?: (state: unknown) => number",
+      "terminate: () => number"
+    ],
+    "FmuNativeKind": [
+      "\"Boolean\" | \"Int16\" | \"UInt16\" | \"Int32\" | \"UInt32\" | \"Int64\" | \"UInt64\" | \"Float64\" | \"Real\" | \"Integer\" | \"Float32\" | \"Int8\" | \"UInt8\""
+    ],
+    "FmuNativeLibrary": [
+      "close: () => void",
+      "instantiate: (o: { instanceName: string; token: string; resourceLocation: string; visible: boolean; loggingOn: boolean; }) => FmuNativeInstance | null"
+    ],
+    "FmuNativeStep": [
+      "earlyReturn?: boolean",
+      "eventHandlingNeeded?: boolean",
+      "lastSuccessfulTime?: number",
+      "status: number",
+      "terminateSimulation?: boolean"
+    ],
+    "FmuParticipant": [
+      "new (name: string, parts: FmuParts) => FmuParticipant",
+      "close: () => void",
+      "description: FmuDescription",
+      "doStep: (currentTime: number, stepSize: number, options?: CosimStepOptions) => CosimStepResult",
+      "enterInitializationMode: (startTime: number, stopTime?: number) => void",
+      "exitInitializationMode: () => void",
+      "freeState: (state: number) => void",
+      "getState: () => number",
+      "getValues: (names: readonly string[]) => Record<string, CosimValue>",
+      "log: FmuLogMessage[]",
+      "maxStates: number",
+      "model: CosimModel",
+      "name: string",
+      "phase: CosimPhase",
+      "renamed: Readonly<Record<string, string>>",
+      "runtime: string",
+      "setState: (state: number) => void",
+      "setValues: (values: Readonly<Record<string, CosimValue>>) => void",
+      "skipped: readonly { name: string; why: string; }[]",
+      "terminate: () => void",
+      "time: number"
+    ],
+    "FmuRuntime": [
+      "name: string",
+      "open: (o: { libraryPath: string; fmiVersion: FmiVersion; modelIdentifier: string; log: (status: number, category: string, message: string) => void; }) => FmuNativeLibrary"
+    ],
+    "FmuRuntimeMissingError": [
+      "new (cause?: unknown) => FmuRuntimeMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "FmuRuntimeVersionError": [
+      "new (found: string | undefined, missing: string[]) => FmuRuntimeVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=3.5.0 <4.0.0\"",
+      "stack?: string",
+      "tested: \"3.5.1\""
+    ],
+    "KOFFI_RANGE": [
+      "\">=3.5.0 <4.0.0\""
+    ],
+    "KOFFI_VERSION": [
+      "\"3.5.1\""
+    ],
+    "KoffiModule": [
+      "alloc: (type: string | unknown, len: number) => bigint",
+      "encode: (ref: bigint, type: unknown, value: unknown) => void",
+      "free: (p: bigint) => void",
+      "load: (path: string) => KoffiLib",
+      "pointer: (ref: unknown) => unknown",
+      "proto: (result: string, args: string[]) => unknown",
+      "register: (fn: (...args: never[]) => unknown, type: unknown) => bigint",
+      "struct: (def: Record<string, string>) => unknown",
+      "unregister: (cb: bigint) => void",
+      "version?: string"
+    ],
+    "koffiRuntime": [
+      "(koffi: KoffiModule) => FmuRuntime"
+    ],
+    "loadFmu": [
+      "(path: string, options: LoadFmuOptions) => Promise<FmuParticipant>"
+    ],
+    "LoadFmuOptions": [
+      "allowNativeCode: true",
+      "keepUnpacked?: boolean",
+      "loggingOn?: boolean",
+      "maxUnpackedBytes?: number",
+      "name?: string",
+      "onLog?: (m: FmuLogMessage) => void",
+      "runtime?: FmuRuntime",
+      "tolerance?: number",
+      "variables?: readonly string[]"
+    ],
+    "loadKoffi": [
+      "() => Promise<KoffiModule>"
     ],
     "serveStdio": [
       "(participant: CosimParticipant, opts?: { maxLineBytes?: number; }) => LineChannel"

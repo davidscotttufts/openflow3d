@@ -1,11 +1,16 @@
 // openflow3d/cosim/node: the co-simulation line transport over stdio, a child
-// process and a local TCP socket, Node only. Node's modules are fetched at
+// process and a local TCP socket, and binary FMUs (`loadFmu`, through the
+// optional peer koffi), Node only. Node's modules are fetched at
 // run time with `process.getBuiltinModule` (Node 20.16 and newer), so nothing
 // here imports a Node module statically. TCP is local only: 127.0.0.1 (or
 // ::1); the server refuses any other address and any connection past
 // `maxConnections`.
 import { COSIM_RPC_LIMITS, type LineChannel, LineDecoder, type RemoteOptions, RemoteParticipant, remoteParticipant, serveParticipant } from './rpc.js';
 import { CosimError, type CosimParticipant } from './participant.js';
+
+export { FmuParticipant, loadFmu, type FmuLogMessage, type LoadFmuOptions } from './fmu.js';
+export { FmuRuntimeMissingError, FmuRuntimeVersionError, KOFFI_RANGE, KOFFI_VERSION, koffiRuntime, loadKoffi, type KoffiModule } from './fmu-koffi.js';
+export type { FmuNativeInstance, FmuNativeKind, FmuNativeLibrary, FmuNativeStep, FmuRuntime } from './fmu-native.js';
 
 interface Readable {
   on(event: 'data', fn: (chunk: Uint8Array) => void): unknown;

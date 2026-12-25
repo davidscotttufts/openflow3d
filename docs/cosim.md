@@ -21,13 +21,16 @@ It has:
   a local TCP socket, so a participant written in any language can join;
 - an **FMI 3.0 `modelDescription.xml`** writer, for documentation and to
   prepare interop with FMI tools;
+- **binary FMUs**: another tool's FMI 2.0 or 3.0 co-simulation FMU loaded
+  and run as a participant (`loadFmu`, Node only, through the optional
+  package koffi; the FMU's binary is native code, so you must allow it);
 - an example of **physics where it matters**: a rule-of-thumb check of
   cartons tipping or sliding on a curve, run beside the flow simulation.
 
 The module is experimental (v1.x): it may change in a minor release, with a
 CHANGELOG note. It is not part of `openflow3d.js` or any page bundle.
 `openflow3d/cosim/node` holds the stdio, child process and TCP transports
-(Node only).
+and `loadFmu` (Node only).
 
 ## Quick start: openflow3d and a tank
 
@@ -268,10 +271,157 @@ and `String` variables with value references, causality, variability,
 unknowns). Each openflow3d variable's bind is written as a comment. The file
 is deterministic (no date).
 
-It describes the interface only. **No binary FMU is built or loaded.**
-FMU import and export through a native FMU runtime (loading a shared library
-built for each platform, or packaging openflow3d as one) is planned; it
-needs a decision on an optional package and is not part of this module.
+It describes the interface only: openflow3d is not packaged as an FMU
+(FMU export is planned). Other tools' FMUs can be loaded and run, below.
+
+## Binary FMUs
+
+`loadFmu` (in `openflow3d/cosim/node`, Node only) loads another tool's
+**co-simulation FMU** (FMI 2.0 or FMI 3.0) and gives a participant that a
+`CoSimulation` couples to openflow3d like the tank, the topple check or a
+participant in another process: connections, recording, Jacobi and
+Gauss-Seidel, and rollback when the FMU can save its state.
+
+```ts
+import { CoSimulation, SimParticipant } from 'openflow3d/cosim';
+import { loadFmu } from 'openflow3d/cosim/node';
+
+// The FMU's binary is native code: say so explicitly.
+const tank = await loadFmu('tank.fmu', { allowNativeCode: true, name: 'tank' });
+console.log(tank.model.variables.map((v) => `${v.name} (${v.causality})`), tank.skipped);
+
+const plant = new SimParticipant({ name: 'plant', model, scenario });
+const co = new CoSimulation({
+  participants: [plant, tank],
+  connections: [{ from: 'plant.entered', to: 'tank.inflow' }],
+  stepSize: 1,
+  record: ['tank.level'],
+});
+await co.initialize(); // instantiate was done by loadFmu; this enters and exits initialisation
+await co.run(600); // fmi2DoStep / fmi3DoStep at the master's time
+await co.terminate(); // terminate, free the instance, unload the library, remove the unpacked folder
+```
+
+### Security: an FMU is a program
+
+An FMU's binary is a shared library (`.so`, `.dylib`, `.dll`). Loading it
+runs its code **inside this Node process, with all of the process's
+rights**: it can read and write your files, open network connections and
+read the process's memory, and nothing sandboxes it. A crash in it ends the
+process. So `loadFmu` refuses unless the call says
+`{ allowNativeCode: true }`, and the error says why.
+
+Load only FMUs you would run as a program: from a tool and a source you
+trust. For one you are less sure of, run it in a separate process or
+container you can stop and that holds nothing else, and couple to it over
+JSON-RPC (`serveStdio` in that process, `spawnParticipant` here). The zip
+is checked before anything is written: paths that leave the folder (`..`,
+absolute paths, drive letters, backslashes), symbolic links, encryption,
+ZIP64 and more than 1 GiB unpacked (`maxUnpackedBytes`) are refused, and
+modelDescription.xml with a document type declaration is refused (so no
+entity can expand). An `.fmu` file is unpacked into a new folder under the
+system's temporary folder, removed at `terminate` (or `close()`), unless
+`keepUnpacked` is set. These checks guard the unpacking, not the binary.
+
+### Install: koffi, an optional package
+
+Calling an FMU's C functions needs a foreign function interface. openflow3d
+uses [koffi](https://koffi.dev/) (MIT licence), an **optional peer
+dependency**: openflow3d does not install it and runs without it, and
+nothing in a page script or another entry point refers to it. Install it
+beside openflow3d when you load FMUs:
+
+```sh
+npm install koffi@3.5.1
+```
+
+Any version `>=3.5.0 <4.0.0` is accepted (`KOFFI_RANGE`; 3.5.1 is the
+tested one, `KOFFI_VERSION`). koffi ships prebuilt binaries, so no compiler
+is needed: npm installs the main package (about 2 MB, no native code) and
+the one package for your platform (1.5 to 4 MB). Without it, `loadFmu`
+stops with `FmuRuntimeMissingError` and the command above; a koffi outside
+the range, or one missing a function openflow3d calls, gives
+`FmuRuntimeVersionError`. koffi is loaded with `import()` the first time an
+FMU is opened. To use another FFI layer, pass it as the `runtime` option
+(the `FmuRuntime` interface, `src/cosim/fmu-native.ts`).
+
+### Platforms
+
+`loadFmu` looks for `binaries/<platform>/<modelIdentifier><extension>`:
+
+| Node (`process.platform`, `process.arch`) | FMI 3.0 folder | FMI 2.0 folder | Extension | koffi prebuild |
+|---|---|---|---|---|
+| macOS on Apple silicon (`darwin`, `arm64`) | `aarch64-darwin` | `darwin64`, then `aarch64-darwin` | `.dylib` | yes |
+| macOS on Intel (`darwin`, `x64`) | `x86_64-darwin` | `darwin64`, then `x86_64-darwin` | `.dylib` | yes |
+| Linux x86-64 (`linux`, `x64`) | `x86_64-linux` | `linux64`, then `x86_64-linux` | `.so` | yes |
+| Linux ARM64 (`linux`, `arm64`) | `aarch64-linux` | `aarch64-linux` (FMI 2.0 names none) | `.so` | yes |
+| Windows x64 (`win32`, `x64`) | `x86_64-windows` | `win64`, then `x86_64-windows` | `.dll` | yes |
+| Windows ARM64 (`win32`, `arm64`) | `aarch64-windows` | `aarch64-windows` (FMI 2.0 names none) | `.dll` | yes |
+
+32-bit processes are refused. An FMU without a binary for this platform is
+refused with the folders it has (and a hint when it has `sources/`: build
+the binary first with the FMU's tool or a C compiler). The binary must match
+the process's architecture: an x86-64 FMU does not load in an arm64 Node.
+
+### What is shared
+
+By default the FMU's inputs, outputs and parameters become the participant's
+variables; `variables: ['name', ...]` picks FMU variables instead (locals
+and calculated parameters named there are read as outputs). FMI 2.0 `Real`
+and FMI 3.0 `Float64` and `Float32` are `Float64`; `Integer`, `Enumeration`
+and FMI 3.0 `Int8` to `UInt64` are `Int64` (a value outside the FMU's own
+range is refused when set, and Int64 values must stay within ±2^53);
+`Boolean` is `Boolean`. Units come from the variable or its declared type.
+A name that is not a valid co-simulation name (`der(x)`, a space) is made
+safe and listed in `fmu.renamed`; variables that cannot be passed are in
+`fmu.skipped` with why. `fmu.description` is the whole modelDescription.xml
+as read (`parseFmuModelDescription`, in `openflow3d/cosim`, reads one
+without loading anything).
+
+How the calls map:
+
+| Participant | FMI 2.0 | FMI 3.0 |
+|---|---|---|
+| `loadFmu` | `fmi2Instantiate` (co-simulation; memory callbacks given) | `fmi3InstantiateCoSimulation` (no event mode, no early return) |
+| `setValues` | `fmi2SetReal`, `fmi2SetInteger` or `fmi2SetBoolean`, one call per variable | `fmi3SetFloat64` and the others, one call per variable |
+| `enterInitializationMode(start, stop)` | `fmi2SetupExperiment`, `fmi2EnterInitializationMode` | `fmi3EnterInitializationMode` |
+| `exitInitializationMode` | `fmi2ExitInitializationMode` | `fmi3ExitInitializationMode` |
+| outputs, after each call that can change them | `fmi2GetReal` and the others, one call per type | `fmi3GetFloat64` and the others |
+| `doStep(t, h)` | `fmi2DoStep(t, h)` | `fmi3DoStep(t, h)` |
+| `getState`, `setState`, `freeState` | `fmi2GetFMUstate` and the others | `fmi3GetFMUState` and the others |
+| `terminate` | `fmi2Terminate`, `fmi2FreeInstance` | `fmi3Terminate`, `fmi3FreeInstance` |
+
+An FMI status of Error or Fatal throws a `CosimError` with the last messages
+the FMU logged (the last 20 are in `fmu.log`; `onLog` gets every one, and
+`loggingOn: true` asks the FMU for more). After Fatal the FMU is not called
+again, not even to free it. A Discard from `doStep` ends the run
+(`terminateSimulation`) at the time the FMU reached.
+
+### Limits
+
+- **Co-simulation only.** A model-exchange FMU (one that needs openflow3d to
+  integrate its equations) is refused; export a co-simulation FMU from the
+  tool instead. FMI 1.0 is refused.
+- Not passed: `String`, FMI 3.0 `Binary`, `Clock` and array variables,
+  structural parameters, the independent variable (time is the master's).
+- FMI 3.0 event mode, early return, intermediate updates and scheduled
+  execution are not used; the FMU never returns early, so put it after any
+  participant that can.
+- `canHandleVariableCommunicationStepSize="false"`: the FMU is held to its
+  first step size, and a different one throws; give the master a step that
+  divides the run and leave `eventAware` off.
+- FMI 2.0 log messages are shown as given: their printf-style arguments are
+  not filled in. Calls from the FMU on other threads are not supported.
+- Asynchronous FMI 2.0 steps (`fmi2Pending`) are not supported. Serialized
+  FMU states are not used.
+- Tested with FMI 2.0 and FMI 3.0 FMUs compiled from C in the tests
+  (`test/fixtures/fmu/`, on macOS arm64 and Linux x86-64 in CI), not yet with an FMU
+  exported by a modelling tool.
+
+To run the test suite's check against an FMU of your own, set
+`OPENFLOW3D_TEST_FMU` to its `.fmu` file (or unpacked folder) and run
+`npx vitest run test/cosim-fmu.test.ts`: it loads, initialises, steps it up
+to ten times over its default experiment and terminates it.
 
 ## Physics where it matters: the curve cell
 
@@ -390,6 +540,8 @@ the real conveyor, guides and boxes) or tests on the line.
 | `validateCosimModel`, `assertCosimModel`, `cosimModelJsonSchema`, `BIND_FIELDS`, `COSIM_LIMITS` | model descriptions |
 | `serveParticipant`, `remoteParticipant`, `RemoteParticipant`, `linePair`, `LineDecoder`, `COSIM_RPC_LIMITS`, `COSIM_METHODS`, `RPC_ERRORS` | JSON-RPC over any line channel |
 | `modelDescriptionXml` | FMI 3.0 modelDescription.xml |
+| `parseFmuModelDescription`, `fmuCosimModel`, `fmuPlatform`, `cosimTypeOf`, `FmuError` | an FMU's modelDescription.xml (FMI 2.0 and 3.0) read, and as a model description |
 | `TankParticipant`, `tankModel` | the reference tank |
 | `ToppleCheck`, `toppleCheck`, `toppleModel`, `GRAVITY` | the physics check |
 | `openflow3d/cosim/node`: `spawnParticipant`, `serveTcp`, `connectTcp`, `serveStdio`, `stdioChannel`, `streamChannel` | stdio, child process and local TCP (Node only) |
+| `openflow3d/cosim/node`: `loadFmu`, `FmuParticipant`, `koffiRuntime`, `loadKoffi`, `KOFFI_VERSION`, `KOFFI_RANGE`, `FmuRuntimeMissingError`, `FmuRuntimeVersionError`, the `FmuRuntime` interface | binary FMUs (Node only; optional package koffi) |
