@@ -81,7 +81,7 @@ for (const f of docFiles) {
   if (filter && !f.includes(filter)) continue;
   const text = readFileSync(join(root, 'docs', f), 'utf8');
   const preludes = [];
-  for (const m of text.matchAll(/^<!-- ts-prelude[ \t]*\n([\s\S]*?)^-->[ \t]*$|^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm)) {
+  for (const m of text.matchAll(/^<!-- ts-prelude[ \t]*\n([\s\S]*?)^--!?>[ \t]*$|^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm)) {
     if (m[1] !== undefined) {
       // A later `declare … name` replaces an earlier one.
       const prelude = expandDeclares(m[1]);
