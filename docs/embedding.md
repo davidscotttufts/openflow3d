@@ -101,6 +101,84 @@ node examples/capture/capture.mjs scene.html out.mp4 --from 0 --to 600 --fps 30 
 
 `--speed` is simulated seconds per video second. By default headless Chrome renders on the CPU (SwiftShader): about 1.2 s per 1080p frame. `--gpu` uses hardware WebGL instead: about 0.14 s per frame on an Apple-silicon Mac. Capture is deterministic, so it can run on any machine and be split across several.
 
+## Inside another React app
+
+A host app (an app shell, a dashboard, a design tool) can mount `<OpenFlowView>` or `<LayoutEditor>` in a chunk it loads on demand, unmount it, and mount it again as often as it likes.
+
+**Unmounting gives everything back.** `FlowView.dispose()` (which `<OpenFlowView>` calls on unmount) stops the frame loop, removes every listener it added (pointer, keyboard, resize observer, the context events), frees the scene's geometry, materials and textures, and, when the view made its own renderer, disposes it and releases its WebGL context (`forceContextLoss()`). Browsers keep only a handful of WebGL contexts per page, so a host that mounts and unmounts views no longer has to release them itself. Calling `dispose()` again does nothing. A renderer you pass in (`renderer` option) is left alone: it is yours to reuse or release. The layout editor's `dispose()` does the same for the one renderer its views share. React's StrictMode, which mounts, unmounts and mounts again in development, makes two renderers and releases the first. Each view has its own renderer and context, and nothing on the GPU is shared between views at module level, so disposing one never frees what another draws (a `ModelLibrary` you pass to several views is shared on purpose, and stays yours to dispose).
+
+**A lost context.** When the GPU resets or the browser takes the context back, the view pauses and draws nothing (no error, no broken frame), `view.contextLost` is true and the view calls `onContextLost`. When the context comes back, three.js uploads geometry and textures again as they are drawn, the view makes its environment map again (studio and warehouse lighting), draws, plays on if it was playing, and calls `onContextRestored`. A host that would rather start over can remount the view from `onContextLost`.
+
+```tsx
+import { OpenFlowView } from 'openflow3d/react';
+import type { Simulation } from 'openflow3d';
+
+declare const sim: Simulation;
+declare function showNotice(text: string | null): void;
+
+<OpenFlowView source={sim} onContextLost={() => showNotice('3D view paused: the graphics card was reset')} onContextRestored={() => showNotice(null)} />;
+```
+
+Without React, the same two callbacks are `FlowView` options.
+
+**Picture quality.** `quality` ('auto', 'high' or 'low') picks a preset, `qualityOptions` adds a third preset and overrides, and `view.setQuality()` changes them on the live view, so a host has no need to walk the scene:
+
+| Setting | high | medium | low | What it does |
+|---|---|---|---|---|
+| `shadows` | on | on | off | Sun shadows (also need `theme.shadows` and a lighting preset with a sun) |
+| `shadowMapSize` | 2048 | 1024 | 1024 | Shadow map size, px |
+| `pixelRatio` | 2 | 1.5 | 1 | Highest device pixel ratio drawn (at 1 or below, exactly that ratio) |
+| `anisotropy` | 0 | 0 | 0 | Anisotropic filtering of model textures, capped at the GPU's maximum; 0 leaves textures as loaded |
+| `lodScale` | 1 | 0.75 | 1 | Multiplies the `lod` distances of load models: below 1, simpler models nearer the camera |
+
+Antialiasing and the GPU power preference follow the preset the view is built with ('low': no antialiasing, low power) and do not change later. 'high' and 'low' render exactly as `quality` always did. Equipment has no level of detail of its own (only load model slots have `lod`), and the view draws no post-processing of its own: to add some, draw through `view.renderWith(fn)`. `view.qualitySettings` gives the settings in use.
+
+```ts
+import { FlowView } from 'openflow3d/three';
+import type { Simulation } from 'openflow3d';
+
+declare const sim: Simulation;
+const view = new FlowView({ container: document.getElementById('view')!, source: sim, qualityOptions: { preset: 'medium', anisotropy: 8 } });
+view.setQuality('low'); // a preset
+view.setQuality({ shadows: true, shadowMapSize: 512 }); // overrides on the settings in use
+view.setQuality({ preset: 'high', pixelRatio: 1.25 }); // a preset with overrides
+```
+
+**One three.js, in a chunk of its own.** three is a peer dependency: your app installs it once and openflow3d imports it from there (its few three.js add-ons, such as `OrbitControls`, come from the same package), so a bundler makes one copy. three is most of the 3D chunk, so give it a chunk of its own; the engine and the view then load in a much smaller one. Measured with a stand-in host (React, a button, and `<OpenFlowView>` behind `React.lazy`) built by Vite 8 (`node scripts/host-chunks.mjs` after `npm run build`; openflow3d 1.2.0, three r187, gzipped):
+
+| Chunk | three.js in the lazy chunk | three.js in its own chunk |
+|---|---|---|
+| Main frame (React, the app) | 66.5 KiB | 66.6 KiB |
+| three.js | (in the lazy chunk) | 141.4 KiB |
+| Lazy 3D chunk (openflow3d, the engine) | 234.6 KiB | 93.6 KiB |
+| Copies of three.js | 1 | 1 |
+
+Vite (Rollup or Rolldown):
+
+```js
+// vite.config.js
+export default {
+  build: {
+    rollupOptions: {
+      output: { manualChunks: (id) => (/[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : undefined) },
+    },
+  },
+};
+```
+
+webpack:
+
+```js
+// webpack.config.js
+module.exports = {
+  optimization: {
+    splitChunks: { cacheGroups: { three: { test: /[\\/]node_modules[\\/]three[\\/]/, name: 'three', chunks: 'all' } } },
+  },
+};
+```
+
+To load three.js from a CDN or a script the page already has, mark `three` (and `three/examples/jsm/*`, `three/addons/*`) as external instead (`build.rollupOptions.external`, webpack `externals`), and map it with an import map. Whatever you do, keep one version of three in the app: two copies (say, a second `three` in a nested `node_modules`) mean two `WebGLRenderer` classes and objects that don't recognise each other; `npm ls three` shows them.
+
 ## Without a bundler
 
 Two scripts, from `dist/standalone/` (or `openflow3d/standalone/*` in the npm package):
