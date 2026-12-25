@@ -304,7 +304,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.1",
@@ -314,13 +314,13 @@
     "node-opcua": "2.187.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0",
-    "three-gpu-pathtracer": "0.0.28",
-    "three-mesh-bvh": "0.9.18",
+    "three": "^0.188.0",
+    "three-gpu-pathtracer": "0.0.31",
+    "three-mesh-bvh": "0.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
     "vitest": "^4.1.12",
-    "web-ifc": "0.0.79"
+    "web-ifc": "0.0.81"
   },
   "peerDependencies": {
     "@react-three/fiber": ">=8",
