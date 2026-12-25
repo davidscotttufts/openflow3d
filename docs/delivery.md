@@ -16,6 +16,10 @@ It reports, per stop, per pallet and per compartment:
 - optionally, stacking rules: pallet height and weight, support under each
   case, weight resting on each case, no-stack cases; when loaded and after
   each stop (see "Stacking rules").
+- optionally, weight and balance: the load on each axle group of a rigid
+  truck or a tractor-trailer, the gross, the centre of the load and findings
+  against your limits, leaving the depot and after each stop (see "Weight
+  and balance").
 
 It also checks that every case comes off exactly once, and `checkDelivery`
 counts everything again in a separate, simpler way. The module is
@@ -146,6 +150,7 @@ Each event has `t0` and `t1`; the last ends at the stop's `time`.
 | `handle` | taking one case off for the stop |
 | `rehandle` | moving one blocking case off and back |
 | `palletMove` | taking one blocking pallet out and back (with `access`) |
+| `palletMoveSide` | the same at a side door (with `access: 'doors'`); default `palletMove` |
 | `trips` | `{ cases, kg, distance, speed, drop }`: hand-truck trips of at most `cases` cases and `kg` kilograms (with case `weight`s; a heavier case goes alone), walking `distance` m each way at `speed` m/s, plus `drop` seconds at the door |
 
 Each time is a number or a distribution from `Dist` (for example
@@ -156,6 +161,15 @@ round figures (park 120 s, a door 20 s, 5 s a case, 10 s a rehandle, 45 s a
 pallet, trips of up to 8 cases and 120 kg over 20 m at 1 m/s plus 15 s).
 They are a starting point, not measurements: replace them with your own.
 `--handle`, `--rehandle` and `--pallet-move` set those three.
+
+**Side doors are usually slower.** With `access: 'doors'`, the last
+compartment opens at the rear door and every other compartment's door
+counts as a side door. A side opening is narrow and a pallet jack cannot
+turn in it: a pallet has to come out straight, often after being turned on
+the floor first, or be broken down and handed out. `palletMoveSide` (CLI
+`--pallet-move-side`, with `--doors`) gives a pallet moved at a side door
+its own time. Left out, it is `palletMove`, so the results are as before.
+No default figure is given for it: time your own doors.
 
 **Conservation.** The unload logs each case it takes off, then
 `deliveryConservation` checks the log: every case unloaded exactly once, at
@@ -214,6 +228,7 @@ width and z up from the deck (z = 0).
 | `cases[].maxLoad`, `.noStackOnTop`, `.keepUpright` | Optional. For the stacking check (see "Stacking rules"). |
 | `cases[].order`, `.stop` | The order it belongs to and the stop it goes to. |
 | `trailer.compartments` | Front (nose) to back (door). Each has `rows`, front to back; each row lists pallet ids side by side, lane 0 first, with `null` for an empty place. |
+| `vehicle` | Optional. The truck, for the weight and balance check (see "Weight and balance"). |
 
 `validateLoadPlan(plan)` returns every problem with its path, such as
 `cases[12].position: case "c13" floats: its base at z 0.5 is 0.02 m above
@@ -413,6 +428,184 @@ Raise it to a little more than your layers' real unevenness (a gap of
 exactly 2 cm can come out a hair over 0.02 in floating point); the plan
 check uses the same setting, so it also accepts those gaps.
 
+## Weight and balance
+
+`checkBalance(plan, vehicle)` weighs each axle group of the truck with the
+plan's cases on board: leaving the depot, then after each stop's unload. It
+reports the loads, the gross, where the load's centre is, and findings
+against limits you give. `simulateDelivery(plan, { vehicle })` adds the same
+figures to its result (`balance` at departure, and each stop's `balance`); a
+plan may also carry its own `vehicle`. Without a vehicle nothing changes.
+
+**Every figure is yours.** Axle positions, empty weights and limits are
+inputs. The library has no legal limits and no vehicle data; the figures
+below are invented examples, not any real truck or any rule. Use the limits
+that apply to your vehicle and roads.
+
+**The vehicle** (`VehicleSpec`, JSON for the CLI's `--vehicle`). Positions are
+metres along the load floor from its front; negative is ahead of it, as a
+steer axle under the cab is.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `"rigid"` (one body on a steer and a drive axle group) or `"tractor-trailer"` (a tractor and a semi-trailer). |
+| `floor.width` | Inside width of the load floor, m. |
+| `floor.length` | Optional. Inside length; every row must end on the floor. |
+| `floor.front`, `.gap`, `.bulkhead`, `.laneGap` | Optional, m, default 0: space before the first row, between rows, where one compartment meets the next, and between places side by side. |
+| `floor.rows` | Optional. The front edge of each row, m, one per row of the plan (over every compartment), in place of `front`, `gap` and `bulkhead`. |
+| `steer`, `drive` | Axle groups `{ position, empty?, limit?, track? }`: the centre of the group; kg the empty vehicle puts on it; the most kg allowed on it; the track width (wheel centre to wheel centre), m. |
+| `empty` | Rigid only, instead of `steer.empty` and `drive.empty`: the empty truck's `{ weight, position }`. |
+| `kingpin` | Tractor-trailer: `{ position, empty?, limit? }`: the kingpin (the fifth wheel is at it); kg of the empty trailer on it; a fifth-wheel limit. |
+| `trailer` | Tractor-trailer: the trailer's axle group `{ position, empty?, limit?, track? }`. |
+| `tractorEmpty`, `trailerEmpty` | Tractor-trailer, instead of the per-support `empty`s: each body's `{ weight, position }`. |
+| `grossLimit` | Most kg in all. |
+| `minSteerShare` | Least share of the gross, 0 to 1, on the steer axle group. |
+| `maxLateralShare` | Most side-to-side imbalance on a group with a `track`, 0 to 1. |
+| `palletTare` | Mass of each pallet itself, kg, at its centre. Pallets stay on board when emptied. |
+| `extraLoads` | Point weights that are not cargo: `{ name?, weight, position, lateral?, on? }` (`lateral` m right of the centreline; `on`: `"tractor"` or `"trailer"`, required for a tractor-trailer). Fuel, the driver, a tail lift, a pallet jack carried on board. |
+
+**On the floor** (`floorPlaces`). The plan's rows run from the front of the
+floor back, in order over every compartment, with a pallet's length
+(`size[0]`) along the floor. A row is as long as its longest place; lanes go
+left to right looking forward, lane 0 on the left, each as wide as its
+pallet. An empty place is as long as the longest pallet in the plan and as
+wide as the widest. Each row is centred across the floor. A case's weight
+acts at the centre of its box; across the floor, `y` is metres right of the
+centreline.
+
+**The method** (`weighAxles`). Each body is a rigid beam on two supports, so
+the loads follow from the balance of forces and moments alone. A weight W
+at x between a front support at a and a rear one at b puts
+W·(b − x)/(b − a) on the front one and W·(x − a)/(b − a) on the rear one.
+
+- A rigid truck rests on its steer and drive groups.
+- A tractor-trailer: the trailer rests on the kingpin and its axle group.
+  The kingpin's load is then a weight on the tractor at the kingpin, shared
+  between steer and drive the same way, with the tractor's own weight and
+  anything `on: "tractor"`. The gross counts the kingpin load once, inside
+  the steer and drive loads.
+- A tandem or tridem is one group at the centre of its axles, with the
+  group's limit: two supports per body keep the sums exact, so a group's
+  load is not split between its axles.
+- The empty vehicle goes on as each support's `empty`, or as one weight at
+  its centre.
+- Side to side: each weight's moment about the centreline (W·y) goes to the
+  supports in the same shares as its weight. A group with a track t carries
+  load/2 − moment/t on its left wheels and load/2 + moment/t on its right
+  ones. Its imbalance is |right − left| ÷ load. The kingpin passes the
+  trailer's moment on to the tractor (the fifth wheel taken as stiff in roll).
+
+**Findings** (`code`, `group`, the measured `value`, the `limit`, a `message`):
+
+| Code | When |
+|---|---|
+| `axle-over` | An axle group (or the kingpin) carries more than its `limit`. |
+| `gross-over` | The gross is more than `grossLimit`. |
+| `steer-light` | The steer group carries less than `minSteerShare` of the gross. A light steer axle steers and brakes poorly, so it is a handling problem even when every limit is met. |
+| `lateral-imbalance` | A group's imbalance is more than `maxLateralShare`. |
+| `axle-lifted` | A support would carry less than nothing: the load's centre is outside the supports and the vehicle would tip. The other figures do not hold then. |
+
+**Stop by stop.** After each stop, the stop's cases are off. Rehandled cases
+go back where they were, so they weigh where they did. Settling hanging
+cases (see "Stacking rules") only lowers them, which changes no figure here.
+The balance can get worse as the truck empties: unloading the front pallets
+first moves the centre back and lightens the steer axle.
+
+A worked example, invented: a rigid truck with three pallets one behind the
+other, each one block of goods.
+
+```ts run
+// simulateDelivery and LoadPlan are imported in the quick start above.
+import { checkBalance, weighAxles, type RigidVehicle, type TractorTrailerVehicle } from 'openflow3d/delivery';
+
+const block = (id: string, stop: string, weight: number): CaseSpec => ({ id, size: [1.2, 0.8, 1], position: [0, 0, 0], pallet: id.toUpperCase(), order: `${stop}: goods`, stop, weight });
+const three: LoadPlan = {
+  stops: ['S1', 'S2', 'S3'],
+  pallets: ['R1', 'R2', 'R3'].map((id) => ({ id, size: [1.2, 0.8] as [number, number], maxHeight: 1.8 })),
+  cases: [block('r1', 'S2', 400), block('r2', 'S1', 500), block('r3', 'S3', 300)],
+  trailer: { compartments: [{ id: 'main', rows: [['R1'], ['R2'], ['R3']] }] },
+};
+// Example figures only: not a real truck, not a legal limit.
+const truck: RigidVehicle = {
+  kind: 'rigid',
+  floor: { width: 2.4, front: 0.1 },
+  steer: { position: -1.3, empty: 2600, limit: 3000 },
+  drive: { position: 3.7, empty: 1600, limit: 6000 },
+  palletTare: 25,
+};
+const weighed = checkBalance(three, truck);
+const kgOn = (s: { axles: { group: string; load: number }[] }, g: string) => s.axles.find((a) => a.group === g)!.load;
+// Pallet centres at 0.7, 1.9 and 3.1 m; 5 m between the axles. On the drive group, about the steer axle:
+// 425 · 2.0/5 + 525 · 3.2/5 + 325 · 4.4/5 = 170 + 336 + 286 = 792 kg; the other 483 kg on the steer.
+console.log('depot: steer', kgOn(weighed.departure, 'steer'), 'kg, drive', kgOn(weighed.departure, 'drive'), 'kg');
+for (const f of weighed.departure.findings) console.log(' ', f.code, f.message);
+if (kgOn(weighed.departure, 'steer') !== 3083 || kgOn(weighed.departure, 'drive') !== 2392) throw new Error('unexpected axle loads');
+// After S1 the middle pallet's 500 kg is off (its 25 kg pallet stays): the steer group is within its limit.
+console.log('after S1: steer', kgOn(weighed.stops[0]!, 'steer'), 'kg');
+if (weighed.departure.findings[0]?.code !== 'axle-over' || !weighed.stops[0]!.ok) throw new Error('unexpected findings');
+
+// A tractor-trailer, with weighAxles and point weights: 12 t of goods centred 5 m down the trailer.
+const rig: TractorTrailerVehicle = {
+  kind: 'tractor-trailer',
+  floor: { width: 2.48, length: 13.6 },
+  steer: { position: -2.6, empty: 5000 },
+  drive: { position: 1.4, empty: 3500, limit: 11500 },
+  kingpin: { position: 1 },
+  trailer: { position: 11 },
+  trailerEmpty: { weight: 7000, position: 7 },
+};
+// Trailer, about the kingpin (10 m to the axles): goods 12000 · 4/10 = 4800 kg and empty trailer
+// 7000 · 6/10 = 4200 kg on the trailer axles; the kingpin carries 7200 + 2800 = 10000 kg.
+// Tractor: the kingpin is 3.6 of the 4 m from steer to drive, so 9000 kg on the drive, 1000 on the steer.
+for (const x of [5, 6]) {
+  const w = weighAxles(rig, [{ weight: 12000, x }]);
+  console.log(`goods at ${x} m:`, w.axles.map((a) => `${a.group} ${a.load} kg`).join(', '), `(gross ${w.gross} kg)`);
+}
+const at5 = weighAxles(rig, [{ weight: 12000, x: 5 }]);
+if (kgOn(at5, 'drive') !== 12500 || kgOn(at5, 'steer') !== 6000 || kgOn(at5, 'trailer') !== 9000 || at5.gross !== 27500) throw new Error('unexpected rig loads');
+// 1 m further back, the drive group drops to 11420 kg, inside its (example) 11500 kg.
+if (kgOn(weighAxles(rig, [{ weight: 12000, x: 6 }]), 'drive') !== 11420) throw new Error('unexpected rig loads at 6 m');
+```
+
+From the command line, with the invented
+[rigid.json](cookbook/delivery/rigid.json) and
+[tractor-trailer.json](cookbook/delivery/tractor-trailer.json) (example
+figures, labelled as such in the files):
+
+```sh
+npx openflow3d deliver docs/cookbook/delivery/plan.json --vehicle docs/cookbook/delivery/rigid.json
+npx openflow3d deliver docs/cookbook/delivery/plan.json --vehicle docs/cookbook/delivery/tractor-trailer.json --strict
+```
+
+```
+Weight and balance (docs/cookbook/delivery/rigid.json: Invented two-axle rigid truck (example figures, not a real model or a legal limit)), rigid:
+  at            payload kg  gross kg  steer kg  drive kg   steer %  centre m  lateral m  findings
+  depot               3164      7424      3257      4167      43.9      3.47      -0.07         0
+  after stop-1        2634      6894      3061      3833      44.4      3.66      -0.07         0
+  after stop-2        2220      6480      2951      3529      45.5      3.75      -0.11         1
+  ...
+  limits (yours), kg: steer 3900, drive 5000, gross 7500
+  after stop-2: lateral-imbalance: the drive axle group carries 1938 kg on the left and 1590.8 kg on the right: out of balance by 9.8% of its load, more than 8%
+```
+
+`--json` has the figures as `balance` (departure) and each stop's `balance`.
+`--strict` exits 1 on any weight and balance finding, as it does for
+stacking findings. A vehicle that does not fit the plan (a row wider than
+the floor, rows past its length) is refused with the reason.
+
+**Checked twice.** The tests work the loads out by hand for small cases
+(the moment balance written out in the test) and, for random plans on both
+kinds of vehicle, by adding up every case's weight onto the supports one by
+one with the lever rule, and compare every figure at departure and after
+each stop.
+
+**What it leaves out.** It is static: no braking, acceleration, cornering,
+slopes, suspension or tyre stiffness, and no load moving in transit. Fuel,
+the driver and equipment count only when given as `extraLoads` (fuel burned
+on the round is not tracked). A group's load is not split between its axles.
+Only the loads that the plan's cases, the pallets and the extras put on the
+floor count; a case without a `weight` counts as 0 kg.
+
 ## Improving a plan (a heuristic)
 
 `improveLoadPlan(plan)` tries two greedy steps and reports the counts before
@@ -461,9 +654,11 @@ the page bundles, which are at their size limits.
 
 - Cases are boxes, axis-aligned on their pallet (`rotated` turns them 90°).
   No other angles, so `keepUpright` always holds.
-- Weight is modelled only by the stacking check, and only statically: a
-  pallet's total against `maxWeight`, and each case's load (the weight
-  above it, shared down by contact area) against its `maxLoad`. Cases do
+- Weight is modelled statically only: by the stacking check (a pallet's
+  total against `maxWeight`, and each case's load, the weight above it
+  shared down by contact area, against its `maxLoad`) and by the weight and
+  balance check (axle loads by statics, two supports per body; no braking,
+  cornering or suspension; your limits, no built-in ones). Cases do
   not deform or crush, friction, tipping, braking and cornering forces are
   not modelled, and the stacking check reports breaches; it never changes
   the unload. A case without a `weight` counts as 0 kg.
@@ -472,8 +667,10 @@ the page bundles, which are at their size limits.
   `checkStacking`.
 - A rehandled case goes back where it was. Real crews may put it somewhere
   better; the count is the planner's measure, not a crew's plan.
-- Access counts whole pallets in a lane from a rear door. Side doors,
-  double-deck trailers and pallets pulled out sideways are not modelled.
+- Access counts whole pallets in a lane from a rear door, or from each
+  compartment's own door at its back end. A side door differs only in its
+  time (`palletMoveSide`); double-deck trailers and pallets pulled out
+  sideways are not modelled.
 - Cases on top of a case are lifted off together; a case on two others
   counts once per stop, however many it blocks.
 - The improvement heuristic only swaps identical cases and floor places. It

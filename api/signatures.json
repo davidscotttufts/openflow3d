@@ -5698,6 +5698,63 @@
     "assertLoadPlan": [
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlan"
     ],
+    "assertVehicle": [
+      "(vehicle: unknown, plan: Pick<LoadPlan, \"pallets\" | \"trailer\">) => VehicleSpec"
+    ],
+    "AxleGroupId": [
+      "\"trailer\" | \"steer\" | \"drive\" | \"kingpin\""
+    ],
+    "AxleGroupLoad": [
+      "group: AxleGroupId",
+      "imbalance?: number",
+      "left?: number",
+      "limit?: number",
+      "load: number",
+      "position: number",
+      "right?: number",
+      "share: number"
+    ],
+    "AxleGroupSpec": [
+      "empty?: number",
+      "limit?: number",
+      "position: number",
+      "track?: number"
+    ],
+    "BalanceCode": [
+      "\"axle-over\" | \"gross-over\" | \"steer-light\" | \"lateral-imbalance\" | \"axle-lifted\""
+    ],
+    "BalanceFinding": [
+      "code: BalanceCode",
+      "group?: AxleGroupId",
+      "limit: number",
+      "message: string",
+      "value: number"
+    ],
+    "balanceOf": [
+      "(vehicle: VehicleSpec, places: readonly FloorPlace[], cases: readonly CaseSpec[], at: string, index: number) => BalanceState"
+    ],
+    "BalanceReport": [
+      "departure: BalanceState",
+      "kind: \"rigid\" | \"tractor-trailer\"",
+      "name?: string",
+      "ok: boolean",
+      "places: FloorPlace[]",
+      "stops: BalanceState[]",
+      "unweighed: number"
+    ],
+    "BalanceState": [
+      "at: string",
+      "axles: AxleGroupLoad[]",
+      "centre: number",
+      "extra: number",
+      "findings: BalanceFinding[]",
+      "gross: number",
+      "index: number",
+      "lateral: number",
+      "ok: boolean",
+      "payload: number",
+      "tare: number"
+    ],
     "blockingCases": [
       "(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance?: number, rule?: BlockRule, supportTolerance?: number) => string[]"
     ],
@@ -5733,6 +5790,9 @@
       "size: [number, number, number]",
       "stop: string",
       "weight?: number"
+    ],
+    "checkBalance": [
+      "(plan: LoadPlan, vehicle?: VehicleSpec | undefined) => BalanceReport"
     ],
     "checkDelivery": [
       "(plan: LoadPlan, result: DeliveryResult, opts?: DeliveryOptions) => DeliveryCheck"
@@ -5829,9 +5889,11 @@
       "stacking?: StackingRules",
       "supportTolerance?: number",
       "timing?: DeliveryTiming",
-      "tolerance?: number"
+      "tolerance?: number",
+      "vehicle?: VehicleSpec"
     ],
     "DeliveryResult": [
+      "balance?: BalanceState",
       "conservation: DeliveryConservation",
       "name?: string",
       "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; supportTolerance: number; timing: boolean; }",
@@ -5847,6 +5909,7 @@
       "door?: Dist",
       "handle?: Dist",
       "palletMove?: Dist",
+      "palletMoveSide?: Dist",
       "park?: Dist",
       "rehandle?: Dist",
       "seed?: number",
@@ -5858,6 +5921,25 @@
       "drop?: Dist",
       "kg?: number",
       "speed?: number"
+    ],
+    "ExtraLoad": [
+      "lateral?: number",
+      "name?: string",
+      "on?: \"trailer\" | \"tractor\"",
+      "position: number",
+      "weight: number"
+    ],
+    "FloorPlace": [
+      "lane: number",
+      "pallet: string",
+      "row: number",
+      "x0: number",
+      "x1: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "floorPlaces": [
+      "(plan: Pick<LoadPlan, \"pallets\" | \"trailer\">, vehicle: Pick<VehicleSpec, \"floor\">) => FloorPlace[]"
     ],
     "footprintOverlap": [
       "(a: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, b: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number) => number"
@@ -5911,6 +5993,7 @@
       "pallets: PalletSpec[]",
       "stops: string[]",
       "trailer: TrailerSpec",
+      "vehicle?: VehicleSpec",
       "version?: 1"
     ],
     "LoadPlanError": [
@@ -5930,6 +6013,10 @@
     "LoadPlanOptions": [
       "supportTolerance?: number",
       "tolerance?: number"
+    ],
+    "MassPoint": [
+      "position: number",
+      "weight: number"
     ],
     "PalletBuild": [
       "capacity: number",
@@ -5962,11 +6049,30 @@
       "plan: LoadPlan",
       "restacked: { pallet: string; casesMoved: number; rehandledBefore: number; rehandledAfter: number; }[]"
     ],
+    "PointLoad": [
+      "on?: \"trailer\" | \"tractor\"",
+      "weight: number",
+      "x: number",
+      "y?: number"
+    ],
     "recheckStacking": [
       "(plan: LoadPlan, report: StackingReport, rules?: StackingRules) => StackingCheck"
     ],
     "restsOn": [
       "(upper: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, lower: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number, supportTolerance?: number) => boolean"
+    ],
+    "RigidVehicle": [
+      "drive: AxleGroupSpec",
+      "empty?: MassPoint",
+      "extraLoads?: ExtraLoad[]",
+      "floor: VehicleFloor",
+      "grossLimit?: number",
+      "kind: \"rigid\"",
+      "maxLateralShare?: number",
+      "minSteerShare?: number",
+      "name?: string",
+      "palletTare?: number",
+      "steer: AxleGroupSpec"
     ],
     "simulateDelivery": [
       "(plan: LoadPlan, opts?: DeliveryOptions) => DeliveryResult"
@@ -6027,6 +6133,7 @@
       "(rules: unknown, plan?: Pick<LoadPlan, \"pallets\">) => string[]"
     ],
     "StopResult": [
+      "balance?: BalanceState",
       "compartments: (DeliveryCount & { compartment: string; })[]",
       "events?: DeliveryEvent[]",
       "fillAfter: number",
@@ -6053,11 +6160,56 @@
       "findings: StackingFinding[]",
       "ok: boolean"
     ],
+    "TractorTrailerVehicle": [
+      "drive: AxleGroupSpec",
+      "extraLoads?: ExtraLoad[]",
+      "floor: VehicleFloor",
+      "grossLimit?: number",
+      "kind: \"tractor-trailer\"",
+      "kingpin: Omit<AxleGroupSpec, \"track\">",
+      "maxLateralShare?: number",
+      "minSteerShare?: number",
+      "name?: string",
+      "palletTare?: number",
+      "steer: AxleGroupSpec",
+      "tractorEmpty?: MassPoint",
+      "trailer: AxleGroupSpec",
+      "trailerEmpty?: MassPoint"
+    ],
     "TrailerSpec": [
       "compartments: CompartmentSpec[]"
     ],
     "validateLoadPlan": [
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlanIssue[]"
+    ],
+    "VehicleCommon": [
+      "drive: AxleGroupSpec",
+      "extraLoads?: ExtraLoad[]",
+      "floor: VehicleFloor",
+      "grossLimit?: number",
+      "maxLateralShare?: number",
+      "minSteerShare?: number",
+      "name?: string",
+      "palletTare?: number",
+      "steer: AxleGroupSpec"
+    ],
+    "VehicleFloor": [
+      "bulkhead?: number",
+      "front?: number",
+      "gap?: number",
+      "laneGap?: number",
+      "length?: number",
+      "rows?: number[]",
+      "width: number"
+    ],
+    "vehicleIssues": [
+      "(input: unknown, plan?: Pick<LoadPlan, \"pallets\" | \"trailer\">) => string[]"
+    ],
+    "VehicleSpec": [
+      "RigidVehicle | TractorTrailerVehicle"
+    ],
+    "weighAxles": [
+      "(vehicle: VehicleSpec, loads: readonly PointLoad[]) => { axles: AxleGroupLoad[]; gross: number; }"
     ]
   },
   "./energy": {
@@ -6595,7 +6747,7 @@
       "docks?: string[]",
       "ground?: \"wells\" | \"level\"",
       "straight?: number",
-      "truck?: Omit<TruckOptions, \"length\" | \"floor\">",
+      "truck?: Omit<TruckOptions, \"floor\" | \"length\">",
       "xray?: Keyed"
     ],
     "Dollhouse": [
@@ -13084,7 +13236,7 @@
     ],
     "UsdImportError": [
       "new (message: string, code: \"format\" | \"usdc\" | \"version\" | \"syntax\" | \"limit\" | \"package\") => UsdImportError",
-      "code: \"version\" | \"format\" | \"usdc\" | \"syntax\" | \"limit\" | \"package\"",
+      "code: \"version\" | \"format\" | \"limit\" | \"usdc\" | \"syntax\" | \"package\"",
       "message: string",
       "name: string",
       "stack?: string"

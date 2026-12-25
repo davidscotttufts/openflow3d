@@ -1,0 +1,18 @@
+{
+ "kind": "tractor-trailer",
+ "name": "Invented tractor and semi-trailer (example figures, not a real model or a legal limit)",
+ "floor": { "width": 2.48, "length": 13.6, "front": 0.1, "bulkhead": 0.1 },
+ "steer": { "position": -2.6, "empty": 5200, "limit": 7500, "track": 2.05 },
+ "drive": { "position": 1.3, "empty": 3300, "limit": 11500, "track": 1.85 },
+ "kingpin": { "position": 0.9, "limit": 16000 },
+ "trailer": { "position": 10.3, "limit": 24000, "track": 2.04 },
+ "trailerEmpty": { "weight": 7400, "position": 7.2 },
+ "grossLimit": 40000,
+ "minSteerShare": 0.2,
+ "maxLateralShare": 0.1,
+ "palletTare": 25,
+ "extraLoads": [
+  { "name": "driver", "weight": 90, "position": -3.0, "lateral": -0.5, "on": "tractor" },
+  { "name": "fuel", "weight": 400, "position": -0.4, "lateral": -1.1, "on": "tractor" }
+ ]
+}
