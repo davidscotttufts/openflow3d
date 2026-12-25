@@ -291,6 +291,12 @@ case that does not reach its end within `--timeout` seconds of wall time
 each expectation with what happened. `emulatorJunitXml(report)` writes one
 testsuite with one testcase per case and a failure for each case that failed.
 
+For a soft PLC as the controller, [bench/plc](../bench/plc/README.md#emulator-direction)
+has a Structured Text program for an invented conveyor, its map, and a
+checklist that runs the emulator and checks the program's responses
+(tested in CI against a JavaScript copy of the program; not yet run in a
+real soft PLC).
+
 ## The command line
 
 ```sh

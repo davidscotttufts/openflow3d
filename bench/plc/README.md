@@ -6,6 +6,8 @@ tested in CI against simulated PLCs that run inside the test process
 the Modbus TCP bridge against a **real soft PLC** on your own machine, running
 a small IEC 61131-3 program, so the bridge meets another implementation of the
 protocol, a real scan cycle and a real runtime that stops and starts.
+The [emulator direction](#emulator-direction) turns it round: the soft PLC
+runs a controller program and openflow3d plays the plant.
 
 Nothing here installs or downloads anything. You install the soft PLC
 yourself, from its project's own instructions.
@@ -17,6 +19,12 @@ yourself, from its project's own instructions.
 | `conveyor-map.json` | The controller map: tags to the scenario's conveyor, state codes, the fault text |
 | `conveyor-scenario.json` | The model: a source, conveyor `cv1` (10 m) and a sink |
 | `run-bench.mjs` | The checklist: connect, read, mirror, write (only with `--allow-writes`), lost connection, reconnect |
+| `controller.st` | [Emulator direction](#emulator-direction): the controller program, Structured Text, which reads the plant openflow3d plays and writes run, divert and alarm outputs |
+| `controller.mjs` | A JavaScript copy of `controller.st` (CI runs it; you can too, with no soft PLC) |
+| `emulator-map.json` | The emulator's I/O map: sensors and commands at the addresses `controller.st` uses (127.0.0.1:1502) |
+| `emulator-tags.json` | Its tags: the drive's state codes, the photo-eye at 9 m, the counters |
+| `emulator-scenario.json` | The plant: a source (a carton every 2 s), conveyor `cv1` (10 m) with a two-way divert at its end, sinks `out` and `reject` |
+| `emulate-bench.mjs` | The emulator direction's checklist: connect, start, outputs follow inputs, divert, fault stop, fault recovery, jam stop, jam recovery |
 
 Everything in it is invented: the conveyor, the tags, the codes.
 
@@ -197,10 +205,167 @@ certificates and user tokens against another implementation; and how a soft
 PLC names its variables. OPC UA PubSub has no bench here either; it is tested
 from recordings and the library's MQTT client.
 
+## Emulator direction
+
+Steps 1 to 5 point openflow3d at a soft PLC that plays the plant. This is
+the other way round, virtual commissioning ([docs/emulate.md](../../docs/emulate.md)):
+the **soft PLC is the controller** and **openflow3d plays the plant**. The
+soft PLC runs `controller.st`; its Modbus master polls openflow3d's plant
+emulator (a Modbus TCP server) for the photo-eye and the drive's state, and
+writes the program's outputs back; `emulate-bench.mjs` watches what the
+program does and runs a checklist on it.
+
+**Status:** the checklist runs in CI end to end against `controller.mjs`, a
+JavaScript copy of `controller.st` that plays the soft PLC as an in-process
+Modbus master (`test/plc-bench-emulate.test.ts`, in lockstep), and with a
+copy that ignores the drive's fault, which must fail. **Untested:**
+`controller.st` has not been compiled or run in a real soft PLC; the
+located addresses (`%IX100.0`, `%IW100`, `%QX100.0`, `%QW100`) are the
+common layout of a soft PLC's Modbus master and may differ in yours; the
+master's polling and the real-time timings of a real runtime have not been
+measured against the checklist's limits; and a runtime in a container
+reaching the emulator on the host has not been tried. The ROADMAP item stays
+open until a real soft PLC has passed it.
+
+### The plant's I/O
+
+The emulator serves these (`emulator-map.json`, Modbus addresses from 0).
+The soft PLC's Modbus master reads the first two blocks and writes the last
+two; `controller.st` declares each at the address in the last column.
+
+| Emulator: table, address | What | `controller.st` | Located at |
+|---|---|---|---|
+| discrete input 0 | The photo-eye at 9 m on `cv1`: 1 while a carton breaks the beam | `PhotoEye` | `%IX100.0` |
+| input register 0 | The drive's state: 0 stopped, 1 running, 2 blocked, 3 faulted | `DriveState` | `%IW100` |
+| input register 1 | The drive's fault code: 0 none, 7 motor overload | `DriveFault` | `%IW101` |
+| input registers 2, 3 | Cartons to `out` and to `reject` (not read by the program) | | |
+| coil 0 | Run the belt (1) or stop it (0) | `RunCmd` | `%QX100.0` |
+| coil 1 | The photo-eye as the program saw it: the checklist's latency probe | `EyeEcho` | `%QX100.1` |
+| coil 2 | The alarm: on while faulted or jammed | `Alarm` | `%QX100.2` |
+| holding 0 | The divert at the end of `cv1`: 1 on to `out`, 2 to `reject` (0, the start, holds cartons at the end) | `Divert` | `%QW100` |
+| holding 1 | The alarm code: 0 none, the drive's fault code, 20 jam | `AlarmCode` | `%QW101` |
+| holding 2 | Lockstep only: plant steps (0.02 s each) per write; refused in real time | `StepsOut` | `%QW102` |
+
+What the program does, every scan (20 ms task):
+
+- runs the belt once the drive has been free of a fault for 1 s, and not
+  while jammed;
+- stops it when the drive reports faulted (state 3), and sets the alarm with
+  the drive's fault code;
+- calls it a jam when the photo-eye stays blocked for 3 s while the belt is
+  meant to run: stops the belt, alarm code 20, and tries again 5 s later (if
+  the carton is still stuck, the eye stays blocked and it stops again);
+- counts cartons at the eye and sends every 5th to `reject`, setting the
+  divert as each carton's front reaches the eye, 1 m before the divert;
+- copies the photo-eye to coil 1.
+
+### E1. Start the emulator
+
+```sh
+npm ci && npm run build
+node bench/plc/emulate-bench.mjs                 # 127.0.0.1:1502, real time
+```
+
+It listens on 127.0.0.1:1502 (this machine only) and waits up to `--wait`
+seconds (default 120) for a controller. The plant does not move until one
+connects. Other flags: `--port`, `--cycle` (the controller's scan or polling
+period, default 0.1 s) and `--cycles` (how many of them a response may take,
+default 5: a 0.5 s limit), `--watch` (default 30 s), `--lockstep`, `--json`.
+
+If the soft PLC runs in a container, 127.0.0.1 inside it is not your
+machine. Either run the container with host networking, or listen on the
+address the container can reach and allow only the container:
+`--listen 172.17.0.1 --allow-remote --allow 172.17.0.2` (Docker's default
+bridge; check yours). `--allow-remote` is refused without being asked for,
+and the emulator warns that it is not this machine only. Never put it on a
+plant's or office network. (Untested.)
+
+*Proves:* nothing yet; there is a plant to connect to.
+
+### E2. Load the program and point the Modbus master at the emulator
+
+1. In the runtime's web interface, Programs: upload `bench/plc/controller.st`
+   and compile it (remove the `CONFIGURATION` block if your runtime makes
+   its own).
+2. Add a remote Modbus device (OpenPLC calls them "slave devices"): Modbus
+   TCP, IP 127.0.0.1 (or the address of E1), port 1502, unit id 1, and:
+   - discrete inputs: start 0, size 1;
+   - input registers: start 0, size 2;
+   - coils: start 0, size 3;
+   - holding registers to write: start 0, size **2** (3 only with
+     `--lockstep`, below);
+   - a polling period of 100 ms (pass `--cycle` with yours).
+3. Check where the runtime places that device's values. The program assumes
+   the first remote device starts at `%IX100.0`, `%IW100`, `%QX100.0` and
+   `%QW100`. If yours differs, change the `AT` addresses in `controller.st`,
+   not the emulator's map.
+4. Start the PLC. **Its program must drive only the emulator**: a runtime
+   with real I/O wired to equipment is not a bench.
+
+*Proves:* the program compiles in a real IEC 61131-3 runtime, and its
+master can reach the emulator.
+
+### E3. Watch the checklist
+
+As soon as the master connects, the plant starts and the checklist runs,
+about 55 s in real time. Each step prints `PASS`, `FAIL` or `SKIP` with what
+it saw, then a JSON summary; the exit code is 1 if a step failed.
+
+| Step | What the checklist does | What a PASS proves |
+|---|---|---|
+| `connect` | Waits for a Modbus connection | The soft PLC's master opens a connection to openflow3d's server |
+| `start` | Waits 1 s (the program's start delay) plus the limit | The master reads the drive's state and writes coil 0 and holding 0: the belt runs, the divert is set |
+| `follow` | Watches `--watch` s of cartons, timing each photo-eye change against coil 1 | Outputs follow inputs within `--cycles` × `--cycle`: the whole loop (emulator, master poll, scan, master write) in time |
+| `divert` | Counts cartons at the two sinks | The program's counting and divert logic, through a real holding register, with every 5th carton in `reject` |
+| `fault-stop` | Injects a motor fault (fault code 7) | The program sees state 3, stops the belt and sets the alarm with code 7 within the limit |
+| `fault-recovery` | Clears the fault 3 s later | It does not restart while faulted, and restarts 1 s after the fault clears, alarm off |
+| `jam-stop` | Jams a carton under the photo-eye | Its jam timer: the belt stops 3 s after the eye blocks, alarm code 20 |
+| `jam-recovery` | Clears the jam 1 s after the stop | It retries after 5 s, and the belt keeps running with cartons leaving |
+
+What to watch while it runs:
+
+- the runtime's monitoring page, if it has one: `RunCmd`, `Alarm`,
+  `AlarmCode` and `Divert` change as the steps say;
+- `follow`'s worst echo time: with a 100 ms poll it should be well under
+  the limit. If it fails, raise `--cycles`, or shorten the master's polling
+  period, and say which in what you send back;
+- `modbus.exceptions` in the summary: anything but 0 means the master wrote
+  an address the emulator does not take (holding 2 in real time, say) or
+  read past the map.
+
+### Lockstep (optional)
+
+With `--lockstep`, the plant moves only when the controller writes a number
+of steps to holding register 2, so a slow controller cannot miss anything.
+Set the master's holding-register write block to size 3; `controller.st`
+writes `StepsPerScan` (5, so 0.1 s of plant time per write). The master
+writes at its polling period, not the program's scan, so the plant runs at
+about `StepsPerScan` × 0.02 s per poll while the program's timers keep wall
+time: the checklist's timings then assume the poll matches `--cycle`.
+Real time is the mode to try first. (Untested on a soft PLC.)
+
+### Without a soft PLC
+
+`controller.mjs` is the program in JavaScript, and runs the checklist the
+same way:
+
+```sh
+node bench/plc/emulate-bench.mjs &
+node bench/plc/controller.mjs                     # every step PASS
+node bench/plc/emulate-bench.mjs --lockstep &
+node bench/plc/controller.mjs --lockstep          # the same, as fast as it can go
+node bench/plc/emulate-bench.mjs &
+node bench/plc/controller.mjs --ignore-faults     # the buggy version: fault-stop FAIL
+```
+
+### What to send back
+
+The JSON summary, the runtime's name and version, how it was run, the
+master's polling period and `--cycle`/`--cycles`, and any change you made to
+`controller.st`'s addresses. With every step PASS, the ROADMAP item "Tried
+against a soft PLC or bench PLC" can note the soft-PLC run.
+
 ## Not covered
 
-- Plant emulation the other way round (the soft PLC as the controller, the
-  model as the plant, `openflow3d emulate`): a later bench, with a program
-  that writes commands and reads sensors.
 - A hardware PLC or a protocol gateway, and a recorded site feed for mirror
   and shadow mode.

@@ -7,14 +7,23 @@ candidate runs over the same seeds, which keeps comparisons fair and tight.
 A small optimiser runs anywhere, including in a web page. Python optimisers can
 drive the same evaluations.
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import { CmaEs, evaluateBatch, surrogateSearch, type DecisionVariable, type EvaluateOptions } from 'openflow3d/ai';
+declare const scenario: ScenarioSpec;
+declare const vars: DecisionVariable[];
+declare const opts: EvaluateOptions;
+declare const objective: (kpis: Record<string, number>, values: Record<string, unknown>) => number;
+-->
+
 ```ts
-import { optimize, evaluateBatch, CmaEs, applyVariables } from 'openflow3d/ai';
+import { optimize, evaluateBatch, CmaEs, applyVariables, type DecisionVariable } from 'openflow3d/ai';
 ```
 
 ## Decision variables
 
 ```ts
-const vars = [
+const vars: DecisionVariable[] = [
   { name: 'servers', path: 'nodes[id=pack].capacity', type: 'int', min: 1, max: 8 },
   { name: 'amrs', path: 'nodes[id=amr].vehicles', type: 'int', min: 4, max: 20 },
   { name: 'release', path: 'demand[0].release.policy', type: 'choice', choices: ['release.leastAssigned', 'release.roundRobin'] },
@@ -51,9 +60,40 @@ or `prototype`. Variable names must be unique. `CmaEs` needs `sigma` > 0.
 ```ts
 const results = evaluateBatch(scenario, vars, [[3, 8, 0], [4, 8, 0], [4, 10, 1]], {
   seeds: [1, 2, 3, 4, 5],
-  objective: (kpis, v) => 40 * v.servers + 25 * v.amrs + kpis['Order time (min)'] * 10,
+  objective: (kpis, v) => 40 * Number(v.servers) + 25 * Number(v.amrs) + (kpis['Order time (min)'] ?? 0) * 10,
 });
 // results[i]: { values, objective: { mean, half, low, high, … }, perSeed, kpis }
+```
+
+The same on a small invented line, with one variable:
+
+```ts run
+import { applyVariables, evaluateBatch, type DecisionVariable } from 'openflow3d/ai';
+
+// Totes every 20 s to a pack station that takes about 50 s a tote: how many packers?
+const line = {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'pack', interval: { exp: 20 } },
+    { type: 'station', id: 'pack', position: [0, 0.8, 0], capacity: 1, processTime: { exp: 50 }, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+  kpis: [{ name: 'Time in system (s)', mean: 'out.timeInSystem' }],
+};
+const packers: DecisionVariable = { name: 'packers', path: 'nodes[id=pack].capacity', type: 'int', min: 1, max: 8 };
+const three = applyVariables(line, [packers], [3]) as typeof line; // a copy with the value set
+console.log(three.nodes[1]!.capacity, line.nodes[1]!.capacity); // 3 1
+
+// A packer costs as much as 40 s of a tote's time in the system.
+const ranked = evaluateBatch(line, [packers], [[3], [4], [5]], {
+  seeds: [1, 2, 3],
+  duration: 4 * 3600,
+  objective: (kpis, v) => 40 * Number(v.packers) + (kpis['Time in system (s)'] ?? 0),
+});
+for (const r of ranked) console.log(r.values, r.objective.mean.toFixed(1), '±', r.objective.half.toFixed(1));
+// { packers: 3 } 168.5 ± 1.4
+// { packers: 4 } 208.7 ± 0.5
+// { packers: 5 } 248.8 ± 1.4
 ```
 
 **Common random numbers.** Every candidate sees the same seeds, so differences

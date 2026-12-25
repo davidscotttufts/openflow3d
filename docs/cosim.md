@@ -231,6 +231,13 @@ and `examples/cosim/tank-participant.mjs` (JavaScript). The tests run both
 against the closed form (the Python one with `python3 -I`, when Python is
 installed).
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import type { CosimModel } from 'openflow3d/cosim';
+declare const model: CosimModel;
+declare const scenario: ScenarioSpec;
+-->
+
 ```ts
 import { CoSimulation, SimParticipant } from 'openflow3d/cosim';
 import { connectTcp, serveTcp, spawnParticipant } from 'openflow3d/cosim/node';

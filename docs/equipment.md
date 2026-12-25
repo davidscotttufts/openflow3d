@@ -65,6 +65,7 @@ Give their ids wherever a node id is expected.
 - **Capacity:** a full belt carries 3600 × `speed` / (load length + `spacing`) loads an hour, less what rounding to the time step takes: with 0.6 m totes, `spacing` 0.1 and the default `dt` of 0.02 s, about 1% at 0.5 m/s, 3% at 1 m/s and 8% at 2 m/s (a smaller `dt` loses less). At 0.5 m/s the ideal is 2,571 an hour. Belts joined end to end in a straight line carry the same. Junctions and turns carry less. In right-angle tests at 1 m/s with 10 m belts, a divert passed about 95% of the belt's rate with every load going straight on and 81% with every other load turning off, a merge 94% with one busy approach and 83% with two taking turns, and a 90° corner between two belts 71%. That is the most a right-angle corner can pass: loads turn on the spot there, so two of them need their length plus their width from centre to centre (1 m for a 0.6 × 0.4 m tote), and a corner passes at most 3600 × `speed` / (length + width) an hour, whatever the `spacing`, as long as that is smaller than the width. An arc passes more: with those totes 80% at a radius of 0.5 m, 84% at 1 m, 90% at 2 m and 93% at 3 m, within 2% of what keeping the gap on the bend allows. A short belt after a merge or divert lowers this: with 3 m, the divert passes 80% and the merge 78%.
 - **Junctions:** a track takes a load from a source, or from a track whose only exit it is, once the load ahead is its length plus `spacing` on. Where tracks merge or divide, or equipment (a station, an aisle, a dock) leads in, it takes a load only when the whole load fits, plus what it needs to clear the junction. Where only belts and sources lead in, that room may also be room that will open up: the load goes in if it would still come to rest clear of the junction with everything ahead of it queued to the end of the belt. So a queue never leaves a load standing across a merge or divert, and a moving belt isn't held back. Tracks in a loop keep the stricter rule, because a loop filled that tightly locks up sooner. A load from outside joins a loop of tracks only while the loop keeps enough free length for its loads to go round; a full one can stand still for good, because the loads at its exits may all be for another exit. So an infeed waits when the loop is nearly full (the first load always gets in). This holds where a track leads into the loop; equipment that puts its loads straight onto a loop isn't held back, so lead it in over a track. Loads near a junction move only where they are clear in 3D, and approaches to a merge take turns through the crossing. The crossing is worked out for each pair of load sizes, so a small load waits clear of a big one on the other approach; and the load behind one that turns onto its exit keeps clear of where that load will stand once turned (a load wider than it is long sticks out further back after a right-angle turn). An approach that turns more than 90° onto the exit leans over the exit beyond its start; its loads then also keep out of the way of loads still to come along the exit behind them, and a load waits to leave a merge while one on another approach stands in its way further along. Where the exit turns soon after the merge, or an approach ends in a bend, the back of a long load swings sideways as it goes round; loads on the approaches also keep out of that swing. The same holds at a divert whose exits bend at once: a load turning onto one exit swings its back corner over the end of the feeder, so the next load, bound for another exit, waits out of that swing, and loads just after the divert wait for one further along another exit to swing clear. A seeded fuzz of 15 such diverts (`test/core-round7.test.ts`: two or three arcs 30° to 70° apart, belts at different speeds, mixed and wide loads) runs with no overlaps and no lockups. A track that turns back more than 150° onto its exit runs back over it: connecting it raises a warning that says how to fix the layout (end the feeder with an arc so it meets the exit at 150° or less, or join it further along from the side), and until then its loads can touch loads on the exit or hold up the other approaches for long. The merge keeps loads apart over the last 3 m of each approach, or further back where the biggest loads seen so far on the approaches could touch (two narrow-angle feeders carrying loads wider than the belt take turns from where those loads first meet). Two approaches whose belts overlap before the last 3 m (feeders within about 10° of each other) raise a warning, as their loads will touch: spread them apart, or join one into the other first. With three or more approaches, a load held back by one approach also waits clear of the others, so the approaches can't each hold the merge against the next for ever. Four layouts are outside what the merge can keep apart, and each raises a warning when it is built or when the first load big enough arrives: a turn over 150°; an approach whose start lies beside its exit, so loads moving along the exit pass within reach of loads at that start; an approach that passes so close to its exit away from the junction that its loads reach over the exit; and a track that ends where another starts without leading into it (an infeed joining a main line just where a spur leaves it), whose waiting loads sit on the other's first metre. Connect such an infeed to the spur too, and it is part of that junction: where two approaches share two exits, their merge zones overlap at the fork and count as one, so the first load into either keeps both until it is through. There a load passing the corner of one approach can still graze a load waiting near the end of the other by up to about 1 cm for a few hundredths of a second, because the edge of the merge zone is found in 5 cm steps: a fuzz of 50 such rings over 600 s each (`test/helpers/junction-ring.ts`) showed it twice. `loadOverlaps` reports it; flow isn't affected and no warning is raised. A load on an approach also keeps clear of where a load that just turned onto the other exit is about to swing. Junctions turning up to 150° are collision-free with any load sizes unless one of these warnings is raised. A seeded fuzz of 60 random merges (`test/merge-fuzz.test.ts`: up to 150°, two or three approaches, mixed belt speeds, sizes and policies) runs with no overlaps and no lockups apart from the layouts that warn. A wider one (`test/merge-fuzz-wide.test.ts`) runs 2 to 5 approaches turning 5° to 175°, straight or ending in an arc, exits that are straight or turn, belt speeds of 0.3 to 2 m/s, loads up to 1.2 × 0.8 m (wider than the belt), all three policies, and in half the layouts a divert at the end of the exit (a spur turning 15° to 90° off, at its own speed): every layout either warns or runs with no overlaps and no lockups. A second search (`test/merge-ring.test.ts`) looked for a two-approach ring (two loads on one approach, one on the other, each waiting for the next) and found none: entries against a bigger load lie earlier on both approaches, so the two conditions it needs pull opposite ways. That search runs two approaches of mixed lengths, speeds and very mixed sizes (up to 0.9 × 0.7 m) under every policy.
 - **Merge policy:** `mergePolicy` on the track the others lead into says who goes first when loads wait on two approaches at once. `"first-come"` (the default up to 1.0.0-rc.8) keeps the merge for the approach whose load got there first; on a saturated merge its loads keep coming, so another approach can wait a long time (at 0°/90° with mixed sizes and a load offered every 0.5 s on each, 345 loads against 0 in 5 minutes). `"alternate"` (the default) makes the approaches take turns, in proportion to each feeder's `mergeWeight` (default 1; weight 2 gets two turns for every one), which gives 140 against 138 in the same case (`test/merge-policy.test.ts` pins both figures). Taking turns costs a saturated merge some capacity, because its loads can't follow each other closely (see Capacity above). `"priority"` lets the feeder with the higher `mergePriority` (default 0) go first whenever its loads wait or are coming up to the end; the others get the gaps. Under every policy a load already in another approach's way finishes crossing first, so the policies never lock a merge up. Where two approaches share two exits with different policies, each load follows the policy of the exit it takes. A `Source` that outputs onto a track that other tracks also lead into waits while a load coming off one of them, or one that just turned off at a divert there, would touch its load.
+- **Merge clearance:** `mergeClearance` (m, 0 to 1, default 0) on the track the others lead into keeps that much extra clear gap around loads in its merge zone: a load waiting on one approach stops that much further short of a load on another approach, or of one that has just landed on the merge. Use it where loads are drawn turning as they come in, whose corners swing beyond their box: a 0.6 × 0.4 m tote turning on the spot reaches 0.06 m past its length. JavaScript API only (not in the scenario format).
 - An `arc` takes an optional third number, a rise: a spiral is one arc of several turns.
 - `climb` makes inclines and declines.
 
@@ -273,6 +274,20 @@ unloaded and loaded again, see [operations](operations.md).
 
 `failures(sim)` takes equipment out of service by hand, on a schedule or at random. Targets are node ids, or parts such as `"<aisle>/shuttle/<level>"` (see each piece of equipment above). In a scenario, a source, a crew or a sink can't be a target (each would be counted as failing but change nothing): fail the track a source feeds or a sink is fed by, or a station.
 
+<!-- ts-prelude
+import { Buffer, Crew, Fleet, ProximityMonitor, Simulation, Station, Track, VerticalLift, failures, vec3, type FlowNode, type Vec3 } from 'openflow3d';
+declare const sim: Simulation;
+declare const station: Station;
+declare const output: FlowNode;
+declare const feed: Track;
+declare const outs: FlowNode[];
+declare const crew: Crew;
+declare const forklifts: Fleet;
+declare const home: Vec3;
+declare const waypoints: Record<string, Vec3>;
+declare const lanes: [from: string, to: string][];
+-->
+
 ```ts
 const f = failures(sim);
 f.set('pick-1', true);                 // down now, until f.set('pick-1', false)
@@ -352,17 +367,30 @@ To make it a scenario node type, register it with `registerNodeKind({ type, chec
 
 `CollisionWorld` answers "would this hit anything?" for placement and clearance. It handles oriented boxes (heading and pitch), upright cylinders, points and segments, and it is deterministic, with no dynamics.
 
-```ts
-import { CollisionWorld, box, cylinder, simulationWorld, loadOverlaps } from 'openflow3d';
+```ts run
+import { CollisionWorld, Simulation, box, buildScenario, cylinder, simulationWorld, loadOverlaps } from 'openflow3d';
 
 const world = new CollisionWorld();
 world.add('table', box(1.2, 0.8, 0.9), { x: 0, y: 0, z: 0, yaw: Math.PI / 4 });
-world.overlaps(cylinder(0.3, 1.75), { x: 0.5, y: 0, z: 0 }); // ['table']
+console.log(world.overlaps(cylinder(0.3, 1.75), { x: 0.5, y: 0, z: 0 })); // ['table']
 world.pairs(); // overlapping pairs, in the order bodies were added
 
-simulationWorld(sim); // belts, tables, operators, pallet-cell posts and vehicle lanes as bodies, tagged by node id
-simulationWorld(sim, { vehicles: { forklifts: { length: 3.4, width: 1.2 } } }); // lane strips at a fleet's vehicle size
-loadOverlaps(sim); // pairs of loads that overlap right now: [] in a sound layout
+// An invented line: a belt into a station.
+const sim = new Simulation({ seed: 1 });
+buildScenario(sim, {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'belt', interval: 5 },
+    { type: 'track', id: 'belt', path: { start: [0, 0.8, 0], segments: [{ straight: 6 }] }, exits: ['pack'] },
+    { type: 'station', id: 'pack', position: [6.6, 0.8, 0], processTime: 4, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+});
+sim.run(120);
+const plant = simulationWorld(sim); // belts, tables, operators, pallet-cell posts and vehicle lanes as bodies, tagged by node id
+console.log(plant.overlaps(cylinder(0.3, 1.75), { x: 3, y: 0, z: 0.4 }).length > 0); // true: a person there would stand in the belt
+// simulationWorld(sim, { vehicles: { forklifts: { length: 3.4, width: 1.2 } } }): lane strips at a fleet's vehicle size
+console.log(loadOverlaps(sim)); // pairs of loads that overlap right now: [] in a sound layout
 ```
 
 ## Crew (walking operators)
@@ -406,7 +434,7 @@ new Crew(sim, {
   skills: [['pick'], ['pick'], ['pick', 'pack']],           // per person, repeating
   walkGraph: { waypoints, lanes },                          // walk along marked walkways
 });
-new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
+new Station(sim, { id: 'pack1', position: vec3(0, 0.8, 0), processTime: 30, output, crew, crewSkill: 'pack' });
 ```
 
 - `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `fatigue` is 0 to 1.

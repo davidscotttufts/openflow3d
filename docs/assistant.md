@@ -49,6 +49,15 @@ The six simulation tools give the same results as the MCP server's tools of the 
 
 By default the tools run in the page's own thread: the wall-clock limit is checked between simulation steps, and the page waits while a tool runs. For a hard limit that never blocks the page, run them in a worker with `workerToolRunner`. A call over its limit, or stopped, ends the worker at once; the next call starts a new one.
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import type { AssistantTool, ChatFunction, ChatMessage, ChatReply } from 'openflow3d/assistant';
+declare const chat: ChatFunction;
+declare const scenario: ScenarioSpec;
+declare const url: string, model: string;
+declare function openAiCompatibleChat(o: { url: string; model: string }): ChatFunction;
+-->
+
 ```ts
 // tools-worker.ts, bundled as its own file
 import { serveAssistantTools } from 'openflow3d/assistant';
@@ -106,19 +115,19 @@ console.log(assistant.state.scenario); // null: back to before
 
 ```tsx
 import { useMemo, useState } from 'react';
-import { Assistant } from 'openflow3d/assistant';
+import { Assistant, type ChatFunction } from 'openflow3d/assistant';
 import { AssistantPanel } from 'openflow3d/assistant/react';
 import { OpenFlowView } from 'openflow3d/react';
-import { Simulation, buildScenario } from 'openflow3d';
+import { Simulation, buildScenario, type ScenarioSpec } from 'openflow3d';
 
-function Page({ start, chat }) {
+function Page({ start, chat }: { start: ScenarioSpec; chat: ChatFunction }) {
   const [scenario, setScenario] = useState(start);
   const sim = useMemo(() => {
     const s = new Simulation({ seed: scenario.seed });
     buildScenario(s, scenario);
     return s;
   }, [scenario]);
-  const assistant = useMemo(() => new Assistant({ chat, scenario: start, onChange: setScenario }), [chat]);
+  const assistant = useMemo(() => new Assistant({ chat, scenario: start, onChange: (s) => s && setScenario(s) }), [chat]);
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', height: '100vh' }}>
       <OpenFlowView source={sim} />
@@ -138,7 +147,8 @@ The panel shows the conversation, each tool call on one line (open it for its ar
 ## Your model: the chat function
 
 ```ts
-type ChatFunction = (messages: ChatMessage[], tools: AssistantTool[], ctx: { signal: AbortSignal }) => Promise<{ text?: string; toolCalls?: { id: string; name: string; arguments: unknown }[]; raw?: unknown }>;
+type ChatFunction = (messages: readonly ChatMessage[], tools: readonly AssistantTool[], ctx: { signal: AbortSignal }) => ChatReply | Promise<ChatReply>;
+// ChatReply: { text?: string; toolCalls?: { id: string; name: string; arguments: unknown }[]; raw?: unknown }
 ```
 
 `messages` are `system`, `user`, `assistant` (with `toolCalls`) and `tool` (with `toolCallId`, `isError`) messages. `tools` have a name, a description and a JSON Schema of their arguments; it is empty when the tool-call limit has been reached, so leave the tools out of the request then. `arguments` may be an object or its JSON text. Honour `signal`. `raw` is kept with the assistant message and given back on later calls, for APIs that need a reply's parts sent back unchanged.
@@ -160,7 +170,7 @@ It listens on 127.0.0.1 only, takes POST on one path (`/v1/chat/completions`, or
 
 `examples/assistant/adapters.ts` (copy it into your app; it uses only `fetch`):
 
-```ts
+```ts no-check
 import { openAiCompatibleChat, anthropicChat } from './adapters.js';
 
 // Through the proxy: no key in the page.
@@ -187,7 +197,7 @@ const chat: ChatFunction = async (messages, tools, { signal }) => {
     }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-  const message = (await res.json()).choices[0].message;
+  const message: { content?: string; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } = (await res.json()).choices[0].message;
   return { text: message.content ?? '', toolCalls: (message.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function.name, arguments: c.function.arguments })) };
 };
 ```

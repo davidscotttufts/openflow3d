@@ -68,6 +68,13 @@ console.log(layout.columns, layout.nodes.map((n) => `${n.id} x ${n.x0} y ${n.y0}
 
 Grouping conveyor tracks by kind puts the belts before and after a sorter into one box, so most loads go round: the diagram is right, but zones usually say more.
 
+<!-- ts-prelude
+import type { Simulation } from 'openflow3d';
+import { flowSankey } from 'openflow3d/data';
+declare const run: { sim: Simulation }; // from runScenario(..., { recordHistory: true })
+declare const zones: Record<string, string[]>;
+-->
+
 ```ts
 const byZone = flowSankey(run, {
   groupBy: 'zone',

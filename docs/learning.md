@@ -9,11 +9,23 @@ or in worker threads, with no Python.
 `ScenarioEnv` (from `openflow3d/ai`) turns a scenario into an environment
 that is stepped one decision at a time.
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import { DecisionDriver, ScenarioEnv, modelDecider, runDecisions, type EnvDecision } from 'openflow3d/ai';
+import type { OperationsSpec } from 'openflow3d/operations';
+declare const scenario: ScenarioSpec;
+declare const operations: OperationsSpec;
+declare const driver: DecisionDriver;
+declare const bytes: Uint8Array;
+declare const ort: any; // onnxruntime-web
+declare function chooseRow(d: EnvDecision): number;
+-->
+
 ```ts
 const env = new ScenarioEnv(scenario, { drive: ['forklifts'], horizon: 3600 });
 let s = env.reset(1);                         // seed 1, run to the first decision
 while (!s.truncated) {
-  const d = s.decisions[0];                   // { id, owner, point, features, mask, choices, view }
+  const d = s.decisions[0]!;                  // { id, owner, point, features, mask, choices, view }
   s = env.step({ [d.id]: chooseRow(d) });     // a row of d.features
 }
 ```
