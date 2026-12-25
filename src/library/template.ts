@@ -4,7 +4,7 @@
 // one (src/sd/expr.ts); this file walks what it parsed. Nothing is ever passed
 // to eval or Function, and no code of a brick runs.
 import { SdExpressionError, parseSdExpression, type SdNode } from '../sd/expr.js';
-import { BRICK_FUNCTIONS, type BrickValues } from './spec.js';
+import { BRICK_FUNCTIONS, LIBRARY_LIMITS, type BrickValues } from './spec.js';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -100,19 +100,74 @@ export function evalBrickExpr(node: SdNode, values: BrickValues): number {
   return go(node);
 }
 
-const PLACEHOLDER = /\$\$\{|\$\{([^}]*)\}/g;
+/** The longest name a `${name}` can hold: a parameter's name is no longer (`LIBRARY_LIMITS.maxId`). */
+const MAX_NAME = LIBRARY_LIMITS.maxId;
 
-/** The names in the `${name}` of a text (`$${` is a plain `${` and names nothing). */
-export function textParams(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(PLACEHOLDER)) if (m[1] !== undefined) out.push(m[1]);
-  return out;
+/**
+ * Walk a text's `${name}` from left to right, in time that grows with the
+ * text's length only: a "${" is looked at once, and its "}" is searched for
+ * no further than a name can be long. (A regular expression for this goes
+ * quadratic on a text of many "${" and no "}".) `lit` gets the text between,
+ * with "$${" already turned into "${"; `name` gets each name; `open` gets the
+ * place of a "${" that is not closed in time, which is then left as text.
+ */
+function walkText(text: string, lit: (s: string) => void, name: (n: string, raw: string) => void, open: (at: number) => void): void {
+  let from = 0;
+  for (;;) {
+    const i = text.indexOf('${', from);
+    if (i < 0) break;
+    if (i > from && text[i - 1] === '$') {
+      lit(`${text.slice(from, i - 1)}\${`);
+      from = i + 2;
+      continue;
+    }
+    const limit = Math.min(text.length, i + 2 + MAX_NAME + 1);
+    let j = i + 2;
+    while (j < limit && text[j] !== '}') j++;
+    if (j < limit) {
+      lit(text.slice(from, i));
+      name(text.slice(i + 2, j), text.slice(i, j + 1));
+      from = j + 1;
+    } else {
+      open(i);
+      lit(text.slice(from, i + 2));
+      from = i + 2;
+    }
+  }
+  lit(text.slice(from));
+}
+
+/**
+ * The names in the `${name}` of a text (`$${` is a plain `${` and names
+ * nothing), and where the first `${` with no `}` within a name's length is
+ * (counted from 0), or -1.
+ */
+export function textParams(text: string): { names: string[]; unclosed: number } {
+  const names: string[] = [];
+  let unclosed = -1;
+  if (text.includes('${'))
+    walkText(
+      text,
+      () => undefined,
+      (n) => void names.push(n),
+      (at) => {
+        if (unclosed < 0) unclosed = at;
+      },
+    );
+  return { names, unclosed };
 }
 
 /** A text with each `${name}` replaced by that parameter's value, and `$${` by `${`. A name not in `values` is left as it is. */
 export function fillText(text: string, values: BrickValues): string {
   if (!text.includes('${')) return text;
-  return text.replace(PLACEHOLDER, (all, name: string | undefined) => (name === undefined ? '${' : Object.hasOwn(values, name) ? String(values[name]) : all));
+  const out: string[] = [];
+  walkText(
+    text,
+    (s) => void out.push(s),
+    (n, raw) => void out.push(Object.hasOwn(values, n) ? String(values[n]) : raw),
+    () => undefined,
+  );
+  return out.join('');
 }
 
 /**

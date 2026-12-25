@@ -266,6 +266,17 @@ describe('validateBrick', () => {
     const b1 = withBrick((b) => (b.fragment.name = 'Belt ${lenght} m'));
     expect(validateBrick(b1)).toEqual([{ path: 'fragment.name', message: '${lenght} names no parameter of the brick (did you mean "length"?) (write "$${" for a plain "${")' }]);
     expect(paths(withBrick((b) => (b.fragment.name = 'costs $${length}')))).toEqual([]);
+    // A "${" that is never closed is an error, not a guess; and many of them cost no more than their length.
+    expect(validateBrick(withBrick((b) => (b.fragment.name = 'Belt ${length')))).toEqual([{ path: 'fragment.name', message: 'has a "${" at character 6 with no "}" after a name (write "$${" for a plain "${")' }]);
+    expect(validateBrick(withBrick((b) => (b.fragment.name = `\${${'x'.repeat(65)}}`)))[0]!.message).toMatch(/with no "}" after a name/);
+    expect(validateBrick(withBrick((b) => (b.fragment.name = `\${${'x'.repeat(64)}}`)))[0]!.message).toMatch(/names no parameter/);
+    const t0 = performance.now();
+    const flood = validateBrick(withBrick((b) => (b.fragment.description = '${'.repeat(400_000))));
+    expect(flood).toHaveLength(1);
+    expect(flood[0]!.path).toBe('fragment.description');
+    expect(validateBrick(withBrick((b) => (b.fragment.description = '$${|'.repeat(200_000))))).toEqual([]);
+    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(issuesOf(() => instantiateBrick(withBrick((b) => (b.fragment.name = '${length} and ${')) as Brick)).map((i) => i.path)).toEqual(['fragment.name']);
     const bind = (entry: unknown) => validateBrick(withBrick((b) => b.bind.push(entry)));
     expect(bind({ pointer: '/fragment/nodes/0/path/start/0', expr: 'length * 0' })).toEqual([]);
     expect(bind({ pointer: '/fragment/nodes/0/spacing', param: 'length' })).toEqual([{ path: 'bind[3].pointer', message: '/fragment/nodes/0/spacing is not there: write a value there for the parameter to replace' }]);

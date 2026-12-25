@@ -224,7 +224,11 @@ function checkFragmentValues(fragment: Obj, at: string, params: Map<string, Bric
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) err(path, `must be a finite number, got ${v}`);
     } else if (typeof v === 'string') {
-      if (params && v.includes('${')) for (const name of textParams(v)) if (!params.has(name)) err(path, `\${${name.length > 40 ? `${name.slice(0, 40)}…` : name}} names no parameter of the brick${near(name, params.keys())} (write "$\${" for a plain "\${")`);
+      if (params && v.includes('${')) {
+        const found = textParams(v);
+        for (const name of new Set(found.names)) if (!params.has(name)) err(path, `\${${name.length > 40 ? `${name.slice(0, 40)}…` : name}} names no parameter of the brick${near(name, params.keys())} (write "$\${" for a plain "\${")`);
+        if (found.unclosed >= 0) err(path, `has a "\${" at character ${found.unclosed + 1} with no "}" after a name (write "$\${" for a plain "\${")`);
+      }
     } else if (v && typeof v === 'object') {
       if (depth >= MAX_DEPTH) {
         ok = false;
@@ -482,7 +486,8 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 function fillFragment(v: unknown, path: string, values: BrickValues, err: Err): unknown {
   if (typeof v === 'string') {
     const s = fillText(v, values);
-    if (s !== v && s.length > L.maxText) err(path, `is ${s.length} characters long once its parameters are filled in: the most is ${L.maxText}`);
+    // Only a text its parameters made longer: "$${" alone makes one shorter.
+    if (s.length > v.length && s.length > L.maxText) err(path, `is ${s.length} characters long once its parameters are filled in: the most is ${L.maxText}`);
     return s;
   }
   if (Array.isArray(v)) for (let i = 0; i < v.length; i++) v[i] = fillFragment(v[i], `${path}[${i}]`, values, err);
@@ -669,7 +674,7 @@ export function brickWarnings(json: unknown, base = ''): LibraryIssue[] {
     for (const n of b.expr?.names ?? []) used.add(n);
   }
   const walk = (v: unknown): void => {
-    if (typeof v === 'string') for (const n of textParams(v)) used.add(n);
+    if (typeof v === 'string') for (const n of textParams(v).names) used.add(n);
     else if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
