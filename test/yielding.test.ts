@@ -61,7 +61,7 @@ const MEASURED_FAST = new Set<string>([
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
   'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
   'conservation-proof-fail.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
-  'core-r8.test.ts', 'core-r9.test.ts', 'motion-visual.test.ts', 'host-mount.test.tsx', 'cosim-fmu.test.ts', 'cosim-rpc.test.ts', 'cosim-topple.test.ts', 'cosim.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
+  'core-r8.test.ts', 'core-r9.test.ts', 'motion-visual.test.ts', 'view-seek.test.ts', 'host-mount.test.tsx', 'cosim-fmu.test.ts', 'cosim-rpc.test.ts', 'cosim-topple.test.ts', 'cosim.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
   'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts', 'emulate.test.ts',
   'energy.test.ts', 'equipment-check.test.tsx', 'equipment-extra-cubegrid.test.ts', 'equipment-extra-stacker.test.ts', 'equipment-extra-tugger.test.ts', 'equipment-extra-worker.test.ts', 'equipment-gaps.test.ts', 'equipment-r10.test.ts',
   'equipment-r11.test.ts', 'equipment-r3.test.ts', 'equipment-r4.test.ts', 'equipment-r4b.test.ts',

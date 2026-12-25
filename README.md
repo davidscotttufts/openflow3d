@@ -56,6 +56,20 @@ npm install openflow3d@latest three
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
 
+**ES modules only.** Every entry point (`openflow3d`, `openflow3d/three`, `openflow3d/assets`, ...) is an ES module with an `import` condition and no `require` one, so `require('openflow3d')` and `require.resolve('openflow3d/assets')` fail. A CommonJS script or host loads it with a dynamic import, which works in any CommonJS file:
+
+```js
+// CommonJS (a .cjs file, or a package without "type": "module")
+async function main() {
+  const { runScenario } = await import('openflow3d');
+  const { inspectGltf } = await import('openflow3d/assets');
+  // ...
+}
+main();
+```
+
+To find an entry's file from CommonJS, where `require.resolve` can't, read the `exports` map in `node_modules/openflow3d/package.json` (the package does not export `package.json` itself); in an ES module, `import.meta.resolve('openflow3d/assets')` gives it. A CommonJS build is not shipped: it would be a second build of every entry, kept in step with the first.
+
 **New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). To learn it properly, take the [training course](docs/course/README.md): ten short lessons from a first scenario to proofs, operations, live data and the assistant tools, with exercises and a [certification quiz](docs/course/quiz.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
 
 **Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (the fulfilment centre), with more in the [examples gallery](https://davidscotttufts.github.io/openflow3d/gallery.html): goods-to-person, a distribution centre, a 20,000-load stress test, the React kit, react-three-fiber, embedding, and the [docs](https://davidscotttufts.github.io/openflow3d/docs/).
@@ -103,7 +117,7 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 - open any clicked asset on its own with `openGallery()`, to rotate, pan and zoom it;
 - switch views with `setView`, using `ride` to travel along with the selected load or rider and `walk` to walk the floor at eye height (arrows or WASD, drag to look, click the floor to go there; equipment and anything added to `view.walkWorld`, such as walls, stops you; stairs and decks given to `view.walker.setSurfaces` take you up and down).
 
-Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
+Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture. Seeking is deterministic: `seek(t)` gives the same run as running from the start to `t`, and paused (`pause()`, or `autoplay: false`) the view holds that time, so `view.pause(); view.renderAt(t)` gives the same still picture every time, for screenshots and picture comparisons. A plain `Simulation` source seeks forward only.
 
 Loads can be drawn turning smoothly through corners and easing across joins and into stations with `setMotion(view, loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true }))` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
 

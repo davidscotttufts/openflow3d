@@ -162,6 +162,9 @@
     "CheckDistOptions": [
       "nonNegative?: boolean"
     ],
+    "checkDxfSignature": [
+      "(file: string | Uint8Array | ArrayBuffer) => void"
+    ],
     "checkMlp": [
       "(net: MlpSpec, inputs: number) => void"
     ],
@@ -486,16 +489,40 @@
       "output: FlowNode",
       "place?: [dx: number, dz: number]"
     ],
+    "DxfFormatError": [
+      "new (code: DxfFormatError[\"code\"], message: string) => DxfFormatError",
+      "code: \"DXF_BINARY\" | \"DWG_UNSUPPORTED\"",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "DxfImportReport": [
+      "conveyors: number",
+      "entities: number",
+      "joined: number",
+      "layers: Record<string, DxfLayerRole>",
+      "pieces: number",
+      "piecesPerConveyor: number[]",
+      "skipped: number",
+      "stations: number",
+      "warnings: ImportWarning[]"
+    ],
     "DxfLayer": [
       "entities: number",
       "name: string",
       "types: Record<string, number>"
+    ],
+    "DxfLayerRole": [
+      "\"none\" | \"station\" | \"conveyor\""
     ],
     "dxfLayers": [
       "(text: string) => DxfLayer[]"
     ],
     "DxfOptions": [
       "conveyorLayer?: RegExp",
+      "layers?: Record<string, DxfLayerRole>",
+      "onCodedWarning?: (warning: ImportWarning) => void",
+      "onReport?: (report: DxfImportReport) => void",
       "onWarning?: (message: string) => void",
       "scale?: number",
       "stableIds?: boolean",
@@ -738,6 +765,14 @@
       "load: number",
       "t: number"
     ],
+    "ImportWarning": [
+      "code: ImportWarningCode",
+      "message: string",
+      "params: Record<string, string | number | string[]>"
+    ],
+    "ImportWarningCode": [
+      "\"LAYOUT_TOO_FEW_POINTS\" | \"LAYOUT_ZERO_LENGTH\" | \"LAYOUT_SHARED_END\" | \"LAYOUT_CLOSED_LOOP\" | \"LAYOUT_STATION_UNREACHED\" | \"DXF_NO_UNITS\" | \"DXF_NOT_NUMBERS\" | \"DXF_NOT_NUMBERS_COUNT\" | \"DXF_TOO_FEW_POINTS\" | \"DXF_ZERO_LENGTH\" | \"DXF_TILTED\" | \"DXF_BAD_RADIUS\" | \"DXF_EMPTY_POLYLINE\""
+    ],
     "InductOptions": [
       "at: number",
       "capacity?: number",
@@ -785,6 +820,7 @@
     "LayoutOptions": [
       "height?: number",
       "name?: string",
+      "onCodedWarning?: (warning: ImportWarning) => void",
       "onWarning?: (message: string) => void",
       "processTime?: number",
       "rate?: number",
@@ -6588,7 +6624,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"conveyor\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
