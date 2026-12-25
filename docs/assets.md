@@ -130,3 +130,75 @@ Only load slots (`load` and `load:<kind>`) use `lod`. Equipment, people and vehi
 ## Writing simple models in code
 
 `openflow3d/assets` has `writeGlb` and `boxMesh`. They write small untextured GLB files, optionally with keyframe animation. `scripts/make-sample-models.mjs` uses them to build the demo's tote, picker, shuttle and lift.
+
+## Imported models covering equipment
+
+A `node:<id>` slot replaces one node's drawing with a model placed at the node. A big imported model, a whole hall or a line from CAD, is different: it is placed once, in layout coordinates, and already draws many nodes. Its conveyors, racks and lifts would show twice, the model's and the built-in shapes on top. Tell the view who draws each node instead of hiding meshes by name or by child index.
+
+`view.setNodeDrawing(ids, drawing)` takes one node id or a list, and one of:
+
+| `drawing` | What the view draws for the node |
+|---|---|
+| `'built-in'` | Its built-in shapes (the default) |
+| `'imported'` | Nothing of its own: an imported model draws it |
+| `'hidden'` | Nothing |
+
+With `'imported'` or `'hidden'` the node's built-in shapes (rollers, frames, supports, racks, lifts and the rest) step aside. Loads still move over it, the heat map still colours it, its bottleneck label still shows, and clicking where it stands still picks it. `view.nodeDrawing(id)` says which applies. The `drawnByModel` option (a list of ids, or a test per node) puts nodes aside from the first frame. A node put aside is still framed by `frameAll`. In a batched view (`batch`), changing a node rebuilds the batches once per call, so pass every id in one call.
+
+`openflow3d/three/imported` (experimental, not in any page script) does this for you. `importModel(view, { src, covers })` loads a model into the view, under `view.equipment`. The nodes in `covers` step aside when it has loaded. They come back if it fails to load or when it is disposed, unless another imported model still covers them:
+
+<!-- ts-prelude
+import type { FlowView } from 'openflow3d/three';
+declare const view: FlowView;
+-->
+
+```ts
+import { importModel } from 'openflow3d/three/imported';
+
+const hall = importModel(view, {
+  src: '/models/hall.glb',
+  covers: ['infeed', 'c1', 'c2', 'aisle1'],
+  up: 'z',
+  merge: true,
+});
+await hall.ready; // never rejects: see hall.status ('ready' or 'failed') and hall.error
+```
+
+Placement options are those of a slot (`scale`, `rotateY`, `up`, `rotation`, `offset`). To avoid a frame with both drawings while the file loads, pass the same ids as `drawnByModel` too: a failed load still brings them back. `importModels(view, list)` takes several at once.
+
+Parts of the model can stand for nodes. By default a part belongs to the node named by the nearest `userData.nodeId` up its tree, which is where glTF `extras: { "nodeId": "c1" }` lands. Pass `nodeOf: (object) => id` to decide otherwise. Such parts are picked as their node: the tooltip, the `pick` event and the gallery work as on the built-in shapes. `hall.nodes` lists the ids found, `hall.meshesOf(id)` gives a node's meshes and `hall.nodeAt(hit)` the node of a raycast hit.
+
+## Whole-plant models: tiles, far model, merging
+
+A whole plant can be too big to load as one file. Cut it into tiles, a GLB per area, in layout coordinates, and list them in a tile manifest (`schema/tiles-v1.json`):
+
+```json
+{
+  "version": 1,
+  "tiles": [
+    { "id": "a1", "url": "tiles/a1.glb", "bounds": { "min": [0, 0, 0], "max": [50, 12, 50] } },
+    { "id": "a2", "url": "tiles/a2.glb", "bounds": { "min": [50, 0, 0], "max": [100, 12, 50] } }
+  ],
+  "far": { "url": "plant-far.glb", "distance": 400, "near": 300 },
+  "enter": 60,
+  "exit": 80,
+  "maxTiles": 16,
+  "covers": ["infeed", "c1", "c2"]
+}
+```
+
+```ts
+import { loadPlantTiles } from 'openflow3d/three/imported';
+
+const plant = loadPlantTiles(view, '/plant/tiles.json', { merge: true });
+await plant.ready;
+```
+
+- **Tiles.** A tile is loaded when the camera comes within `enter` metres of its box (default 60), and let go beyond `exit` (default 1.25 × `enter`). The gap between the two keeps a tile from flickering in and out at one distance. At most `maxTiles` are held at once (default 16), the nearest first, and `concurrency` (default 2) load at a time. A tile that is let go has its geometries, materials and textures freed. A tile that fails to load is reported (`plant.failed`, `onError`) and not asked for again until the camera has gone beyond `exit` and come back. In the plan view the distance is that of the 3D camera seeing the same span from above, as for load models' `lod`.
+- **Far model.** `far` is a low-detail stand-in for the whole plant. It shows when the camera is farther than `far.distance` from the plant's box, and gives way to tiles inside `far.near` (default 0.85 × `distance`). It stays until the tiles near the camera have arrived, so there is never a gap.
+- **Covers.** The nodes in `covers` (and in the `covers` option) step aside once the far model or the first tile shows. They come back if the manifest or the far model fails, and on `plant.dispose()`.
+- **Merging.** With `merge: true`, static meshes that share a material are merged into one geometry per material when a model or tile loads: a few draw calls instead of thousands. Each merged mesh remembers which triangles came from which node, so picking still names the node. Transparent, skinned, morphing and multi-material meshes are left as they are, and merged copies keep only position, normal, UVs and colour. `merge: { cell: 40 }` merges per 40 m square instead, so the camera can still skip parts out of view. `mergeByMaterial(root)` does the same to any three.js object.
+
+The view follows the camera every frame and when the controls move it while paused. `plant.update()` chooses tiles again after you move the camera some other way. `plant.loaded`, `plant.loading` and `plant.farVisible` say what shows, and `onChange` is called when that changes. A `load(url, signal)` option loads the files yourself, from a cache for example.
+
+The parts without three.js are exported too, for tools that cut or check tiles in Node: `checkTileManifest` (every problem with its JSON path), `readTileManifest`, `tileManifestJsonSchema`, `tileLimits`, `selectTiles` (which tiles to hold for a camera position), `distanceToBox`, `tilesBounds` and `farShown`.

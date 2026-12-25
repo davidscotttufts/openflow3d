@@ -33,7 +33,8 @@ await build({
                export { scenarioExtraJsonSchema } from './src/equipment-extra/schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';
                export { splatAlignmentJsonSchema, makeSplatAlignment } from './src/splat/index.ts';
-               export { pickedPairs, HALL_CROP } from './examples/splat/hall.ts';`,
+               export { pickedPairs, HALL_CROP } from './examples/splat/hall.ts';
+               export { tileManifestJsonSchema } from './src/three/tiles.ts';`,
     resolveDir: root,
     loader: 'ts',
   },
@@ -43,7 +44,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { scenarioExtraJsonSchema, goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, describeScenarioSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, tagPositionsJsonSchema, tagMapJsonSchema, tracksJsonSchema, areasJsonSchema, areaFiguresJsonSchema, buildingJsonSchema, buildingReadingsJsonSchema, siteJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
+const { scenarioExtraJsonSchema, goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, describeScenarioSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, tagPositionsJsonSchema, tagMapJsonSchema, tracksJsonSchema, areasJsonSchema, areaFiguresJsonSchema, buildingJsonSchema, buildingReadingsJsonSchema, siteJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP, tileManifestJsonSchema } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -112,4 +113,6 @@ writeFileSync(join(root, 'schema/emulator-tests-v1.json'), `${JSON.stringify(emu
 writeFileSync(join(root, 'schema/cosim-model-v1.json'), `${JSON.stringify(cosimModelJsonSchema, null, 2)}\n`);
 // Scenarios with stacker cranes, cube-grid storage or tugger trains (openflow3d/equipment-extra, docs/equipment-extra.md).
 writeFileSync(join(root, 'schema/scenario-extra-v1.json'), `${JSON.stringify(describeScenarioSchema(scenarioExtraJsonSchema()), null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/cameras-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json, schema/bundle-v1.json, schema/wms-{events,map}-v1.json, schema/splat-alignment-v1.json, schema/emulator-tests-v1.json, schema/cosim-model-v1.json, schema/scenario-extra-v1.json and examples/splat/hall-alignment.json');
+// Whole-plant models in tiles (openflow3d/three/imported, docs/assets.md).
+writeFileSync(join(root, 'schema/tiles-v1.json'), `${JSON.stringify(tileManifestJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/cameras-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json, schema/bundle-v1.json, schema/wms-{events,map}-v1.json, schema/splat-alignment-v1.json, schema/emulator-tests-v1.json, schema/cosim-model-v1.json, schema/scenario-extra-v1.json, schema/tiles-v1.json and examples/splat/hall-alignment.json');
