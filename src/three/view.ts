@@ -43,6 +43,7 @@ import { HeatLayer, heatGradientCSS } from './heat.js';
 import { LIGHTING_PRESETS, type Lighting, type LightingPreset, applyLighting } from './lighting.js';
 import { checkModelSlots, type ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
+import type { LoadMotion } from './motion.js';
 import { floorCheck } from './obstacles.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
@@ -170,6 +171,13 @@ export interface FlowViewOptions {
   onContextLost?: (view: FlowView) => void;
   /** Called when the WebGL context comes back: the view draws again, and plays on if it was playing. */
   onContextRestored?: (view: FlowView) => void;
+  /**
+   * Draw loads with this motion (from `loadMotion` in `openflow3d/three`):
+   * visual only. The ride and follow camera, the selection ring and the label
+   * keep to the drawn pose too. Change it with `setMotion`. Default: none,
+   * loads drawn as simulated.
+   */
+  motion?: LoadMotion | null;
 }
 
 type Listener<T> = (value: T) => void;
@@ -377,6 +385,7 @@ export class FlowView {
     // Loads
     this.loads = new LoadLayer(this.theme, 1024, this.models);
     this.loads.colorOf = opts.colorOf;
+    if (opts.motion) this.loads.motion = opts.motion;
     this.loads.object.name = 'loads';
     this.scene.add(this.loads.object);
     this.applyQuality();
@@ -1477,6 +1486,25 @@ export class FlowView {
     filterTextures(this.renderer, this.q, this.loads.object);
   }
 
+  /** Where `load` is drawn: its simulated pose, through the load motion if one is set (`setMotion`). */
+  private poseOf(load: Load): Pose | null {
+    const p = this.sim.poseOf(load, this.scratchPose);
+    return p && this.loads.motion ? this.loads.motion(load, p, this.sim) : p;
+  }
+
+  /**
+   * Draw loads with `motion` (from `loadMotion`), or as simulated (null).
+   * Visual only: the simulation, its events and KPIs are not touched. The
+   * ride and follow camera, the selection ring and the label keep to the
+   * drawn pose. A paused view is drawn again at once.
+   */
+  setMotion(motion: LoadMotion | null): void {
+    this.assertLive('setMotion');
+    if (motion != null && typeof motion !== 'function') throw new TypeError(`FlowView.setMotion: motion must be a function from loadMotion(...) or null, got ${typeof motion}`);
+    this.loads.motion = motion ?? null;
+    if (!this.running) this.renderAt(this.sim.time);
+  }
+
   private updateSelection(): void {
     if (this.riderId !== null) {
       const e = this.riderEye();
@@ -1504,7 +1532,7 @@ export class FlowView {
       this.labelEl.style.display = 'none';
       return;
     }
-    const p = this.sim.poseOf(load, this.scratchPose);
+    const p = this.poseOf(load);
     if (!p) return;
     this.marker.visible = true;
     this.marker.position.set(p.x, 0.005, p.z);
@@ -1522,7 +1550,7 @@ export class FlowView {
     }
     const load = this.selected;
     if (!load) return;
-    const p = this.sim.poseOf(load, this.scratchPose);
+    const p = this.poseOf(load);
     if (!p) return;
     if (this.mode === 'ride') {
       const back = 2.4;
@@ -1735,7 +1763,7 @@ export class FlowView {
     const { style } = this.labelEl;
     if (style.display === 'none') return;
     const load = this.selected;
-    const p = load ? this.sim.poseOf(load, this.scratchPose) : this.riderEye();
+    const p = load ? this.poseOf(load) : this.riderEye();
     if (!p) return;
     if (!load && this.mode === 'ride') {
       // Who is ridden is behind the camera: the name goes in the corner.
@@ -2098,7 +2126,7 @@ const CONTEXT_EVENTS = ['webglcontextlost', 'webglcontextrestored'];
 const settings = (preset: QualityPreset, shadows: boolean, shadowMapSize: number, pixelRatio: number, lodScale = 1): ViewQualitySettings => ({ preset, shadows, shadowMapSize, pixelRatio, anisotropy: 0, lodScale });
 const PRESETS: Record<QualityPreset, ViewQualitySettings> = { high: settings('high', true, 2048, 2), medium: settings('medium', true, 1024, 1.5, 0.75), low: settings('low', false, 1024, 1) };
 
-const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality qualityOptions keyboard walk galleryRenderer onContextLost onContextRestored'.split(' ');
+const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality qualityOptions keyboard walk galleryRenderer onContextLost onContextRestored motion'.split(' ');
 
 /** Option kinds the constructor doesn't check elsewhere; unknown keys warn. */
 function checkViewOptions(opts: FlowViewOptions): void {
@@ -2109,6 +2137,7 @@ function checkViewOptions(opts: FlowViewOptions): void {
   };
   for (const k of ['autoplay', 'tooltip', 'stats', 'keyboard', 'reducedMotion']) want(k, (v) => typeof v === 'boolean', 'true or false');
   for (const k of ['describe', 'colorOf', 'describeNode', 'galleryRenderer', 'onContextLost', 'onContextRestored']) want(k, (v) => typeof v === 'function', 'a function');
+  want('motion', (v) => typeof v === 'function', 'a function from loadMotion(...) or null');
   want('batch', (v) => v === true || v === false || v === 'auto', "true, false or 'auto'");
   want('models', isModels, 'a ModelLibrary (from loadModels) or null');
   checkViewParts('FlowView', o.ceiling, o.renderers);

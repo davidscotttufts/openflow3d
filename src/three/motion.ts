@@ -47,7 +47,7 @@ const KEYS = ['chordHeadings', 'easedJoins', 'stationEntry', 'easeDistance'];
  * instead of snapping. Each drawn pose is a pure function of the simulation's
  * state and time (seek or replay draws the same frame), and nothing is
  * written back: timing, events, KPIs and the run fingerprint are unchanged.
- * Give the result to a view with `setMotion(view, ...)`.
+ * Give the result to a view with its `motion` option or `view.setMotion(...)`.
  */
 export function loadMotion(opts: LoadMotionOptions = {}): LoadMotion {
   if (typeof opts !== 'object' || opts === null) throw new TypeError(`loadMotion: options must be an object, got ${opts === null ? 'null' : typeof opts}`);
@@ -130,15 +130,14 @@ export function loadMotion(opts: LoadMotionOptions = {}): LoadMotion {
 
 /**
  * Draw `view`'s loads with `motion` (from `loadMotion`), or as simulated
- * (null). Visual only: the simulation, its events and KPIs are not touched.
- * A paused view is drawn again at once; a playing one from its next frame.
- * Lives here, not on `FlowView`, so pages that don't use it don't carry it.
+ * (null): the same as `view.setMotion(motion)`, kept for code written before
+ * that method. Visual only: the simulation, its events and KPIs are not
+ * touched. A paused view is drawn again at once; a playing one from its next frame.
  */
 export function setMotion(view: FlowView, motion: LoadMotion | null): void {
   if (!view || typeof view !== 'object' || !view.loads) throw new TypeError('setMotion: view must be a FlowView');
   if (motion != null && typeof motion !== 'function') throw new TypeError(`setMotion: motion must be a function from loadMotion(...) or null, got ${typeof motion}`);
-  view.loads.motion = motion ?? null;
-  if (!view.playing) view.renderAt(view.sim.time);
+  view.setMotion(motion);
 }
 
 /**
