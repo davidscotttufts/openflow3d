@@ -31,6 +31,8 @@ export interface Lighting {
   objects: Object3D[];
   environment: Texture | null;
   dispose(): void;
+  /** Make the environment map again after the WebGL context was lost and restored (it lives on the GPU only). */
+  restore?(): void;
 }
 
 /**
@@ -97,10 +99,17 @@ export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, pres
       makeSun(0xffffff, 2.2);
       if (renderer) renderer.toneMapping = ACESFilmicToneMapping;
   }
-  return {
+  const lighting: Lighting = {
     sun,
     objects,
     environment,
+    restore() {
+      if (!environment || scene.environment !== environment) return;
+      (pmrem as PMREMGenerator | null)?.dispose();
+      (environment as Texture).dispose();
+      env(scene.environmentIntensity);
+      lighting.environment = environment;
+    },
     dispose() {
       for (const o of objects) o.removeFromParent();
       // The shadow map is a render target on the renderer: free it, or a shared renderer keeps it.
@@ -110,6 +119,7 @@ export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, pres
       (pmrem as PMREMGenerator | null)?.dispose();
     },
   };
+  return lighting;
 }
 
 /**

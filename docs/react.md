@@ -15,8 +15,8 @@ openflow3d has two React entry points:
 | `heat` | Applied to the live view (`setHeat`). |
 | `bottlenecks` | Applied to the live view (`setBottlenecks`). Compared by value, so an inline `{ threshold: 0.9 }` is fine. |
 | `initialView` | Switches the live view to it (`setView`). |
-| `onReady`, `onSelect` | The latest callbacks are used; no rebuild. |
-| everything else (`theme`, `lighting`, `quality`, `renderer`, `renderers`, `strings`, `tooltip`, `keyboard`, ...) | Read only when the view is built. To apply a change, give the component a new `key`. |
+| `onReady`, `onSelect`, `onContextLost`, `onContextRestored` | The latest callbacks are used; no rebuild. |
+| everything else (`theme`, `lighting`, `quality`, `qualityOptions`, `renderer`, `renderers`, `strings`, `tooltip`, `keyboard`, ...) | Read only when the view is built. To apply a change, give the component a new `key`. |
 
 In development builds (unless your bundler sets `process.env.NODE_ENV` to `'production'`), changing one of these read-at-build props without a new `key` logs a console warning naming the prop, once per prop. Plain objects are compared by value (an inline `theme={{ ... }}` with the same values doesn't warn), and functions are not compared, since inline callbacks change identity on every render.
 
@@ -43,6 +43,8 @@ The UI kit takes its text from the view's `strings` (see [accessibility](accessi
 `useScenario(build, initialValues, options)` gives a `Timeline` rebuilt from time 0 whenever a value changes. `options` are the Timeline's options and are passed on as they are: `seed`, `dt`, `streams`, `recordHistory`, `keepSamples`, `loadHistory` and `checkpoints`. They are compared by value, so an inline object doesn't rebuild the timeline on every render; a changed value does.
 
 A `speed` prop set back to `undefined` puts the view back to speed 1.
+
+Picture settings change on the live view through the ref (`view.setQuality('low')`, or `{ shadows: false, pixelRatio: 1 }`) without a rebuild; see [Inside another React app](embedding.md#inside-another-react-app) for that, unmounting and context loss.
 
 ## `<FlowScene>` in your own `<Canvas>`
 

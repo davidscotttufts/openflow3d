@@ -70,6 +70,8 @@ export class LoadLayer {
   hoveredId: number | null = null;
   /** Number of loads drawn in the last sync. */
   count = 0;
+  /** Model `lod` distances are multiplied by this (below 1: simpler models nearer the camera). Default 1. */
+  lodScale = 1;
 
   constructor(
     private theme: Theme,
@@ -159,7 +161,7 @@ export class LoadLayer {
         const dx = pose.x - _cam.x;
         const dy = pose.y - _cam.y;
         const dz = pose.z - _cam.z;
-        model = model.atDistance(Math.sqrt(dx * dx + dy * dy + dz * dz));
+        model = model.atDistance(Math.sqrt(dx * dx + dy * dy + dz * dz) / this.lodScale);
       }
       const b = this.batch(model);
       if (b.count >= b.ids.length) {
