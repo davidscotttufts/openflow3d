@@ -76,6 +76,19 @@ describe('the director draws a shot\'s physical camera', () => {
     expect(both.view.perspective.up.toArray()).toEqual([0, 1, 0]);
   }, 60_000);
 
+  it('gives the camera back level: to the viewer, and when the film is taken off', () => {
+    const { view, film } = filmed([hold({ roll: 20, focalLength: 85 })]);
+    film.cinema.renderAt(1);
+    expect(view.perspective.up.y).toBeLessThan(1);
+    film.cinema.directing = false;
+    expect(view.perspective.up.toArray()).toEqual([0, 1, 0]);
+    film.cinema.directing = true;
+    film.cinema.renderAt(1);
+    expect(view.perspective.up.y).toBeLessThan(1);
+    film.dispose();
+    expect(view.perspective.up.toArray()).toEqual([0, 1, 0]);
+  }, 60_000);
+
   it('sets the look\'s depth of field from the focus and the f-stop', () => {
     const look = { preset: 'natural' as const, blur: 0.2, focus: 9 };
     const plain = filmed([hold()], { look });

@@ -173,6 +173,8 @@ export class Cinema {
       c.enabled = true;
       if (this.lastPose) c.target.set(this.lastPose.target.x, this.lastPose.target.y, this.lastPose.target.z);
       this.view.perspective.fov = this.fov0;
+      // A rolled shot leaves the camera leaning: the viewer orbits level.
+      this.view.perspective.up.set(0, 1, 0);
       this.view.perspective.updateProjectionMatrix();
       c.update();
     }
@@ -260,6 +262,7 @@ export class Cinema {
     this.sky?.dispose();
     v.controls.enabled = true;
     v.perspective.fov = this.fov0;
+    v.perspective.up.set(0, 1, 0);
     v.perspective.updateProjectionMatrix();
     try {
       v.renderWith(null);
