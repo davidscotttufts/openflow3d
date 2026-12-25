@@ -1,7 +1,8 @@
 // openflow3d/delivery: multi-stop delivery load plans. Validates a plan of
 // mixed-case pallets, builds each pallet bottom up, unloads it stop by stop
-// counting rehandles, and draws it in three.js (with three passed in). Not
-// part of openflow3d.js or any page bundle.
+// counting rehandles, checks stacking rules (heights, weights, support), and
+// draws it in three.js (with three passed in). Not part of openflow3d.js or
+// any page bundle.
 export {
   validateLoadPlan,
   assertLoadPlan,
@@ -39,7 +40,22 @@ export {
   type DeliveryCount,
   type PalletBuild,
   type DeliveryConservation,
+  type StopStacking,
 } from './unload.js';
+export {
+  checkStacking,
+  recheckStacking,
+  stackingRulesIssues,
+  DEFAULT_SUPPORT_FRACTION,
+  type StackingRules,
+  type PalletStackingRule,
+  type StackingCode,
+  type StackingFinding,
+  type StackingCase,
+  type StackingPallet,
+  type StackingReport,
+  type StackingCheck,
+} from './stacking.js';
 export { DELIVERY_TIMING_PRESETS } from './timing-presets.js';
 export { improveLoadPlan, accessMoves, type ImproveOptions, type PlanImprovement } from './improve.js';
 export { deliveryObjects, type DeliveryThree, type DeliveryObjects, type DeliveryObjectsOptions, type DeliveryHighlight } from './three.js';

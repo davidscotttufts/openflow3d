@@ -1,0 +1,9 @@
+{
+ "maxHeight": 1.3,
+ "maxWeight": 400,
+ "supportFraction": 0.6,
+ "pallets": {
+  "F1": { "maxHeight": 1.2 },
+  "F2": { "maxHeight": 1.2 }
+ }
+}

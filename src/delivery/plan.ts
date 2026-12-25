@@ -37,8 +37,14 @@ export interface CaseSpec {
   order: string;
   /** The stop the order is delivered at (an id in `stops`). */
   stop: string;
-  /** Mass, kg. Optional; used for the hand-truck limit of the time model. */
+  /** Mass, kg. Optional; used for the hand-truck limit of the time model and by `checkStacking`. */
   weight?: number;
+  /** Most kilograms that may rest on this case (see `checkStacking`). Optional; no limit when left out. */
+  maxLoad?: number;
+  /** This side up: the case may not be laid on its side. Recorded and checked to be true or false; the plan only turns cases about the vertical, which keeps them upright. */
+  keepUpright?: boolean;
+  /** Nothing may rest on this case (see `checkStacking`). Default false. */
+  noStackOnTop?: boolean;
 }
 
 /** A temperature compartment and the pallets on its floor. */
@@ -233,7 +239,7 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
   if (!Array.isArray(input.cases) || !input.cases.length) add('cases', 'must be a non-empty list of cases { id, size, position, pallet, order, stop, rotated? }');
   else if (input.cases.length > LOAD_PLAN_LIMITS.maxCases) add('cases', `at most ${LOAD_PLAN_LIMITS.maxCases} cases, got ${input.cases.length}`);
   else {
-    const fields = ['id', 'size', 'position', 'rotated', 'pallet', 'order', 'stop', 'weight'];
+    const fields = ['id', 'size', 'position', 'rotated', 'pallet', 'order', 'stop', 'weight', 'maxLoad', 'keepUpright', 'noStackOnTop'];
     input.cases.forEach((c, i) => {
       const path = `cases[${i}]`;
       if (!isObj(c)) return add(path, 'must be an object { id, size, position, pallet, order, stop, rotated? }');
@@ -247,6 +253,9 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
       if (!(Array.isArray(c.position) && c.position.length === 3 && c.position.every((v) => isNum(v) && Math.abs(v) <= LOAD_PLAN_LIMITS.maxSize))) bad('position', 'must be [x, y, z] in metres on the pallet (z = 0 is the deck)');
       if (c.rotated !== undefined && typeof c.rotated !== 'boolean') bad('rotated', 'must be true or false');
       if (c.weight !== undefined && !(isNum(c.weight) && c.weight >= 0 && c.weight <= 10_000)) bad('weight', 'must be a mass in kg, from 0 to 10000');
+      if (c.maxLoad !== undefined && !(isNum(c.maxLoad) && c.maxLoad >= 0 && c.maxLoad <= 100_000)) bad('maxLoad', 'must be a mass in kg, from 0 to 100000');
+      if (c.keepUpright !== undefined && typeof c.keepUpright !== 'boolean') bad('keepUpright', 'must be true or false');
+      if (c.noStackOnTop !== undefined && typeof c.noStackOnTop !== 'boolean') bad('noStackOnTop', 'must be true or false');
       if (!isId(c.order)) bad('order', 'must be a non-empty string (the order id)');
       if (!isId(c.stop)) bad('stop', 'must be a non-empty string');
       else if (stops.size && !stops.has(c.stop)) bad('stop', `unknown stop ${q(c.stop)}${suggest(c.stop, stops.keys())}; the case would never be unloaded`);
@@ -308,7 +317,8 @@ export function assertLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPlan
  * The columns of the flat CSV form, one row per case. A header row names
  * them, in any order; names are case-insensitive. Required: case, order,
  * stop, stop_seq, pallet, pallet_length, pallet_width, pallet_max_height,
- * length, width, height, x, y, z. Optional: rotated, weight, compartment, row, lane.
+ * length, width, height, x, y, z. Optional: rotated, weight, max_load,
+ * keep_upright, no_stack_on_top, compartment, row, lane.
  */
 export const LOAD_PLAN_CSV_COLUMNS = {
   case: 'case id (unique)',
@@ -327,6 +337,9 @@ export const LOAD_PLAN_CSV_COLUMNS = {
   z: 'case position above the deck, m',
   rotated: 'optional: 1/true when the case is turned 90° about the vertical (default 0)',
   weight: 'optional: the case’s mass, kg',
+  max_load: 'optional: most kg that may rest on the case',
+  keep_upright: 'optional: 1/true when the case must stay this side up (default 0)',
+  no_stack_on_top: 'optional: 1/true when nothing may rest on the case (default 0)',
   compartment: 'optional: the pallet’s temperature compartment (default "main")',
   row: 'optional: the pallet’s floor row, 1 = the trailer’s nose, counted over the whole trailer',
   lane: 'optional: the pallet’s lane in its row, 1 = first (with row; default 1)',
@@ -432,11 +445,19 @@ export function loadPlanFromCsv(text: string, name?: string): LoadPlan {
     else
       for (const [k, a, b] of [['pallet_length', had.size[0], p.size[0]], ['pallet_width', had.size[1], p.size[1]], ['pallet_max_height', had.maxHeight, p.maxHeight], ['compartment', had.compartment, p.compartment], ['row', had.row, p.row], ['lane', had.lane, p.lane]] as const)
         if (a !== b) throw new Error(`CSV line ${line}: pallet ${q(pid)} has ${k} ${b} here but ${a} on line ${had.line}`);
+    const flag = (k: string) => {
+      const v = get(k).toLowerCase();
+      if (!['', '0', '1', 'true', 'false'].includes(v)) throw new Error(`CSV line ${line}, column ${k}: ${q(v)} is not 0, 1, true or false`);
+      return v === '1' || v === 'true';
+    };
     const rot = get('rotated').toLowerCase();
     if (!['', '0', '1', 'true', 'false'].includes(rot)) throw new Error(`CSV line ${line}, column rotated: ${q(rot)} is not 0, 1, true or false`);
     const c: CaseSpec = { id: str('case'), size: [num('length'), num('width'), num('height')], position: [num('x'), num('y'), num('z')], pallet: pid, order: str('order'), stop };
     if (rot === '1' || rot === 'true') c.rotated = true;
     if (get('weight') !== '') c.weight = num('weight');
+    if (get('max_load') !== '') c.maxLoad = num('max_load');
+    if (flag('keep_upright')) c.keepUpright = true;
+    if (flag('no_stack_on_top')) c.noStackOnTop = true;
     cases.push(c);
   }
   if (!cases.length) throw new Error('CSV: no data rows after the header');

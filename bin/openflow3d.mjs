@@ -48,7 +48,7 @@ import { delayImpact } from '../dist/operations/delay-impact.js';
 import { describeChange } from '../dist/operations/change-text.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
-import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
+import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, recheckStacking, simulateDelivery, stackingRulesIssues, validateLoadPlan } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 // Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
@@ -211,7 +211,7 @@ Usage:
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
-                     [--support-tolerance m] [--improve [-o improved.json]]
+                     [--support-tolerance m] [--rules rules.json [--strict]] [--improve [-o improved.json]]
                                unload a multi-stop delivery load plan stop by stop: cases unloaded and
                                rehandled (moved off and put back to reach them) per stop, fill, totals, and a
                                check that every case comes off once (exit 1 if not); --access also counts
@@ -222,7 +222,10 @@ Usage:
                                --handle/--rehandle/--pallet-move set those seconds; --tolerance (default 0.001):
                                slack for touching faces; --support-tolerance (default 0.005): largest gap under a
                                case that still holds it up (layer-built pallets); --csv: one row per stop and pallet;
-                               --improve: a greedy heuristic (restack, swap floor places), before and after
+                               --improve: a greedy heuristic (restack, swap floor places), before and after;
+                               --rules: stacking rules (maxHeight, maxWeight, supportFraction, per pallet too):
+                               findings when loaded and after each stop (hanging cases settled), checked
+                               again independently; --strict: exit 1 if there is any stacking finding
                                (see docs/delivery.md)
   openflow3d energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--every 900]
                     [--carbon g-per-kWh] [--price per-kWh] [--json] [--csv equipment.csv]
@@ -393,7 +396,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'rules', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -449,7 +452,7 @@ const FOR = {
   cosim: ['model', 'seed', 'port', 'xml'],
   emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
   'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
-  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'rules', 'strict'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
   usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate', 'embed-scenario'],
@@ -2184,10 +2187,12 @@ switch (cmd) {
     break;
   }
   case 'deliver': {
-    const syntax = 'deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access] [--improve [-o improved.json]]';
+    const syntax = 'deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access] [--rules rules.json] [--improve [-o improved.json]]';
     if (files.length !== 1) usage(`give one load plan file${files.length ? `, not ${files.length}` : ''}`, syntax);
     if (flags.out && !flags.improve) fail('-o writes the improved plan: give --improve too');
-    noClobber([['the plan', files[0]]], [['--csv', flags.csv], ['-o', flags.out]]);
+    if (flags.rules === true) fail('--rules needs a file: --rules rules.json');
+    if (flags.strict && flags.rules === undefined) fail('--strict fails the run on stacking findings: give --rules too');
+    noClobber([['the plan', files[0]], ['--rules', flags.rules]], [['--csv', flags.csv], ['-o', flags.out]]);
     const isCsv = /\.csv$/i.test(files[0]);
     let plan;
     if (isCsv) {
@@ -2212,24 +2217,33 @@ switch (cmd) {
     const where = (path) => (isCsv ? path.replace(/^cases\[(\d+)\]/, (m, i) => `${m} (line ${Number(i) + 2})`) : path);
     const issues = validateLoadPlan(plan, opts);
     if (issues.length) fail(`${files[0]}: not a valid load plan:\n${issues.map((i) => `  ${where(i.path)}: ${i.message}`).join('\n')}`);
+    const rules = flags.rules === undefined ? undefined : read(flags.rules);
+    if (rules !== undefined) {
+      const bad = stackingRulesIssues(rules, plan);
+      if (bad.length) fail(`${flags.rules}: not valid stacking rules:\n${bad.map((i) => `  ${i}`).join('\n')}`);
+    }
     const times = ['handle', 'rehandle', 'pallet-move'].filter((k) => flags[k] !== undefined);
     if (flags['pallet-move'] !== undefined && !opts.access) fail('--pallet-move is the time to move a pallet out of the way: give --access or --doors too');
     const given = { ...(flags.handle !== undefined ? { handle: num('handle') } : {}), ...(flags.rehandle !== undefined ? { rehandle: num('rehandle') } : {}), ...(flags['pallet-move'] !== undefined ? { palletMove: num('pallet-move') } : {}) };
     const timing = flags.timing ? { ...DEFAULT_DELIVERY_TIMING, ...given } : times.length ? given : undefined;
     let r;
     try {
-      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}) });
+      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}), ...(rules ? { stacking: rules } : {}) });
     } catch (e) {
       if (e instanceof LoadPlanError) fail(`${files[0]}: ${e.message}`);
       throw e;
     }
     const check = checkDelivery(plan, r, opts);
     if (!check.ok) process.exitCode = 1;
+    // The stacking report found again by the plain count, with the unload's tolerances unless the rules set their own.
+    const stackCheck = r.stacking ? recheckStacking(plan, r.stacking, { tolerance: r.options.tolerance, supportTolerance: r.options.supportTolerance, ...rules }) : null;
+    if (stackCheck && !stackCheck.ok) process.exitCode = 1;
+    if (flags.strict && r.stacking && (!r.stacking.ok || r.stops.some((s) => !s.stacking.ok))) process.exitCode = 1;
     const imp = flags.improve ? improveLoadPlan(plan, { ...(tolerance === undefined ? {} : { tolerance }), ...(supportTolerance === undefined ? {} : { supportTolerance }), ...(flags.rule ? { rule: flags.rule } : {}), access: flags.doors ? 'doors' : 'rear' }) : null;
     if (flags.csv) writeFileSync(flags.csv, deliveryCsv(r));
     if (imp && flags.out) writeFileSync(flags.out, `${JSON.stringify(imp.plan, null, 1)}\n`);
     if (flags.json) {
-      const out = { plan: plan.name ?? basename(files[0]), ...r, check };
+      const out = { plan: plan.name ?? basename(files[0]), ...r, check, ...(stackCheck ? { stackingCheck: stackCheck } : {}) };
       if (imp) out.improvement = { heuristic: imp.heuristic, before: imp.before, after: imp.after, restacked: imp.restacked, palletsMoved: imp.palletsMoved };
       console.log(JSON.stringify(out, null, 2));
     } else {
@@ -2249,6 +2263,23 @@ switch (cmd) {
       else console.log(`Conservation FAILED: ${cons.unloaded} unloads for ${cons.planned} cases; twice: ${cons.unloadedTwice.join(', ') || '-'}; never: ${cons.neverUnloaded.join(', ') || '-'}; wrong stop: ${cons.wrongStop.join(', ') || '-'} ✗`);
       if (check.ok) console.log('Independent check: every count found again ✓');
       else console.log(`Independent check FAILED ✗\n${check.mismatches.map((m) => `  ${m}`).join('\n')}`);
+      if (r.stacking) {
+        const st = r.stacking;
+        const list = (fs, most) => {
+          for (const f of fs.slice(0, most)) console.log(`    ${f.code}: ${f.message}`);
+          if (fs.length > most) console.log(`    … and ${fs.length - most} more (--json lists them all)`);
+        };
+        const counted = Object.entries(st.counts).filter(([, n]) => n).map(([c, n]) => `${n} ${c}`).join(', ');
+        console.log(`Stacking (${flags.rules}), loaded: ${st.ok ? 'no findings ✓' : `${st.findings.length} finding${st.findings.length === 1 ? '' : 's'} (${counted})`}`);
+        list(st.findings, 20);
+        for (const s of r.stops) {
+          if (!s.stacking.appeared.length) continue;
+          console.log(`  after ${s.stop}: ${s.stacking.appeared.length} new finding${s.stacking.appeared.length === 1 ? '' : 's'} (rehandled cases put back, hanging cases settled)`);
+          list(s.stacking.appeared, 5);
+        }
+        if (stackCheck.ok) console.log('Stacking check: loads, support and findings found again ✓');
+        else console.log(`Stacking check FAILED ✗\n${stackCheck.mismatches.map((m) => `  ${m}`).join('\n')}`);
+      }
       if (imp) {
         console.log(`Improvement (a greedy heuristic, not an optimum): rehandles ${imp.before.rehandled} → ${imp.after.rehandled}, pallet moves (counted with ${flags.doors ? '--doors' : '--access'}) ${imp.before.palletMoves} → ${imp.after.palletMoves}`);
         console.log(`  restacked ${imp.restacked.length} pallet${imp.restacked.length === 1 ? '' : 's'}${imp.restacked.length ? ` (${imp.restacked.map((p) => p.pallet).join(', ')})` : ''}; moved ${imp.palletsMoved.length} pallet${imp.palletsMoved.length === 1 ? '' : 's'} in the trailer${imp.palletsMoved.length ? ` (${imp.palletsMoved.join(', ')})` : ''}`);

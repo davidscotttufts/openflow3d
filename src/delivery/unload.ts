@@ -6,6 +6,7 @@ import { type Dist, sample } from '../core/dist.js';
 import { Rng } from '../core/rng.js';
 import { type BlockRule, blockingCases, buildOrder, caseBox, footprintOverlap, restsOn } from './geometry.js';
 import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, supportToleranceOf, toleranceOf } from './plan.js';
+import { type StackingFinding, type StackingReport, type StackingRules, resolveStackingRules, settleCases, stackingOf } from './stacking.js';
 
 /** Where pallets come out: one rear door, or a door per compartment. */
 export type AccessModel = 'rear' | 'doors';
@@ -92,6 +93,25 @@ export interface DeliveryOptions extends LoadPlanOptions {
   rule?: BlockRule;
   /** Per-case and per-rehandle times; gives each stop a `time`. Without it there are no times. */
   timing?: DeliveryTiming;
+  /**
+   * Stacking rules (see `checkStacking`). With them, the result has the
+   * loaded plan's `stacking` report, and each stop a `stacking` summary of
+   * what is still on board after its unload: the rehandled cases put back
+   * where they were, then any case left hanging settled straight down onto
+   * what is under it (the unload's counts are not affected). Their tolerances default to the unload's. Without them
+   * nothing changes.
+   */
+  stacking?: StackingRules;
+}
+
+/** The stacking check after one stop (only with `stacking` rules). */
+export interface StopStacking {
+  /** No finding on what is still on board. */
+  ok: boolean;
+  /** Every finding on what is still on board after the stop. */
+  findings: StackingFinding[];
+  /** The findings that were not there before the stop: what this stop's unload made worse. */
+  appeared: StackingFinding[];
 }
 
 /** How a pallet is built, bottom up, and how full it is when loaded. */
@@ -153,6 +173,8 @@ export interface StopResult {
   compartments: (DeliveryCount & { compartment: string })[];
   /** Totals from the first stop up to and including this one. */
   running: { unloaded: number; rehandled: number; palletMoves: number; time?: number };
+  /** The stacking check of what is left after the stop (only with `stacking` rules). */
+  stacking?: StopStacking;
 }
 
 /** Whether every case came off exactly once. */
@@ -177,6 +199,8 @@ export interface DeliveryResult {
   pallets: PalletBuild[];
   totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number }[] };
   conservation: DeliveryConservation;
+  /** The stacking check of the loaded plan (only with `stacking` rules). */
+  stacking?: StackingReport;
 }
 
 /**
@@ -261,6 +285,11 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   const rule = opts.rule ?? 'above';
   if (rule !== 'rests-on' && rule !== 'above') throw new RangeError(`simulateDelivery: rule must be 'rests-on' or 'above', got ${JSON.stringify(rule)}`);
   if (timing) checkTiming(timing);
+  const stackRules = opts.stacking === undefined ? null : resolveStackingRules(plan, opts.stacking, { tolerance: tol, supportTolerance: support });
+  if (stackRules && (stackRules.supportTolerance !== support || stackRules.tolerance !== tol)) assertLoadPlan(plan, { tolerance: stackRules.tolerance, supportTolerance: stackRules.supportTolerance });
+  const findingKey = (f: StackingFinding) => `${f.code} ${f.pallet} ${f.case ?? ''}`;
+  let stacked = stackRules ? stackingOf(plan, plan.cases, stackRules.rules, stackRules.tolerance, stackRules.supportTolerance) : null;
+  const loadedStacking = stacked;
   const rng = timing ? new Rng(timing.seed ?? 1) : null;
   const draw = (d: Dist | undefined) => (d === undefined || !rng ? 0 : sample(d, rng));
   const places = palletPlaces(plan);
@@ -369,6 +398,13 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       compartments: compRows,
       running: { ...running },
     };
+    if (stackRules && stacked) {
+      // What is left, the rehandled cases back where they were, then settled: a case left
+      // hanging drops straight down onto what is under it. Only the pallets worked here change.
+      const before = new Set(stacked.findings.map(findingKey));
+      stacked = stackingOf(plan, settleCases([...onBoard.values()].flat(), stackRules.tolerance, stackRules.supportTolerance), stackRules.rules, stackRules.tolerance, stackRules.supportTolerance, stacked, new Set(work.map((w) => w.pallet)));
+      row.stacking = { ok: stacked.ok, findings: stacked.findings, appeared: stacked.findings.filter((f) => !before.has(findingKey(f))) };
+    }
     if (timed) {
       row.time = round(time, 3);
       row.timeParts = timed.parts;
@@ -399,6 +435,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
     conservation,
   };
   if (timing) result.totals.time = running.time;
+  if (loadedStacking) result.stacking = loadedStacking;
   if (plan.name !== undefined) result.name = plan.name;
   return result;
 }
