@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A test FMU written for openflow3d's tests (tank2.c): invented, no tool made it. -->
+<fmiModelDescription fmiVersion="2.0" modelName="tank" guid="{a1f0c3d2-0000-4000-8000-7a6e6b000002}"
+  description="dV/dt = gain &#215; inflow &#8722; drain &#215; V" generationTool="hand-written" numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="tank2" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUstate="true" canNotUseMemoryManagementFunctions="false"/>
+  <UnitDefinitions>
+    <Unit name="1/s"/>
+  </UnitDefinitions>
+  <TypeDefinitions>
+    <SimpleType name="Rate"><Real unit="1/s"/></SimpleType>
+  </TypeDefinitions>
+  <DefaultExperiment startTime="0" stopTime="10" stepSize="1"/>
+  <ModelVariables>
+    <ScalarVariable name="inflow" valueReference="1" causality="input" variability="continuous"><Real start="0"/></ScalarVariable>
+    <ScalarVariable name="level" valueReference="2" causality="output" variability="continuous" initial="calculated"><Real/></ScalarVariable>
+    <ScalarVariable name="gain" valueReference="3" causality="parameter" variability="fixed" initial="exact"><Real start="1"/></ScalarVariable>
+    <ScalarVariable name="drain" valueReference="4" causality="parameter" variability="tunable" initial="exact"><Real declaredType="Rate" start="0.1"/></ScalarVariable>
+    <ScalarVariable name="level0" valueReference="5" causality="parameter" variability="fixed" initial="exact"><Real start="0"/></ScalarVariable>
+    <ScalarVariable name="steps" valueReference="6" causality="output" variability="discrete" initial="calculated"><Integer/></ScalarVariable>
+    <ScalarVariable name="overflow" valueReference="7" causality="output" variability="discrete" initial="calculated"><Boolean/></ScalarVariable>
+    <ScalarVariable name="der(level)" valueReference="8" causality="local" variability="continuous" initial="calculated"><Real/></ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+      <Unknown index="6"/>
+      <Unknown index="7"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

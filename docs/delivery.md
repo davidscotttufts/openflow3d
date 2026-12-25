@@ -913,6 +913,13 @@ each case a box coloured by its stop, laid out front to back as in the
 trailer. three.js is passed in, so the module does not import it and the CLI
 runs without it. `highlight` steps through the stops:
 
+<!-- ts-prelude
+import type { Scene } from 'three';
+import type { LoadPlan } from 'openflow3d/delivery';
+declare const plan: LoadPlan;
+declare const scene: Scene;
+-->
+
 ```ts
 import * as THREE from 'three';
 import { deliveryObjects, simulateDelivery } from 'openflow3d/delivery';

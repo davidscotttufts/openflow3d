@@ -35,6 +35,18 @@ also load the module yourself and pass it: `{ pathTracer: await import('three-gp
 
 ## A still
 
+<!-- ts-prelude
+import type { Timeline } from 'openflow3d';
+import { renderPhotoreal } from 'openflow3d/photoreal';
+import type { FlowView } from 'openflow3d/three';
+declare const container: HTMLElement;
+declare const timeline: Timeline;
+declare const view: FlowView;
+declare const bar: HTMLProgressElement;
+declare const img: HTMLImageElement;
+declare function upload(index: number, dataUrl: string): Promise<void>;
+-->
+
 ```ts
 import { FlowView } from 'openflow3d/three';
 import { renderPhotoreal } from 'openflow3d/photoreal';

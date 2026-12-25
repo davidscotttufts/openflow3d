@@ -6,6 +6,11 @@ this for Omniverse; this does it in the browser. `renderIdPass` gives boxes and
 masks for the current frame; `renderSynthFrame` (below) adds class masks, depth,
 visibility and randomised lights, materials, camera and distractors.
 
+<!-- ts-prelude
+import type { FlowView } from 'openflow3d/three';
+declare const view: FlowView;
+-->
+
 ```ts
 import { renderIdPass, cocoDataset } from 'openflow3d/synth';
 

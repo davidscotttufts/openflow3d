@@ -126,6 +126,20 @@ a site's own planning needs them.
 
 ## Cameras in a FlowView
 
+<!-- ts-prelude
+import type { ScenarioSpec, Timeline } from 'openflow3d';
+import type { CamerasFile, RgbaImage } from 'openflow3d/cameras';
+import type { FlowView } from 'openflow3d/three';
+declare const container: HTMLElement;
+declare const timeline: Timeline;
+declare const scenario: ScenarioSpec;
+declare const view: FlowView;
+declare let camerasFile: CamerasFile;
+declare const host: { videoToken(): Promise<string> };
+declare const pictures: RgbaImage[];
+declare const clicks: Map<RgbaImage, [number, number][]>;
+-->
+
 ```ts
 import { FlowView } from 'openflow3d/three';
 import { attachCameras, openCameraGrid } from 'openflow3d/cameras';
@@ -448,7 +462,7 @@ camera's true lens and pose. Both can be measured.
 import { applyAlignment, calibrateLens, checkerboardCorners } from 'openflow3d/cameras';
 
 // For each picture of the board (from 3 or more angles): click its four outer inner corners.
-const views = pictures.map((img) => checkerboardCorners(img, clicks.get(img), { cols: 9, rows: 6 }));
+const views = pictures.map((img) => checkerboardCorners(img, clicks.get(img)!, { cols: 9, rows: 6 }));
 const cal = calibrateLens(views, { cols: 9, rows: 6, square: 0.025 }, { width: 1920, height: 1080 });
 camerasFile = applyAlignment(camerasFile, 'dock-north', { lens: cal });
 ```

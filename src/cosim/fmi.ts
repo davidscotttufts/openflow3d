@@ -1,8 +1,7 @@
 // Writes a model description as an FMI 3.0 modelDescription.xml (the
 // Co-Simulation part): for documentation and to prepare interop with FMI
-// tools. It describes the interface only. No binary FMU is built: importing
-// or exporting FMUs needs a native FMU runtime, which is planned and needs a
-// decision on an optional package (docs/cosim.md).
+// tools. It describes the interface only: openflow3d is not packaged as an
+// FMU. Loading other tools' binary FMUs is `loadFmu` (fmu.ts, Node only).
 import { type CosimModel, assertCosimModel, valueReferenceOf, variabilityOf } from './model.js';
 
 export interface ModelDescriptionXmlOptions {
