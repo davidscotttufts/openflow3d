@@ -1,7 +1,8 @@
 // openflow3d/delivery: multi-stop delivery load plans. Validates a plan of
 // mixed-case pallets, builds each pallet bottom up, unloads it stop by stop
 // counting rehandles, checks stacking rules (heights, weights, support),
-// weighs the truck's axle groups stop by stop, and draws it in three.js (with
+// weighs the truck's axle groups stop by stop, times the round against time
+// windows, duty-hour limits and your rates, and draws it in three.js (with
 // three passed in). Not part of openflow3d.js or any page bundle.
 export {
   validateLoadPlan,
@@ -80,6 +81,35 @@ export {
   type BalanceReport,
   type FloorPlace,
 } from './balance.js';
+export {
+  roundIssues,
+  assertRound,
+  roundTimeline,
+  roundCost,
+  roundReport,
+  legDuration,
+  clockSeconds,
+  formatClock,
+  timingVaries,
+  type ClockTime,
+  type DeliveryRound,
+  type RoundStop,
+  type RoundLeg,
+  type RoundTravel,
+  type DutyLimits,
+  type RoundCost,
+  type RoundVariability,
+  type RoundCode,
+  type RoundFinding,
+  type RoundBreak,
+  type RoundStopTime,
+  type RoundCostBreakdown,
+  type RoundTimeline,
+  type RoundVariabilityReport,
+  type RoundReport,
+  type RoundDraw,
+} from './round.js';
+export { suggestRoundOrder, type RoundOrderOptions, type RoundOrderScore, type RoundOrderSuggestion } from './round-order.js';
 export { DELIVERY_TIMING_PRESETS } from './timing-presets.js';
 export { improveLoadPlan, accessMoves, type ImproveOptions, type PlanImprovement } from './improve.js';
 export { deliveryObjects, type DeliveryThree, type DeliveryObjects, type DeliveryObjectsOptions, type DeliveryHighlight } from './three.js';

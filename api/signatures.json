@@ -5698,6 +5698,9 @@
     "assertLoadPlan": [
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlan"
     ],
+    "assertRound": [
+      "(round: unknown, plan?: Pick<LoadPlan, \"stops\">) => DeliveryRound"
+    ],
     "assertVehicle": [
       "(vehicle: unknown, plan: Pick<LoadPlan, \"pallets\" | \"trailer\">) => VehicleSpec"
     ],
@@ -5800,6 +5803,12 @@
     "checkStacking": [
       "(plan: LoadPlan, rules?: StackingRules) => StackingReport"
     ],
+    "clockSeconds": [
+      "(t: ClockTime) => number"
+    ],
+    "ClockTime": [
+      "string | number"
+    ],
     "CompartmentSpec": [
       "id: string",
       "rows: string[][]"
@@ -5885,6 +5894,7 @@
     ],
     "DeliveryOptions": [
       "access?: boolean | AccessModel",
+      "round?: DeliveryRound",
       "rule?: BlockRule",
       "stacking?: StackingRules",
       "supportTolerance?: number",
@@ -5898,9 +5908,23 @@
       "name?: string",
       "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; supportTolerance: number; timing: boolean; }",
       "pallets: PalletBuild[]",
+      "round?: RoundReport",
       "stacking?: StackingReport",
       "stops: StopResult[]",
       "totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number; }[]; }"
+    ],
+    "DeliveryRound": [
+      "cost?: RoundCost",
+      "depart: ClockTime",
+      "depot?: string",
+      "duty?: DutyLimits",
+      "fixedOrder?: boolean",
+      "fixedSeconds?: Dist",
+      "name?: string",
+      "stops?: RoundStop[]",
+      "travel: RoundTravel",
+      "variability?: RoundVariability",
+      "version?: 1"
     ],
     "DeliveryThree": [
       "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; BoxGeometry: typeof ThreeNS.BoxGeometry; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; Color: typeof ThreeNS.Color; }"
@@ -5921,6 +5945,12 @@
       "drop?: Dist",
       "kg?: number",
       "speed?: number"
+    ],
+    "DutyLimits": [
+      "breakAfterDrivingHours?: number",
+      "breakMinutes?: number",
+      "maxDrivingHours?: number",
+      "maxOnDutyHours?: number"
     ],
     "ExtraLoad": [
       "lateral?: number",
@@ -5944,6 +5974,9 @@
     "footprintOverlap": [
       "(a: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, b: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number) => number"
     ],
+    "formatClock": [
+      "(s: number) => string"
+    ],
     "improveLoadPlan": [
       "(plan: LoadPlan, opts?: ImproveOptions) => PlanImprovement"
     ],
@@ -5955,6 +5988,9 @@
       "supportTolerance?: number",
       "tolerance?: number",
       "trailer?: boolean"
+    ],
+    "legDuration": [
+      "(base: number, t: number, byHour?: readonly number[]) => number"
     ],
     "LOAD_PLAN_CSV_COLUMNS": [
       "case: \"case id (unique)\"",
@@ -5991,6 +6027,7 @@
       "cases: CaseSpec[]",
       "name?: string",
       "pallets: PalletSpec[]",
+      "round?: DeliveryRound",
       "stops: string[]",
       "trailer: TrailerSpec",
       "vehicle?: VehicleSpec",
@@ -6073,6 +6110,174 @@
       "name?: string",
       "palletTare?: number",
       "steer: AxleGroupSpec"
+    ],
+    "RoundBreak": [
+      "at: string",
+      "end: number",
+      "kind: \"wait\" | \"before-leg\"",
+      "start: number"
+    ],
+    "RoundCode": [
+      "\"late\" | \"missed\" | \"early-wait\" | \"driving-over\" | \"on-duty-over\" | \"leg-over-break-limit\""
+    ],
+    "roundCost": [
+      "(round: Pick<DeliveryRound, \"cost\" | \"stops\">, timeline: Pick<RoundTimeline, \"stops\" | \"totals\">) => RoundCostBreakdown"
+    ],
+    "RoundCost": [
+      "currency?: string",
+      "driverPerHour?: number",
+      "overtimeAfterHours?: number",
+      "overtimePerHour?: number",
+      "perKm?: number",
+      "perLateMinute?: number",
+      "perMissedWindow?: number",
+      "perStop?: number",
+      "redelivery?: number"
+    ],
+    "RoundCostBreakdown": [
+      "distance: number",
+      "driver: number",
+      "km: number",
+      "lateMinutes: number",
+      "latePenalty: number",
+      "missed: number",
+      "missedPenalty: number",
+      "overtime: number",
+      "overtimeHours: number",
+      "paidHours: number",
+      "redelivery: number",
+      "stops: number",
+      "tolls: number",
+      "total: number"
+    ],
+    "RoundDraw": [
+      "fixed: Map<string, number>",
+      "order: string[]",
+      "serviceFactors?: number[]",
+      "travelFactors?: number[]",
+      "unload: Map<string, number>"
+    ],
+    "RoundFinding": [
+      "code: RoundCode",
+      "limit?: number",
+      "message: string",
+      "stop?: string",
+      "value: number"
+    ],
+    "roundIssues": [
+      "(round: unknown, plan?: Pick<LoadPlan, \"stops\">) => string[]"
+    ],
+    "RoundLeg": [
+      "km?: number",
+      "seconds: number",
+      "toll?: number"
+    ],
+    "RoundOrderOptions": [
+      "access?: boolean | AccessModel",
+      "maxEvaluations?: number",
+      "round?: DeliveryRound",
+      "rule?: BlockRule",
+      "supportTolerance?: number",
+      "timing?: DeliveryTiming",
+      "tolerance?: number"
+    ],
+    "RoundOrderScore": [
+      "cost: number",
+      "late: number",
+      "missed: number",
+      "ok: boolean",
+      "order: string[]",
+      "palletMoves: number",
+      "rehandled: number",
+      "returnTime: number"
+    ],
+    "RoundOrderSuggestion": [
+      "after: RoundOrderScore",
+      "before: RoundOrderScore",
+      "evaluations: number",
+      "fixed: string[]",
+      "heuristic: string",
+      "improved: boolean",
+      "timeline: RoundTimeline"
+    ],
+    "roundReport": [
+      "(round: DeliveryRound, order: readonly string[], unload: Map<string, number>, unloadAgain?: (seed: number) => Map<string, number>) => RoundReport"
+    ],
+    "RoundReport": [
+      "breaks: RoundBreak[]",
+      "cost?: RoundCostBreakdown",
+      "currency?: string",
+      "depart: number",
+      "findings: RoundFinding[]",
+      "name?: string",
+      "ok: boolean",
+      "order: string[]",
+      "return: { legSeconds: number; legKm?: number; legToll?: number; arrival: number; }",
+      "stops: RoundStopTime[]",
+      "totals: { drivingSeconds: number; waitingSeconds: number; serviceSeconds: number; breakSeconds: number; dutySeconds: number; km: number; tolls: number; }",
+      "variability?: RoundVariabilityReport"
+    ],
+    "RoundStop": [
+      "early?: \"wait\" | \"serve\"",
+      "fixedCost?: number",
+      "fixedPosition?: boolean",
+      "fixedSeconds?: Dist",
+      "lateGraceMinutes?: number",
+      "stop: string",
+      "windows?: [ClockTime, ClockTime][]"
+    ],
+    "RoundStopTime": [
+      "arrival: number",
+      "departure: number",
+      "index: number",
+      "lateMinutes: number",
+      "legKm?: number",
+      "legSeconds: number",
+      "legToll?: number",
+      "service: { unload: number; fixed: number; total: number; }",
+      "serviceEnd: number",
+      "serviceStart: number",
+      "status: \"late\" | \"missed\" | \"on-time\" | \"waited\" | \"no-window\"",
+      "stop: string",
+      "waitSeconds: number",
+      "window: [number, number]"
+    ],
+    "roundTimeline": [
+      "(round: DeliveryRound, draw: RoundDraw) => RoundTimeline"
+    ],
+    "RoundTimeline": [
+      "breaks: RoundBreak[]",
+      "cost?: RoundCostBreakdown",
+      "depart: number",
+      "findings: RoundFinding[]",
+      "ok: boolean",
+      "order: string[]",
+      "return: { legSeconds: number; legKm?: number; legToll?: number; arrival: number; }",
+      "stops: RoundStopTime[]",
+      "totals: { drivingSeconds: number; waitingSeconds: number; serviceSeconds: number; breakSeconds: number; dutySeconds: number; km: number; tolls: number; }"
+    ],
+    "RoundTravel": [
+      "byHour?: number[]",
+      "ids?: string[]",
+      "km?: number[][]",
+      "legs?: RoundLeg[]",
+      "seconds?: number[][]",
+      "tolls?: number[][]"
+    ],
+    "RoundVariability": [
+      "replications: number",
+      "seed?: number",
+      "serviceFactor?: Dist",
+      "travelFactor?: Dist"
+    ],
+    "RoundVariabilityReport": [
+      "cost?: RoundCostBreakdown",
+      "dutyFindingRate: number",
+      "dutyHours: { mean: number; p95: number; }",
+      "replications: number",
+      "returnTime: { mean: number; p95: number; }",
+      "seed: number",
+      "stops: { stop: string; onTimeRate: number; lateRate: number; missedRate: number; meanLateMinutes: number; p95LateMinutes: number; }[]"
     ],
     "simulateDelivery": [
       "(plan: LoadPlan, opts?: DeliveryOptions) => DeliveryResult"
@@ -6159,6 +6364,12 @@
       "appeared: StackingFinding[]",
       "findings: StackingFinding[]",
       "ok: boolean"
+    ],
+    "suggestRoundOrder": [
+      "(plan: LoadPlan, opts?: RoundOrderOptions) => RoundOrderSuggestion"
+    ],
+    "timingVaries": [
+      "(timing: Record<string, unknown> | undefined) => boolean"
     ],
     "TractorTrailerVehicle": [
       "drive: AxleGroupSpec",
@@ -8147,7 +8358,7 @@
       "doorStatus: Record<DoorStatus, string>",
       "doors: string",
       "first: string",
-      "head: Record<\"order\" | \"from\" | \"to\" | \"door\" | \"truck\" | \"leaveBy\" | \"loads\" | \"team\" | \"late\" | \"booked\" | \"service\" | \"now\" | \"next\" | \"leaves\" | \"total\" | \"shipBy\" | \"stage\" | \"what\" | \"reason\", string>",
+      "head: Record<\"order\" | \"from\" | \"to\" | \"late\" | \"door\" | \"truck\" | \"leaveBy\" | \"loads\" | \"team\" | \"booked\" | \"service\" | \"now\" | \"next\" | \"leaves\" | \"total\" | \"shipBy\" | \"stage\" | \"what\" | \"reason\", string>",
       "lang: string",
       "lateOrders: string",
       "more: (n: number) => string",

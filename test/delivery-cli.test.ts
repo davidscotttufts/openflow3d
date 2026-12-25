@@ -103,6 +103,34 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(side.totals.time).toBeGreaterThan(plain.totals.time);
   }, 60_000);
 
+  it('--round: timeline, findings, cost and runs; --reorder; --strict fails on a late stop; a bad round is refused', async () => {
+    const r = await cli('deliver', example('plan.json'), '--timing', '--round', example('round.json'), '--reorder');
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^Round \(.*round\.json: Invented example round .*\): leaves 06:00, back 12:36; 6\.60 h on duty, 2\.96 h driving$/m);
+    expect(r.out).toMatch(/^ {2}stop-1 +38\.0 +06:38 +07:00–08:00 +22\.0 +07:00 +35\.2 +07:35 +0 +waited$/m);
+    expect(r.out).toMatch(/^ {2}stop-5 +22\.0 +11:21 +09:30–11:00 +0\.0 +11:21 +24\.6 +11:45 +20\.6 +late$/m);
+    expect(r.out).toMatch(/^ {2}break 09:34–10:04 at stop-3$/m);
+    expect(r.out).toMatch(/cost \(your rates\) example units: 319\.58 = driver 150\.00 \+ overtime 71\.92/);
+    expect(r.out).toMatch(/500 seeded runs \(seed 1\)/);
+    expect(r.out).toMatch(/Stop order \(a heuristic, not an optimum\): stop-1 → stop-2 → stop-3 → stop-5 → stop-4 → stop-6\n {4}cost 319\.58 → 311\.27, rehandles 117 → 117/);
+    expect((await cli('deliver', example('plan.json'), '--timing', '--round', example('round.json'), '--strict')).code).toBe(1);
+    const j = JSON.parse((await cli('deliver', example('plan.json'), '--timing', '--round', example('round.json'), '--json', '--reorder')).out);
+    expect(j.round.stops[4]).toMatchObject({ stop: 'stop-5', status: 'late' });
+    expect(j.round.cost.total).toBeCloseTo(319.585, 3);
+    expect(j.round.variability.stops).toHaveLength(6);
+    expect(j.reorder.after.order[5]).toBe('stop-6');
+    // Without --timing the service is the fixed time only, and the CLI says so.
+    expect((await cli('deliver', example('plan.json'), '--round', example('round.json'))).out).toMatch(/service is the round's fixed time only/);
+    const round = JSON.parse(readFileSync(example('round.json'), 'utf8'));
+    round.stops[0].windows = [['9:7', '10:00']];
+    writeFileSync(at('bad-round.json'), JSON.stringify(round));
+    const bad = await cli('deliver', example('plan.json'), '--round', at('bad-round.json'));
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatch(/not a valid delivery round for this plan:\n {2}stops\[0\]\.windows\[0\]\[0\]: not a time of day: "9:7"/);
+    expect((await cli('deliver', example('plan.json'), '--reorder')).err).toMatch(/give --round round\.json too/);
+    expect((await cli('deliver', example('plan.json'), '--strict')).err).toMatch(/give --rules, --vehicle or --round too/);
+  }, 60_000);
+
   it('--rules: stacking findings when loaded and after each stop, checked again; bad rules refused', async () => {
     const r = await cli('deliver', example('plan.json'), '--rules', example('rules.json'));
     expect(r.code).toBe(0);
@@ -124,7 +152,7 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(strict.out).toMatch(/Stacking check: loads, support and findings found again ✓/);
     writeFileSync(at('loose-rules.json'), JSON.stringify({ supportFraction: 0 }));
     expect((await cli('deliver', example('plan.json'), '--rules', at('loose-rules.json'), '--strict')).code).toBe(0);
-    expect((await cli('deliver', example('plan.json'), '--strict')).err).toMatch(/--strict fails the run on stacking or weight and balance findings: give --rules or --vehicle too/);
+    expect((await cli('deliver', example('plan.json'), '--strict')).err).toMatch(/--strict fails the run on stacking, weight and balance or round findings: give --rules, --vehicle or --round too/);
     // Without --rules, nothing about stacking.
     const plain = JSON.parse((await cli('deliver', example('plan.json'), '--json')).out);
     expect(plain).not.toHaveProperty('stacking');

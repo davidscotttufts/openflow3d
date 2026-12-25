@@ -48,7 +48,7 @@ import { delayImpact } from '../dist/operations/delay-impact.js';
 import { describeChange } from '../dist/operations/change-text.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
-import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, recheckStacking, simulateDelivery, stackingRulesIssues, validateLoadPlan, vehicleIssues } from '../dist/delivery/index.js';
+import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, formatClock, improveLoadPlan, loadPlanFromCsv, recheckStacking, roundIssues, simulateDelivery, stackingRulesIssues, suggestRoundOrder, validateLoadPlan, vehicleIssues } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 // Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
@@ -211,8 +211,8 @@ Usage:
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--pallet-move-side s] [--tolerance m]
-                     [--support-tolerance m] [--rules rules.json] [--vehicle vehicle.json] [--strict]
-                     [--improve [-o improved.json]]
+                     [--support-tolerance m] [--rules rules.json] [--vehicle vehicle.json]
+                     [--round round.json [--reorder]] [--strict] [--improve [-o improved.json]]
                                unload a multi-stop delivery load plan stop by stop: cases unloaded and
                                rehandled (moved off and put back to reach them) per stop, fill, totals, and a
                                check that every case comes off once (exit 1 if not); --access also counts
@@ -230,8 +230,14 @@ Usage:
                                tractor-trailer, every figure yours): axle group loads, gross, centre of
                                the load and findings at departure and after each stop; --pallet-move-side:
                                seconds to move a pallet at a side door (with --doors; default --pallet-move);
-                               --strict: exit 1 if there is any stacking or weight and balance finding
-                               (see docs/delivery.md)
+                               --round: the round's timeline (arrival, wait, service, departure per stop)
+                               against time windows, breaks and duty-hour findings, and its cost, from
+                               travel times, limits and rates you give (no map or traffic service);
+                               service is the --timing stop time plus the round's fixed time; --reorder:
+                               a bounded swap/2-opt heuristic for the stop order, scored by cost, each
+                               order's rehandles counted again (needs a travel matrix and cost rates);
+                               --strict: exit 1 if there is any stacking, weight and balance, late or
+                               missed window or duty-hour finding (see docs/delivery.md)
   openflow3d energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--every 900]
                     [--carbon g-per-kWh] [--price per-kWh] [--json] [--csv equipment.csv]
                                electricity the run uses and its CO₂: kWh in all, by kind and by equipment, per load and
@@ -394,14 +400,14 @@ if (args.includes('--help') || args.includes('-h')) {
   await new Promise(() => {});
 }
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'embed-scenario', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'reorder', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'embed-scenario', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'rule', 'support-tolerance', 'rules', 'vehicle', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'rule', 'support-tolerance', 'rules', 'vehicle', 'round', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -457,7 +463,7 @@ const FOR = {
   cosim: ['model', 'seed', 'port', 'xml'],
   emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
   'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
-  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'support-tolerance', 'rules', 'vehicle', 'strict'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'support-tolerance', 'rules', 'vehicle', 'round', 'reorder', 'strict'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
   usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate', 'embed-scenario'],
@@ -636,6 +642,50 @@ function kpiWarnings(file, sim, built) {
 }
 
 /** One line: what is missing, then the command's usage. */
+/** The round's timeline, findings, cost and variability for `deliver --round`. */
+function printRound(t, source, timed, reorder) {
+  // To the minute in the table; the JSON has the seconds.
+  const clock = (x) => formatClock(Math.round(x / 60) * 60);
+  const min = (x) => (x / 60).toFixed(1);
+  console.log(`Round (${source}${t.name ? `: ${t.name}` : ''}): leaves ${clock(t.depart)}, back ${clock(t.return.arrival)}; ${(t.totals.dutySeconds / 3600).toFixed(2)} h on duty, ${(t.totals.drivingSeconds / 3600).toFixed(2)} h driving`);
+  if (!timed) console.log('  service is the round\'s fixed time only (give --timing or --handle for each stop\'s unload time)');
+  const w = Math.max(4, ...t.stops.map((s) => s.stop.length));
+  const head = ['drive min', 'arrive', 'window', 'wait min', 'start', 'service min', 'leave', 'late min', 'status'];
+  const widths = [9, 6, 11, 8, 6, 11, 6, 8, 9];
+  const row = (cells) => cells.map((c, i) => String(c).padStart(widths[i])).join('  ');
+  console.log(`  ${'stop'.padEnd(w)}  ${row(head)}`);
+  for (const s of t.stops) console.log(`  ${s.stop.padEnd(w)}  ${row([min(s.legSeconds), clock(s.arrival), s.window ? `${clock(s.window[0])}–${clock(s.window[1])}` : '-', min(s.waitSeconds), clock(s.serviceStart), min(s.service.total), clock(s.departure), s.lateMinutes ? s.lateMinutes.toFixed(1) : '0', s.status])}`);
+  console.log(`  ${'depot'.padEnd(w)}  ${row([min(t.return.legSeconds), clock(t.return.arrival), '', '', '', '', '', '', ''])}`.trimEnd());
+  for (const b of t.breaks) console.log(`  break ${clock(b.start)}–${clock(b.end)} at ${b.at}${b.kind === 'wait' ? ' (a wait for the window, long enough to count)' : ''}`);
+  const real = t.findings.filter((f) => f.code !== 'early-wait');
+  if (!t.findings.length) console.log('  no round findings ✓');
+  for (const f of t.findings) console.log(`  ${f.code}${f.stop ? ` (${f.stop})` : ''}: ${f.message}`);
+  if (t.findings.length && !real.length) console.log('  no late or missed windows and no duty-hour findings ✓');
+  if (t.cost) {
+    const c = t.cost;
+    const cur = t.currency ? ` ${t.currency}` : '';
+    const money = (x) => x.toFixed(2);
+    const parts = [['driver', c.driver], ['overtime', c.overtime], ['distance', c.distance], ['tolls', c.tolls], ['stops', c.stops], ['late', c.latePenalty], ['missed', c.missedPenalty], ['redelivery', c.redelivery]].filter(([, v]) => v);
+    console.log(`  cost (your rates)${cur}: ${money(c.total)} = ${parts.map(([k, v]) => `${k} ${money(v)}`).join(' + ') || '0'}; ${c.paidHours.toFixed(2)} h paid (${c.overtimeHours.toFixed(2)} overtime), ${c.km} km`);
+  }
+  const v = t.variability;
+  if (v) {
+    console.log(`  ${v.replications} seeded runs (seed ${v.seed}): back at ${clock(v.returnTime.mean)} on average, ${clock(v.returnTime.p95)} at the 95th percentile; duty-hour findings in ${(v.dutyFindingRate * 100).toFixed(1)}% of runs${v.cost ? `; mean cost ${v.cost.total.toFixed(2)}` : ''}`);
+    console.log(`    ${'stop'.padEnd(w)}  ${['on time', 'late', 'missed', 'mean late min', 'p95 late min'].map((x) => x.padStart(13)).join('  ')}`);
+    const pct = (x) => `${(x * 100).toFixed(1)}%`;
+    for (const s of v.stops) console.log(`    ${s.stop.padEnd(w)}  ${[pct(s.onTimeRate), pct(s.lateRate), pct(s.missedRate), s.meanLateMinutes.toFixed(1), s.p95LateMinutes.toFixed(1)].map((x) => x.padStart(13)).join('  ')}`);
+  }
+  if (reorder) {
+    const b = reorder.before;
+    const a = reorder.after;
+    if (!reorder.improved) console.log(`  Stop order (a heuristic): no cheaper order found in ${reorder.evaluations} orders tried${reorder.fixed.length ? `; kept in place: ${reorder.fixed.join(', ')}` : ''}`);
+    else {
+      console.log(`  Stop order (a heuristic, not an optimum): ${a.order.join(' → ')}`);
+      console.log(`    cost ${b.cost.toFixed(2)} → ${a.cost.toFixed(2)}, rehandles ${b.rehandled} → ${a.rehandled}${b.palletMoves || a.palletMoves ? `, pallet moves ${b.palletMoves} → ${a.palletMoves}` : ''}, late ${b.late} → ${a.late}, missed ${b.missed} → ${a.missed}, back ${clock(b.returnTime)} → ${clock(a.returnTime)}; ${reorder.evaluations} orders tried${reorder.fixed.length ? `; kept in place: ${reorder.fixed.join(', ')}` : ''}`);
+    }
+  }
+}
+
 function usage(what, syntax) {
   fail(`openflow3d ${cmd}: ${what}. Usage: openflow3d ${syntax} (see openflow3d --help)`);
 }
@@ -2197,7 +2247,9 @@ switch (cmd) {
     if (flags.out && !flags.improve) fail('-o writes the improved plan: give --improve too');
     if (flags.rules === true) fail('--rules needs a file: --rules rules.json');
     if (flags.vehicle === true) fail('--vehicle needs a file: --vehicle vehicle.json');
-    noClobber([['the plan', files[0]], ['--rules', flags.rules], ['--vehicle', flags.vehicle]], [['--csv', flags.csv], ['-o', flags.out]]);
+    if (flags.round === true) fail('--round needs a file: --round round.json');
+    if (flags.reorder && flags.round === undefined) fail('--reorder suggests a stop order for the round: give --round round.json too');
+    noClobber([['the plan', files[0]], ['--rules', flags.rules], ['--vehicle', flags.vehicle], ['--round', flags.round]], [['--csv', flags.csv], ['-o', flags.out]]);
     const isCsv = /\.csv$/i.test(files[0]);
     let plan;
     if (isCsv) {
@@ -2222,7 +2274,12 @@ switch (cmd) {
     const where = (path) => (isCsv ? path.replace(/^cases\[(\d+)\]/, (m, i) => `${m} (line ${Number(i) + 2})`) : path);
     const issues = validateLoadPlan(plan, opts);
     if (issues.length) fail(`${files[0]}: not a valid load plan:\n${issues.map((i) => `  ${where(i.path)}: ${i.message}`).join('\n')}`);
-    if (flags.strict && flags.rules === undefined && flags.vehicle === undefined && plan.vehicle === undefined) fail('--strict fails the run on stacking or weight and balance findings: give --rules or --vehicle too');
+    if (flags.strict && flags.rules === undefined && flags.vehicle === undefined && plan.vehicle === undefined && flags.round === undefined && plan.round === undefined) fail('--strict fails the run on stacking, weight and balance or round findings: give --rules, --vehicle or --round too');
+    const round = flags.round === undefined ? undefined : read(flags.round);
+    if (round !== undefined) {
+      const bad = roundIssues(round, plan);
+      if (bad.length) fail(`${flags.round}: not a valid delivery round for this plan:\n${bad.map((i) => `  ${i}`).join('\n')}`);
+    }
     const vehicle = flags.vehicle === undefined ? undefined : read(flags.vehicle);
     if (vehicle !== undefined) {
       const bad = vehicleIssues(vehicle, plan);
@@ -2241,7 +2298,7 @@ switch (cmd) {
     const timing = flags.timing ? { ...DEFAULT_DELIVERY_TIMING, ...given } : times.length ? given : undefined;
     let r;
     try {
-      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}), ...(rules ? { stacking: rules } : {}), ...(vehicle ? { vehicle } : {}) });
+      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}), ...(rules ? { stacking: rules } : {}), ...(vehicle ? { vehicle } : {}), ...(round ? { round } : {}) });
     } catch (e) {
       if (e instanceof LoadPlanError) fail(`${files[0]}: ${e.message}`);
       throw e;
@@ -2253,12 +2310,22 @@ switch (cmd) {
     if (stackCheck && !stackCheck.ok) process.exitCode = 1;
     if (flags.strict && r.stacking && (!r.stacking.ok || r.stops.some((s) => !s.stacking.ok))) process.exitCode = 1;
     if (flags.strict && r.balance && (!r.balance.ok || r.stops.some((s) => !s.balance.ok))) process.exitCode = 1;
+    if (flags.strict && r.round && !r.round.ok) process.exitCode = 1;
+    let reorder = null;
+    if (flags.reorder) {
+      try {
+        reorder = suggestRoundOrder(plan, { ...opts, ...(timing ? { timing } : {}), round: round ?? plan.round });
+      } catch (e) {
+        fail(`--reorder: ${e.message.replace(/^suggestRoundOrder: /, '')}`);
+      }
+    }
     const imp = flags.improve ? improveLoadPlan(plan, { ...(tolerance === undefined ? {} : { tolerance }), ...(supportTolerance === undefined ? {} : { supportTolerance }), ...(flags.rule ? { rule: flags.rule } : {}), access: flags.doors ? 'doors' : 'rear' }) : null;
     if (flags.csv) writeFileSync(flags.csv, deliveryCsv(r));
     if (imp && flags.out) writeFileSync(flags.out, `${JSON.stringify(imp.plan, null, 1)}\n`);
     if (flags.json) {
       const out = { plan: plan.name ?? basename(files[0]), ...r, check, ...(stackCheck ? { stackingCheck: stackCheck } : {}) };
       if (imp) out.improvement = { heuristic: imp.heuristic, before: imp.before, after: imp.after, restacked: imp.restacked, palletsMoved: imp.palletsMoved };
+      if (reorder) out.reorder = reorder;
       console.log(JSON.stringify(out, null, 2));
     } else {
       const pct = (v) => `${(v * 100).toFixed(1)}%`;
@@ -2315,6 +2382,7 @@ switch (cmd) {
         const unweighed = plan.cases.filter((c) => c.weight === undefined).length;
         if (unweighed) console.log(`  ${unweighed} case${unweighed === 1 ? '' : 's'} without a weight counted as 0 kg`);
       }
+      if (r.round) printRound(r.round, flags.round ?? "the plan's round", !!timing, reorder);
       if (imp) {
         console.log(`Improvement (a greedy heuristic, not an optimum): rehandles ${imp.before.rehandled} → ${imp.after.rehandled}, pallet moves (counted with ${flags.doors ? '--doors' : '--access'}) ${imp.before.palletMoves} → ${imp.after.palletMoves}`);
         console.log(`  restacked ${imp.restacked.length} pallet${imp.restacked.length === 1 ? '' : 's'}${imp.restacked.length ? ` (${imp.restacked.map((p) => p.pallet).join(', ')})` : ''}; moved ${imp.palletsMoved.length} pallet${imp.palletsMoved.length === 1 ? '' : 's'} in the trailer${imp.palletsMoved.length ? ` (${imp.palletsMoved.join(', ')})` : ''}`);
