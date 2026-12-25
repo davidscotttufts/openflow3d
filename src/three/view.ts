@@ -49,7 +49,7 @@ import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
 import { Walker, type WalkOptions, walkOptions } from './walk.js';
 import { Gallery } from './gallery.js';
-import { type QualityOptions, type QualityPreset, type ViewQualitySettings, filterTextures, qualityOf } from './quality.js';
+import { type QualityOptions, type QualityPreset, type ViewQualitySettings, filterTextures, qualityOf, shadowMapSizeFor } from './quality.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { type CollisionWorld, box, simulationWorld } from '../core/collide/index.js';
 
@@ -629,6 +629,8 @@ export class FlowView {
   }
 
   pause(): void {
+    // Paused while the context is lost: stay paused when it comes back.
+    if (this.lost) this.lostPlaying = false;
     if (!this.running) return;
     this.running = false;
     cancelAnimationFrame(this.raf);
@@ -906,8 +908,9 @@ export class FlowView {
     r.shadowMap.enabled = shadows;
     if (sun) {
       sun.castShadow = shadows;
-      if (sun.shadow.mapSize.x !== q.shadowMapSize) {
-        sun.shadow.mapSize.setScalar(q.shadowMapSize);
+      const size = shadowMapSizeFor(r, q);
+      if (sun.shadow.mapSize.x !== size) {
+        sun.shadow.mapSize.setScalar(size);
         sun.shadow.map?.dispose();
         sun.shadow.map = null;
       }
@@ -2025,14 +2028,16 @@ export class FlowView {
   /**
    * Say who draws nodes: 'imported' or 'hidden' puts their built-in shapes (rollers, frames,
    * racks, lifts…) aside, 'built-in' brings them back. Loads still move, and picking, labels
-   * and heat maps still work. An unknown id throws.
+   * and heat maps still work. An unknown id throws, and then no node changes.
    */
   setNodeDrawing(ids: string | readonly string[], drawing: NodeDrawing): void {
     this.assertLive('setNodeDrawing');
     if (!NODE_DRAWINGS.includes(drawing)) throw new RangeError(`FlowView.setNodeDrawing: drawing must be one of ${NODE_DRAWINGS}, got ${shown(drawing)}`);
+    const list = typeof ids === 'string' ? [ids] : ids;
+    // Every id first, so an unknown one changes nothing.
+    for (const id of list) this.sim.node(id);
     let batched = false;
-    for (const id of typeof ids === 'string' ? [ids] : ids) {
-      this.sim.node(id);
+    for (const id of list) {
       if (this.nodeDrawing(id) === drawing) continue;
       if (drawing === 'built-in') this.drawing.delete(id);
       else this.drawing.set(id, drawing);

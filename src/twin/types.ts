@@ -16,3 +16,6 @@ export const TWIN_ARTIFACT_TYPE: TwinArtifactType = TWIN_ARTIFACT_TYPES[0];
 
 /** Whether `type` is a twin artifact type id, the current one or the legacy one. */
 export const isTwinArtifactType = (type: unknown): type is TwinArtifactType => typeof type === 'string' && (TWIN_ARTIFACT_TYPES as readonly string[]).includes(type);
+
+/** Base64 that a browser's atob decodes (internal): whole groups of four, then 2 or 3 characters with or without their padding. Empty is checked apart. */
+export const BASE64_PATTERN = '^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}(?:==)?|[A-Za-z0-9+/]{3}=?)?$';

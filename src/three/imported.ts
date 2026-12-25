@@ -8,7 +8,7 @@ import { glbProblem } from '../assets/glb-check.js';
 import { type BatchOrigin, batchHitId, batchStatic } from './batch.js';
 import { type ModelSpec, fitModel } from './models.js';
 import type { FlowView } from './view.js';
-import { type TileEntry, type TileLimits, type TileManifest, distanceToBox, farShown, readTileManifest, selectTiles, tileLimits, tilesBounds } from './tiles.js';
+import { type TileBounds, type TileEntry, type TileLimits, type TileManifest, distanceToBox, farShown, readTileManifest, selectTiles, tileLimits, tilesBounds } from './tiles.js';
 
 export {
   type TileBounds,
@@ -399,8 +399,14 @@ export class PlantTiles {
   /** The nodes it covers that the view has. */
   covers: readonly string[] = [];
   private readonly held = new Map<string, HeldTile>();
+  /** The box around every tile (the manifest does not change). */
+  private box: TileBounds | null = null;
+  /** Where the tiles were last chosen for, and whether they must be chosen again though the camera has not moved (a tile came, failed or waits its turn). */
+  private chosenAt: { x: number; y: number; z: number } | null = null;
+  private dirty = true;
   private far: Object3D | null = null;
   private farMode = false;
+  private farFailed = false;
   private claimed = false;
   private disposed = false;
   private readonly offs: (() => void)[] = [];
@@ -461,6 +467,8 @@ export class PlantTiles {
         this.root.add(o);
         this.show();
       } catch (e) {
+        this.farFailed = true;
+        this.dirty = true;
         this.error = fail(this.opts, `plant tiles: far model (${far.url}) failed to load`, e);
         if (!this.claimed) release(view, this.covers, false);
       }
@@ -485,9 +493,15 @@ export class PlantTiles {
     const m = this.manifest;
     const lim = this.limits;
     if (!m || !lim || this.disposed) return false;
-    const box = tilesBounds(m.tiles);
+    // Choosing again costs a pass over every tile: only when the camera has moved a little, or something came or went.
+    const last = this.chosenAt;
+    if (!this.dirty && last && Math.hypot(eye.x - last.x, eye.y - last.y, eye.z - last.z) < Math.min(0.25, lim.enter / 100)) return false;
+    this.chosenAt = { x: eye.x, y: eye.y, z: eye.z };
+    this.dirty = false;
+    const box = (this.box ??= tilesBounds(m.tiles));
     const before = this.farMode;
-    this.farMode = !!m.far && !!box && farShown(distanceToBox(eye, box), this.farMode, m.far);
+    // With no far model to show (it failed), tiles stay the plant's only drawing.
+    this.farMode = !!m.far && !this.farFailed && !!box && farShown(distanceToBox(eye, box), this.farMode, m.far);
     // Failed tiles are tried again once the camera has gone beyond exit.
     for (const id of [...this.failed.keys()]) {
       const t = m.tiles.find((x) => x.id === id);
@@ -503,7 +517,10 @@ export class PlantTiles {
     const max = this.opts.concurrency ?? 2;
     let loading = [...this.held.values()].filter((h) => !h.object).length;
     for (const id of sel.load) {
-      if (loading >= max) break;
+      if (loading >= max) {
+        this.dirty = true; // the rest wait their turn: choose again next frame
+        break;
+      }
       this.fetchTile(m.tiles.find((t) => t.id === id)!);
       loading++;
     }
@@ -518,6 +535,7 @@ export class PlantTiles {
     this.loadFile(this.url(entry.url), h.abort.signal).then(
       (o) => {
         if (this.disposed || this.held.get(entry.id) !== h) return freeTree(o, true, this.made);
+        this.dirty = true;
         o.name = `tile:${entry.id}`;
         tagNodes(o, this.opts.nodeOf ?? nodeIdOf);
         if (this.opts.merge) {
@@ -529,14 +547,11 @@ export class PlantTiles {
         }
         h.object = o;
         this.root.add(o);
-        if (!this.claimed) {
-          this.claimed = true;
-          claim(this.view, this.covers);
-        }
         this.show();
       },
       (e) => {
         if (this.disposed || this.held.get(entry.id) !== h) return;
+        this.dirty = true;
         this.held.delete(entry.id);
         this.failed.set(entry.id, fail(this.opts, `plant tiles: tile "${entry.id}" (${entry.url}) failed to load`, e));
         this.show();
@@ -555,18 +570,25 @@ export class PlantTiles {
     }
   }
 
-  /** Show the far model or the tiles; the far model stays until the wanted tiles near the camera have arrived. */
+  /**
+   * Show the far model or the tiles; the far model stays until the wanted tiles near the camera have arrived.
+   * Covered nodes are the plant's while something of it shows (or tiles are on their way to replace what did);
+   * when nothing would draw them (no tile near, no far model), their built-in shapes come back.
+   */
   private show(draw = true): void {
+    const held = [...this.held.values()];
     if (this.far) {
-      const held = [...this.held.values()];
       const arrived = held.some((h) => h.object) && held.every((h) => h.object);
       this.far.visible = this.farMode || !arrived;
-      if (this.far.visible && !this.claimed) {
-        this.claimed = true;
-        claim(this.view, this.covers);
-      }
     }
-    for (const h of this.held.values()) if (h.object) h.object.visible = !this.farMode;
+    for (const h of held) if (h.object) h.object.visible = !this.farMode;
+    const shows = !!this.far?.visible || held.some((h) => h.object);
+    const want = shows || (this.claimed && held.length > 0);
+    if (want !== this.claimed) {
+      this.claimed = want;
+      if (want) claim(this.view, this.covers);
+      else release(this.view, this.covers, true);
+    }
     this.opts.onChange?.(this);
     if (draw) redraw(this.view);
   }

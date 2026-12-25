@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Path, Simulation, Sink, Station, Timeline, pose, vec3, type Load, type Pose } from '../src/core/index.js';
+import { Path, Simulation, Sink, Source, Station, Timeline, pose, vec3, type Load, type Pose } from '../src/core/index.js';
 import { buildScenario, runFingerprint } from '../src/scenario/index.js';
 import { LoadLayer, defaultTheme, loadMotion, writeMatrix } from '../src/three/index.js';
 import { chordHeading, easeFrom, smoothstep, wrapAngle } from '../src/three/motion-math.js';
@@ -175,6 +175,50 @@ describe('stationEntry', () => {
     }
     expect(left - entered).toBeCloseTo(2, 1);
     expect(plain.time).toBe(sim.time);
+  });
+});
+
+describe('stationEntry from a slot other than the first (round 17)', () => {
+  /** Four loads in a 4-column station 1.5 m apart, handed on one by one: each eases out from its own slot. */
+  const grid = () => {
+    const sim = new Simulation();
+    const sink = new Sink(sim, { id: 'sink' });
+    const out = sim.track({ id: 'out', path: Path.line(vec3(5, 0, 2), vec3(15, 0, 2)) }).connect(sink);
+    const st = new Station(sim, { id: 'st', position: vec3(4, 0, 0), processTime: (l: Load) => 6 + l.id, capacity: 4, columns: 4, slotPitch: 1.5, output: out });
+    const t = sim.track({ id: 'in', path: Path.line(vec3(0, 0, 0), vec3(2, 0, 0)) }).connect(st);
+    new Source(sim, { id: 'src', output: t, interval: 1, limit: 4, make: () => ({ length: 0.6 }) });
+    return sim;
+  };
+  it('a load leaving slot 3 eases out from slot 3, not from slot 0', () => {
+    const sim = grid();
+    const m = loadMotion({ stationEntry: true });
+    const last = new Map<number, Pose>();
+    let worst = 0;
+    const slots = new Set<number>();
+    for (let i = 0; i < 4000 && (sim.loadCount || !last.size); i++) {
+      sim.step();
+      sim.forEachLoad((l, p) => {
+        if (l.holder?.id === 'st') slots.add(Math.round(p.x * 10));
+        const d = { ...m(l, p, sim) };
+        const prev = last.get(l.id);
+        if (prev) worst = Math.max(worst, gap(prev, d));
+        last.set(l.id, d);
+      });
+    }
+    expect(slots.size).toBe(4); // all four slots were used
+    expect(worst).toBeLessThan(0.1);
+  });
+});
+
+describe('a custom LoadMotion (round 17)', () => {
+  it('LoadLayer draws the pose it returns, as the ring and camera do, even when it is a new object', () => {
+    const sim = new Simulation();
+    sim.track({ id: 'a', path: Path.line(vec3(0, 0, 0), vec3(5, 0, 0)) }).accept(sim.createLoad({ length: 0.6 }));
+    sim.step();
+    const layer = new LoadLayer(defaultTheme, 16, null);
+    layer.motion = (_l, p) => ({ ...p, y: p.y + 7 });
+    const ys = matrices(sim, layer);
+    expect(ys[13]).toBeCloseTo(7, 6);
   });
 });
 
