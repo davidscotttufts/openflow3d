@@ -220,6 +220,10 @@
       "types": "./dist/layers/index.d.ts",
       "import": "./dist/layers/index.js"
     },
+    "./timeline": {
+      "types": "./dist/timeline/index.d.ts",
+      "import": "./dist/timeline/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

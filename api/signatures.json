@@ -15776,5 +15776,169 @@
     "validateSite": [
       "(f: unknown) => { path: string; message: string; }[]"
     ]
+  },
+  "./timeline": {
+    "addClip": [
+      "(timeline: Timeline, track: number, clip: TimelineClip) => Timeline"
+    ],
+    "addKey": [
+      "(timeline: Timeline, ref: ClipRef, key: TimelineKey) => Timeline"
+    ],
+    "addTrack": [
+      "(timeline: Timeline, track: TimelineTrack) => Timeline"
+    ],
+    "assertTimeline": [
+      "(timeline: unknown) => Timeline"
+    ],
+    "bezierEase": [
+      "(handles: TimelineBezier, x: number) => number"
+    ],
+    "clipLocalTime": [
+      "(clip: TimelineClip, t: number) => number"
+    ],
+    "ClipRef": [
+      "clip: number",
+      "track: number"
+    ],
+    "curveAt": [
+      "(curve: TimelineCurve, u: number) => number"
+    ],
+    "evaluateTimeline": [
+      "(timeline: Timeline, t: number) => Map<string, TimelineValue>"
+    ],
+    "evaluateTrack": [
+      "(track: TimelineTrack, t: number) => TimelineValue | undefined"
+    ],
+    "frameAt": [
+      "(t: number, fps: number) => number"
+    ],
+    "isStepCurve": [
+      "(c: TimelineCurve | undefined) => boolean"
+    ],
+    "isTimelineCurve": [
+      "(c: unknown) => c is TimelineCurve"
+    ],
+    "keyIndexAt": [
+      "(clip: Pick<TimelineClip, \"keys\">, t: number) => number"
+    ],
+    "KeyRef": [
+      "clip: number",
+      "key: number",
+      "track: number"
+    ],
+    "keysAt": [
+      "(kind: TimelineValueKind, keys: readonly TimelineKey[], local: number) => TimelineValue | undefined"
+    ],
+    "moveClip": [
+      "(timeline: Timeline, ref: ClipRef, start: number, toTrack?: number) => Timeline"
+    ],
+    "moveKey": [
+      "(timeline: Timeline, ref: KeyRef, t: number) => Timeline"
+    ],
+    "removeClip": [
+      "(timeline: Timeline, ref: ClipRef) => Timeline"
+    ],
+    "removeKey": [
+      "(timeline: Timeline, ref: KeyRef) => Timeline"
+    ],
+    "removeTrack": [
+      "(timeline: Timeline, track: number) => Timeline"
+    ],
+    "setKey": [
+      "(timeline: Timeline, ref: KeyRef, change: Partial<Pick<TimelineKey, \"value\" | \"curve\">>) => Timeline"
+    ],
+    "snapToFrame": [
+      "(t: number, fps: number) => number"
+    ],
+    "Timeline": [
+      "$schema?: string",
+      "duration: number",
+      "fps?: number",
+      "markers?: TimelineMarker[]",
+      "timeline: 1",
+      "title?: string",
+      "tracks: TimelineTrack[]"
+    ],
+    "TIMELINE_CURVES": [
+      "readonly (Ease | \"step\")[]"
+    ],
+    "TIMELINE_FIELDS": [
+      "clip: readonly [\"name\", \"start\", \"duration\", \"offset\", \"speed\", \"loop\", \"before\", \"after\", \"keys\"]",
+      "key: readonly [\"t\", \"value\", \"curve\"]",
+      "marker: readonly [\"t\", \"name\", \"duration\", \"color\", \"note\"]",
+      "timeline: readonly [\"timeline\", \"$schema\", \"title\", \"duration\", \"fps\", \"tracks\", \"markers\"]",
+      "track: readonly [\"target\", \"kind\", \"name\", \"muted\", \"clips\"]"
+    ],
+    "TIMELINE_LIMITS": [
+      "fps: readonly [0.001, 1000]",
+      "frames: readonly [1, 1000000]"
+    ],
+    "TIMELINE_VALUE_KINDS": [
+      "readonly TimelineValueKind[]"
+    ],
+    "TimelineBezier": [
+      "readonly [number, number, number, number]"
+    ],
+    "TimelineClip": [
+      "after?: TimelineOutside",
+      "before?: TimelineOutside",
+      "duration: number",
+      "keys: TimelineKey[]",
+      "loop?: number",
+      "name?: string",
+      "offset?: number",
+      "speed?: number",
+      "start: number"
+    ],
+    "timelineColor": [
+      "(c: unknown) => number | null"
+    ],
+    "TimelineCurve": [
+      "Ease | \"step\" | { bezier: TimelineBezier; }"
+    ],
+    "timelineFrameCount": [
+      "(timeline: Pick<Timeline, \"duration\" | \"fps\">, fps?: number) => number"
+    ],
+    "timelineFrames": [
+      "(timeline: Pick<Timeline, \"duration\" | \"fps\">, fps?: number) => number[]"
+    ],
+    "TimelineIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "timelineJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "TimelineKey": [
+      "curve?: TimelineCurve",
+      "t: number",
+      "value: TimelineValue"
+    ],
+    "TimelineMarker": [
+      "color?: string | number",
+      "duration?: number",
+      "name: string",
+      "note?: string",
+      "t: number"
+    ],
+    "TimelineOutside": [
+      "\"none\" | \"hold\""
+    ],
+    "TimelineTrack": [
+      "clips: TimelineClip[]",
+      "kind: TimelineValueKind",
+      "muted?: boolean",
+      "name?: string",
+      "target: string"
+    ],
+    "TimelineValue": [
+      "string | number | boolean | number[]"
+    ],
+    "TimelineValueKind": [
+      "\"string\" | \"number\" | \"boolean\" | \"color\" | \"vector\""
+    ],
+    "validateTimeline": [
+      "(timeline: unknown) => TimelineIssue[]"
+    ]
   }
 }

@@ -59,7 +59,7 @@ const split = (code) => {
   const body = code.replace(/^import [\s\S]*?from '[^']+';\s*$/gm, (m) => (imports.push(m), ''));
   return { imports, body };
 };
-const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr', 'editor', 'editor/three', 'editor/react', 'share', 'live', 'live/node', 'compose', 'sd', 'interop', 'kinematics', 'equipment-extra', 'network', 'bundle', 'usd', 'assistant', 'assistant/react', 'ifc', 'cameras', 'photoreal', 'splat', 'fleet-control', 'emulate', 'cosim', 'cosim/node', 'usd/import', 'tracks', 'tracks/three', 'areas', 'areas/three', 'building', 'building/three', 'layers'];
+const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr', 'editor', 'editor/three', 'editor/react', 'share', 'live', 'live/node', 'compose', 'sd', 'interop', 'kinematics', 'equipment-extra', 'network', 'bundle', 'usd', 'assistant', 'assistant/react', 'ifc', 'cameras', 'photoreal', 'splat', 'fleet-control', 'emulate', 'cosim', 'cosim/node', 'usd/import', 'tracks', 'tracks/three', 'areas', 'areas/three', 'building', 'building/three', 'layers', 'timeline'];
 
 const dir = mkdtempSync(join(tmpdir(), 'of3d-snippets-'));
 let failed = 0;
