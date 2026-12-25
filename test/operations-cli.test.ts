@@ -152,6 +152,21 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect((await cli('handover', site, '--operations', ops, '--now', '21600', '--ahead', '0')).err).toMatch(/^openflow3d handover: ahead must be from 900 to 86400 seconds, not 0$/m);
   }, 180_000);
 
+  it('handover without -o writes the page to stdout; a terminal gets a one-line hint on stderr', async () => {
+    const args = ['handover', site, '--operations', ops, '--now', '6:00', '--seeds', '1-2'];
+    const piped = await cli(...args);
+    expect(piped.code).toBe(0);
+    expect(piped.out).toMatch(/^<!DOCTYPE html>/i);
+    expect(piped.err).toBe('');
+    // stdout a terminal: a preload makes it look like one.
+    const tty = await runNode(['--import', 'data:text/javascript,process.stdout.isTTY=true', path('bin/openflow3d.mjs'), ...args], { timeout: 55_000 });
+    expect(tty.out).toBe(piped.out);
+    expect(tty.err).toBe('handover: writing HTML to the terminal; use -o file.html\n');
+    // JSON on a terminal is meant to be read there: no hint.
+    const json = await runNode(['--import', 'data:text/javascript,process.stdout.isTTY=true', path('bin/openflow3d.mjs'), ...args, '--json'], { timeout: 55_000 });
+    expect(json.err).toBe('');
+  }, 180_000);
+
   it('runs the forklift example\'s checks', async () => {
     const r = await cli('check', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'));
     expect(r.out + r.err).not.toMatch(/fail/i);

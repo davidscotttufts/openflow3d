@@ -21,6 +21,7 @@ export {
   validateBridgeMap,
   type BridgeMap,
   type BridgePoint,
+  type AnalogBridgePoint,
   type ModbusAddress,
   type ModbusConnection,
   type ModbusTable,

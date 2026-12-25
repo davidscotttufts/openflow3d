@@ -238,6 +238,11 @@
                 "required": [
                   "counter"
                 ]
+              },
+              {
+                "required": [
+                  "analog"
+                ]
               }
             ]
           },
@@ -267,7 +272,8 @@
               "state",
               "station",
               "occupancy",
-              "counter"
+              "counter",
+              "analog"
             ],
             "description": "The controller message it becomes."
           },
@@ -288,6 +294,18 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Or, for kind counter, a counter name."
+          },
+          "analog": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Or, for kind analog, the analog value's name."
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Analog: the unit (\"m/s\", \"kW\"), sent with each message."
           },
           "modbus": {
             "type": "object",

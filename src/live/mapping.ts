@@ -13,6 +13,10 @@ export interface TagMapping {
   node?: string;
   /** Or a counter name, for counter messages ("ship.consumed"). */
   counter?: string;
+  /** Or an analog value's name, for analog messages ("line1.speed"): a signed or scaled value, kept apart from counters. */
+  analog?: string;
+  /** For an analog tag: the value's unit ("m/s", "kW"), used when the message gives none. */
+  unit?: string;
   /** For a photo-eye, zone or scanner on a track: metres from the track's start. */
   at?: number;
   /** Length of a zone, metres (0 for a photo-eye). Default 0. */
@@ -36,7 +40,7 @@ export interface ControllerMap {
 }
 
 const MAP_KEYS = ['$schema', 'version', 'name', 'tags', 'destinations'];
-const TAG_KEYS = ['node', 'counter', 'at', 'zone', 'exits', 'states', 'reasons'];
+const TAG_KEYS = ['node', 'counter', 'analog', 'unit', 'at', 'zone', 'exits', 'states', 'reasons'];
 const ALL_STATES: readonly string[] = [...new Set<string>([...EQUIPMENT_STATES, ...STATION_STATES])];
 
 /** The nodes a node passes loads on to: a track's exits, or a node's outlets. */
@@ -105,13 +109,21 @@ export function validateControllerMap(map: unknown, sim?: Simulation): string[] 
         bad = true;
       }
     if (bad) continue;
-    if ((t.node === undefined) === (t.counter === undefined)) {
-      out.push(`${w}: give one of node or counter`);
+    const addressed = ['node', 'counter', 'analog'].filter((k) => t[k] !== undefined).length;
+    if (addressed !== 1) {
+      out.push(t.analog !== undefined ? `${w}: give one of node, counter or analog` : `${w}: give one of node or counter`);
       continue;
     }
+    if (t.unit !== undefined && t.analog === undefined) out.push(`${w}.unit is only for an analog tag`);
     if (t.counter !== undefined) {
       if (!idOk(t.counter)) out.push(`${w}.counter must be a counter name`);
       for (const k of ['at', 'zone', 'exits', 'states', 'reasons']) if (t[k] !== undefined) out.push(`${w}: a counter tag takes no ${k}`);
+      continue;
+    }
+    if (t.analog !== undefined) {
+      if (!idOk(t.analog)) out.push(`${w}.analog must be an analog value's name`);
+      if (t.unit !== undefined && !(typeof t.unit === 'string' && t.unit.length > 0 && t.unit.length <= CONTROLLER_LIMITS.unitLength)) out.push(`${w}.unit must be text of 1 to ${CONTROLLER_LIMITS.unitLength} characters`);
+      for (const k of ['at', 'zone', 'exits', 'states', 'reasons']) if (t[k] !== undefined) out.push(`${w}: an analog tag takes no ${k}`);
       continue;
     }
     if (!idOk(t.node)) {

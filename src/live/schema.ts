@@ -24,7 +24,13 @@ const kind = (name: string, description: string, required: string[], properties:
   additionalProperties: false,
   required: ['source', 'seq', 't', 'kind', ...required],
   oneOf: address.map((a) => ({ required: [a] })),
-  properties: { ...envelope, ...(address.includes('counter') ? { counter: { ...id, description: 'A counter name, when no tag is used.' } } : {}), kind: { const: name }, ...properties },
+  properties: {
+    ...envelope,
+    ...(address.includes('counter') ? { counter: { ...id, description: 'A counter name, when no tag is used.' } } : {}),
+    ...(address.includes('analog') ? { analog: { ...id, description: "An analog value's name, when no tag is used." } } : {}),
+    kind: { const: name },
+    ...properties,
+  },
 });
 
 const message = {
@@ -53,6 +59,13 @@ const message = {
       load: code,
     }),
     kind('counter', "A counter's running total.", ['value'], { value: { type: 'number' } }, ['tag', 'counter']),
+    kind(
+      'analog',
+      'An analog value (a speed, a power, a temperature): any finite number, signed or scaled; recorded like a counter but never checked as one.',
+      ['value'],
+      { value: { type: 'number' }, unit: { type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.unitLength, description: 'The unit ("m/s", "kW"); shown, not converted.' } },
+      ['tag', 'analog'],
+    ),
   ],
 };
 
@@ -85,10 +98,12 @@ export const controllerMapJsonSchema: Record<string, unknown> = {
       additionalProperties: {
         type: 'object',
         additionalProperties: false,
-        oneOf: [{ required: ['node'] }, { required: ['counter'] }],
+        oneOf: [{ required: ['node'] }, { required: ['counter'] }, { required: ['analog'] }],
         properties: {
           node: { ...id, description: 'A scenario id: track, station or other node, or a failure target.' },
           counter: { ...id, description: 'A counter name, for counter messages.' },
+          analog: { ...id, description: "An analog value's name, for analog messages." },
+          unit: { type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.unitLength, description: 'For an analog tag: the unit, used when the message gives none.' },
           at: { ...metres, description: 'Photo-eye, zone or scanner: metres from the track start.' },
           zone: { ...metres, description: 'Zone length in metres (0 for a photo-eye). Needs at.' },
           exits: codes(id, "Diverter or sorter: the gateway's exit codes → scenario ids of the exits."),

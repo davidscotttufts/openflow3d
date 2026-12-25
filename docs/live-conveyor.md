@@ -124,7 +124,7 @@ message has:
 | `seq` | A whole number that rises by at least 1 per message from that source. A repeat is a duplicate and is dropped; a lower number is out of order and is dropped, unless its `t` is newer than the last message's (or it is 0 with the same `t`), or it fell by more than 1000: the gateway or bridge restarted its counter. A lower number with an older `t` is a late or replayed message, and out of order. |
 | `t` | When it happened, in seconds: Unix time, or another clock that does not go back when the gateway restarts (a restart is recognised by a lower `seq` with a newer `t`). The order comes from `seq`. |
 | `kind` | One of the kinds below. |
-| `tag`, or `node` | What it is about: a gateway tag looked up in the mapping, or a scenario id directly (a track, a station, or a failure target such as `aisle-1/lift/0`). A counter can name a `counter` instead. |
+| `tag`, or `node` | What it is about: a gateway tag looked up in the mapping, or a scenario id directly (a track, a station, or a failure target such as `aisle-1/lift/0`). A counter can name a `counter` instead, and an analog value an `analog` name. |
 | `info` | Optional: anything else, at most 32 keys. Kept, not read. |
 
 | `kind` | Fields | Mirror | Shadow |
@@ -135,6 +135,33 @@ message has:
 | `decision` | `load`; `exit` (a scenario id, or a code in the tag's `exits`) | A load on the diverter, or on a belt leading to it, takes that exit when it gets there; one that already went another way is moved onto it. On a sorter the exit becomes the load's destination | Recorded |
 | `station` | `state`: `idle`, `working`, `starved`, `blocked`, `faulted` or `off`; `reason`; `load` | `faulted` and `off` take it down; anything else brings it back. `working` with a `load` still on a conveyor in the model puts it into the station, or takes it off the conveyor if the model's station is still busy | Compared: faulted or off in one only |
 | `counter` | `value`: the running total | Recorded | Compared with a forecast |
+| `analog` | `value`: any finite number, signed or scaled (a belt speed, a drive's power, a temperature); `unit` (text, at most 32 characters; else the tag's `unit`) | Recorded | Recorded |
+
+Counters and analog values are kept apart: `live.counters` has each counter's
+last running total, `live.analogs` each analog value as last reported
+(`{ name, value, unit, since, source, tag }`). An analog value is never checked
+as a counter. In TypeScript an analog message is an `AnalogMessage`
+(`ControllerMessageKind` keeps the six kinds of 1.0).
+
+### Strict counters
+
+By default a counter takes any finite number, since older bridge maps send
+signed or scaled values as counters. `counters: 'strict'` checks them as
+counters:
+
+```ts
+const live = new LiveConveyor(sim, { id: 'live', map, counters: 'strict' });
+```
+
+- A negative or fractional counter value is `invalid`: dropped, counted in
+  `<id>.invalid` and kept in `live.problems` with the reason ("send a signed
+  value as an analog message").
+- A value below the counter's last is a reset (to 0) or a wrap: it is
+  applied, counted in `<id>.counterResets` and kept in `live.resets` (the
+  newest 100) as `{ t, counter, from, to, reason, source, tag }`. Shadow mode
+  carries the increase on from where it was, as it does without the check.
+
+Send signed or scaled values as `analog` messages and turn the check on.
 
 A load id may be text or a number; `7` and `"7"` are the same load. In mirror
 mode a load keeps the plant's id in `load.data.id`, and `live.loadOf(id)` finds it.
@@ -180,13 +207,15 @@ to a scenario id and, for sensors, a position:
     "HUB1.CV02.PE1": { "node": "main", "at": 5 },
     "HUB1.CV02.ZONE3": { "node": "main", "at": 7, "zone": 1.2 },
     "HUB1.CV02.DIV": { "node": "main", "exits": { "1": "spur", "2": "main2" } },
-    "HUB1.CNT.SHIP": { "counter": "ship.consumed" }
+    "HUB1.CNT.SHIP": { "counter": "ship.consumed" },
+    "HUB1.CV02.SPEED": { "analog": "main.speed", "unit": "m/s" }
   },
   "destinations": { "PK": "pack", "SH": "ship" }
 }
 ```
 
-A tag maps to a `node` or a `counter`. `at` is metres from the start of the
+A tag maps to a `node`, a `counter` or an `analog` value (with an optional
+`unit`, used when a message gives none). `at` is metres from the start of the
 track (photo-eyes, zones, scanners), and `zone` a zone's length (0, the
 default, for a photo-eye). `exits`, `states` and `reasons` turn the gateway's
 codes into scenario ids, states and text. `validateControllerMap(map, sim)`
@@ -254,6 +283,7 @@ fields are read (a `__proto__` key is an unknown field).
 | Messages per batch | 1,000 |
 | Characters in an id, tag, source, load id, exit or destination | 200 |
 | Characters in a reason | 500 |
+| Characters in an analog value's unit | 32 |
 | Keys in `info` | 32 |
 | Sources at once (`maxSources`) | 64 |
 | Plant load ids followed at once (`maxLoads`; the oldest is forgotten) | 10,000 |

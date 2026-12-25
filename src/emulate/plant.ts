@@ -321,6 +321,8 @@ export class PlantEmulator {
 
     // The bridge map's points: what the controller reads.
     map.points.forEach((p, i) => {
+      // An analog value (a speed, a power) has nothing in the model to come from: the emulated plant leaves it alone.
+      if ((p.kind as string) === 'analog') return;
       const label = p.tag ?? p.node ?? p.counter ?? '';
       const w = `points[${i}]${label ? ` (${label})` : ''}`;
       const tag = tagOf(w, p.tag);

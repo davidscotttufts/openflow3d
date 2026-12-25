@@ -176,7 +176,7 @@ Status: v0.9.0. The stress page (`stress.html?loops=200&per=100`) draws 20,000 m
 
 *Why: a dependable API others can build on.*
 
-Status: **1.0.0 released (23 December 2026)**, the first stable release, under the `latest` dist-tag. The core API and the scenario format are stable and follow semantic versioning ([docs/api.md](docs/api.md)); the entry points marked experimental there may still change in a minor release. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing) once the maintainer approves the `npm-publish` environment. 1.1.0 (24 December 2026), a minor release, adds wave 5 below and the API additions that waited for 1.0 (TODO.md).
+Status: **1.0.0 released (23 December 2026)**, the first stable release, under the `latest` dist-tag. The core API and the scenario format are stable and follow semantic versioning ([docs/api.md](docs/api.md)); the entry points marked experimental there may still change in a minor release. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing) once the maintainer approves the `npm-publish` environment. 1.1.0 (24 December 2026), a minor release, adds wave 5 below and the API additions that waited for 1.0 (TODO.md). 1.2.0 (25 December 2026), a minor release, adds delivery 2 to the experimental `openflow3d/delivery`: stacking rules, weight and balance per stop, and the round's timing, time windows, duty hours and cost.
 
 - [x] API freeze and semantic versioning: the policy is in [docs/api.md](docs/api.md), every export is listed in `api/exports.json`, and CI checks it
 - [x] Documentation site with live examples: `npm run docs` builds `site/docs/` and the examples gallery
