@@ -48,14 +48,14 @@ export interface OpenFlowViewProps extends Omit<FlowViewOptions, 'container' | '
  * react-three-fiber. The ref gives the underlying FlowView.
  */
 export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(function OpenFlowView(props, ref) {
-  const { source, onReady, onSelect, initialView, className, style, children, speed, ...options } = props;
+  const { source, onReady, onSelect, onContextLost, onContextRestored, initialView, className, style, children, speed, ...options } = props;
   const { models, heat, bottlenecks } = options;
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<FlowView | null>(null);
   const optionsRef = useRef(options);
   optionsRef.current = options;
-  const cb = useRef({ onReady, onSelect });
-  cb.current = { onReady, onSelect };
+  const cb = useRef({ onReady, onSelect, onContextLost, onContextRestored });
+  cb.current = { onReady, onSelect, onContextLost, onContextRestored };
   // What the live view already shows, so the effects below skip a redundant first call.
   const bottleneckKey = JSON.stringify(bottlenecks ?? false);
   const applied = useRef({ models, heat, bottleneckKey, initialView });
@@ -67,7 +67,15 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const fv = new FlowView({ ...optionsRef.current, container: el, source, speed: speed ?? 1 });
+    // The context callbacks go through cb, so the latest ones are called (no rebuild).
+    const fv = new FlowView({
+      ...optionsRef.current,
+      container: el,
+      source,
+      speed: speed ?? 1,
+      onContextLost: (v) => cb.current.onContextLost?.(v),
+      onContextRestored: (v) => cb.current.onContextRestored?.(v),
+    });
     live.current = fv;
     built.current = { options: { ...optionsRef.current }, warned: built.current?.warned ?? new Set() };
     if (initialView) fv.setView(initialView);
@@ -78,6 +86,7 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
     cb.current.onReady?.(fv);
     return () => {
       off();
+      // Frees the scene and, unless a renderer prop was given, the renderer and its WebGL context.
       fv.dispose();
       if (live.current === fv) live.current = null;
       setView(null);

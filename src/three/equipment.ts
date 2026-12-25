@@ -82,8 +82,8 @@ export function checkViewParts(owner: string, ceiling: unknown, renderers: unkno
 export const shown = (v: unknown): string =>
   typeof v === 'string' ? JSON.stringify(v) : v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : typeof v === 'function' ? 'a function' : String(v);
 
-/** A roller: a 1 × 1 × 1 cylinder with its axis along z, base at y = 0. */
-const ROLLER = new CylinderGeometry(0.5, 0.5, 1, 14, 1).rotateX(Math.PI / 2).translate(0, 0.5, 0);
+/** A roller: a 1 × 1 × 1 cylinder with its axis along z, base at y = 0. One per conveyor: a module-wide one would be shared, and freed, by every view on the page. */
+const rollerShape = () => new CylinderGeometry(0.5, 0.5, 1, 14, 1).rotateX(Math.PI / 2).translate(0, 0.5, 0);
 const _tq = new Quaternion();
 const _te = new Euler();
 /** A part at a point on a path, following its yaw and pitch (rollers on an incline lie in it), `dy` below the point. */
@@ -142,7 +142,7 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
       node.path.pointAt(s, rp);
       rollers.push(model ? tilted(rp, 0, 1, 1, across) : tilted(rp, -0.05, 0.05, 0.05, width - 0.02));
     }
-    if (rollers.length) g.add(parts(model, rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 }), `track:${node.id}:rollers`, ROLLER));
+    if (rollers.length) g.add(parts(model, rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 }), `track:${node.id}:rollers`, rollerShape()));
   }
   // Supports about every 1.5 m when the conveyor is off the floor: legs down
   // to the floor (moved along the belt, or left out, where they would hit
