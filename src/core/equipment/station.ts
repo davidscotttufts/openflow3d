@@ -208,6 +208,11 @@ export class Station implements FlowNode {
       this.entering++;
       sim.schedule(wait, () => {
         this.entering--;
+        // Taken away while it moved in (removed from the simulation, or picked up elsewhere): free its place instead.
+        if (load.holder !== this) {
+          this.slots.delete(load);
+          return;
+        }
         this.start(load);
       });
     } else this.start(load);

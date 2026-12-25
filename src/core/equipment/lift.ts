@@ -27,7 +27,7 @@ export interface VerticalLiftOptions {
   /**
    * With room left on the carriage and nobody else waiting at the level it
    * boards from: wait up to this many seconds for the next load there before
-   * setting off (counted afresh after each load boards). A number, 0 or more.
+   * setting off (counted afresh after each load boards). Seconds, 0 to 86400.
    * Changes timing. Default: none (it sets off at once).
    */
   boardingWait?: number;
@@ -141,6 +141,7 @@ export class VerticalLift implements FlowNode, BusySource {
     assertPositive(opts.id, 'accel', opts.accel);
     assertNonNegative(opts.id, 'transferTime', opts.transferTime);
     assertNonNegative(opts.id, 'boardingWait', opts.boardingWait);
+    if (opts.boardingWait !== undefined && opts.boardingWait > 86400) throw new RangeError(`"${opts.id}": boardingWait must be at most 86400 seconds (got ${opts.boardingWait})`);
     assertPositive(opts.id, 'carriage.pitch', opts.carriage?.pitch);
     this.id = opts.id;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };

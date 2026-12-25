@@ -52,6 +52,35 @@ describe('right-angle transfer with a stopper (transferTime, transferAccel)', ()
     expect(rate(off.sim, off.times, 200, 2000)).toBeGreaterThan(2600);
   });
 
+  it('a recirculating loop pays the transfer on every lap: period = loop length / v + transferTime', () => {
+    // a (with the transfer) → b → c → d → a, a 4 m square at 1 m/s: 16 s a lap off, 21 s with a 5 s transfer.
+    const lap = (opts: Record<string, unknown>) => {
+      const sim = new Simulation({ seed: 1 });
+      sim.on('warning', () => {});
+      const c = { x: [0, 4, 4, 0], z: [0, 0, 4, 4] };
+      const p = (i: number) => vec3(c.x[i % 4]!, 0, c.z[i % 4]!);
+      const ts = ['a', 'b', 'c', 'd'].map((id, i) => sim.track({ id, path: Path.line(p(i), p(i + 1)), speed: 1, ...(i === 0 ? opts : {}) }));
+      for (let i = 0; i < 4; i++) ts[i]!.connect(ts[(i + 1) % 4]!);
+      new Source(sim, { id: 'in', output: ts[0]!, interval: 1, limit: 1, make: () => ({ ...tote }) });
+      const enters: number[] = [];
+      let had = false;
+      for (let t = DT; t <= 80; t += DT) {
+        sim.advanceTo(t);
+        const has = ts[1]!.loads.length > 0;
+        if (has && !had) enters.push(sim.time);
+        had = has;
+      }
+      return enters.slice(1).map((t, i) => t - enters[i]!);
+    };
+    for (const g of lap({})) expect(g).toBeCloseTo(16, 0);
+    const on = lap({ transferTime: 5 });
+    expect(on.length).toBeGreaterThanOrEqual(2);
+    for (const g of on) {
+      expect(g).toBeGreaterThanOrEqual(21 - DT - 1e-9);
+      expect(g).toBeLessThanOrEqual(21 + DT + 1e-9);
+    }
+  });
+
   it('checks its values', () => {
     const sim = new Simulation();
     const p = Path.line(vec3(0, 0, 0), vec3(1, 0, 0));
@@ -139,6 +168,44 @@ describe('timed roll-on / roll-off hand-overs (handoverTime)', () => {
     expect(Math.abs(got - 3600 / cycle) / (3600 / cycle)).toBeLessThan(0.01);
   });
 
+  it('two feeders into a capacity-1 station: one hand-over at a time, each paid: completions every process + h', () => {
+    const sim = new Simulation({ seed: 1 });
+    sim.on('warning', () => {});
+    const done: number[] = [];
+    sim.on('processed', () => done.push(sim.time));
+    const st = new Station(sim, { id: 'st', position: vec3(3, 0, 0), processTime: 10, operator: 'none' });
+    const a = sim.track({ id: 'a', path: Path.line(vec3(0, 0, -1), vec3(2, 0, -1)), speed: 1, handoverTime: 5 }).connect(st);
+    const b = sim.track({ id: 'b', path: Path.line(vec3(0, 0, 1), vec3(2, 0, 1)), speed: 1, handoverTime: 5 }).connect(st);
+    new Source(sim, { id: 'ia', output: a, interval: 0.1, limit: 2, make: () => ({ ...tote }) });
+    new Source(sim, { id: 'ib', output: b, interval: 0.1, limit: 1, make: () => ({ ...tote }) });
+    sim.run(120);
+    expect(done.length).toBe(3);
+    // The station is empty only during a hand-over (5 s), then works for 10 s: each completion 15 s after the last.
+    const gaps = done.slice(1).map((t, i) => t - done[i]!);
+    for (const g of gaps) {
+      expect(g).toBeGreaterThanOrEqual(15 - 1e-9);
+      expect(g).toBeLessThanOrEqual(15 + 2 * DT + 1e-9);
+    }
+  });
+
+  it('the receiver is reserved for the load being handed over: no other feeder hands it a load meanwhile', () => {
+    const sim = new Simulation({ seed: 1 });
+    sim.on('warning', () => {});
+    const st = new Station(sim, { id: 'st', position: vec3(3, 0, 0), processTime: 10, operator: 'none' });
+    const a = sim.track({ id: 'a', path: Path.line(vec3(0, 0, -1), vec3(2, 0, -1)), speed: 1, handoverTime: 5 }).connect(st);
+    const b = sim.track({ id: 'b', path: Path.line(vec3(0, 0, 1), vec3(2, 0, 1)), speed: 1 }).connect(st);
+    new Source(sim, { id: 'ia', output: a, interval: 0.1, limit: 1, make: () => ({ ...tote }) });
+    // b's load reaches the end 0.5 s after a's hand-over begins and waits for it: a's load is the one processed first.
+    new Source(sim, { id: 'ib', output: b, interval: 0.1, limit: 1, startAt: 0.5, make: () => ({ ...tote }) });
+    sim.run(3);
+    expect(b.loads.length).toBe(1);
+    expect(b.blocked).toBe(true);
+    sim.run(7);
+    expect(a.loads.length).toBe(0);
+    expect(st.occupancy).toBe(1);
+    expect(b.loads.length).toBe(1);
+  });
+
   it('checks its values', () => {
     const sim = new Simulation();
     const p = Path.line(vec3(0, 0, 0), vec3(1, 0, 0));
@@ -194,6 +261,8 @@ describe('lift boarding (VerticalLift boardingWait)', () => {
 
   it('checks its value', () => {
     expect(() => new VerticalLift(new Simulation(), { id: 'l', position: vec3(), levels: [0, 1], boardingWait: -1 })).toThrow(/boardingWait/);
+    expect(() => new VerticalLift(new Simulation(), { id: 'l', position: vec3(), levels: [0, 1], boardingWait: 86401 })).toThrow(/boardingWait must be at most 86400/);
+    expect(() => new VerticalLift(new Simulation(), { id: 'l', position: vec3(), levels: [0, 1], boardingWait: 86400 })).not.toThrow();
   });
 });
 
@@ -222,6 +291,14 @@ describe('station entry motion timing (entryTime, entrySpeed)', () => {
     expect(st.canAccept(l)).toBe(false);
     expect(st.utilisation()).toBe(0);
     expect(() => new Station(sim, { id: 'x', position: vec3(), processTime: 1, entrySpeed: 0 })).toThrow(/entrySpeed/);
+    // Removed while it moves in: work never starts on it, and its place is free again.
+    sim.removeLoad(l);
+    let started = 0;
+    sim.on('processed', () => started++);
+    sim.run(5);
+    expect(started).toBe(0);
+    expect(st.occupancy).toBe(0);
+    expect(st.canAccept(l)).toBe(true);
     expect(() => new Station(sim, { id: 'y', position: vec3(), processTime: 1, entryTime: -1 })).toThrow(/entryTime/);
   });
 });

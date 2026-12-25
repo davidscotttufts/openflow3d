@@ -44,13 +44,58 @@ function memberEnd(s, j) {
 }
 
 /**
- * True when the type `now` is the type `was` with only members added to its
- * object types (and nothing else changed): for a constant, whose type is what
- * a caller reads, a value with more properties still is everything it was. The
- * JSON Schema constants (scenarioJsonSchema) gain optional fields of the
- * scenario format this way.
+ * Where a member is added at `pos` in the signature line `s`: `params`, how
+ * many parameter lists (open parentheses) it is inside; `fn`, whether a
+ * function type lies along the way to it other than those parameter lists (an
+ * arrow before it, or a method's parameters closed before it).
+ */
+function placeOf(s, pos) {
+  const stack = [];
+  let fn = false; // along the path to the current level
+  let member = false; // in the member being read at the current level
+  let params = 0;
+  for (let k = 0; k < pos; k++) {
+    const c = s[k];
+    if (c === '"') {
+      for (k++; k < pos && s[k] !== '"'; k++) if (s[k] === '\\') k++;
+    } else if (c === '{' || c === '[' || c === '(') {
+      stack.push({ c, fn, member });
+      fn = fn || member;
+      member = false;
+      if (c === '(') params++;
+    } else if (c === '}' || c === ']' || c === ')') {
+      const f = stack.pop();
+      if (!f) break;
+      ({ fn, member } = f);
+      // A closed parameter list: what follows is a function's return type.
+      if (c === ')') {
+        params--;
+        member = true;
+      }
+    } else if (c === '=' && s[k + 1] === '>') member = true;
+    else if (c === ';') member = false;
+  }
+  return { params, fn: fn || member };
+}
+
+/** A signature line printed as a member, `name: type` (each property of a constant whose type is an object literal). */
+const memberLine = (line) => /^(?:readonly )?(?:[A-Za-z_$][\w$]*|"(?:[^"\\]|\\.)*")\??: /.test(line);
+
+/**
+ * True when the type `now` is the type `was` with only members added that a
+ * caller of `was` can't be broken by, and nothing else changed:
+ * - a member in an output position (one a caller reads) of a constant whose type
+ *   is an object literal, with no function type along the way: a value with
+ *   more properties still is everything it was. The JSON Schema constants
+ *   (scenarioJsonSchema) gain optional fields of the scenario format this way.
+ * - an optional member of an object in a function's parameter list (directly,
+ *   not inside another function type there): callers that leave it out still
+ *   type-check. A required one there breaks them, so it is not accepted.
+ * Anything else (a member added to a function's return type, inside a callback's
+ * parameters, a required parameter member) counts as a change.
  */
 export function addsMembersOnly(was, now) {
+  const object = memberLine(was);
   let i = 0;
   let j = 0;
   while (i < was.length || j < now.length) {
@@ -63,8 +108,16 @@ export function addsMembersOnly(was, now) {
     let b = 0;
     while (b <= j && b <= i && !(j - b === 0 || now.slice(j - b - 2, j - b) === '; ' || now.slice(j - b - 2, j - b) === '{ ')) b++;
     if (b > j || b > i) return false;
-    const end = memberEnd(now, j - b);
+    const at = j - b;
+    // A member of the constant itself is a line of its own, never inserted into one.
+    if (at === 0) return false;
+    const end = memberEnd(now, at);
     if (end < 0) return false;
+    const { params, fn } = placeOf(now, at);
+    const optional = /^(?:readonly )?(?:[A-Za-z_$][\w$]*|"(?:[^"\\]|\\.)*")\?: /.test(now.slice(at));
+    const output = params === 0 && !fn && object;
+    const input = params === 1 && !fn && optional;
+    if (!output && !input) return false;
     i -= b;
     j = end;
   }
