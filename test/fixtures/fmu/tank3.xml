@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A test FMU written for openflow3d's tests (tank3.c): invented, no tool made it. -->
+<fmiModelDescription fmiVersion="3.0" modelName="tank3" instantiationToken="{a1f0c3d2-0000-4000-8000-7a6e6b000003}" generationTool="hand-written">
+  <CoSimulation modelIdentifier="tank3" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUState="true" hasEventMode="false"/>
+  <UnitDefinitions>
+    <Unit name="1/s"/>
+  </UnitDefinitions>
+  <TypeDefinitions>
+    <Float64Type name="Rate" unit="1/s"/>
+  </TypeDefinitions>
+  <DefaultExperiment startTime="0" stopTime="10" stepSize="1"/>
+  <ModelVariables>
+    <Float64 name="time" valueReference="0" causality="independent" variability="continuous"/>
+    <Float64 name="inflow" valueReference="1" causality="input" start="0"/>
+    <Float64 name="level" valueReference="2" causality="output"/>
+    <Float64 name="gain" valueReference="3" causality="parameter" variability="fixed" start="1"/>
+    <Float64 name="drain" valueReference="4" causality="parameter" variability="tunable" declaredType="Rate" start="0.1"/>
+    <Float64 name="level0" valueReference="5" causality="parameter" variability="fixed" start="0"/>
+    <Int32 name="steps" valueReference="6" causality="output"/>
+    <Boolean name="overflow" valueReference="7" causality="output"/>
+    <UInt8 name="alarmAt" valueReference="9" causality="parameter" variability="tunable" start="10"/>
+    <String name="label" valueReference="10" causality="parameter" variability="fixed"><Start value="tank &amp; drain"/></String>
+    <Float64 name="profile" valueReference="11" causality="parameter" variability="fixed" start="1 2 3"><Dimension start="3"/></Float64>
+  </ModelVariables>
+  <ModelStructure>
+    <Output valueReference="2"/>
+    <Output valueReference="6"/>
+    <Output valueReference="7"/>
+  </ModelStructure>
+</fmiModelDescription>

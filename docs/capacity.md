@@ -5,9 +5,14 @@ answers it: run the model at a range of offered loads, several seeds each, and
 see where achieved throughput stops keeping up — the **knee** — and which
 resource is busiest there — the **bottleneck**.
 
-```ts
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+declare const spec: ScenarioSpec;
+-->
+
+```tsx
 import { createRequire } from 'node:module';
-import { capacitySweep } from 'openflow3d';
+import { capacitySweep, type ScenarioSpec } from 'openflow3d';
 import { ScenarioPool, nodeWorker } from 'openflow3d/worker';
 import { CapacityCurve } from 'openflow3d/react';
 
@@ -16,7 +21,7 @@ import { CapacityCurve } from 'openflow3d/react';
 const pool = new ScenarioPool(nodeWorker(createRequire(import.meta.url).resolve('openflow3d/standalone/worker.js')));
 // In a browser, copy worker.js next to your page (or let a bundler resolve it) and use
 //   new ScenarioPool(() => new Worker(new URL('worker.js', location.href)))
-const withRate = (spec, rate) => ({ ...spec, demand: spec.demand.map((d) => ({ ...d, rate })) });
+const withRate = (spec: ScenarioSpec, rate: number) => ({ ...spec, demand: spec.demand?.map((d) => ({ ...d, rate })) });
 
 const result = await capacitySweep({
   loads: [200, 400, 600, 800, 1000],
@@ -24,7 +29,7 @@ const result = await capacitySweep({
   run: async (rate, seed) => {
     // 4.5 h, of which the first 30 min is warm-up: KPIs cover the last 4 h.
     const r = await pool.run(withRate(spec, rate), { seed, duration: 4.5 * 3600, warmup: 1800 });
-    const kpi = (name) => r.kpis.find((k) => k.name === name).value;
+    const kpi = (name: string) => r.kpis.find((k) => k.name === name)!.value;
     return {
       throughput: kpi('Orders completed') / 4,
       utilisation: { 'pick stations': kpi('pick1 busy'), 'outbound lift': kpi('Lift out busy') },

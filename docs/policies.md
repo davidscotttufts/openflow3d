@@ -28,21 +28,41 @@ raises a warning naming the decision it probably meant.
 
 ## Writing one
 
-```ts
-import { Fleet, type FleetPolicy } from 'openflow3d';
+```ts run
+import { Simulation, buildScenario, type FleetPolicy } from 'openflow3d';
 
 // Send the free vehicle that has driven least, to spread wear.
 const driven = new Map<number, number>();
 const evenWear: FleetPolicy = {
   assign({ fleet, pickups, vehicles }) {
-    const pick = pickups[0];
-    const v = [...vehicles].sort((a, b) => (driven.get(a.index) ?? 0) - (driven.get(b.index) ?? 0))[0];
+    const pick = pickups[0]!; // never called with none
+    const v = [...vehicles].sort((a, b) => (driven.get(a.index) ?? 0) - (driven.get(b.index) ?? 0))[0]!;
     driven.set(v.index, (driven.get(v.index) ?? 0) + fleet.distanceTo(v.index, pick.waypoint));
     return { pickup: pick.id, vehicle: v.index };
   },
 };
 
-new Fleet(sim, { id: 'amr', vehicles: 6, waypoints, lanes, policy: evenWear });
+// An invented layout: a tote arrives at A every 40 s; three robots take them to B,
+// 20 m away, by a north or a south lane, and wait at their parking spots in between.
+const sim = new Simulation({ seed: 1 });
+buildScenario(sim, {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'at-a', interval: 40 },
+    {
+      type: 'fleet', id: 'amr', vehicles: 3,
+      waypoints: { A: [0, 0, 0], B: [20, 0, 0], N: [10, 0, -5], S: [10, 0, 5], P1: [10, 0, -9], P2: [10, 0, 9], P3: [0, 0, -5] },
+      lanes: [['A', 'N'], ['N', 'B'], ['A', 'S'], ['S', 'B'], ['N', 'P1'], ['S', 'P2'], ['A', 'P3']],
+      homes: ['P1', 'P2', 'P3'],
+      pickups: [{ id: 'at-a', at: 'A' }],
+      dropoffs: [{ id: 'at-b', at: 'B', output: 'out' }],
+    },
+    { type: 'sink', id: 'out' },
+  ],
+}, { policy: (_kind, id) => (id === 'amr' ? evenWear : undefined) }); // or in code: new Fleet(sim, { ..., policy: evenWear })
+sim.run(1800);
+console.log([...driven].map(([v, m]) => `robot ${v}: ${m.toFixed(0)} m`).join(', '), '·', sim.metrics.count('out.consumed'), 'delivered');
+// robot 0: 91 m, robot 1: 91 m, robot 2: 85 m · 45 delivered (metres driven to pickups, spread evenly)
 ```
 
 Each decision gets an observation and a context:

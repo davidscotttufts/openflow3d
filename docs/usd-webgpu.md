@@ -2,11 +2,19 @@
 
 ## Export to OpenUSD (USDZ)
 
+<!-- ts-prelude
+import type { Simulation } from 'openflow3d';
+import type { FlowView } from 'openflow3d/three';
+declare const view: FlowView;
+declare const sim: Simulation;
+declare const container: HTMLElement;
+-->
+
 ```ts
 import { exportUSDZ } from 'openflow3d/three';
 
 const bytes = await exportUSDZ(view.scene, { exclude: /^heat/ });
-const url = URL.createObjectURL(new Blob([bytes], { type: 'model/vnd.usdz+zip' }));
+const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'model/vnd.usdz+zip' }));
 ```
 
 The scene as it is at that moment (layout, equipment, loads in place) as a USDZ

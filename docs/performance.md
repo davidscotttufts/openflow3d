@@ -27,6 +27,14 @@ On the same machine and load, 5a126db took 0.46 ms and 2.1 to 2.5 ms, so the 0.4
 
 ## The profiling overlay
 
+<!-- ts-prelude
+import type { ScenarioSpec, Timeline } from 'openflow3d';
+import { FlowView } from 'openflow3d/three';
+declare const container: HTMLElement;
+declare const source: Timeline;
+declare const scenario: ScenarioSpec, baseline: ScenarioSpec, withTwoMoreStations: ScenarioSpec;
+-->
+
 ```ts
 const view = new FlowView({ container, source, stats: true });
 view.stats; // { fps, simMs, syncMs, renderMs, steps, loads, drawCalls, triangles }

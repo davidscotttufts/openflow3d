@@ -59,6 +59,16 @@ ben.close();
 
 `attachView(session, view)` connects a session to a `FlowView`: the view plays, pauses, seeks and changes speed with the shared clock, glides to the presenter's camera while following, and shows the other viewers as small markers in their colours where they are looking.
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import { relayTransport } from 'openflow3d/share';
+declare const scenario: ScenarioSpec;
+declare const container: HTMLElement;
+declare const playButton: HTMLButtonElement, presentButton: HTMLButtonElement, followButton: HTMLButtonElement, bringButton: HTMLButtonElement;
+declare const slider: HTMLInputElement;
+declare const room: string, token: string;
+-->
+
 ```ts
 import { scenarioDigest, scenarioTimeline } from 'openflow3d';
 import { FlowView } from 'openflow3d/three';

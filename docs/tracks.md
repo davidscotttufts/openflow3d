@@ -96,7 +96,7 @@ live.onUpdate((moved) => {
 connectMqtt('wss://broker.example/mqtt', {
   topics: ['site/positions'],
   onMessage: (_topic, payload) => {
-    const r = live.apply(JSON.parse(payload));
+    const r = live.apply(payload); // connectMqtt has already parsed the JSON
     if (r.result !== 'applied') console.warn(r.result, r.reason);
   },
 });
@@ -159,6 +159,14 @@ so `compareMovement(planned, real, { by: 'team' })` compares them team by team
 when the real tag map uses the same team names.
 
 ## Drawing
+
+<!-- ts-prelude
+import type { TracksRecording } from 'openflow3d/tracks';
+import type { FlowView } from 'openflow3d/three';
+declare const view: FlowView;
+declare const recording: TracksRecording;
+declare const t: number;
+-->
 
 ```ts
 import { FlowView } from 'openflow3d/three';

@@ -91,6 +91,15 @@ if (live.stats.duplicate !== 1 || sim.metrics.count('out.consumed') !== 1) throw
 
 Live, the same `LiveConveyor` takes messages from any transport:
 
+<!-- ts-prelude
+import type { ScenarioSpec, Simulation } from 'openflow3d';
+import { LiveConveyor, type ControllerMap } from 'openflow3d/live';
+declare const sim: Simulation;
+declare const scenario: ScenarioSpec;
+declare const map: ControllerMap;
+declare const live: LiveConveyor;
+-->
+
 ```ts
 import { connectMqtt } from 'openflow3d';
 const conn = connectMqtt('wss://broker.example.com/mqtt', {

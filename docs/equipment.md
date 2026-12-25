@@ -274,6 +274,20 @@ unloaded and loaded again, see [operations](operations.md).
 
 `failures(sim)` takes equipment out of service by hand, on a schedule or at random. Targets are node ids, or parts such as `"<aisle>/shuttle/<level>"` (see each piece of equipment above). In a scenario, a source, a crew or a sink can't be a target (each would be counted as failing but change nothing): fail the track a source feeds or a sink is fed by, or a station.
 
+<!-- ts-prelude
+import { Buffer, Crew, Fleet, ProximityMonitor, Simulation, Station, Track, VerticalLift, failures, vec3, type FlowNode, type Vec3 } from 'openflow3d';
+declare const sim: Simulation;
+declare const station: Station;
+declare const output: FlowNode;
+declare const feed: Track;
+declare const outs: FlowNode[];
+declare const crew: Crew;
+declare const forklifts: Fleet;
+declare const home: Vec3;
+declare const waypoints: Record<string, Vec3>;
+declare const lanes: [from: string, to: string][];
+-->
+
 ```ts
 const f = failures(sim);
 f.set('pick-1', true);                 // down now, until f.set('pick-1', false)
@@ -353,17 +367,30 @@ To make it a scenario node type, register it with `registerNodeKind({ type, chec
 
 `CollisionWorld` answers "would this hit anything?" for placement and clearance. It handles oriented boxes (heading and pitch), upright cylinders, points and segments, and it is deterministic, with no dynamics.
 
-```ts
-import { CollisionWorld, box, cylinder, simulationWorld, loadOverlaps } from 'openflow3d';
+```ts run
+import { CollisionWorld, Simulation, box, buildScenario, cylinder, simulationWorld, loadOverlaps } from 'openflow3d';
 
 const world = new CollisionWorld();
 world.add('table', box(1.2, 0.8, 0.9), { x: 0, y: 0, z: 0, yaw: Math.PI / 4 });
-world.overlaps(cylinder(0.3, 1.75), { x: 0.5, y: 0, z: 0 }); // ['table']
+console.log(world.overlaps(cylinder(0.3, 1.75), { x: 0.5, y: 0, z: 0 })); // ['table']
 world.pairs(); // overlapping pairs, in the order bodies were added
 
-simulationWorld(sim); // belts, tables, operators, pallet-cell posts and vehicle lanes as bodies, tagged by node id
-simulationWorld(sim, { vehicles: { forklifts: { length: 3.4, width: 1.2 } } }); // lane strips at a fleet's vehicle size
-loadOverlaps(sim); // pairs of loads that overlap right now: [] in a sound layout
+// An invented line: a belt into a station.
+const sim = new Simulation({ seed: 1 });
+buildScenario(sim, {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'belt', interval: 5 },
+    { type: 'track', id: 'belt', path: { start: [0, 0.8, 0], segments: [{ straight: 6 }] }, exits: ['pack'] },
+    { type: 'station', id: 'pack', position: [6.6, 0.8, 0], processTime: 4, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+});
+sim.run(120);
+const plant = simulationWorld(sim); // belts, tables, operators, pallet-cell posts and vehicle lanes as bodies, tagged by node id
+console.log(plant.overlaps(cylinder(0.3, 1.75), { x: 3, y: 0, z: 0.4 }).length > 0); // true: a person there would stand in the belt
+// simulationWorld(sim, { vehicles: { forklifts: { length: 3.4, width: 1.2 } } }): lane strips at a fleet's vehicle size
+console.log(loadOverlaps(sim)); // pairs of loads that overlap right now: [] in a sound layout
 ```
 
 ## Crew (walking operators)
@@ -407,7 +434,7 @@ new Crew(sim, {
   skills: [['pick'], ['pick'], ['pick', 'pack']],           // per person, repeating
   walkGraph: { waypoints, lanes },                          // walk along marked walkways
 });
-new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
+new Station(sim, { id: 'pack1', position: vec3(0, 0.8, 0), processTime: 30, output, crew, crewSkill: 'pack' });
 ```
 
 - `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `fatigue` is 0 to 1.

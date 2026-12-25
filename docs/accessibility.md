@@ -40,6 +40,13 @@ To decide for the user, pass `reducedMotion: true | false`. An explicit `autopla
 
 All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), the names of people, vehicles and machines you can select or ride (`rider`, as in "Forklift 2 (fl)" or "crew, person 1"), the standalone page's warm-up line (`warmingUp`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. Only the profiling overlay (`stats: true`) stays English; it is for developers and hidden from screen readers. To translate, pass the entries you change:
 
+<!-- ts-prelude
+import type { Timeline } from 'openflow3d';
+import { FlowView } from 'openflow3d/three';
+declare const container: HTMLElement;
+declare const source: Timeline;
+-->
+
 ```ts
 new FlowView({ container, source, strings: { canvasLabel: 'Simulationsansicht', paused: 'Pausiert', loadsInSystem: (n) => `${n} Ladungen im System` } });
 ```

@@ -142,6 +142,14 @@ At each **sync step** (every `sync` seconds, by default one model step) it:
 2. reads the `measures` into the model's inputs;
 3. sets each `drives` target from its variable's value now.
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import type { SdModelSpec } from 'openflow3d/sd';
+import { writeFileSync } from 'node:fs';
+declare const scenario: ScenarioSpec;
+declare const model: SdModelSpec;
+-->
+
 ```ts
 import { Simulation, buildScenario } from 'openflow3d';
 import { attachSd } from 'openflow3d/sd';
