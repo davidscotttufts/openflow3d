@@ -75,7 +75,7 @@ Each changes counters, results or the frozen API, so it waited for 1.0 (docs/api
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
   - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
   - a VR headset, for XR (tested against a fake WebXR device only)
-  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode (a soft-PLC kit for the Modbus bridge is ready to run: bench/plc/README.md; not yet run against a real soft PLC)
+  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode (a soft-PLC kit for the Modbus bridge, and for plant emulation with the soft PLC as the controller, is ready to run: bench/plc/README.md; neither yet run against a real soft PLC)
   - five people to try the layout editor, with task times
   - a pilot site, for calibration against an anonymised site log, and a case study
   - a test fleet manager, for fleet write-back beyond simulated vehicles (and the owner's yes before any real site)
