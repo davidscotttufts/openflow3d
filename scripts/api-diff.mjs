@@ -24,6 +24,54 @@ const withoutDescriptions = (line) => line.replace(/\bdescription: "(?:[^"\\]|\\
 const comparable = (line) => unionOrder(withoutDescriptions(line));
 
 /**
+ * Where a member (`readonly name?: type; `) printed in an object type starts at
+ * `j` in `s`, the index just past it (past its `; `); -1 where none does.
+ */
+function memberEnd(s, j) {
+  const head = /^(?:readonly )?(?:[A-Za-z_$][\w$]*|"(?:[^"\\]|\\.)*")\??: /.exec(s.slice(j));
+  if (!head) return -1;
+  let depth = 0;
+  for (let k = j + head[0].length; k < s.length; k++) {
+    const c = s[k];
+    if (c === '"') {
+      for (k++; k < s.length && s[k] !== '"'; k++) if (s[k] === '\\') k++;
+    } else if (c === '{' || c === '[' || c === '(') depth++;
+    else if (c === '}' || c === ']' || c === ')') {
+      if (--depth < 0) return -1;
+    } else if (c === ';' && depth === 0) return s[k + 1] === ' ' ? k + 2 : -1;
+  }
+  return -1;
+}
+
+/**
+ * True when the type `now` is the type `was` with only members added to its
+ * object types (and nothing else changed): for a constant, whose type is what
+ * a caller reads, a value with more properties still is everything it was. The
+ * JSON Schema constants (scenarioJsonSchema) gain optional fields of the
+ * scenario format this way.
+ */
+export function addsMembersOnly(was, now) {
+  let i = 0;
+  let j = 0;
+  while (i < was.length || j < now.length) {
+    if (i < was.length && was[i] === now[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    // Back to where a member starts in both (they are the same up to here), and take one out of `now` there.
+    let b = 0;
+    while (b <= j && b <= i && !(j - b === 0 || now.slice(j - b - 2, j - b) === '; ' || now.slice(j - b - 2, j - b) === '{ ')) b++;
+    if (b > j || b > i) return false;
+    const end = memberEnd(now, j - b);
+    if (end < 0) return false;
+    i -= b;
+    j = end;
+  }
+  return true;
+}
+
+/**
  * Lines describing each removal or change, empty when `now` only adds to `was`.
  * `was` and `now` are { exports, signatures } (signatures may be missing in `was`).
  */
@@ -40,11 +88,16 @@ export function apiRemovals(was, now) {
       const is = now.signatures?.[entry]?.[name];
       if (!is) continue; // a removed export is listed above
       const have = new Set(is.map(comparable));
+      const constant = was.exports?.[entry]?.[name] === 'const' && now.exports?.[entry]?.[name] === 'const';
       // A version constant (VERSION, PROOF_ENGINE) is the release's own version as a literal type:
       // it changes at every release by design, so the old release's version giving way to another
       // version string is not a removal. Any other change to it still is.
       if (was.tag && lines.length === 1 && lines[0] === JSON.stringify(was.tag.replace(/^v/, '')) && is.length === 1 && /^"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?"$/.test(is[0])) continue;
-      for (const l of lines) if (!have.has(comparable(l))) out.push(`${entry}  ${name}: no longer has  ${l}`);
+      for (const l of lines) {
+        const c = comparable(l);
+        if (have.has(c) || (constant && [...have].some((h) => addsMembersOnly(c, h)))) continue;
+        out.push(`${entry}  ${name}: no longer has  ${l}`);
+      }
     }
   return out;
 }

@@ -284,6 +284,18 @@ describe('API "additions only" diff', () => {
     expect(apiRemovals(api('"a" | "b" & X'), api('"b" | "a" & X'))).toHaveLength(1);
   });
 
+  it('lets a constant gain members (an optional field in the scenario format), but not lose or change one', () => {
+    const api = (kind: string, line: string) => ({ exports: { '.': { S: kind } }, signatures: { '.': { S: [line] } } });
+    const rel = 'properties: { readonly a: { readonly type: "number"; }; readonly mergeB: { readonly enum: readonly ["x", "y"]; }; }';
+    const more = 'properties: { readonly a: { readonly type: "number"; }; readonly mergeA: { readonly anyOf: readonly [{ readonly type: "number"; }, { readonly const: "length"; }]; readonly description: "a; b"; }; readonly mergeB: { readonly enum: readonly ["x", "y"]; readonly maximum: 600; }; readonly z: { readonly type: "boolean"; }; }';
+    expect(apiRemovals(api('const', rel), api('const', more))).toEqual([]);
+    // Not for a type (an object it takes can't gain a required member), nor a value taken away or changed.
+    expect(apiRemovals(api('type', rel), api('type', more))).toHaveLength(1);
+    expect(apiRemovals(api('const', rel), api('const', rel.replace('"y"', '"y", "z"')))).toHaveLength(1);
+    expect(apiRemovals(api('const', rel), api('const', rel.replace('readonly a: { readonly type: "number"; }; ', '')))).toHaveLength(1);
+    expect(apiRemovals(api('const', rel), api('const', rel.replace('"number"', '"string"')))).toHaveLength(1);
+  });
+
   it('lets a description in a JSON Schema constant be reworded, but not a field or an allowed value changed', () => {
     const api = (line: string) => ({ exports: { '.': { S: 'const' } }, signatures: { '.': { S: [line] } } });
     const rel = api('m: { readonly enum: readonly ["a", "b"]; readonly description: "Say \\"a\\" (default)."; }');

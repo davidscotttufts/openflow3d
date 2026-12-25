@@ -75,7 +75,7 @@ A wrapper in each drawing entry point can't do this for a static import without 
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 
 These are also part of the contract and change only with a major version:
-- the scenario format (`version: 1`) and its JSON Schema;
+- the scenario format (`version: 1`) and its JSON Schema: within 1.x it gains only optional fields whose absence leaves results as they were, so every scenario file stays valid and gives the same results (the API check lets the schema constant gain members, and nothing else);
 - the `window.render(t)` capture contract;
 - the `of3d:1` embed messages;
 - the `ui-plugin/1` OpenWOP viewer;

@@ -1,0 +1,185 @@
+{
+  "examples/scenarios/goods-to-person.json": {
+    "kpis": {
+      "Lines picked / h": 816,
+      "Orders completed": 242,
+      "Order cycle time (s)": 275.020956904197,
+      "pick1 busy": 0.6130309907129448,
+      "pick2 busy": 0.6283152472259063,
+      "pick3 busy": 0.5917059894677045,
+      "Lift in busy": 0.8608595858273584,
+      "Lift out busy": 0.8962276773076645
+    },
+    "events": 5124,
+    "eventsDigest": "bb2d114977b565553ac3f8ad9d38ab03b928330073f2fde441b6a977657c27bf",
+    "fingerprint": "af18c6f8fb98d9d6e281e087c738f9115f9359276b4071d033a58e5191409016"
+  },
+  "examples/scenarios/goods-to-person-5-stations.json": {
+    "kpis": {
+      "Lines picked / h": 848,
+      "Orders completed": 248,
+      "Order cycle time (s)": 245.0096490873512,
+      "pick1 busy": 0.43587898281032417,
+      "pick2 busy": 0.4058139655330322,
+      "pick3 busy": 0.36060028385733156,
+      "pick4 busy": 0.3561885754253922,
+      "pick5 busy": 0.3416417652916991,
+      "Lift in busy": 0.8859598474764626,
+      "Lift out busy": 0.9332019864487606
+    },
+    "events": 6073,
+    "eventsDigest": "370eb3f55516318466d0463c16c2c6a8f9dd3b8ecc62de9876466b1464e0a59f",
+    "fingerprint": "24cc0f9598b2f2b66d8422630f94c87fa3c6baa64474ca95e9a2e36c11bc12cb"
+  },
+  "examples/scenarios/goods-to-person-failures.json": {
+    "kpis": {
+      "Lines picked / h": 534,
+      "Orders completed": 155,
+      "Order cycle time (s)": 310.3708339900588,
+      "pick1 busy": 0.40425449842115235,
+      "pick2 busy": 0.4057692951859079,
+      "pick3 busy": 0.3926588247534922,
+      "Lift in busy": 0.5628831617017552,
+      "Lift out busy": 0.5914426671275701
+    },
+    "events": 3577,
+    "eventsDigest": "ccca9d2f2ee53ba99d4028e028c9f58f26c18284308fbc8f64cb6ca102bb1182",
+    "fingerprint": "3c32497b356e1e1e9422ef656ebdb916dfd11d589ed8ac7c38dd2d3d359cdc15"
+  },
+  "examples/scenarios/distribution-centre.json": {
+    "kpis": {
+      "Cases sorted / h": 480,
+      "Recirculations": 0,
+      "Sorter loaded": 0.05040317460316654,
+      "Pallets built": 6,
+      "Inbound trucks unloaded": 1,
+      "Outbound trucks shipped": 0,
+      "Forklifts busy": 0.23636111111111108,
+      "Depalletizer busy": 0.666666666666667
+    },
+    "events": 2103,
+    "eventsDigest": "425fa84ffbdc01d56f2c817d4f7bcf0172178c7dde0559734d31190fadeb7408",
+    "fingerprint": "78fb3a92988de1298ba043ae07e33210a688a89693fbebf40ecad2622b2448ea"
+  },
+  "examples/scenarios/distribution-centre-failures.json": {
+    "kpis": {
+      "Cases sorted / h": 480,
+      "Recirculations": 0,
+      "Sorter loaded": 0.05040317460316654,
+      "Pallets built": 6,
+      "Inbound trucks unloaded": 1,
+      "Outbound trucks shipped": 0,
+      "Forklifts busy": 0.23636111111111108,
+      "Depalletizer busy": 0.666666666666667
+    },
+    "events": 2103,
+    "eventsDigest": "425fa84ffbdc01d56f2c817d4f7bcf0172178c7dde0559734d31190fadeb7408",
+    "fingerprint": "afba06e79045b7c7d2acc7e7c49e53983bde6864a02a39b4d8274319ca454de3"
+  },
+  "examples/scenarios/fulfilment-centre.json": {
+    "kpis": {
+      "Order lines / h": 1930,
+      "Orders completed": 566,
+      "Order cycle time (s)": 56.73547536497291,
+      "pick1 busy": 0.49956018861526,
+      "pick2 busy": 0.4340889302729939,
+      "pick3 busy": 0.4203319371712497,
+      "pick4 busy": 0.42362713191192597,
+      "pick5 busy": 0.3875546293421338,
+      "pick6 busy": 0.3471506979994268,
+      "pick7 busy": 0.3443634292907599,
+      "pick8 busy": 0.3412316756091184,
+      "pick9 busy": 0.2922039004203139,
+      "pick10 busy": 0.29765944925706,
+      "aisle1 lift out busy": 0.2952695494244669,
+      "aisle2 lift out busy": 0.3008846447428804,
+      "aisle3 lift out busy": 0.28288884790280816,
+      "aisle4 lift out busy": 0.3058349579281823,
+      "aisle5 lift out busy": 0.2804375592000339,
+      "aisle6 lift out busy": 0.30279782580123044,
+      "aisle7 lift out busy": 0.2802157162847994,
+      "aisle8 lift out busy": 0.2801109282142681,
+      "Cases sorted / h": 614,
+      "Sorter loaded": 0.06904920634921545,
+      "Forklifts busy": 0.36181481481481487
+    },
+    "events": 48859,
+    "eventsDigest": "2830d7c16bf127fa1c9ce6bb56442cc22a0dbae1f366c214ced6373268475565",
+    "fingerprint": "19c47fa1325e6e3519401eea9bce5448237d6d9be899e12fd3c9326a07b81b89"
+  },
+  "examples/live/parcel-hub.json": {
+    "kpis": {
+      "Shipped / h": 194,
+      "Packed / h": 204
+    },
+    "events": 1215,
+    "eventsDigest": "eac6702a055f30679c92da04723ec4050e0600c0d3f03ed9eda331e812231c26",
+    "fingerprint": "fa6c1ea0ba0ee5123b42b5a0d18ed9bf468e8b70a6974591e9c67bb4129878f7"
+  },
+  "examples/live/parcel-hub-palletizer.json": {
+    "kpis": {
+      "Pallets shipped / h": 24,
+      "Packed / h": 204
+    },
+    "events": 1335,
+    "eventsDigest": "d6c89fcf4c7c1c77531021e66a69dcc1d2cfacb5f7c5ef1c46edd9e3097b9552",
+    "fingerprint": "0e03afaa72f0bcfd06d443a9bbeff91379f9a29b0044e387c72e3e2246ba3d2d"
+  },
+  "examples/operations/person-to-goods.json": {
+    "kpis": {
+      "Orders packed": 0
+    },
+    "events": 0,
+    "eventsDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fingerprint": "db3b78c3c6de76425930624a984e9e53d68067c9ca6619c8fc65faaa05e1f293"
+  },
+  "examples/cinema/distribution-centre.json": {
+    "kpis": {
+      "Cartons palletized / h": 320,
+      "Pallets built": 20,
+      "Wrapper busy": 0.18,
+      "AGVs busy": 0.7899277777777777,
+      "Pallets in the truck": 14
+    },
+    "events": 2825,
+    "eventsDigest": "8030b42a1f298d75b69f3f20d36dde88a4dce942b903985aa18e53081bab35a3",
+    "fingerprint": "aca537caa361b512040a03e98cc34407966aa71686c7a0544b0052447e41f18d"
+  },
+  "examples/equipment-extra/stacker-crane.json": {
+    "kpis": {
+      "Pallets stored per hour": 22,
+      "Pallets retrieved per hour": 28,
+      "Single-command cycle (s)": 28.114285714285714,
+      "Dual-command cycle (s)": 36.500000000000114,
+      "Crane utilisation": 0.377918129186923
+    },
+    "events": 570,
+    "eventsDigest": "00bf6880bdf221e7b23f83379916118bff9b8a7d08c68e594161b6fb68e219be",
+    "fingerprint": "adbee7d4b4ba26ffaf99ce53973f16571c8fc34c1c20c0453018a7e15576525b"
+  },
+  "examples/equipment-extra/cube-grid.json": {
+    "kpis": {
+      "Bins delivered per hour": 200,
+      "Bins dug out per fetch": 2.27,
+      "Robot cycle (s)": 30.441666666666762,
+      "Request to port (s)": 35.9545170086089,
+      "Robots busy": 0.381591974546572
+    },
+    "events": 949,
+    "eventsDigest": "192b9e794a975a898be12274c7df0a86d23b5aa2263e1b871dd853ee5c06e81d",
+    "fingerprint": "88c0296d4eee805b974175883a0382b1f9358b7524d7bb74cdcc79c7e9b4e862"
+  },
+  "examples/equipment-extra/tugger-milk-run.json": {
+    "kpis": {
+      "Totes delivered per hour": 14,
+      "Round trip (s)": 223.33333333333337,
+      "Depot to station (s)": 522.3790476190476,
+      "Totes per departure": 5.666666666666667,
+      "Empties brought back": 8,
+      "Train away": 0.2481481481481482
+    },
+    "events": 100,
+    "eventsDigest": "ee6fb23b7898570b47adcacd432c70f63f03e8b1e643be11fd0332197d8c3786",
+    "fingerprint": "2a6e69af5a2fd9d6aefdecbe5d31f606653f16a7f4aa9bbe65ed03ccac862eda"
+  }
+}

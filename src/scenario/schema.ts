@@ -108,6 +108,11 @@ export const scenarioJsonSchema = {
               mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "alternate" (default) takes turns by mergeWeight; "first-come" keeps the merge for the approach that got there first; "priority" lets the higher mergePriority go first. Where this track ends (its exits), a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a track a few metres long) off the main track.' },
               mergeWeight: { type: 'number', exclusiveMinimum: 0, description: 'Share of turns at an "alternate" merge this track leads into. Default 1.' },
               mergePriority: { type: 'number', description: 'Rank at a "priority" merge this track leads into; higher goes first. Default 0.' },
+              mergeClearance: { type: 'number', minimum: 0, maximum: 1, description: 'As a merge: extra clear gap (m) around loads in its zone. Default 0. Changes timing.' },
+              mergeSweep: { type: 'boolean', description: 'As a merge: keep loads clear by their diagonal, all they sweep turning in. Default false. Changes timing.' },
+              transferTime: { type: 'number', minimum: 0, maximum: 600, description: 'Right-angle transfer at the end: seconds each load stops to be lifted and turned. Changes timing.' },
+              transferAccel: { type: 'number', exclusiveMinimum: 0, maximum: 50, description: 'Braking into and out of the transfer, m/s². Changes timing.' },
+              handoverTime: { anyOf: [{ type: 'number', minimum: 0, maximum: 600 }, { const: 'length' }], description: 'Seconds a load takes to roll off the end onto the next node, both held; "length": its length at the slower speed. Changes timing.' },
             },
           },
           {
@@ -129,6 +134,8 @@ export const scenarioJsonSchema = {
               crew: { type: 'string', description: 'Id of a crew whose people walk here to do the work.' },
               crewPriority: { type: 'number', description: 'Priority of this station for the crew (higher first). Default 0.' },
               crewSkill: { type: 'string', description: 'A skill the crew member must have to work here.' },
+              entryTime: { type: 'number', minimum: 0, maximum: 600, description: 'Seconds a load takes to move into its place before work starts. Changes timing.' },
+              entrySpeed: { type: 'number', exclusiveMinimum: 0, maximum: 10, description: 'm/s a load moves into its place at: length / entrySpeed s before work starts. Changes timing.' },
             },
           },
           {

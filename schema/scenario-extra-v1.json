@@ -244,6 +244,41 @@
               "mergePriority": {
                 "type": "number",
                 "description": "Rank at a \"priority\" merge this track leads into; higher goes first. Default 0."
+              },
+              "mergeClearance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "As a merge: extra clear gap (m) around loads in its zone. Default 0. Changes timing."
+              },
+              "mergeSweep": {
+                "type": "boolean",
+                "description": "As a merge: keep loads clear by their diagonal, all they sweep turning in. Default false. Changes timing."
+              },
+              "transferTime": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 600,
+                "description": "Right-angle transfer at the end: seconds each load stops to be lifted and turned. Changes timing."
+              },
+              "transferAccel": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50,
+                "description": "Braking into and out of the transfer, m/s². Changes timing."
+              },
+              "handoverTime": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  {
+                    "const": "length"
+                  }
+                ],
+                "description": "Seconds a load takes to roll off the end onto the next node, both held; \"length\": its length at the slower speed. Changes timing."
               }
             },
             "description": "A conveyor along a path."
@@ -549,6 +584,18 @@
               "crewSkill": {
                 "type": "string",
                 "description": "A skill the crew member must have to work here."
+              },
+              "entryTime": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 600,
+                "description": "Seconds a load takes to move into its place before work starts. Changes timing."
+              },
+              "entrySpeed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10,
+                "description": "m/s a load moves into its place at: length / entrySpeed s before work starts. Changes timing."
               }
             },
             "description": "A place where loads are worked on for a process time (picking, packing, a machine)."

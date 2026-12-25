@@ -2,6 +2,7 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
+import type { ScheduledEvent } from '../events.js';
 import type { Activity, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
 
@@ -23,6 +24,13 @@ export interface VerticalLiftOptions {
   transferTime?: number;
   /** Loads that may wait at each inlet. Default 2. */
   queueCapacity?: number;
+  /**
+   * With room left on the carriage and nobody else waiting at the level it
+   * boards from: wait up to this many seconds for the next load there before
+   * setting off (counted afresh after each load boards). A number, 0 or more.
+   * Changes timing. Default: none (it sets off at once).
+   */
+  boardingWait?: number;
   /** Where loads leave at each level (by level index); none means no outlet there. */
   output?: (level: number) => FlowNode | null | undefined;
   /**
@@ -103,6 +111,9 @@ export class VerticalLift implements FlowNode, BusySource {
   /** The record of fetching the load that has waited longest, until it is aboard. */
   private fetching: Activity | undefined;
   private phase: 'idle' | 'moving' | 'transfer' = 'idle';
+  /** While waiting for another load to board (`boardingWait`): the inlet, and the event that ends the wait. */
+  private waitAt: LiftInlet | null = null;
+  private waitEnd: ScheduledEvent | undefined;
   private readonly arrived = new Map<Load, number>();
   private trips = 0;
 
@@ -111,7 +122,7 @@ export class VerticalLift implements FlowNode, BusySource {
     private readonly opts: VerticalLiftOptions,
   ) {
     assertId('VerticalLift', opts);
-    warnUnknownKeys((m) => sim.warn(m), `VerticalLift "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'output', 'route']);
+    warnUnknownKeys((m) => sim.warn(m), `VerticalLift "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'output', 'route', 'boardingWait']);
     warnUnknownKeys((m) => sim.warn(m), `VerticalLift "${opts.id}" carriage`, opts.carriage, ['loads', 'pitch']);
     if (!Array.isArray(opts.levels) || !opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs levels: a list of at least one height in metres (got ${JSON.stringify(opts.levels)})`);
     opts.levels.forEach((y, k) => {
@@ -129,6 +140,7 @@ export class VerticalLift implements FlowNode, BusySource {
     assertPositive(opts.id, 'speed', opts.speed);
     assertPositive(opts.id, 'accel', opts.accel);
     assertNonNegative(opts.id, 'transferTime', opts.transferTime);
+    assertNonNegative(opts.id, 'boardingWait', opts.boardingWait);
     assertPositive(opts.id, 'carriage.pitch', opts.carriage?.pitch);
     this.id = opts.id;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
@@ -260,6 +272,15 @@ export class VerticalLift implements FlowNode, BusySource {
 
   /** Decide the next action; called whenever something changes. */
   kick(): void {
+    const w = this.waitAt;
+    // Waiting to board more (boardingWait): a load there now ends the wait.
+    if (w?.loads.length) {
+      this.waitAt = null;
+      this.sim.cancel(this.waitEnd!);
+      this.phase = 'idle';
+      this.board(w);
+      return;
+    }
     if (this.phase !== 'idle') return;
     const sim = this.sim;
     // Deliver what is on board.
@@ -370,8 +391,18 @@ export class VerticalLift implements FlowNode, BusySource {
       load.log(sim.time, this.id, 'enter');
       this.carried.push({ load, to, act });
       this.phase = 'idle';
-      if (this.carried.length < this.carriageLoads && inl.loads.length) this.board(inl);
-      else this.kick();
+      const room = this.carried.length < this.carriageLoads, bw = this.opts.boardingWait;
+      if (room && inl.loads.length) this.board(inl);
+      else if (room && bw) {
+        // The carriage stays taken ("transfer") while it waits.
+        this.phase = 'transfer';
+        this.waitAt = inl;
+        this.waitEnd = sim.schedule(bw, () => {
+          this.waitAt = null;
+          this.phase = 'idle';
+          this.kick();
+        });
+      } else this.kick();
     });
   }
 
