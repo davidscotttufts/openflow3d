@@ -4,6 +4,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Size budget of `scene-extra.js` raised 287 → 288 KiB for the storage-aisle front moves and `mergeClearance`, with the maintainer's agreement (25 December 2026).
+- Tracks take `mergeClearance` (m, 0 to 1, default 0): as a merge, an extra clear gap kept around loads in its merge zone, for loads drawn turning as they come in (docs/equipment.md). The default leaves results unchanged.
+- Storage aisles: a tote stored to or taken from an upper tier changes height on the shuttle's deck, so it no longer passes through the tote in front of it in a double-deep slot; the out lift takes nothing at the outfeed's own place until that is clear.
+- Storage aisles: loads move between the front's places instead of appearing at them. Coming off the in-feed onto a lift, off a lift into a level's buffer or the out-feed, and off a buffer onto a lift, a load moves to its place over the lift's handling time; a load waiting in a feed or buffer moves up when the place ahead frees; a load arriving from a conveyor that ends short of its place rolls on to it, and the aisle takes the next only once that one is in place. Times and throughput are as before, apart from that last wait. New `StorageAisleOptions`: `inSide` (the side of the in-feed, in-buffers and in-lift; default −1, as before), `feedX` (where the feeds' first place, and then the lifts, stand along the front; defaults as before), `frontCrosswise` (a crosswise load stays crosswise in the feeds and on the lifts; default false).
+- `StorageAisle` `slotOffset` also holds on the shuttle, the level's buffers, the hand-over moves and the lift's stop at the level.
+
 ## 1.2.0 (25 December 2026)
 
 A minor release, backwards compatible with 1.1.0: the core API and the scenario format are unchanged, and everything new is an addition. It is delivery 2, in the experimental `openflow3d/delivery`: stacking rules and a per-pallet check (#342), weight and balance per stop (#343), round timing, time windows, duty hours and cost (#344), and the fixes from grading them (#345). Nothing outside `openflow3d/delivery` and the `deliver` command changes, and no page script changes size.
