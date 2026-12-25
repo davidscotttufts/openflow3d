@@ -251,6 +251,12 @@ needed).
 
 The runs of a curve are independent, so they can go on workers:
 
+<!-- ts-prelude
+import type { CapacityCurveOptions, CurveSite } from 'openflow3d/network';
+declare const site: CurveSite;
+declare const options: Omit<CapacityCurveOptions, 'run'>;
+-->
+
 ```ts
 import { capacityCurve, curveWorkers } from 'openflow3d/network';
 import { nodeWorker } from 'openflow3d/worker';

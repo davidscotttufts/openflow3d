@@ -305,6 +305,7 @@
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.1",
     "jsdom": "^29.1.1",
+    "koffi": "3.5.1",
     "marked": "^15.0.12",
     "node-opcua": "2.187.32",
     "react": "^19.3.1",
@@ -320,6 +321,7 @@
   "peerDependencies": {
     "@react-three/fiber": ">=8",
     "@sparkjsdev/spark": ">=2.4.0 <3.0.0",
+    "koffi": ">=3.5.0 <4.0.0",
     "node-opcua": "^2.187.32",
     "react": ">=18",
     "three": ">=0.167.0",
@@ -346,6 +348,9 @@
       "optional": true
     },
     "web-ifc": {
+      "optional": true
+    },
+    "koffi": {
       "optional": true
     }
   },

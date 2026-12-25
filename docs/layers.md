@@ -26,6 +26,17 @@ CHANGELOG note. It is not part of `openflow3d.js` or any page bundle. A
 
 ## Layers and the bar
 
+<!-- ts-prelude
+import type { Group } from 'three';
+import type { AreasLayer } from 'openflow3d/areas/three';
+import type { FlowView } from 'openflow3d/three';
+import type { TracksLayer } from 'openflow3d/tracks/three';
+declare const view: FlowView;
+declare const tracksLayer: TracksLayer, areasLayer: AreasLayer;
+declare const buildingGroup: Group;
+declare const label: HTMLElement;
+-->
+
 ```ts
 import { FlowView } from 'openflow3d/three';
 import { flowViewLayers, layerBar } from 'openflow3d/layers';

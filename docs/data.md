@@ -9,6 +9,16 @@
 - watch live counters against a forecast and raise an alarm when they drift
   apart.
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+import { calibrate, durations, fitDistribution, forecast, ShadowTwin, type DriftAlarm, type LogEvent, type ObservedState } from 'openflow3d/data';
+declare const scenario: ScenarioSpec;
+declare const log: LogEvent[];
+declare const state: ObservedState;
+declare const liveCount: number;
+declare function notify(alarm: DriftAlarm): void;
+-->
+
 ```ts
 import { eventLog, toOcel, toXes, readEventLog, fitDistribution, calibrate, startFromState, forecast, ShadowTwin } from 'openflow3d/data';
 ```
@@ -107,9 +117,23 @@ range, and a candidate that would not validate is left out), so the winning
 decimals, or to four significant figures below 0.1, so samples of any scale
 keep their fit (samples of about 4e-5 used to fit as `{ exp: 0 }`):
 
-```ts
+```ts run
+import { runScenario } from 'openflow3d';
+import { durations, eventLog, fitDistribution } from 'openflow3d/data';
+
+// An invented station whose real process time is exponential with a mean of 150 s.
+const { sim } = runScenario({
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'pick1', interval: { exp: 200 } },
+    { type: 'station', id: 'pick1', position: [0, 0.8, 0], processTime: { exp: 150 }, capacity: 4, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+}, { seed: 1, duration: 8 * 3600, recordHistory: true });
+const log = eventLog(sim);
+
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
-service.dist; // e.g. { exp: 148.7 }
+console.log(service.dist, service.n, 'samples'); // { exp: 154.8082 } 155 samples
 ```
 
 `fitDistribution(samples, { families })` tries the families you name instead,

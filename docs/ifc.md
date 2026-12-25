@@ -230,6 +230,13 @@ standard): check the doors it finds, and change the rules for your site.
 
 ## The backdrop
 
+<!-- ts-prelude
+import type { FlowView } from 'openflow3d/three';
+declare const bytes: Uint8Array; // the IFC file
+declare const view: FlowView;
+declare const file: File;
+-->
+
 ```ts
 import * as THREE from 'three';
 import { importIfc, backdropObject, backdropGlb } from 'openflow3d/ifc';

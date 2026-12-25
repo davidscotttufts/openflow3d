@@ -280,7 +280,7 @@ model provider (the scenario, the conversation) is the host's choice.
 
 ## Optional peer packages
 
-three.js, React, react-three-fiber, node-opcua, web-ifc, a path tracer and
+three.js, React, react-three-fiber, node-opcua, web-ifc, koffi, a path tracer and
 a splat renderer are optional peer dependencies, imported only by the entry
 points that need them (`package.json`). The user installs them and keeps
 them up to date; they are not in openflow3d's SBOM (`scripts/sbom.mjs`,
@@ -290,6 +290,16 @@ them up to date; they are not in openflow3d's SBOM (`scripts/sbom.mjs`,
 particular) is reported to that project, but reaches openflow3d's users:
 keep peers current, and parse models and IFC files from untrusted sources
 in a worker or a process you can stop.
+
+**Binary FMUs.** `loadFmu` (`openflow3d/cosim/node`) runs another tool's
+FMU binary through koffi, a foreign function interface: that is native code
+in the Node process with all of its rights, and no check of openflow3d's
+can contain it. It refuses unless the caller passes
+`allowNativeCode: true`; the zip is unpacked with path, link and size
+checks and modelDescription.xml is read without a document type
+declaration, but those guard only the unpacking. Treat an FMU as a program:
+load only FMUs from sources you trust, or run it in a separate process or
+container coupled over JSON-RPC (docs/cosim.md, "Binary FMUs").
 
 ## The npm release path
 
