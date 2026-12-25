@@ -25,7 +25,7 @@ import { genericRecords, recordsFor, recordsIn, summary } from './equipment-libr
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { comparisonOf } from '../dist/scenario/compare.js';
-import { canonicalJson } from '../dist/scenario/fingerprint.js';
+import { provenanceHash, toolProvenance } from '../dist/assistant/provenance.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
@@ -1832,60 +1832,12 @@ const toolHandlers = {
  * Provenance for a result: the engine version, and the hash of each scenario
  * the call used: `scenarioHash` for tools that take one scenario,
  * `scenarioHashes` (by variant name, or before/after) for compare_scenarios
- * and diff_scenarios, and none for tools without a scenario.
+ * and diff_scenarios, and none for tools without a scenario. The builder is
+ * the library's (src/assistant/provenance.ts), as `runSimulationTool` with
+ * `provenance: true` uses it; this server gives it its file readers.
  */
 export function provenance(name, args) {
-  const p = { engine: VERSION, tool: name };
-  const operationsHash = (x) => {
-    try {
-      return hashOf(loadOperations(x));
-    } catch {
-      return null;
-    }
-  };
-  const hasOperations = (x) => x?.operations !== undefined || x?.operationsPath !== undefined;
-  if (hasOperations(args)) p.operationsHash = operationsHash(args);
-  if (name === 'camera_coverage' && (args.cameras !== undefined || args.camerasPath !== undefined)) {
-    try {
-      p.camerasHash = hashOf(args.camerasPath === undefined ? args.cameras : readJsonUnderRoot(args.camerasPath));
-    } catch {
-      p.camerasHash = null;
-    }
-  }
-  for (const [key, inline, path] of [['recordingHash', 'recording', 'recordingPath'], ['areasHash', 'areas', 'areasPath']]) {
-    if ((name === 'tracks_summary' || name === 'area_status') && (args[inline] !== undefined || args[path] !== undefined)) {
-      try {
-        p[key] = hashOf(args[path] === undefined ? args[inline] : readJsonUnderRoot(args[path]));
-      } catch {
-        p[key] = null;
-      }
-    }
-  }
-  if (name === 'energy_report' && (args.energy !== undefined || args.energyPath !== undefined)) {
-    try {
-      p.energyHash = hashOf(args.energyPath === undefined ? args.energy : readJsonUnderRoot(args.energyPath));
-    } catch {
-      p.energyHash = null;
-    }
-  }
-  if (name === 'compare_scenarios' && Array.isArray(args.variants)) {
-    const named = args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, v ?? {}]);
-    p.scenarioHashes = Object.fromEntries(named.map(([n, v]) => [n, scenarioHash(v)]));
-    if (args.variants.some(hasOperations)) p.operationsHashes = Object.fromEntries(named.filter(([, v]) => hasOperations(v)).map(([n, v]) => [n, operationsHash(v)]));
-  } else if (name === 'diff_scenarios') {
-    const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
-    p.scenarioHashes = { before: one(args.before), after: one(args.after) };
-  } else if (name === 'merge_scenarios') {
-    const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
-    p.scenarioHashes = { base: one(args.base), ours: one(args.ours), theirs: one(args.theirs) };
-  } else if (name === 'compose_scenario') {
-    try {
-      p.siteHash = hashOf(args.sitePath !== undefined ? readComposeFile(args.sitePath, 'site') : args.site);
-    } catch {
-      p.siteHash = null;
-    }
-  } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
-  return p;
+  return toolProvenance(name, args, { scenario: load, operations: loadOperations, file: readJsonUnderRoot, site: (path) => readComposeFile(path, 'site') });
 }
 
 /** The tool handlers, each checking its arguments first; an object result gets `provenance`. */
@@ -1903,13 +1855,7 @@ export const handlers = Object.fromEntries(
 );
 
 /** FNV-1a hash of a value's canonical JSON (keys sorted at every depth), so the order keys are written in doesn't change it. */
-function hashOf(v) {
-  if (v === undefined) return null;
-  const text = canonicalJson(v);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  return h.toString(16).padStart(8, '0');
-}
+const hashOf = provenanceHash;
 
 /** FNV-1a hash of a scenario's JSON, so a result can be tied to the exact scenario that produced it. */
 export function scenarioHash(args) {
