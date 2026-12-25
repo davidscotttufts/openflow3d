@@ -2,7 +2,7 @@
 // as plain JSON beside a scenario. This file holds its format, checks and JSON
 // Schema (no three.js, so the CLI can check a script without loading it);
 // src/cinema/apply.ts puts one on a FlowView.
-import { type PointOfInterest, type Shot, type TourOptions, shotIssues, tour } from './camera.js';
+import { type PointOfInterest, type Shot, type TourOptions, shotIssues, shotWarnings, tour } from './camera.js';
 import type { BuildingShellOptions, DollhouseOptions, WallFaderOptions } from './cutaway.js';
 import type { EnvironmentSpec } from './environment.js';
 import { type EditClip, LOOK_NAMES, LOOK_RANGES, type LookSpec } from './look.js';
@@ -83,8 +83,6 @@ export interface CinemaScript {
 export interface CinemaIssue {
   path: string;
   message: string;
-  /** 'warning' for something that works but is probably not meant (a shot's `fov` beside its `focalLength`). Without it, the issue is an error. */
-  severity?: 'warning';
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -124,8 +122,8 @@ const suggest = (k: string, known: readonly string[]) => {
 /**
  * Every problem in a cinema script, with paths (empty when it is valid). With
  * `scenario`, names of nodes and docks (`node:`, `truck:`, `trucks`) are
- * checked against it. An issue with `severity: 'warning'` (a shot's `fov`
- * beside its `focalLength`, say) does not make the script invalid.
+ * checked against it. Errors only: `cinemaWarnings` lists what works but is
+ * probably not meant.
  */
 export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { id?: unknown; type?: unknown }[] } } = {}): CinemaIssue[] {
   const out: CinemaIssue[] = [];
@@ -181,7 +179,7 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
       known(c, ['shots'], 'camera');
       const issues = shotIssues(c.shots, 'camera.shots');
       out.push(...issues);
-      if (!issues.some((i) => i.severity !== 'warning'))
+      if (!issues.length)
         (c.shots as Shot[]).forEach((sh, i) => {
           const p = `camera.shots[${i}]`;
           for (const k of ['around', 'target', 'focus'] as const) if (k in sh) ref((sh as unknown as Record<string, unknown>)[k], `${p}.${k}`);
@@ -510,9 +508,20 @@ export function modelCredit(bytes: ArrayBuffer): string | null {
   }
 }
 
-/** The script, or an error listing every problem with its path. Warnings (`severity: 'warning'`) do not throw. */
+/**
+ * What works in a cinema script but is probably not meant, with paths (a
+ * shot's `fov` beside its `focalLength`: the focal length wins). Not
+ * problems: `validateCinema` does not list them and `assertCinema` does not
+ * throw for them.
+ */
+export function cinemaWarnings(script: unknown): CinemaIssue[] {
+  const c = isObj(script) ? script.camera : undefined;
+  return isObj(c) && 'shots' in c ? shotWarnings(c.shots, 'camera.shots') : [];
+}
+
+/** The script, or an error listing every problem with its path. */
 export function assertCinema(script: unknown, opts: Parameters<typeof validateCinema>[1] = {}): CinemaScript {
-  const issues = validateCinema(script, opts).filter((i) => i.severity !== 'warning');
+  const issues = validateCinema(script, opts);
   if (issues.length) throw new Error(`Invalid cinema script:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
   return script as CinemaScript;
 }

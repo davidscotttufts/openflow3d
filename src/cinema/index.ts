@@ -9,6 +9,7 @@ export {
   CameraPath,
   tour,
   shotIssues,
+  shotWarnings,
   SHOT_KINDS,
   type Shot,
   type KeysShot,
@@ -51,6 +52,7 @@ export {
   hyperfocal,
   physicalAt,
   physicalIssues,
+  physicalWarnings,
   physicalLook,
   rollUp,
   sensorArea,
@@ -92,7 +94,7 @@ export { sunPosition, weatherAt, skyAt, mixColor, type EnvironmentSpec, type Wea
 export { CinemaSky, skyLights, type SkyOptions } from './sky.js';
 export { QUALITY_PRESETS, QUALITY_NAMES, pickQuality, applyQuality, qualityPixelRatio, type QualityName, type QualityPreset } from './quality.js';
 export { Cinema, attachCinema, type CinemaOptions, type CinemaActor } from './director.js';
-export { validateCinema, assertCinema, scriptShots, CINEMA_FIELDS, type CinemaScript, type CinemaModelSpec, type CinemaIssue } from './script.js';
+export { validateCinema, cinemaWarnings, assertCinema, scriptShots, CINEMA_FIELDS, type CinemaScript, type CinemaModelSpec, type CinemaIssue } from './script.js';
 export { cinemaJsonSchema } from './schema.js';
 export { applyCinemaScript, type AppliedScript } from './apply.js';
 export { type CinemaTheme, type ThemeColors, type ThemeColor, type SurfaceSpec, type SurfaceName, type LogoSpec, DEFAULT_COLORS, SURFACE_NAMES, themeColors, parseColor } from './theme.js';

@@ -249,9 +249,11 @@ records 16:9 on a 3:2 sensor. A 50 mm lens on full frame sees 39.6° across and
 27.0° up and down.
 
 **`fov` and `focalLength` together.** The focal length wins and `fov` is not
-used. `validateCinema` reports it as a warning, with `severity: "warning"`.
-Warnings do not stop a script: `assertCinema`, `CameraPath` and
-`openflow3d build` only refuse errors. The CLI prints warnings.
+used. That is not an error: `validateCinema` and `shotIssues` still return an
+empty list, and the script is valid. `cinemaWarnings(script)` and
+`shotWarnings(shots)` list it, with the path to the `fov`, and
+`openflow3d build` prints it. A `sensor` without a `focalLength` is the other
+warning: it does nothing.
 
 **Depth of field.** With an `fStop`, the shot sets the depth of field itself,
 in place of the look's `blur` and `focus`. The lens draws the blur of a thin
@@ -259,9 +261,12 @@ lens of that focal length and f-stop, focused at `focus`. It needs a `look`,
 which is what turns the lens on. A shot with a `focus` but no `fStop` only moves
 the focus; the look's `blur` still says how strong the blur is.
 
-The lens has a limit. It draws a background blur of at most 1.7 % of the
-picture's height, and a foreground blur of at most 1.2 %. A lens shallower than
-that (85 mm at f/1.4 focused at 2 m, say) is drawn at the limit.
+The lens has a limit. It draws no blur wider than 1.2 % of the picture's
+height, in front of the focus or behind it. The far background of a thin lens
+is blurred by more than that once the look's `blur` passes about 0.714, so from
+there the background stays at 1.2 % and only the blur near the focus still
+follows the lens. A lens shallower than `blur` 1 (85 mm at f/1.4 focused at
+2 m, say) is drawn at 1.
 
 **Shutter angle** says how long each frame is exposed: `exposureTime(180, 24)`
 is 1/48 s. It is carried on the pose for a renderer that draws motion blur.
@@ -326,8 +331,9 @@ if (pose.roll !== 5 || pose.focalLength !== 50) throw new Error('the roll and th
 | `blurCircle(f, N, focus, distance)` | The blur circle of a point, in mm on the sensor |
 | `depthOfFieldLook({ focalLength, fStop, focus, sensorHeight })` | The look's `blur` and `focus` for that lens |
 | `physicalLook(look, pose, distance, aspect?)` | A look with a pose's focus and depth of field put in |
-| `exposureTime(shutterAngle, fps)` | Seconds each frame is exposed |
+| `exposureTime(shutterAngle, fps)` | Seconds each frame is exposed. The angle is 1 to 360, as a shot's is |
 | `rollUp(position, target, roll)` | The camera's up direction for a roll |
+| `cinemaWarnings(script)`, `shotWarnings(shots)` | What works but is probably not meant, with paths |
 
 `CameraPath.at(t, { aspect })` takes the picture's width / height. Without it,
 the sensor's own shape is used. If you draw poses yourself, set the camera's up

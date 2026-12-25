@@ -4,7 +4,7 @@
 // is damped by frame time: a "follow" shot smooths its target by averaging the
 // target's pose over a window of simulation time, not by easing frame to frame.
 import { type Ease, EASES, type Keyed, type Vec3, dist3, ease, keyedAt, lerp, lerp3, splineSegment } from './math.js';
-import { PHYSICAL_FIELDS, type PhysicalCamera, focalLengthFor, physicalAt, physicalIssues, sensorArea, verticalFov } from './physical.js';
+import { PHYSICAL_FIELDS, type PhysicalCamera, focalLengthFor, physicalAt, physicalIssues, physicalWarnings, sensorArea, verticalFov } from './physical.js';
 
 /** A point in world metres, as in scenario JSON: [x, y, z] (+Y up). */
 export type Point3 = readonly [number, number, number];
@@ -186,7 +186,7 @@ export class CameraPath {
   private resolver: TargetResolver | null;
 
   constructor(shots: readonly Shot[], opts: CameraPathOptions = {}) {
-    const issues = shotIssues(shots, 'shots').filter((i) => i.severity !== 'warning');
+    const issues = shotIssues(shots, 'shots');
     if (issues.length) throw new RangeError(`CameraPath: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     this.shots = shots.map((s) => ({ ...s }));
     this.resolver = opts.resolve ?? null;
@@ -488,8 +488,6 @@ export function tour(pois: readonly PointOfInterest[], opts: TourOptions = {}): 
 export interface ShotIssue {
   path: string;
   message: string;
-  /** 'warning' for something that works but is probably not meant (a `fov` beside a `focalLength`). Without it, the issue is an error. */
-  severity?: 'warning';
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -506,7 +504,7 @@ const SHOT_FIELDS: Record<Shot['kind'], string[]> = {
 };
 const COMMON = ['kind', 'start', 'end', 'ease', 'transition', 'fov', 'title', 'caption', 'fallback', ...PHYSICAL_FIELDS];
 
-/** Every problem in a list of shots (empty when it is valid). An issue with `severity: 'warning'` does not make the shots invalid. */
+/** Every problem in a list of shots (empty when it is valid). Errors only: see `shotWarnings` for what works but is probably not meant. */
 export function shotIssues(shots: unknown, base = 'shots'): ShotIssue[] {
   const out: ShotIssue[] = [];
   const err = (path: string, message: string) => out.push({ path, message });
@@ -610,4 +608,15 @@ export function shotIssues(shots: unknown, base = 'shots'): ShotIssue[] {
     }
   });
   return out;
+}
+
+/**
+ * What works in a list of shots but is probably not meant, with paths: a
+ * `fov` beside a `focalLength` (the focal length wins), a `sensor` without a
+ * `focalLength`. Not problems: `shotIssues` does not list them, and the shots
+ * are valid with them.
+ */
+export function shotWarnings(shots: unknown, base = 'shots'): ShotIssue[] {
+  if (!Array.isArray(shots)) return [];
+  return shots.flatMap((s: unknown, i: number) => (s && typeof s === 'object' && !Array.isArray(s) ? physicalWarnings(s as Record<string, unknown>, `${base}[${i}]`) : []));
 }

@@ -178,7 +178,9 @@ export function blurCircle(focalLength: number, fStop: number, focus: number, di
 /**
  * How the lens draws depth of field (src/cinema/lens.ts): a point at depth z
  * is blurred over a radius of `clamp((z − focus) / z × blur × STRENGTH, −1, 1)
- * × RADIUS × min(1, 0.4 + blur)` picture heights.
+ * × RADIUS × min(1, 0.4 + blur)` picture heights. So no blur is wider than
+ * RADIUS (1.2 % of the height), and behind the focus that is reached once
+ * `blur` passes 1 / STRENGTH (about 0.714).
  */
 export const LENS_BLUR = { strength: 1.4, radius: 0.012 } as const;
 
@@ -188,13 +190,19 @@ export const LENS_BLUR = { strength: 1.4, radius: 0.012 } as const;
  * and f-stop focused at `focus` metres, and that `focus`.
  *
  * Both blur a point at depth z in proportion to (z − s) / z, so one number
- * matches them: the thin lens's blur radius towards the horizon, as a share
- * of the picture's height, is K = f² / (2·N·(s − f)·h), with h the height of
- * the sensor in use (mm); the lens draws blur × 1.4 × 0.012 × min(1, 0.4 +
- * blur). `blur` solves the two being equal. The lens draws no more than
- * `blur` 1 (K = 0.0168, 1.68 % of the picture's height), and no blur wider
- * than 1.2 % of the height in front of the focus: a shallower lens than that
- * is drawn at 1.
+ * matches them. The thin lens blurs a point over a radius of K × |z − s| / z
+ * picture heights, with K = f² / (2·N·(s − f)·h) and h the height of the
+ * sensor in use (mm); the lens blurs it over blur × 1.4 × 0.012 × min(1, 0.4
+ * + blur) × |z − s| / z. `blur` solves the two being equal, up to `blur` 1
+ * (K = 0.0168).
+ *
+ * The lens has a limit the thin lens has not: it clamps every blur radius to
+ * 1.2 % of the picture's height (0.012 × min(1, 0.4 + blur)), in front of
+ * the focus and behind it. The blur towards the horizon is K itself, so it
+ * matches only up to K = 0.012, where `blur` is 1 / 1.4, about 0.714. From
+ * there to `blur` 1 the far background stays at 1.2 % and only the blur near
+ * the focus still grows with the lens; a lens shallower than K = 0.0168 is
+ * drawn at `blur` 1.
  */
 export function depthOfFieldLook(camera: { focalLength: number; fStop: number; focus: number; sensorHeight: number }): { blur: number; focus: number } {
   const { focalLength: f, fStop: N, focus, sensorHeight: h } = camera;
@@ -226,7 +234,8 @@ export function physicalLook<L extends { blur: number; focus: number }>(look: L,
 
 /** How long each frame is exposed, seconds: (shutter angle / 360) / fps. 180 degrees at 24 frames a second is 1/48 s. */
 export function exposureTime(shutterAngle: number, fps: number): number {
-  if (typeof shutterAngle !== 'number' || !(shutterAngle >= 0 && shutterAngle <= 360)) throw new RangeError(`exposureTime: shutterAngle must be from 0 to 360 degrees, got ${String(shutterAngle)}`);
+  const [lo, hi] = PHYSICAL_RANGES.shutterAngle;
+  if (typeof shutterAngle !== 'number' || !(shutterAngle >= lo && shutterAngle <= hi)) throw new RangeError(`exposureTime: shutterAngle must be from ${lo} to ${hi} degrees (as a shot's is), got ${String(shutterAngle)}`);
   positive('exposureTime', 'fps', fps);
   return shutterAngle / 360 / fps;
 }
@@ -295,24 +304,22 @@ export function physicalAt(camera: PhysicalCamera, t: number): PhysicalState | n
   return out;
 }
 
-/** A problem with a shot's physical camera, with the path to the field. A `warning` does not stop the shot being used. */
+/** A problem with a shot's physical camera (or, from `physicalWarnings`, something that works but is probably not meant), with the path to the field. */
 export interface PhysicalIssue {
   path: string;
   message: string;
-  severity?: 'warning';
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
- * Every problem with the physical camera fields of a shot (`o`, at `path`).
- * Two are warnings: `fov` beside `focalLength` (the focal length wins), and a
- * `sensor` without a `focalLength` (it then does nothing).
+ * Every problem with the physical camera fields of a shot (`o`, at `path`):
+ * errors only, so an empty list means they are valid. What works but is
+ * probably not meant is in `physicalWarnings`.
  */
 export function physicalIssues(o: Record<string, unknown>, path: string): PhysicalIssue[] {
   const out: PhysicalIssue[] = [];
   const err = (field: string, message: string) => out.push({ path: `${path}.${field}`, message });
-  const warn = (field: string, message: string) => out.push({ path: `${path}.${field}`, message, severity: 'warning' });
   const keyed = (field: 'focalLength' | 'fStop' | 'shutterAngle' | 'roll', what: string) => {
     const v = o[field];
     if (v === undefined) return;
@@ -326,7 +333,6 @@ export function physicalIssues(o: Record<string, unknown>, path: string): Physic
     const [lo, hi] = PHYSICAL_RANGES.sensor;
     const ok = typeof s === 'string' ? (SENSOR_NAMES as readonly string[]).includes(s) : Array.isArray(s) && s.length === 2 && s.every((x) => isNum(x) && x >= lo && x <= hi);
     if (!ok) err('sensor', `must be one of ${SENSOR_NAMES.join(', ')}, or [widthMm, heightMm] with each from ${lo} to ${hi}, got ${JSON.stringify(s)}`);
-    else if (o.focalLength === undefined) warn('sensor', 'does nothing without focalLength: the field of view comes from fov');
   }
   keyed('fStop', 'an f-number');
   if (o.fStop !== undefined && o.focalLength === undefined) err('fStop', 'needs focalLength: the depth of field comes from the two together');
@@ -340,6 +346,18 @@ export function physicalIssues(o: Record<string, unknown>, path: string): Physic
   }
   keyed('shutterAngle', 'degrees');
   keyed('roll', 'degrees');
-  if (o.focalLength !== undefined && o.fov !== undefined) warn('fov', 'is not used: focalLength sets the field of view. Leave one of them out');
+  return out;
+}
+
+/**
+ * What works in a shot's physical camera but is probably not meant (`o`, at
+ * `path`): a `fov` beside a `focalLength` (the focal length wins), and a
+ * `sensor` without a `focalLength` (it then does nothing). These are not
+ * problems: `physicalIssues`, `shotIssues` and `validateCinema` do not list them.
+ */
+export function physicalWarnings(o: Record<string, unknown>, path: string): PhysicalIssue[] {
+  const out: PhysicalIssue[] = [];
+  if (o.sensor !== undefined && o.focalLength === undefined) out.push({ path: `${path}.sensor`, message: 'does nothing without focalLength: the field of view comes from fov' });
+  if (o.focalLength !== undefined && o.fov !== undefined) out.push({ path: `${path}.fov`, message: 'is not used: focalLength sets the field of view. Leave one of them out' });
   return out;
 }

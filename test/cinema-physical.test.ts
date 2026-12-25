@@ -16,6 +16,7 @@ import {
   assertCinema,
   blurCircle,
   cinemaJsonSchema,
+  cinemaWarnings,
   circleOfConfusion,
   depthOfFieldLook,
   exposureTime,
@@ -24,6 +25,7 @@ import {
   hyperfocal,
   physicalAt,
   physicalIssues,
+  physicalWarnings,
   physicalLook,
   rollUp,
   scriptShots,
@@ -31,6 +33,7 @@ import {
   sensorSize,
   sharpLimits,
   shotIssues,
+  shotWarnings,
   validateCinema,
   verticalFov,
 } from '../src/cinema/index.js';
@@ -136,33 +139,62 @@ describe('the optics, against values worked by hand', () => {
     expect(exposureTime(180, 24)).toBeCloseTo(1 / 48, 15);
     expect(exposureTime(360, 25)).toBe(1 / 25);
     expect(exposureTime(90, 60)).toBe(1 / 240);
-    expect(exposureTime(0, 24)).toBe(0);
-    expect(() => exposureTime(400, 24)).toThrow(/from 0 to 360/);
+    expect(exposureTime(1, 24)).toBeCloseTo(1 / 8640, 15);
+    // The same range as a shot's shutterAngle: what the checks refuse, this refuses.
+    for (const angle of [0, 0.5, 361, 400, NaN]) {
+      expect(() => exposureTime(angle, 24)).toThrow(/shutterAngle must be from 1 to 360 degrees/);
+      expect(shotIssues([hold({ shutterAngle: angle })]).map((i) => i.path)).toEqual(['shots[0].shutterAngle']);
+    }
+    for (const angle of [1, 180, 360]) expect(shotIssues([hold({ shutterAngle: angle })])).toEqual([]);
     expect(() => exposureTime(180, 0)).toThrow(/fps must be a number > 0/);
   });
 });
 
 describe('the depth of field the lens draws', () => {
-  // What src/cinema/lens.ts draws towards the horizon, as a share of the picture's height.
-  const drawn = (blur: number) => blur * LENS_BLUR.strength * LENS_BLUR.radius * Math.min(1, 0.4 + blur);
-  // The thin lens's blur radius towards the horizon, as a share of the sensor's height.
+  // src/cinema/lens.ts blurs a point at depth z over clamp((z − s) / z × blur × 1.4, −1, 1) × 0.012 × min(1, 0.4 + blur)
+  // picture heights. `slope` is that per unit of |z − s| / z before the clamp; `farthest` is what it comes to at the horizon.
+  const widest = (blur: number) => LENS_BLUR.radius * Math.min(1, 0.4 + blur);
+  const slope = (blur: number) => blur * LENS_BLUR.strength * widest(blur);
+  const farthest = (blur: number) => Math.min(1, blur * LENS_BLUR.strength) * widest(blur);
+  // The thin lens's blur radius per unit of |z − s| / z, as a share of the sensor's height: its radius at the horizon.
   const thin = (f: number, N: number, focus: number, h: number) => blurCircle(f, N, focus, Infinity) / 2 / h;
 
-  it('matches the thin lens where the lens can draw it', () => {
+  it('matches the thin lens, horizon included, up to 1.2 % of the height', () => {
     for (const [f, N, focus, h] of [[50, 8, 3, 24], [35, 5.6, 6, 24], [24, 2.8, 10, 18.66], [50, 4, 8, 20.25], [85, 11, 12, 24], [18, 4, 2, 13]] as const) {
       const look = depthOfFieldLook({ focalLength: f, fStop: N, focus, sensorHeight: h });
       expect(look.focus).toBe(focus);
       expect(look.blur).toBeGreaterThan(0);
-      expect(look.blur).toBeLessThan(1);
-      expect(drawn(look.blur)).toBeCloseTo(thin(f, N, focus, h), 12);
+      expect(look.blur).toBeLessThan(1 / LENS_BLUR.strength);
+      expect(slope(look.blur)).toBeCloseTo(thin(f, N, focus, h), 12);
+      expect(farthest(look.blur)).toBeCloseTo(thin(f, N, focus, h), 12);
     }
   });
 
+  it('past blur 0.714 the background stays at 1.2 %, and only the blur near the focus still follows the lens', () => {
+    // 50 mm f/2 at 3 m on full frame: 2500 / (2·2·2950·24) = 0.88 % of the height: below the limit.
+    expect(thin(50, 2, 3, 24)).toBeCloseTo(0.00883, 5);
+    expect(depthOfFieldLook({ focalLength: 50, fStop: 2, focus: 3, sensorHeight: 24 }).blur).toBeLessThan(1 / 1.4);
+    // 85 mm f/4 at 3 m on full frame: 7225 / (2·4·2915·24) = 1.29 % of the height: over the lens's 1.2 %.
+    const K = thin(85, 4, 3, 24);
+    expect(K).toBeCloseTo(0.01291, 5);
+    const { blur } = depthOfFieldLook({ focalLength: 85, fStop: 4, focus: 3, sensorHeight: 24 });
+    expect(blur).toBeGreaterThan(1 / LENS_BLUR.strength);
+    expect(blur).toBeLessThan(1);
+    expect(slope(blur)).toBeCloseTo(K, 12);
+    expect(farthest(blur)).toBe(LENS_BLUR.radius);
+    expect(farthest(blur)).toBeLessThan(K);
+    // No blur the lens draws is wider than 1.2 % of the height, whatever the look's blur.
+    for (const b of [0.2, 0.6, 1 / 1.4, 0.8, 1]) expect(farthest(b)).toBeLessThanOrEqual(LENS_BLUR.radius);
+    expect(farthest(1 / 1.4)).toBeCloseTo(0.012, 12);
+  });
+
   it('stops at blur 1 for a shallower lens', () => {
-    // 85 mm f/1.4 at 2 m on full frame: 7225 / (2·1.4·1915·24) = 5.6 % of the height; the lens draws at most 1.68 %.
+    // 85 mm f/1.4 at 2 m on full frame: 7225 / (2·1.4·1915·24) = 5.6 % of the height. The blur near the focus
+    // follows the lens up to 1.68 % (blur 1); the lens draws no blur wider than 1.2 %.
     expect(thin(85, 1.4, 2, 24)).toBeCloseTo(0.0561, 4);
     expect(depthOfFieldLook({ focalLength: 85, fStop: 1.4, focus: 2, sensorHeight: 24 }).blur).toBe(1);
-    expect(drawn(1)).toBeCloseTo(0.0168, 12);
+    expect(slope(1)).toBeCloseTo(0.0168, 12);
+    expect(farthest(1)).toBe(0.012);
   });
 
   it('a smaller stop, a shorter lens and a farther focus are all sharper', () => {
@@ -271,21 +303,34 @@ describe('checks', () => {
     expect(physicalIssues({ fStop: -1 }, 'x')).toHaveLength(2);
   });
 
-  it('warn about fov beside focalLength, and a sensor on its own', () => {
-    expect(issues({ focalLength: 50, fov: 40 })).toEqual([{ path: 'camera.shots[0].fov', message: 'is not used: focalLength sets the field of view. Leave one of them out', severity: 'warning' }]);
-    expect(issues({ sensor: 'aps-c' })).toEqual([{ path: 'camera.shots[0].sensor', message: 'does nothing without focalLength: the field of view comes from fov', severity: 'warning' }]);
-  });
-
-  it('a warning does not stop a path or a script', () => {
+  it('keep warnings out of the issues: a shot with both fov and focalLength is valid', () => {
+    const fovToo = { path: 'camera.shots[0].fov', message: 'is not used: focalLength sets the field of view. Leave one of them out' };
     const shots = [hold({ focalLength: 50, fov: 40 })];
     const script = { cinema: 1, camera: { shots } };
-    expect(validateCinema(script)).toEqual([{ path: 'camera.shots[0].fov', message: 'is not used: focalLength sets the field of view. Leave one of them out', severity: 'warning' }]);
+    // In 1.x an empty list means valid: the lists hold errors only.
+    expect(shotIssues(shots, 'camera.shots')).toEqual([]);
+    expect(validateCinema(script)).toEqual([]);
+    expect(physicalIssues(shots[0] as never, 'camera.shots[0]')).toEqual([]);
+    expect(issues({ sensor: 'aps-c' })).toEqual([]);
     expect(() => assertCinema(script)).not.toThrow();
+    // The warnings have their own functions.
+    expect(shotWarnings(shots, 'camera.shots')).toEqual([fovToo]);
+    expect(cinemaWarnings(script)).toEqual([fovToo]);
+    expect(physicalWarnings(shots[0] as never, 'camera.shots[0]')).toEqual([fovToo]);
+    expect(shotWarnings([hold({ sensor: 'aps-c' })])).toEqual([{ path: 'shots[0].sensor', message: 'does nothing without focalLength: the field of view comes from fov' }]);
+    expect(shotWarnings([hold(), hold({ focalLength: 35 }), hold({ fov: 30 })])).toEqual([]);
+    // Nothing to warn about in what is not a script, a tour, or the example film.
+    for (const s of [null, 3, {}, { cinema: 1 }, { cinema: 1, camera: { tour: [{ at: [0, 0, 0] }] } }, { cinema: 1, camera: { shots: 'none' } }, { cinema: 1, camera: { shots: [null, 7] } }]) expect(cinemaWarnings(s)).toEqual([]);
+    expect(cinemaWarnings(filmCentreScript())).toEqual([]);
+    expect(shotWarnings(undefined)).toEqual([]);
+    // No issue of either kind carries a severity: the two lists are the two kinds.
+    for (const i of [...cinemaWarnings(script), ...validateCinema({ cinema: 1, camera: { shots: [hold({ fStop: 2 })] } })]) expect(Object.keys(i).sort()).toEqual(['message', 'path']);
     // The focal length wins.
     expect(new CameraPath(shots).at(5).fov).toBe(verticalFov(50));
-    // An error still stops both.
+    // An error is an error, with or without a warning beside it.
     const bad = { cinema: 1, camera: { shots: [hold({ focalLength: 50, fov: 40, fStop: -1 })] } };
-    expect(validateCinema(bad).filter((i) => i.severity !== 'warning').map((i) => i.path)).toEqual(['camera.shots[0].fStop']);
+    expect(validateCinema(bad).map((i) => i.path)).toEqual(['camera.shots[0].fStop']);
+    expect(cinemaWarnings(bad)).toEqual([fovToo]);
     expect(() => assertCinema(bad)).toThrow(/camera\.shots\[0\]\.fStop/);
     expect(() => new CameraPath(bad.camera.shots)).toThrow(/shots\[0\]\.fStop/);
   });
