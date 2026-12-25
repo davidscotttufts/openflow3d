@@ -88,7 +88,14 @@ match it, and `bench/plc/run-bench.mjs`, a checklist that connects, reads,
 mirrors, writes the program's command coils only with `--allow-writes`, and
 checks a lost connection and a reconnect, printing PASS or FAIL per step. Its
 checklist is tested against the simulated PLC; it has not yet been run
-against a real one.
+against a real one. Its [emulator direction](../bench/plc/README.md#emulator-direction)
+is the other way round, for [plant emulation](emulate.md): a controller
+program for the soft PLC, `bench/plc/controller.st`, and
+`bench/plc/emulate-bench.mjs`, which serves the plant over Modbus TCP and
+checks that the program's outputs follow its inputs within a number of scan
+cycles, that it stops the belt on a motor fault and on a jam, and that it
+recovers. It is tested in CI against a JavaScript copy of the program; the
+Structured Text has not yet run in a real soft PLC.
 
 ## The bridge map
 
