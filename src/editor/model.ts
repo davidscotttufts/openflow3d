@@ -45,7 +45,30 @@ export interface EditorIssue {
   field: string | null;
   /** Errors stop the scenario from running; warnings are layout hints. */
   severity: 'error' | 'warning';
+  /**
+   * What kind of problem it is, for showing it in another language (`message`
+   * stays English). Always set; see `EditorIssueCode` for each code's `params`.
+   */
+  code?: EditorIssueCode;
+  /** The parts of the message a translation needs (always set, maybe empty): see `EditorIssueCode`. */
+  params?: Record<string, string>;
 }
+
+/**
+ * The kinds of `EditorIssue`. Stable in 1.x: new codes may be added, none
+ * renamed. `params.key` is the last name in `path` ("processTime").
+ *
+ * - `required`: a field that must be given is missing. Params: key.
+ * - `unknownField`: a field the format doesn't have. Params: key.
+ * - `unknownNode`: names a node that isn't there. Params: key, value (the name).
+ * - `duplicateId`: two items share an id. Params: key, value (the id).
+ * - `invalid`: any other value the validator turns down. Params: key.
+ * - `buildFailed`: building the scenario failed in another way. Params: none.
+ * - `trackNotJoined`: a track ends where another starts but doesn't lead into it. Params: to (that track's id).
+ * - `trackLeadsNowhere`: a track has no exits. Params: none.
+ * - `nothingLeadsIn`: nothing leads into a track. Params: none.
+ */
+export type EditorIssueCode = 'required' | 'unknownField' | 'unknownNode' | 'duplicateId' | 'invalid' | 'buildFailed' | 'trackNotJoined' | 'trackLeadsNowhere' | 'nothingLeadsIn';
 
 /** Where one node leads into another. */
 export interface Connection {
@@ -725,7 +748,7 @@ export class LayoutModel {
         buildScenario(new Simulation({ seed: spec.seed ?? 1, dt: spec.dt, streams: spec.streams }), spec);
       } catch (e) {
         if (e instanceof ScenarioError) out.push(...e.issues.map((i) => this.tie(i.path, i.message, 'error')));
-        else out.push({ path: '$', message: e instanceof Error ? e.message : String(e), id: null, field: null, severity: 'error' });
+        else out.push({ path: '$', message: e instanceof Error ? e.message : String(e), id: null, field: null, severity: 'error', code: 'buildFailed', params: {} });
       }
     }
     out.push(...this.layoutWarnings());
@@ -741,7 +764,13 @@ export class LayoutModel {
   private tie(path: string, message: string, severity: EditorIssue['severity']): EditorIssue {
     const m = /^nodes\[(\d+)\](?:\.([A-Za-z$_][\w$]*))?/.exec(path);
     const n = m ? this.doc.nodes[Number(m[1])] : undefined;
-    return { path, message, id: typeof n?.id === 'string' ? n.id : null, field: m?.[2] ?? null, severity };
+    // The validator's messages start the same way for each kind (a test keeps them so).
+    const k = /^(?:is required|unknown (?:field|key)|unknown node "(.*?)"|duplicate id "(.*?)")/.exec(message);
+    const value = k?.[1] ?? k?.[2];
+    const code: EditorIssueCode = !k ? 'invalid' : k[1] !== undefined ? 'unknownNode' : k[2] !== undefined ? 'duplicateId' : message[0] === 'i' ? 'required' : 'unknownField';
+    const params: Record<string, string> = { key: /([A-Za-z$_][\w$]*)[^.]*$/.exec(path)?.[1] ?? '' };
+    if (value !== undefined) params.value = value;
+    return { path, message, id: typeof n?.id === 'string' ? n.id : null, field: m?.[2] ?? null, severity, code, params };
   }
 
   private layoutWarnings(): EditorIssue[] {
@@ -755,10 +784,10 @@ export class LayoutModel {
       const exits = n.exits ?? [];
       for (const p of ports) {
         if (p.id === n.id || p.port !== 'start' || exits.includes(p.id) || dist(p.at, end.at) > 0.01) continue;
-        out.push({ path: `nodes[${i}].exits`, message: `ends where "${p.id}" starts but does not lead into it; connect them (drag the end onto it, or add it to exits)`, id: n.id, field: 'exits', severity: 'warning' });
+        out.push({ path: `nodes[${i}].exits`, message: `ends where "${p.id}" starts but does not lead into it; connect them (drag the end onto it, or add it to exits)`, id: n.id, field: 'exits', severity: 'warning', code: 'trackNotJoined', params: { to: p.id } });
       }
-      if (!exits.length) out.push({ path: `nodes[${i}].exits`, message: 'leads nowhere: loads stop at its end; connect its end to a track, station or sink', id: n.id, field: 'exits', severity: 'warning' });
-      if (!fed.has(n.id)) out.push({ path: `nodes[${i}]`, message: 'nothing leads into it: connect a track, a station or a source to its start', id: n.id, field: null, severity: 'warning' });
+      if (!exits.length) out.push({ path: `nodes[${i}].exits`, message: 'leads nowhere: loads stop at its end; connect its end to a track, station or sink', id: n.id, field: 'exits', severity: 'warning', code: 'trackLeadsNowhere', params: {} });
+      if (!fed.has(n.id)) out.push({ path: `nodes[${i}]`, message: 'nothing leads into it: connect a track, a station or a source to its start', id: n.id, field: null, severity: 'warning', code: 'nothingLeadsIn', params: {} });
     });
     return out;
   }

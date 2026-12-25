@@ -56,6 +56,8 @@ npm install openflow3d@latest three
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
 
+With TypeScript, add `@types/three` too (`npm install -D @types/three`, the same version as `three`): the 3D entry points' type declarations refer to it. It is an optional peer dependency, so nothing asks for it when you use only the core. The package ships [docs/api.md](docs/api.md), [docs/editor.md](docs/editor.md), [docs/embedding.md](docs/embedding.md) and [docs/react.md](docs/react.md) under `node_modules/openflow3d/docs/`; the rest of the docs are [online](https://davidscotttufts.github.io/openflow3d/docs/).
+
 **New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). To learn it properly, take the [training course](docs/course/README.md): ten short lessons from a first scenario to proofs, operations, live data and the assistant tools, with exercises and a [certification quiz](docs/course/quiz.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
 
 **Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (the fulfilment centre), with more in the [examples gallery](https://davidscotttufts.github.io/openflow3d/gallery.html): goods-to-person, a distribution centre, a 20,000-load stress test, the React kit, react-three-fiber, embedding, and the [docs](https://davidscotttufts.github.io/openflow3d/docs/).

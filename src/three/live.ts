@@ -5,7 +5,7 @@ import { Group } from 'three';
 import type { FlowNode } from '../core/load.js';
 import { LiveFleet } from '../core/live.js';
 import type { EquipmentRenderer } from './equipment.js';
-import { Movers, shadow } from './handling.js';
+import { Movers, shadow } from './boxes.js';
 
 /**
  * Live vehicles: bodies at their reported positions, a tote on loaded ones, a
