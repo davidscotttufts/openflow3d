@@ -941,8 +941,14 @@ export class StorageAisle implements FlowNode {
       this.sim.metrics.mark(`${this.id}.retrieved`, this.sim.time);
       this.opts.onRetrieved?.(load, this.sim);
       out.accept(load);
+      // the place stays physically taken until the load has moved its own size away at the speed of what took it
+      const speed = (out as { speed?: unknown }).speed;
+      if (typeof speed === 'number' && speed > 0) this.outClearAt = Math.max(this.outClearAt, this.sim.time + (Math.max(load.length, load.width ?? 0) + 0.05) / speed);
     }
   }
+
+  /** When the last load handed out has cleared the outfeed place (see releaseOutfeed). */
+  private outClearAt = -Infinity;
 
   // ------------------------------------------------------------ dispatching
 
@@ -1176,7 +1182,14 @@ export class StorageAisle implements FlowNode {
       }
       const level = stops[k] as number;
       const on = acts.filter((_, i) => picks[i]!.level === level);
-      this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => {
+      // where the lift's place at this level is the outfeed's own place (a level at the transfer height with the lift
+      // at feedX), it takes nothing there until the outfeed is empty and its last load has moved clear
+      const shared = Math.abs(this.levelY(level) + this.slotOffset - this.transferHeight) < 0.3 && Math.abs(this.liftX - this.feedX) < BUFFER_PITCH && Math.abs(lift.z + this.inZ) < 0.3;
+      const clear = (go: () => void): void => {
+        if (shared && (this.outfeed.length > 0 || this.sim.time < this.outClearAt)) this.after(Math.max(0.05, this.outClearAt - this.sim.time), () => clear(go));
+        else go();
+      };
+      this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => clear(() => {
         this.note(on, 'reached');
         const here = picks.filter((x) => x.level === level);
         here.forEach(({ load }, j) => this.transfer(load, h, this.liftPlace(lift, carried + j, this.levelY(level) + this.slotOffset)));
@@ -1191,7 +1204,7 @@ export class StorageAisle implements FlowNode {
           });
           next(k + 1);
         });
-      });
+      }));
     };
     next(0);
   }
