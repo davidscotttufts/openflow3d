@@ -77,6 +77,27 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(again.totals).toMatchObject({ rehandled: 28, palletMoves: 7 });
   }, 60_000);
 
+  it('--rules: stacking findings when loaded and after each stop, checked again; bad rules refused', async () => {
+    const r = await cli('deliver', example('plan.json'), '--rules', example('rules.json'));
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^Stacking \(.*rules\.json\), loaded: 35 findings \(5 too-tall, 1 too-heavy, 29 poorly-supported\)$/m);
+    expect(r.out).toMatch(/too-tall: pallet "C1" is 1\.55 m tall, above its limit of 1\.3 m/);
+    expect(r.out).toMatch(/^ {2}after stop-1: \d+ new findings \(rehandled cases put back where they were\)$/m);
+    expect(r.out).toMatch(/Stacking check: loads, support and findings found again ✓/);
+    const j = JSON.parse((await cli('deliver', example('plan.json'), '--rules', example('rules.json'), '--json')).out);
+    expect(j.stacking.counts).toEqual({ 'too-tall': 5, 'too-heavy': 1, overloaded: 0, 'poorly-supported': 29, 'on-no-stack': 0 });
+    expect(j.stackingCheck).toEqual({ ok: true, mismatches: [] });
+    expect(j.stops[0].stacking).toMatchObject({ ok: false, appeared: expect.any(Array) });
+    // Without --rules, nothing about stacking.
+    const plain = JSON.parse((await cli('deliver', example('plan.json'), '--json')).out);
+    expect(plain).not.toHaveProperty('stacking');
+    expect(plain.stops[0]).not.toHaveProperty('stacking');
+    writeFileSync(at('bad-rules.json'), JSON.stringify({ maxWeight: -5, pallets: { Q1: {} } }));
+    const bad = await cli('deliver', example('plan.json'), '--rules', at('bad-rules.json'));
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatch(/not valid stacking rules:\n {2}maxWeight: must be a mass in kg, ≥ 0, got -5\n {2}pallets\.Q1: no pallet "Q1" in the plan/);
+  }, 60_000);
+
   it('errors: an invalid plan names each path (and the CSV line); bad flags', async () => {
     const plan = JSON.parse(readFileSync(example('plan.json'), 'utf8'));
     plan.cases[3].position[2] = 5;

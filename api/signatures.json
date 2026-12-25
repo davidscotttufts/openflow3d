@@ -5723,6 +5723,9 @@
     ],
     "CaseSpec": [
       "id: string",
+      "keepUpright?: boolean",
+      "maxLoad?: number",
+      "noStackOnTop?: boolean",
       "order: string",
       "pallet: string",
       "position: [number, number, number]",
@@ -5733,6 +5736,9 @@
     ],
     "checkDelivery": [
       "(plan: LoadPlan, result: DeliveryResult, opts?: DeliveryOptions) => DeliveryCheck"
+    ],
+    "checkStacking": [
+      "(plan: LoadPlan, rules?: StackingRules) => StackingReport"
     ],
     "CompartmentSpec": [
       "id: string",
@@ -5746,6 +5752,9 @@
       "rehandle: 10",
       "seed: 1",
       "trips: { readonly cases: 8; readonly kg: 120; readonly distance: 20; readonly speed: 1; readonly drop: 15; }"
+    ],
+    "DEFAULT_SUPPORT_FRACTION": [
+      "0.6"
     ],
     "DELIVERY_SUPPORT_TOLERANCE": [
       "0.005"
@@ -5817,6 +5826,7 @@
     "DeliveryOptions": [
       "access?: boolean | AccessModel",
       "rule?: BlockRule",
+      "stacking?: StackingRules",
       "supportTolerance?: number",
       "timing?: DeliveryTiming",
       "tolerance?: number"
@@ -5826,6 +5836,7 @@
       "name?: string",
       "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; supportTolerance: number; timing: boolean; }",
       "pallets: PalletBuild[]",
+      "stacking?: StackingReport",
       "stops: StopResult[]",
       "totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number; }[]; }"
     ],
@@ -5867,8 +5878,11 @@
       "case: \"case id (unique)\"",
       "compartment: \"optional: the pallet’s temperature compartment (default \\\"main\\\")\"",
       "height: \"case height, m\"",
+      "keep_upright: \"optional: 1/true when the case must stay this side up (default 0)\"",
       "lane: \"optional: the pallet’s lane in its row, 1 = first (with row; default 1)\"",
       "length: \"case length, m\"",
+      "max_load: \"optional: most kg that may rest on the case\"",
+      "no_stack_on_top: \"optional: 1/true when nothing may rest on the case (default 0)\"",
       "order: \"order id\"",
       "pallet: \"pallet id\"",
       "pallet_length: \"pallet length, m (the same on every row of a pallet)\"",
@@ -5935,6 +5949,11 @@
       "maxHeight: number",
       "size: [number, number]"
     ],
+    "PalletStackingRule": [
+      "maxHeight?: number",
+      "maxWeight?: number",
+      "supportFraction?: number"
+    ],
     "PlanImprovement": [
       "after: { rehandled: number; palletMoves: number; }",
       "before: { rehandled: number; palletMoves: number; }",
@@ -5943,11 +5962,69 @@
       "plan: LoadPlan",
       "restacked: { pallet: string; casesMoved: number; rehandledBefore: number; rehandledAfter: number; }[]"
     ],
+    "recheckStacking": [
+      "(plan: LoadPlan, report: StackingReport, rules?: StackingRules) => StackingCheck"
+    ],
     "restsOn": [
       "(upper: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, lower: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number, supportTolerance?: number) => boolean"
     ],
     "simulateDelivery": [
       "(plan: LoadPlan, opts?: DeliveryOptions) => DeliveryResult"
+    ],
+    "StackingCase": [
+      "case: string",
+      "load: number",
+      "pallet: string",
+      "restsOn: string[]",
+      "support: number",
+      "weight: number"
+    ],
+    "StackingCheck": [
+      "mismatches: string[]",
+      "ok: boolean"
+    ],
+    "StackingCode": [
+      "\"too-tall\" | \"too-heavy\" | \"overloaded\" | \"poorly-supported\" | \"on-no-stack\""
+    ],
+    "StackingFinding": [
+      "case?: string",
+      "code: StackingCode",
+      "limit: number",
+      "message: string",
+      "on?: string[]",
+      "pallet: string",
+      "value: number"
+    ],
+    "StackingPallet": [
+      "cases: number",
+      "findings: StackingFinding[]",
+      "height: number",
+      "maxHeight?: number",
+      "maxWeight?: number",
+      "ok: boolean",
+      "pallet: string",
+      "supportFraction: number",
+      "unweighed: number",
+      "weight: number"
+    ],
+    "StackingReport": [
+      "cases: StackingCase[]",
+      "counts: Record<StackingCode, number>",
+      "findings: StackingFinding[]",
+      "ok: boolean",
+      "options: { tolerance: number; supportTolerance: number; }",
+      "pallets: StackingPallet[]"
+    ],
+    "StackingRules": [
+      "maxHeight?: number",
+      "maxWeight?: number",
+      "pallets?: Record<string, PalletStackingRule>",
+      "supportFraction?: number",
+      "supportTolerance?: number",
+      "tolerance?: number"
+    ],
+    "stackingRulesIssues": [
+      "(rules: unknown, plan?: Pick<LoadPlan, \"pallets\">) => string[]"
     ],
     "StopResult": [
       "compartments: (DeliveryCount & { compartment: string; })[]",
@@ -5963,12 +6040,18 @@
       "rehandledIds: string[]",
       "running: { unloaded: number; rehandled: number; palletMoves: number; time?: number; }",
       "spread: number",
+      "stacking?: StopStacking",
       "stop: string",
       "time?: number",
       "timeParts?: { park: number; doors: number; shifts: number; moves: number; picks: number; trips: number; }",
       "trips?: number",
       "unloaded: number",
       "unloadedIds: string[]"
+    ],
+    "StopStacking": [
+      "appeared: StackingFinding[]",
+      "findings: StackingFinding[]",
+      "ok: boolean"
     ],
     "TrailerSpec": [
       "compartments: CompartmentSpec[]"

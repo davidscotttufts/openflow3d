@@ -13,6 +13,9 @@ It reports, per stop, per pallet and per compartment:
 - running totals;
 - spread (pallets holding the stop's cases) and pallets touched;
 - optionally, pallets moved out of the way at a door, and a time per stop.
+- optionally, stacking rules: pallet height and weight, support under each
+  case, weight resting on each case, no-stack cases; when loaded and after
+  each stop (see "Stacking rules").
 
 It also checks that every case comes off exactly once, and `checkDelivery`
 counts everything again in a separate, simpler way. The module is
@@ -207,7 +210,8 @@ width and z up from the deck (z = 0).
 | `cases[].size` | `[length, width, height]`. |
 | `cases[].position` | The case's lowest corner `[x, y, z]` on its pallet. |
 | `cases[].rotated` | Optional. Turned 90° about the vertical: length runs along y. |
-| `cases[].weight` | Optional. kg; used for the hand-truck limit. |
+| `cases[].weight` | Optional. kg; used for the hand-truck limit and the stacking check. |
+| `cases[].maxLoad`, `.noStackOnTop`, `.keepUpright` | Optional. For the stacking check (see "Stacking rules"). |
 | `cases[].order`, `.stop` | The order it belongs to and the stop it goes to. |
 | `trailer.compartments` | Front (nose) to back (door). Each has `rows`, front to back; each row lists pallet ids side by side, lane 0 first, with `null` for an empty place. |
 
@@ -244,6 +248,8 @@ place in the sequence, repeat on each row and must agree.
 | `x`, `y`, `z` | yes | The case's lowest corner on the pallet, m. |
 | `rotated` | no | `1`/`true` if turned 90°; default `0`. |
 | `weight` | no | The case's mass, kg. |
+| `max_load` | no | Most kg that may rest on the case. |
+| `keep_upright`, `no_stack_on_top` | no | `1`/`true` or `0`/`false`; default `0`. |
 | `compartment` | no | Default `main`. |
 | `row`, `lane` | no | The pallet's floor place: row 1 is the nose, counted over the whole trailer; lane 1 is the first. Without them, pallets stand one per row in the order they first appear. |
 
@@ -251,6 +257,154 @@ Errors name the line and column (`CSV line 7, column z: "" is not a
 number`). The CLI adds the line to validation errors too:
 `cases[5] (line 7).position: ...`. A row cannot end in an empty place, so
 trailing `null`s of the JSON form are dropped.
+
+## Stacking rules
+
+`checkStacking(plan, rules)` checks how a load is stacked: how tall and how
+heavy each pallet is, how much of each case's base is held up, and how much
+weight rests on each case. It returns every breach as a finding with its
+figures. It is pure and deterministic, and it does not change any other
+result: `simulateDelivery` only checks stacking when given `stacking` rules.
+
+**Case properties** (all optional, in the JSON and the CSV):
+
+| JSON | CSV | Meaning |
+|---|---|---|
+| `weight` | `weight` | The case's mass, kg. A case without one counts as 0 kg (`unweighed` says how many). |
+| `maxLoad` | `max_load` | Most kilograms that may rest on the case, from everything above it. No limit when left out. |
+| `noStackOnTop` | `no_stack_on_top` | Nothing may rest on the case. |
+| `keepUpright` | `keep_upright` | This side up. The plan only turns cases about the vertical (`rotated`), which keeps every case upright, so this is checked to be true or false and recorded, nothing more. |
+
+**Rules** (a separate object, or a JSON file for the CLI's `--rules`). The
+plan-wide limits apply to every pallet; `pallets` replaces them, field by
+field, for single pallets:
+
+```json
+{ "maxHeight": 1.3, "maxWeight": 400, "supportFraction": 0.6,
+  "pallets": { "F1": { "maxHeight": 1.2 } } }
+```
+
+| Field | Meaning |
+|---|---|
+| `maxHeight` | Highest a case's top may be above the deck (z = 0), m. The pallet's own `maxHeight` is still enforced by the plan check; this is a lower limit, such as a dock's. |
+| `maxWeight` | Most kilograms of cases on the pallet. The cases' weights only: subtract the pallet's own mass from a gross limit. |
+| `supportFraction` | Least share of each case's base, 0 to 1, that must rest on cases below or on the deck. Default 0.6; 0 only checks that something is under it. |
+| `tolerance`, `supportTolerance` | As for the plan check (default 1 mm and 5 mm). With `simulateDelivery`, the unload's own are used unless these are given. |
+
+**Findings** (`code`, `pallet`, `case` for the per-case ones, the measured
+`value`, the `limit` and a `message`):
+
+| Code | When |
+|---|---|
+| `too-tall` | The pallet's highest case top is above `maxHeight` (more than `tolerance`). Value in m. |
+| `too-heavy` | Its cases weigh more than `maxWeight`. Value in kg. |
+| `overloaded` | The weight resting on a case is more than its `maxLoad`. Value in kg. |
+| `poorly-supported` | Less than `supportFraction` of a case's base is held up, or nothing is. Value a share. |
+| `on-no-stack` | A case rests on a `noStackOnTop` case. Value: the kilograms it puts on it (limit 0); `on` lists the cases. |
+
+**Support.** A case rests on the cases under its footprint whose tops are at
+most `supportTolerance` below its base (`restsOn`, as for "Layer gaps"). Its
+support is the area of those contacts (their union) over its base area; a
+case on the deck has support 1.
+
+**Weight on a case** (`load`). Each case passes its own weight, plus the
+load on it, down to the cases it rests on, shared in proportion to the
+contact areas. A case standing partly on the deck gives the deck the share
+of its base that is not on cases. This is worked from the top of the pallet
+down, so a case's load is the weight of everything above it that reaches it
+through the cases in between. It is a static share by area: no friction,
+no stiffness, no tipping; a case on two others of different heights within
+the support gap shares its weight as if both touched it.
+
+**Stop by stop.** With `simulateDelivery(plan, { stacking: rules })`, the
+result has the loaded plan's report as `stacking`, and each stop a
+`stacking` summary of what is still on board after its unload (`ok`,
+`findings`, and `appeared`: the findings that were not there before the
+stop). Rehandled cases go back where they were, so a case that rested on a
+case taken off at the stop may be left half over air, or over nothing: that
+stop reports it as `poorly-supported` ("has nothing under it"). A crew would
+restack it; the report shows where the plan relies on that.
+
+**Independent check.** `recheckStacking(plan, report, rules)` works every
+case's load, support and rests-on list out again, and the findings: plain
+pairwise `restsOn` loops rather than the support graph, each case's weight
+pushed down every path of supports on its own, and support as the sum of the
+contact areas. It returns `{ ok, mismatches }`. The CLI runs it with
+`--rules` and exits 1 if it fails; findings themselves do not change the
+exit code.
+
+A worked example, invented: one pallet of drinks and snacks for three stops.
+
+```ts run
+// simulateDelivery and LoadPlan are imported in the quick start above.
+import { checkStacking, recheckStacking, type CaseSpec } from 'openflow3d/delivery';
+
+const sz: [number, number, number] = [0.4, 0.3, 0.25];
+const at = (id: string, sku: string, stop: string, x: number, y: number, z: number, more: Partial<CaseSpec>): CaseSpec => ({ id, size: sz, position: [x, y, z], pallet: 'P1', order: `${stop}: ${sku}`, stop, ...more });
+const cans = { weight: 8.6 }; // Case B 24×0.33 L
+const water = { weight: 6.5 }; // Case A 12×0.5 L
+const load: LoadPlan = {
+  stops: ['S1', 'S2', 'S3'],
+  pallets: [{ id: 'P1', size: [1.2, 0.8], maxHeight: 1.8 }],
+  cases: [
+    at('b1', 'Case B 24×0.33 L', 'S3', 0, 0, 0, cans),
+    at('b2', 'Case B 24×0.33 L', 'S3', 0.4, 0, 0, cans),
+    at('d', 'Case B 24×0.33 L', 'S1', 0.8, 0, 0, cans),
+    at('c', 'Case C 20×40 g crisps', 'S2', 0, 0.3, 0, { weight: 2, noStackOnTop: true }),
+    at('g', 'Case D 6×0.75 L glass', 'S2', 0.2, 0, 0.25, { weight: 9, maxLoad: 10, keepUpright: true }), // half on b1, half on b2
+    at('a', 'Case A 12×0.5 L', 'S2', 0.6, 0, 0.25, water), // half on b2, half on d
+    at('w3', 'Case A 12×0.5 L', 'S1', 0, 0.3, 0.25, water), // on the crisps
+    at('w', 'Case A 12×0.5 L', 'S1', 0.2, 0, 0.5, water), // on g
+    at('w4', 'Case A 12×0.5 L', 'S1', 0.2, 0, 0.75, water), // on w
+  ],
+  trailer: { compartments: [{ id: 'main', rows: [['P1']] }] },
+};
+const rules = { maxHeight: 0.9, maxWeight: 60 };
+
+const report = checkStacking(load, rules);
+for (const f of report.findings) console.log(f.code, f.message);
+// too-tall: 1 m over 0.9 m. too-heavy: 3 × 8.6 + 2 + 9 + 4 × 6.5 = 62.8 kg over 60 kg.
+// overloaded: g carries w and w4, 13 kg, over its 10 kg. on-no-stack: w3 puts 6.5 kg on the crisps.
+const load_ = (id: string) => report.cases.find((c) => c.case === id)!.load;
+// g passes 9 + 13 = 22 kg down, half each to b1 and b2; a passes 6.5 kg, half to b2 and half to d.
+console.log('b1', load_('b1'), 'kg; b2', load_('b2'), 'kg; d', load_('d'), 'kg');
+if (report.findings.map((f) => f.code).join() !== 'too-tall,too-heavy,overloaded,on-no-stack') throw new Error('unexpected findings');
+if (load_('b1') !== 11 || load_('b2') !== 14.25 || load_('d') !== 3.25) throw new Error('unexpected loads');
+if (!recheckStacking(load, report, rules).ok) throw new Error('the second count disagrees');
+
+// Stop by stop: d comes off at S1; a, for S2, is moved off and put back half over air.
+const byStop = simulateDelivery(load, { stacking: rules });
+for (const s of byStop.stops) console.log(s.stop, s.stacking!.appeared.map((f) => f.message));
+const s1 = byStop.stops[0]!.stacking!.appeared;
+if (s1.length !== 1 || s1[0]!.code !== 'poorly-supported' || s1[0]!.case !== 'a' || s1[0]!.value !== 0.5) throw new Error('unexpected stop S1');
+```
+
+From the command line, with the invented [rules.json](cookbook/delivery/rules.json):
+
+```sh
+npx openflow3d deliver docs/cookbook/delivery/plan.json --rules docs/cookbook/delivery/rules.json
+```
+
+```
+Stacking (docs/cookbook/delivery/rules.json), loaded: 35 findings (5 too-tall, 1 too-heavy, 29 poorly-supported)
+    poorly-supported: only 50% of case "c0029"'s base is held up, less than 60%
+    ...
+  after stop-1: 19 new findings (rehandled cases put back where they were)
+    poorly-supported: case "c0072" has nothing under it
+    ...
+Stacking check: loads, support and findings found again ✓
+```
+
+**Raise `supportTolerance` for layered builds.** Support counts only the
+cases within `supportTolerance` (default 5 mm) under a case. On a pallet
+built in layers, a layer sits on its tallest cases and clears the shorter
+ones by up to a few centimetres, so at the default most of an upper case's
+base can look unsupported. With layers 1.8 cm uneven, an upper case across
+a tall and a short case is `poorly-supported` (0.5) at 5 mm and fully
+supported with `supportTolerance: 0.02` (CLI `--support-tolerance 0.02`).
+Raise it to a little more than your layers' real unevenness (a gap of
+exactly 2 cm can come out a hair over 0.02 in floating point); the plan
+check uses the same setting, so it also accepts those gaps.
 
 ## Improving a plan (a heuristic)
 
@@ -299,7 +453,16 @@ the page bundles, which are at their size limits.
 ## Limits
 
 - Cases are boxes, axis-aligned on their pallet (`rotated` turns them 90°).
-  No other angles, no crushing, no weight limits.
+  No other angles, so `keepUpright` always holds.
+- Weight is modelled only by the stacking check, and only statically: a
+  pallet's total against `maxWeight`, and each case's load (the weight
+  above it, shared down by contact area) against its `maxLoad`. Cases do
+  not deform or crush, friction, tipping, braking and cornering forces are
+  not modelled, and the stacking check reports breaches; it never changes
+  the unload. A case without a `weight` counts as 0 kg.
+- `improveLoadPlan` does not look at stacking rules: a restack can move a
+  heavy case onto a case with a low `maxLoad`. Check `result.plan` with
+  `checkStacking`.
 - A rehandled case goes back where it was. Real crews may put it somewhere
   better; the count is the planner's measure, not a crew's plan.
 - Access counts whole pallets in a lane from a rear door. Side doors,
