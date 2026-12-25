@@ -642,3 +642,64 @@ with their outcomes then in `outcomes.json`.
 ## In a page, with your own model
 
 The same simulation tools also work inside a web page, as an assistant panel beside the 3D view or the layout editor, through a model call you supply (no SDK, no key in the library). Changes the model proposes wait for the user to accept them. See [assistant.md](assistant.md).
+
+## From a backend
+
+A host's backend (OpenFlow3D Studio's server, say) calls the same tools without the MCP server: `runSimulationTool(name, args, limits)` from `openflow3d/assistant` is a plain function, with no `node:fs` and no `worker_threads`. Scenarios go inline (`scenario`, never `path`). The four calls a backend makes:
+
+| Call | How |
+|---|---|
+| validate | `runSimulationTool('validate_scenario', { scenario }, limits)`: `{ valid, issues? }`, each issue with its JSON path |
+| check | `runSimulationTool('check_scenario', { scenario, duration? }, limits)`: `status` (`pass`, `warn`, `fail`) and the sanity checks of a run |
+| run | `runSimulationTool('run_scenario', { scenario, duration?, warmup?, seed? }, limits)`: KPIs, counters and the busiest parts |
+| show | Not a simulation tool: make a twin artifact `{ scenario, title?, view? }`, check it with `validateTwinArtifact` from `openflow3d/twin` ([twin.md](twin.md)), and store it for the host's viewer as type `community.openflow3d.canvas.twin3d` |
+
+`explain_bottleneck`, `diff_scenarios` and `scenario_schema` are there too. A call over `limits.maxDuration` simulated seconds or `limits.maxRunMs` of wall-clock time throws a `ToolLimitError`; bad arguments throw an `Error` whose message names them.
+
+**Provenance.** With `provenance: true` in the limits, each object result gets the `provenance` block the MCP server attaches (`ToolProvenance`): the engine version, the tool, the scenario's hash (`scenarioHash`; `scenarioHashes` for `diff_scenarios`), and the run's `seed`, `duration`, `warmup` and `streams`. Both build it with the same code, so the block is byte for byte the one the MCP server gives for the same call. Without the option, results are unchanged.
+
+```ts run
+import { runSimulationTool } from 'openflow3d/assistant';
+import type { ScenarioSpec } from 'openflow3d';
+
+// An invented line: cartons along a belt to a pack station.
+const scenario: ScenarioSpec = {
+  version: 1,
+  name: 'Pack line',
+  nodes: [
+    { type: 'source', id: 'in', output: 'belt', rate: 120, load: { kind: 'carton', dest: 'pack' } },
+    { type: 'track', id: 'belt', path: { start: [0, 0.8, 0], segments: [{ to: [8, 0.8, 0] }] }, speed: 1, exits: ['pack'] },
+    { type: 'station', id: 'pack', position: [8.6, 0.8, 0], processTime: 25, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+  kpis: [{ name: 'Packed / h', rate: 'out.consumed' }],
+};
+const limits = { maxDuration: 14_400, maxRunMs: 10_000, provenance: true };
+
+const valid = runSimulationTool('validate_scenario', { scenario }, limits) as { valid: boolean };
+const run = runSimulationTool('run_scenario', { scenario, duration: 1800, warmup: 300 }, limits) as { kpis: Record<string, number>; provenance: Record<string, unknown> };
+console.log(valid.valid, run.kpis, run.provenance);
+// true { 'Packed / h': … } { engine: '…', tool: 'run_scenario', scenarioHash: '…', seed: 1, duration: 1800, warmup: 300, streams: 'separate' }
+if (!valid.valid || run.provenance.tool !== 'run_scenario' || run.provenance.duration !== 1800) throw new Error('unexpected result');
+```
+
+**Off the event loop.** `runSimulationTool` runs in the calling thread, so a server should not call it on its event loop. In Node, run it in a worker thread with `workerToolRunner` (from `openflow3d/assistant`) and `nodeWorker` (from `openflow3d/worker`): the worker script is two lines, a call past its wall-clock limit ends the worker (the next call starts a new one), and `provenance` travels with the limits. One call at a time per runner: make one runner per concurrent request, or queue.
+
+```js
+// tools-worker.mjs
+import { serveAssistantTools } from 'openflow3d/assistant';
+serveAssistantTools();
+```
+
+```js
+import { workerToolRunner } from 'openflow3d/assistant';
+import { nodeWorker } from 'openflow3d/worker';
+
+const runner = workerToolRunner(nodeWorker(new URL('./tools-worker.mjs', import.meta.url)));
+const limits = { maxDuration: 14_400, maxRunMs: 10_000, provenance: true };
+const result = await runner('check_scenario', { scenario }, { limits, signal: AbortSignal.timeout(30_000) });
+// … when the server stops:
+runner.close();
+```
+
+`test/backend-tools.test.ts` runs this on a real worker thread and checks that the result, provenance included, is the one the calling thread gives.

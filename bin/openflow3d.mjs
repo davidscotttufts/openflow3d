@@ -324,7 +324,8 @@ Usage:
                                against --trust, asks the viewer for the key or passphrase in a form on the page
                                (never in the address), then runs the model; see openflow3d bundle, docs/bundles.md
   openflow3d build --target openwop-plugin -o entry.html
-                               viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
+                               viewer page for an OpenWOP frontend-plugin pack: reads twin artifacts, type
+                               community.openflow3d.canvas.twin3d (the legacy canvas.twin3d too); schema/twin-artifact-v1.json
   openflow3d bundle keys -o <name.key.json> [--public <name.pub.json>] [--owner text]
                                a new Ed25519 key pair for signing bundles: the private key file is readable by
                                you only (0600) and never printed; the public one (default <name>.pub.json) is for viewers

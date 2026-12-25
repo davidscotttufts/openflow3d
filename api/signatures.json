@@ -13540,7 +13540,13 @@
     ],
     "ToolLimits": [
       "maxDuration: number",
-      "maxRunMs: number"
+      "maxRunMs: number",
+      "provenance?: boolean"
+    ],
+    "ToolProvenance": [
+      "engine: string",
+      "scenarioHash?: string",
+      "tool: string"
     ],
     "ToolRunner": [
       "(name: string, args: unknown, ctx: { limits: ToolLimits; signal: AbortSignal; }) => Promise<unknown>"
@@ -15956,6 +15962,46 @@
     ],
     "validateSite": [
       "(f: unknown) => { path: string; message: string; }[]"
+    ]
+  },
+  "./twin": {
+    "isTwinArtifactType": [
+      "(type: unknown) => type is TwinArtifactType"
+    ],
+    "TWIN_ARTIFACT_TYPE": [
+      "\"community.openflow3d.canvas.twin3d\" | \"canvas.twin3d\""
+    ],
+    "TWIN_ARTIFACT_TYPES": [
+      "readonly [\"community.openflow3d.canvas.twin3d\", \"canvas.twin3d\"]"
+    ],
+    "TwinArtifact": [
+      "files?: Record<string, string>",
+      "meshopt?: boolean",
+      "models?: Record<string, TwinArtifactModel>",
+      "scenario: ScenarioSpec",
+      "title?: string",
+      "type?: \"community.openflow3d.canvas.twin3d\" | \"canvas.twin3d\"",
+      "view?: { lighting?: \"daylight\" | \"studio\" | \"warehouse\" | \"flat\"; heat?: \"congestion\" | \"utilisation\" | null; speed?: number; autoplay?: boolean; view?: \"orbit\" | \"plan\" | \"ride\" | \"walk\"; dark?: boolean; bottlenecks?: boolean; }"
+    ],
+    "TwinArtifactIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "twinArtifactJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "TwinArtifactModel": [
+      "lod?: { distance: number; src: string | null; }[]",
+      "src: string"
+    ],
+    "TwinArtifactType": [
+      "\"community.openflow3d.canvas.twin3d\" | \"canvas.twin3d\""
+    ],
+    "validateTwinArtifact": [
+      "(payload: unknown, opts?: ValidateTwinArtifactOptions) => TwinArtifactIssue[]"
+    ],
+    "ValidateTwinArtifactOptions": [
+      "type?: unknown"
     ]
   }
 }
