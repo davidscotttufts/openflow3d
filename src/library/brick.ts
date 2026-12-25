@@ -1,0 +1,685 @@
+// A brick's checks, and filling in its parameters (`instantiateBrick`).
+import { closest } from '../assets/slots.js';
+import { composeScenario, validateComposeFile } from '../compose/compose.js';
+import { ComposeError } from '../compose/error.js';
+import { DEFAULT_TOLERANCE } from '../compose/limits.js';
+import type { FragmentSpec, PortSpec } from '../compose/spec.js';
+import { angleBetween, pathEnds } from '../compose/transform.js';
+import { canonicalJson, sha256Hex } from '../scenario/fingerprint.js';
+import type { PathSpec, Point } from '../scenario/spec.js';
+import { badSdName } from '../sd/expr.js';
+import { libraryPath, libraryUrl } from './ref.js';
+import {
+  BRICK_FIELDS,
+  BRICK_MODEL_FIELDS,
+  BRICK_PARAM_FIELDS,
+  BRICK_PORT_FIELDS,
+  LIBRARY_LIMITS,
+  PARAM_TYPES,
+  PORT_KINDS,
+  type Brick,
+  type BrickModel,
+  type BrickParam,
+  type BrickPort,
+  type BrickValues,
+  type InstantiatedBrick,
+  type LibraryIssue,
+} from './spec.js';
+import { evalBrickExpr, fillText, followPointer, parseBrickExpr, parsePointer, textParams } from './template.js';
+
+type Obj = Record<string, unknown>;
+const L = LIBRARY_LIMITS;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const what = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v);
+/** A value in a message, cut short: a file may hold anything. */
+export const show = (v: unknown): string => {
+  if (v === undefined) return 'nothing';
+  if (typeof v === 'number' || typeof v === 'boolean' || v === null) return String(v);
+  return typeof v === 'string' ? JSON.stringify(v.length > 40 ? `${v.slice(0, 40)}…` : v) : what(v);
+};
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const round = (v: number) => +v.toFixed(3);
+/** Rounded to a nanometre, as composing does; never -0. */
+const clean = (v: number) => Math.round(v * 1e9) / 1e9 || 0;
+const join = (base: string, path: string) => (base ? (path.startsWith('[') ? `${base}${path}` : `${base}.${path}`) : path);
+
+/** A library's or a brick's id: lower-case letters, digits and "-". */
+export const ID = /^[a-z0-9][a-z0-9-]*$/;
+const VERSION = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$/;
+/** Port ids, as compose's port names: letters, digits, "_" and "-". */
+const NAME = /^[A-Za-z0-9_-]+$/;
+const KEY = /^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$/;
+/** Values looked at in one fragment before giving up: more than any fragment under the size cap holds. */
+const MAX_VALUES = 400_000;
+const MAX_DEPTH = 64;
+
+/** Thrown by `instantiateBrick`, `loadLibrary`, the solver and the bundle functions with every problem found. */
+export class LibraryError extends Error {
+  constructor(
+    readonly issues: LibraryIssue[],
+    what = 'Invalid library',
+  ) {
+    super(`${what}:\n${issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
+    this.name = 'LibraryError';
+  }
+}
+
+type Err = (path: string, message: string) => void;
+
+function unknownFields(o: Obj, fields: readonly string[], at: string, err: Err): void {
+  for (const k of Object.keys(o)) {
+    if (fields.includes(k)) continue;
+    // A key of any length may come in: only a short one is compared with the fields.
+    const near = k.length > 60 ? null : closest(k, [...fields]);
+    err(join(at, k.length > 60 ? `${k.slice(0, 60)}…` : k), `unknown field${near ? ` (did you mean "${near}"?)` : ''}. Fields: ${fields.join(', ')}`);
+  }
+}
+
+/** A text field: text, not over `most`, and not empty when `needed`. True when it is there and sound. */
+function text(v: unknown, path: string, most: number, err: Err, needed = false): v is string {
+  if (v === undefined) {
+    if (needed) err(path, 'is missing');
+    return false;
+  }
+  if (typeof v !== 'string') return err(path, `must be text, got ${what(v)}`), false;
+  if (v.length > most) return err(path, `is ${v.length} characters long: the most is ${most}`), false;
+  if (needed && !v) return err(path, 'must not be empty'), false;
+  return true;
+}
+
+function words(v: unknown, path: string, most: number, err: Err): void {
+  if (v === undefined) return;
+  if (!Array.isArray(v)) return err(path, `must be a list of words, got ${what(v)}`);
+  if (v.length > most) return err(path, `has ${v.length} entries: the most is ${most}`);
+  v.forEach((w, i) => {
+    if (text(w, `${path}[${i}]`, L.maxId, err, true) && v.indexOf(w) !== i) err(`${path}[${i}]`, `${show(w)} is listed twice`);
+  });
+}
+
+/** A `path` or `url` reference: one of the two, and sound. */
+function reference(o: Obj, at: string, err: Err): void {
+  if (o.path !== undefined && o.url !== undefined) return err(at, 'has both "path" and "url": give one');
+  if (o.path === undefined && o.url === undefined) return err(at, 'needs a "path" (a file beside the library) or a "url": a model or picture is named, never held');
+  try {
+    if (o.path !== undefined) libraryPath(o.path);
+    else libraryUrl(o.url);
+  } catch (e) {
+    err(`${at}.${o.path !== undefined ? 'path' : 'url'}`, reason(e));
+  }
+}
+
+/** Is `v` a sound value for the parameter? The reason it is not, or null. */
+function valueProblem(p: BrickParam, v: unknown): string | null {
+  if (p.type === 'boolean') return typeof v === 'boolean' ? null : `must be true or false, got ${show(v)}`;
+  if (p.type === 'string') {
+    if (typeof v !== 'string') return `must be text, got ${show(v)}`;
+    const most = Math.min(isNum(p.maxLength) ? p.maxLength : L.maxString, L.maxString);
+    if (v.length > most) return `is ${v.length} characters long: the most is ${most}`;
+  } else {
+    if (typeof v !== 'number') return `must be a number, got ${show(v)}`;
+    if (!Number.isFinite(v)) return `must be a finite number, got ${v}`;
+    if (p.type === 'integer' && !Number.isInteger(v)) return `must be a whole number, got ${v}`;
+    if (isNum(p.minimum) && v < p.minimum) return `must be at least ${p.minimum}, got ${v}`;
+    if (isNum(p.maximum) && v > p.maximum) return `must be at most ${p.maximum}, got ${v}`;
+  }
+  if (Array.isArray(p.enum) && !p.enum.includes(v as number | string)) return `must be one of ${p.enum.slice(0, 12).map(show).join(', ')}${p.enum.length > 12 ? ', …' : ''}, got ${show(v)}`;
+  return null;
+}
+
+/** The checks of `params`. Gives the parameters that are sound, by name. */
+function checkParams(params: unknown, at: string, err: Err): Map<string, BrickParam> {
+  const out = new Map<string, BrickParam>();
+  if (params === undefined) return err(at, 'is missing: a JSON Schema of the brick\'s parameters, { "type": "object", "properties": {} } for none'), out;
+  if (!isObj(params)) return err(at, `must be an object { type: "object", properties }, got ${what(params)}`), out;
+  unknownFields(params, ['type', 'properties', 'required', 'additionalProperties'], at, err);
+  if (params.type !== 'object') err(`${at}.type`, `must be "object", got ${show(params.type)}`);
+  if (params.additionalProperties !== undefined && params.additionalProperties !== false) err(`${at}.additionalProperties`, 'may only be false: a value for a parameter the brick does not have is always an error');
+  if (!isObj(params.properties)) return err(`${at}.properties`, `must be an object of parameters by name, got ${what(params.properties)}`), out;
+  const names = Object.keys(params.properties);
+  let required: unknown[] = [];
+  if (params.required !== undefined) {
+    if (!Array.isArray(params.required)) err(`${at}.required`, `must be a list of parameter names, got ${what(params.required)}`);
+    else if (params.required.length > L.maxParams) err(`${at}.required`, `has ${params.required.length} entries: the most is ${L.maxParams}`);
+    else {
+      required = params.required;
+      required.forEach((r, i) => {
+        if (typeof r !== 'string' || !Object.hasOwn(params.properties as Obj, r)) err(`${at}.required[${i}]`, `${show(r)} is not a parameter of the brick`);
+        else if (required.indexOf(r) !== i) err(`${at}.required[${i}]`, `${show(r)} is listed twice`);
+      });
+    }
+  }
+  if (names.length > L.maxParams) return err(`${at}.properties`, `has ${names.length} parameters: the most is ${L.maxParams}`), out;
+  for (const name of names) {
+    const p = (params.properties as Obj)[name];
+    const pa = `${at}.properties.${name.length > 60 ? `${name.slice(0, 60)}…` : name}`;
+    if (name.length > L.maxId) {
+      err(pa, `the name is ${name.length} characters long: the most is ${L.maxId}`);
+      continue;
+    }
+    const bad = badSdName(name);
+    if (bad) {
+      err(pa, bad);
+      continue;
+    }
+    if (!isObj(p)) {
+      err(pa, `must be an object { type, title?, default?, … }, got ${what(p)}`);
+      continue;
+    }
+    let ok = true;
+    const e: Err = (path, message) => {
+      ok = false;
+      err(path, message);
+    };
+    unknownFields(p, BRICK_PARAM_FIELDS, pa, e);
+    if (typeof p.type !== 'string' || !(PARAM_TYPES as readonly string[]).includes(p.type)) {
+      e(`${pa}.type`, `must be one of ${PARAM_TYPES.join(', ')}, got ${show(p.type)}`);
+      continue;
+    }
+    const numeric = p.type === 'number' || p.type === 'integer';
+    text(p.title, `${pa}.title`, L.maxTitle, e);
+    text(p.description, `${pa}.description`, L.maxText, e);
+    for (const k of ['minimum', 'maximum'] as const) {
+      if (p[k] === undefined) continue;
+      if (!numeric) e(`${pa}.${k}`, `is for a number or an integer, not a ${p.type}`);
+      else if (!isNum(p[k])) e(`${pa}.${k}`, `must be a finite number, got ${show(p[k])}`);
+    }
+    if (isNum(p.minimum) && isNum(p.maximum) && p.minimum > p.maximum) e(`${pa}.minimum`, `is ${p.minimum}, more than the maximum, ${p.maximum}`);
+    if (p.maxLength !== undefined) {
+      if (p.type !== 'string') e(`${pa}.maxLength`, `is for text, not a ${p.type}`);
+      else if (!(Number.isInteger(p.maxLength) && (p.maxLength as number) >= 0 && (p.maxLength as number) <= L.maxString)) e(`${pa}.maxLength`, `must be a whole number from 0 to ${L.maxString}, got ${show(p.maxLength)}`);
+    }
+    if (p.enum !== undefined) {
+      if (p.type === 'boolean') e(`${pa}.enum`, 'is for numbers and text: a boolean is already true or false');
+      else if (!Array.isArray(p.enum) || !p.enum.length) e(`${pa}.enum`, 'must be a list of at least one value');
+      else if (p.enum.length > L.maxEnum) e(`${pa}.enum`, `has ${p.enum.length} entries: the most is ${L.maxEnum}`);
+      else
+        p.enum.forEach((v, i) => {
+          const problem = valueProblem({ ...(p as unknown as BrickParam), enum: undefined }, v);
+          if (problem) e(`${pa}.enum[${i}]`, problem);
+          else if ((p.enum as unknown[]).indexOf(v) !== i) e(`${pa}.enum[${i}]`, `${show(v)} is listed twice`);
+        });
+    }
+    if (p.default === undefined) {
+      if (!required.includes(name)) e(pa, 'needs a "default", or to be in "required"');
+    } else if (ok) {
+      const problem = valueProblem(p as unknown as BrickParam, p.default);
+      if (problem) e(`${pa}.default`, problem);
+    }
+    if (ok) out.set(name, p as unknown as BrickParam);
+  }
+  return out;
+}
+
+/** Walk a fragment: numbers that are not finite, text that names no parameter, depth and size. */
+function checkFragmentValues(fragment: Obj, at: string, params: Map<string, BrickParam> | null, err: Err): boolean {
+  let seen = 0;
+  let ok = true;
+  const walk = (v: unknown, path: string, depth: number): void => {
+    if (!ok) return;
+    if (++seen > MAX_VALUES) {
+      ok = false;
+      return err(at, `holds more than ${MAX_VALUES} values: too large for a brick`);
+    }
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) err(path, `must be a finite number, got ${v}`);
+    } else if (typeof v === 'string') {
+      if (params && v.includes('${')) for (const name of textParams(v)) if (!params.has(name)) err(path, `\${${name.length > 40 ? `${name.slice(0, 40)}…` : name}} names no parameter of the brick${near(name, params.keys())} (write "$\${" for a plain "\${")`);
+    } else if (v && typeof v === 'object') {
+      if (depth >= MAX_DEPTH) {
+        ok = false;
+        return err(path, `is nested more than ${MAX_DEPTH} deep`);
+      }
+      if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`, depth + 1));
+      else
+        for (const k of Object.keys(v)) {
+          // JSON may hold a key "__proto__"; writing to it would set a prototype, not a field.
+          if (k === '__proto__') err(path, 'may not have a field named "__proto__"');
+          else walk((v as Obj)[k], `${path}.${k}`, depth + 1);
+        }
+    }
+  };
+  walk(fragment, at, 0);
+  return ok;
+}
+
+const near = (word: string, options: Iterable<string>): string => {
+  if (word.length > 60) return '';
+  const c = closest(word, [...options]);
+  return c ? ` (did you mean "${c}"?)` : '';
+};
+
+function checkPoint(v: unknown, path: string, err: Err): v is Point {
+  if (!(Array.isArray(v) && v.length === 3 && v.every(isNum))) return err(path, `must be [x, y, z] in metres, three finite numbers, got ${Array.isArray(v) ? `a list of ${v.length}` : show(v)}`), false;
+  if (v.some((x) => Math.abs(x as number) > L.maxExtent)) return err(path, `must be within ±${L.maxExtent} m of the brick's origin`), false;
+  return true;
+}
+
+/** The checks a brick's ports get before and after its parameters are filled in. */
+function checkPorts(ports: unknown, fragment: unknown, at: string, err: Err): void {
+  if (ports === undefined) return err(at, 'is missing: the list of the brick\'s ports ([] for none)');
+  if (!Array.isArray(ports)) return err(at, `must be a list of ports, got ${what(ports)}`);
+  if (ports.length > L.maxPorts) return err(at, `has ${ports.length} ports: the most is ${L.maxPorts}`);
+  const fragPorts = isObj(fragment) && isObj(fragment.ports) ? fragment.ports : {};
+  const ids = new Map<string, number>();
+  ports.forEach((p: unknown, i: number) => {
+    const pa = `${at}[${i}]`;
+    if (!isObj(p)) return err(pa, `must be an object { id, kind, key, position, heading, tolerance }, got ${what(p)}`);
+    unknownFields(p, BRICK_PORT_FIELDS, pa, err);
+    if (text(p.id, `${pa}.id`, L.maxId, err, true)) {
+      if (!NAME.test(p.id)) err(`${pa}.id`, `must be letters, digits, "_" and "-", got ${show(p.id)}`);
+      else if (ids.has(p.id)) err(`${pa}.id`, `${show(p.id)} is also the id of ${at}[${ids.get(p.id)}]`);
+      else ids.set(p.id, i);
+    }
+    const kindOk = typeof p.kind === 'string' && (PORT_KINDS as readonly string[]).includes(p.kind);
+    if (!kindOk) err(`${pa}.kind`, `must be one of ${PORT_KINDS.join(', ')}${typeof p.kind === 'string' ? near(p.kind, PORT_KINDS) : ''}, got ${show(p.kind)}`);
+    if (text(p.key, `${pa}.key`, L.maxId, err, true) && !KEY.test(p.key)) err(`${pa}.key`, `must be letters, digits and . _ / : @ + -, starting with a letter or digit, got ${show(p.key)}`);
+    text(p.title, `${pa}.title`, L.maxTitle, err);
+    checkPoint(p.position, `${pa}.position`, err);
+    if (!isNum(p.heading) || Math.abs(p.heading) > 36_000) err(`${pa}.heading`, `must be degrees, a finite number within ±36000, got ${show(p.heading)}`);
+    if (!isObj(p.tolerance)) err(`${pa}.tolerance`, `must be { distance, angle }, got ${what(p.tolerance)}`);
+    else {
+      unknownFields(p.tolerance, ['distance', 'angle'], `${pa}.tolerance`, err);
+      if (!(isNum(p.tolerance.distance) && p.tolerance.distance >= 0 && p.tolerance.distance <= L.maxDistance)) err(`${pa}.tolerance.distance`, `must be metres from 0 to ${L.maxDistance}, got ${show(p.tolerance.distance)}`);
+      if (!(isNum(p.tolerance.angle) && p.tolerance.angle >= 0 && p.tolerance.angle <= 180)) err(`${pa}.tolerance.angle`, `must be degrees from 0 to 180, got ${show(p.tolerance.angle)}`);
+    }
+    if (!kindOk) return;
+    const flow = p.kind === 'flow-in' || p.kind === 'flow-out';
+    if (!flow) {
+      for (const k of ['port', 'track']) if (p[k] !== undefined) err(`${pa}.${k}`, `is for a flow port: a ${p.kind as string} port stands for no track`);
+      return;
+    }
+    if (p.port !== undefined && p.track !== undefined) return err(pa, 'has both "port" and "track": give one');
+    if (p.port === undefined && p.track === undefined) return err(pa, 'a flow port needs "track" (a track of the fragment) or "port" (a port of the fragment), so placing can join it');
+    const want = p.kind === 'flow-in' ? 'in' : 'out';
+    if (p.port !== undefined) {
+      if (!text(p.port, `${pa}.port`, L.maxId, err, true)) return;
+      const def = Object.hasOwn(fragPorts, p.port) ? fragPorts[p.port] : undefined;
+      if (!isObj(def)) return err(`${pa}.port`, `the fragment has no port ${show(p.port)}${near(p.port, Object.keys(fragPorts))}`);
+      if (def.direction !== want) err(`${pa}.port`, `the fragment's port ${show(p.port)} is an ${String(def.direction)} port; a ${p.kind as string} port needs an ${want} port`);
+    } else if (text(p.track, `${pa}.track`, L.maxTitle, err, true) && typeof p.id === 'string' && Object.hasOwn(fragPorts, p.id)) {
+      err(`${pa}.track`, `the fragment already has a port ${show(p.id)}: name it with "port", or give this port another id`);
+    }
+  });
+}
+
+/** One sound entry of `bind`: where it goes and what goes there. */
+interface Binding {
+  index: number;
+  parts: string[];
+  param?: string;
+  expr?: ReturnType<typeof parseBrickExpr>;
+}
+
+function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err: Err): Binding[] {
+  const out: Binding[] = [];
+  const bind = brick.bind;
+  if (bind === undefined) return out;
+  if (!Array.isArray(bind)) return err(at, `must be a list of { pointer, param } or { pointer, expr }, got ${what(bind)}`), out;
+  if (bind.length > L.maxBind) return err(at, `has ${bind.length} entries: the most is ${L.maxBind}`), out;
+  const seen = new Map<string, number>();
+  bind.forEach((b: unknown, i: number) => {
+    const ba = `${at}[${i}]`;
+    if (!isObj(b)) return err(ba, `must be { pointer, param } or { pointer, expr }, got ${what(b)}`);
+    let ok = true;
+    const e: Err = (path, message) => {
+      ok = false;
+      err(path, message);
+    };
+    unknownFields(b, ['pointer', 'param', 'expr'], ba, e);
+    let parts: string[] = [];
+    let numeric = false;
+    if (text(b.pointer, `${ba}.pointer`, L.maxPointer, e, true)) {
+      try {
+        parts = parsePointer(b.pointer);
+        if (parts[0] !== 'fragment' && parts[0] !== 'ports') throw new Error('must lead into "/fragment" or "/ports"');
+        if (parts[0] === 'fragment' && parts.length === 2 && (parts[1] === 'compose' || parts[1] === 'kind')) throw new Error(`may not replace the fragment's "${parts[1]}"`);
+        if (parts[0] === 'ports') {
+          numeric = true;
+          const field = parts[2];
+          if (!((parts.length === 3 && field === 'heading') || (parts.length === 4 && field === 'position'))) throw new Error('may replace only a port\'s position ("/ports/0/position/0") or heading ("/ports/0/heading")');
+        }
+        const { parent, key } = followPointer(brick, parts);
+        const target = (parent as Obj)[key as string];
+        if (target !== null && typeof target === 'object') throw new Error('leads to an object or a list: bind one value (a number, text, true or false)');
+        const canonical = parts.join('\n');
+        if (seen.has(canonical)) throw new Error(`leads to the same value as ${at}[${seen.get(canonical)}]`);
+        seen.set(canonical, i);
+      } catch (x) {
+        e(`${ba}.pointer`, reason(x));
+      }
+    }
+    const one: Binding = { index: i, parts };
+    if (b.param !== undefined && b.expr !== undefined) e(ba, 'has both "param" and "expr": give one');
+    else if (b.param === undefined && b.expr === undefined) e(ba, 'needs "param" (a parameter\'s name) or "expr" (arithmetic over parameters)');
+    else if (b.param !== undefined) {
+      if (typeof b.param !== 'string' || !params.has(b.param)) e(`${ba}.param`, `${show(b.param)} is not a parameter of the brick${typeof b.param === 'string' ? near(b.param, params.keys()) : ''}`);
+      else {
+        const t = params.get(b.param)!.type;
+        if (numeric && t !== 'number' && t !== 'integer') e(`${ba}.param`, `a port's position and heading are numbers; "${b.param}" is a ${t}`);
+        one.param = b.param;
+      }
+    } else if (text(b.expr, `${ba}.expr`, L.maxExpr, e, true)) {
+      try {
+        one.expr = parseBrickExpr(b.expr);
+        for (const name of one.expr.names) {
+          const p = params.get(name);
+          if (!p) throw new Error(`"${name}" is not a parameter of the brick${near(name, params.keys())}`);
+          if (p.type !== 'number' && p.type !== 'integer') throw new Error(`"${name}" is a ${p.type}: an expression takes numbers`);
+        }
+      } catch (x) {
+        e(`${ba}.expr`, reason(x));
+      }
+    }
+    if (ok) out.push(one);
+  });
+  return out;
+}
+
+/** What the checks of a brick as written find, and what filling it in needs. */
+interface Checked {
+  params: Map<string, BrickParam>;
+  bind: Binding[];
+}
+
+/** Every check that needs no parameter values. */
+function checkBrick(json: unknown, base: string, issues: LibraryIssue[]): Checked | null {
+  const err: Err = (path, message) => void issues.push({ path: path || '$', message });
+  const at = (p: string) => join(base, p);
+  if (!isObj(json)) return err(base, `a brick must be a JSON object, not ${what(json)}`), null;
+  const before = issues.length;
+  unknownFields(json, BRICK_FIELDS, base, err);
+  text(json.$schema, at('$schema'), L.maxUrl, err);
+  if (text(json.id, at('id'), L.maxId, err, true) && !ID.test(json.id)) err(at('id'), `must be lower-case letters, digits and "-", starting with a letter or digit, got ${show(json.id)}`);
+  if (text(json.version, at('version'), L.maxVersion, err, true) && !VERSION.test(json.version)) err(at('version'), `must be MAJOR.MINOR.PATCH, like "1.0.0", got ${show(json.version)}`);
+  text(json.title, at('title'), L.maxTitle, err, true);
+  text(json.description, at('description'), L.maxText, err);
+  text(json.category, at('category'), L.maxId, err);
+  words(json.tags, at('tags'), L.maxTags, err);
+  words(json.keywords, at('keywords'), L.maxKeywords, err);
+
+  const beforeParams = issues.length;
+  const params = checkParams(json.params, at('params'), err);
+  const paramsOk = issues.length === beforeParams;
+
+  const f = json.fragment;
+  let fragmentOk = false;
+  if (f === undefined) err(at('fragment'), 'is missing: the compose fragment the brick is made of');
+  else if (!isObj(f)) err(at('fragment'), `must be a compose fragment (an object), got ${what(f)}`);
+  else {
+    const n = issues.length;
+    if (Array.isArray(f.nodes) && f.nodes.length > L.maxNodes) err(at('fragment.nodes'), `has ${f.nodes.length} nodes: the most in a brick is ${L.maxNodes}`);
+    else if (checkFragmentValues(f, at('fragment'), paramsOk ? params : null, err)) {
+      const chars = JSON.stringify(f).length;
+      if (chars > L.maxFragmentChars) err(at('fragment'), `is ${chars} characters of JSON: the most is ${L.maxFragmentChars}`);
+      else {
+        for (const i of validateComposeFile(f)) err(at(`fragment${i.path === '$' ? '' : `.${i.path.replace(/^\$\./, '')}`}`), i.message);
+        if (f.kind === 'site') err(at('fragment.kind'), 'must be "fragment": a brick is a piece, not a site');
+        for (const k of ['use', 'connect']) if (f[k] !== undefined) err(at(`fragment.${k}`), 'a brick\'s fragment places no fragments of its own: put the nodes in the brick');
+      }
+    }
+    fragmentOk = issues.length === n;
+  }
+
+  checkPorts(json.ports, fragmentOk ? f : undefined, at('ports'), err);
+  const bind = paramsOk && fragmentOk && Array.isArray(json.ports) ? checkBind(json, params, at('bind'), err) : [];
+
+  if (json.models === undefined) err(at('models'), 'is missing: the list of model references ([] for none)');
+  else if (!Array.isArray(json.models)) err(at('models'), `must be a list of model references, got ${what(json.models)}`);
+  else if (json.models.length > L.maxModels) err(at('models'), `has ${json.models.length} models: the most is ${L.maxModels}`);
+  else
+    json.models.forEach((m: unknown, i: number) => {
+      const ma = at(`models[${i}]`);
+      if (!isObj(m)) return err(ma, `must be an object { path or url, slot?, node? }, got ${what(m)}`);
+      unknownFields(m, BRICK_MODEL_FIELDS, ma, err);
+      reference(m, ma, err);
+      text(m.slot, `${ma}.slot`, L.maxId, err, m.slot !== undefined);
+      text(m.node, `${ma}.node`, L.maxTitle, err, m.node !== undefined);
+      text(m.title, `${ma}.title`, L.maxTitle, err);
+    });
+
+  if (json.thumbnail !== undefined) {
+    if (!isObj(json.thumbnail)) err(at('thumbnail'), `must be { path } or { url }, got ${what(json.thumbnail)}`);
+    else {
+      unknownFields(json.thumbnail, ['path', 'url'], at('thumbnail'), err);
+      reference(json.thumbnail, at('thumbnail'), err);
+    }
+  }
+  if (json.signature !== undefined) {
+    const s = json.signature;
+    if (!isObj(s)) err(at('signature'), `must be { keyId, sha256 }, got ${what(s)}`);
+    else {
+      unknownFields(s, ['keyId', 'sha256'], at('signature'), err);
+      if (typeof s.keyId !== 'string' || !/^[0-9a-f]{16}$/.test(s.keyId)) err(at('signature.keyId'), 'must be 16 lower-case hex digits');
+      if (typeof s.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(s.sha256)) err(at('signature.sha256'), 'must be 64 lower-case hex digits');
+    }
+  }
+  return issues.length === before ? { params, bind } : null;
+}
+
+/** The values of every parameter: those given, checked, and the defaults of the rest. */
+function resolveValues(params: Map<string, BrickParam>, required: readonly string[], values: unknown, base: string, err: Err): BrickValues {
+  const out: BrickValues = {};
+  const given: Obj = values === undefined ? {} : isObj(values) ? values : (err(base, `must be an object of parameter values by name, got ${what(values)}`), {});
+  for (const k of Object.keys(given)) if (!params.has(k)) err(`${base}.${k.length > 60 ? `${k.slice(0, 60)}…` : k}`, `unknown parameter${near(k, params.keys())}. The brick has: ${[...params.keys()].join(', ') || 'none'}`);
+  for (const [name, p] of params) {
+    const v = Object.hasOwn(given, name) ? given[name] : undefined;
+    if (v === undefined) {
+      if (required.includes(name) || p.default === undefined) err(`${base}.${name}`, 'is required: the brick needs a value for it');
+      else out[name] = p.default;
+      continue;
+    }
+    const problem = valueProblem(p, v);
+    if (problem) err(`${base}.${name}`, problem);
+    else out[name] = v as number | boolean | string;
+  }
+  return out;
+}
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** Fill every text of a fragment in place. */
+function fillFragment(v: unknown, path: string, values: BrickValues, err: Err): unknown {
+  if (typeof v === 'string') {
+    const s = fillText(v, values);
+    if (s !== v && s.length > L.maxText) err(path, `is ${s.length} characters long once its parameters are filled in: the most is ${L.maxText}`);
+    return s;
+  }
+  if (Array.isArray(v)) for (let i = 0; i < v.length; i++) v[i] = fillFragment(v[i], `${path}[${i}]`, values, err);
+  else if (v && typeof v === 'object') for (const k of Object.keys(v)) (v as Obj)[k] = fillFragment((v as Obj)[k], `${path}.${k}`, values, err);
+  return v;
+}
+
+/** The name a brick's fragment has in a site: the same brick, version and values give the same name. */
+function fragmentNameOf(id: string, version: string, values: BrickValues): string {
+  return `${id}-${version.replace(/[^A-Za-z0-9_-]/g, '-')}-${sha256Hex(canonicalJson({ id, version, values })).slice(0, 8)}`;
+}
+
+/** Put the values in. `base` is the brick's path, for issues. */
+function build(brick: Brick, checked: Checked, values: BrickValues, base: string, issues: LibraryIssue[]): InstantiatedBrick | null {
+  const err: Err = (path, message) => void issues.push({ path, message });
+  const at = (p: string) => join(base, p);
+  const before = issues.length;
+  const filled = { fragment: clone(brick.fragment) as unknown as Obj, ports: clone(brick.ports) };
+  fillFragment(filled.fragment, at('fragment'), values, err);
+  for (const b of checked.bind) {
+    const ba = at(`bind[${b.index}]`);
+    let v: number | boolean | string;
+    if (b.expr) {
+      v = evalBrickExpr(b.expr.node, values);
+      if (!Number.isFinite(v)) {
+        err(`${ba}.expr`, `gives ${String(v)} with these values (${b.expr.names.map((n) => `${n} = ${String(values[n])}`).join(', ') || 'no parameters'}): it must give a finite number`);
+        continue;
+      }
+    } else v = values[b.param!]!;
+    const { parent, key } = followPointer(filled, b.parts);
+    (parent as Obj)[key as string] = v;
+  }
+  if (issues.length > before) return null;
+
+  // The fragment must still be one compose reads, and the ports still sound.
+  const fragment = filled.fragment;
+  for (const i of validateComposeFile(fragment)) err(at(`fragment${i.path === '$' ? '' : `.${i.path.replace(/^\$\./, '')}`}`), `${i.message} (with these values)`);
+  checkPorts(filled.ports, fragment, at('ports'), err);
+  if (issues.length > before) return null;
+
+  const nodes = new Map<string, Obj>();
+  (Array.isArray(fragment.nodes) ? (fragment.nodes as unknown[]) : []).forEach((n, i) => {
+    if (!isObj(n) || typeof n.id !== 'string') return;
+    if (nodes.has(n.id)) err(at(`fragment.nodes[${i}].id`), `duplicate id ${show(n.id)}`);
+    nodes.set(n.id, n);
+  });
+  const fragPorts: Record<string, PortSpec> = { ...((fragment.ports as Record<string, PortSpec> | undefined) ?? {}) };
+  const ports: BrickPort[] = [];
+  filled.ports.forEach((p, i) => {
+    const pa = at(`ports[${i}]`);
+    if (p.kind !== 'flow-in' && p.kind !== 'flow-out') return void ports.push(p);
+    const direction = p.kind === 'flow-in' ? 'in' : 'out';
+    const name = p.port ?? p.id;
+    if (p.port === undefined) fragPorts[name] = { direction, track: p.track! };
+    const def = fragPorts[name]!;
+    const field = p.port === undefined ? `${pa}.track` : `${pa}.port`;
+    const track = nodes.get(def.track);
+    if (!track) return err(field, `the fragment has no node ${show(def.track)}${near(def.track, nodes.keys())}`);
+    if (track.type !== 'track') return err(field, `${show(def.track)} is a ${String(track.type)}: a flow port is the end of a track`);
+    let ends;
+    try {
+      ends = pathEnds(track.path as PathSpec);
+    } catch (e) {
+      return err(field, `the path of track ${show(def.track)} can't be followed: ${reason(e)}`);
+    }
+    const pos = direction === 'in' ? ends.start : ends.end;
+    const heading = direction === 'in' ? ends.startHeading : ends.endHeading;
+    if (!pos.every(Number.isFinite) || !Number.isFinite(heading)) return err(field, `the path of track ${show(def.track)} can't be followed`);
+    const end = direction === 'in' ? 'starts' : 'ends';
+    const gap = Math.hypot(pos[0] - p.position[0], pos[1] - p.position[1], pos[2] - p.position[2]);
+    if (gap > p.tolerance.distance) err(`${pa}.position`, `is ${round(gap)} m from where track ${show(def.track)} ${end}, [${pos.map(round).join(', ')}] (tolerance ${p.tolerance.distance} m)`);
+    const angle = angleBetween(heading, p.heading);
+    if (angle > p.tolerance.angle) err(`${pa}.heading`, `is ${round(angle)}° from the heading of track ${show(def.track)} where it ${end}, ${round(heading)}° (tolerance ${p.tolerance.angle}°)`);
+    // What the fragment's own port says is checked when composing: say so now.
+    if (Array.isArray(def.position) && Math.hypot(pos[0] - def.position[0], pos[1] - def.position[1], pos[2] - def.position[2]) > DEFAULT_TOLERANCE.gap)
+      err(at(`fragment.ports.${name}.position`), `is not where track ${show(def.track)} ${end}, [${pos.map(round).join(', ')}]: composing would refuse it`);
+    if (isNum(def.heading) && angleBetween(heading, def.heading) > DEFAULT_TOLERANCE.angle) err(at(`fragment.ports.${name}.heading`), `is not the heading of track ${show(def.track)} where it ${end}, ${round(heading)}°: composing would refuse it`);
+    const { track: _track, ...rest } = p;
+    ports.push({ ...rest, position: [clean(pos[0]), clean(pos[1]), clean(pos[2])], heading: clean(heading), port: name });
+  });
+  const models = clone(brick.models) as BrickModel[];
+  models.forEach((m, i) => {
+    if (m.node !== undefined && !nodes.has(m.node)) err(at(`models[${i}].node`), `the fragment has no node ${show(m.node)}${near(m.node, nodes.keys())}`);
+  });
+  if (issues.length > before) return null;
+  if (Object.keys(fragPorts).length) fragment.ports = fragPorts;
+  const fragmentName = fragmentNameOf(brick.id, brick.version, values);
+  // Placed alone in a site it must compose: that runs the scenario's own checks over its nodes.
+  if (nodes.size) {
+    try {
+      composeScenario({ compose: 1, kind: 'site', fragments: { [fragmentName]: fragment }, use: [{ id: 'brick', fragment: fragmentName }] });
+    } catch (e) {
+      if (!(e instanceof ComposeError)) throw e;
+      const inside = `fragments.${fragmentName}.`;
+      for (const i of e.issues) {
+        if (i.path.startsWith(inside)) err(at(`fragment.${i.path.slice(inside.length)}`), i.message);
+        else err(at('fragment'), `${i.path}: ${i.message.split(inside).join('fragment.')}`);
+      }
+      return null;
+    }
+  }
+  return { id: brick.id, version: brick.version, title: brick.title, values, fragment: fragment as unknown as FragmentSpec, fragmentName, ports, models };
+}
+
+const requiredOf = (brick: Brick): readonly string[] => brick.params.required ?? [];
+
+/** `validateBrick` with the brick's path in front of every issue's path. */
+export function brickIssues(json: unknown, base: string): LibraryIssue[] {
+  const issues: LibraryIssue[] = [];
+  const checked = checkBrick(json, base, issues);
+  if (!checked) return issues;
+  // Filled in with its defaults, when every parameter has one: what only shows then (a port off its track's end).
+  const brick = json as Brick;
+  if ([...checked.params.values()].every((p) => p.default !== undefined) && !requiredOf(brick).length) {
+    const values = resolveValues(checked.params, [], undefined, join(base, 'values'), () => undefined);
+    build(brick, checked, values, base, issues);
+  }
+  return issues;
+}
+
+/**
+ * Every problem with one brick, each with the path to the field
+ * (`ports[1].tolerance.angle`). An empty list means it is valid. Errors only;
+ * `brickWarnings` gives what is odd but allowed.
+ *
+ * It checks the fields, ids, the parameters' schema, every `${name}` and
+ * `bind` entry, the ports, that models and the thumbnail are named by a
+ * relative path or an http(s) URL, that no number is NaN or infinite, and
+ * that nothing is over `LIBRARY_LIMITS`. When every parameter has a default
+ * it also fills the brick in with them, which checks each flow port against
+ * its track's real end and the nodes with the scenario's own checks.
+ */
+export function validateBrick(json: unknown): LibraryIssue[] {
+  return brickIssues(json, '');
+}
+
+/**
+ * A brick with its parameters filled in: a plain compose fragment, and ports
+ * in numbers. `values` gives parameters by name; the rest take their
+ * defaults. The same brick and values always give the same result, down to
+ * the fragment's name, and nothing of the brick is changed.
+ *
+ * Each `${param}` inside a text of the fragment is replaced by the value, and
+ * each `bind` entry puts a value, or the result of its expression, where its
+ * pointer says. The result is then checked: the fragment as compose reads
+ * it, every flow port against the real end of its track, within the port's
+ * tolerance, and the nodes by composing the fragment alone, which runs the
+ * scenario's own checks. A flow port of the result holds its track's own
+ * end, so placing by it is exact.
+ *
+ * Throws a `LibraryError` listing every problem with its path: the brick's
+ * own (`ports[0].key`), a value for a parameter the brick does not have
+ * (`values.lenght`), a required one left out, a value of the wrong type, out
+ * of range or not in the `enum`.
+ */
+export function instantiateBrick(brick: Brick, values?: BrickValues): InstantiatedBrick {
+  const issues: LibraryIssue[] = [];
+  const checked = checkBrick(brick, '', issues);
+  if (!checked) throw new LibraryError(issues, 'Invalid brick');
+  const filled = resolveValues(checked.params, requiredOf(brick), values, 'values', (path, message) => void issues.push({ path, message }));
+  const what = `Cannot instantiate brick "${brick.id}"`;
+  if (issues.length) throw new LibraryError(issues, what);
+  const out = build(brick, checked, filled, '', issues);
+  if (!out) throw new LibraryError(issues, what);
+  return out;
+}
+
+/**
+ * What is odd about a valid brick but allowed, each with its path: a
+ * parameter nothing uses, no ports at all, a model or thumbnail fetched over
+ * plain http. Gives nothing for a brick `validateBrick` refuses. `base` goes
+ * in front of every path (`bricks[2]`).
+ */
+export function brickWarnings(json: unknown, base = ''): LibraryIssue[] {
+  const scratch: LibraryIssue[] = [];
+  const checked = checkBrick(json, base, scratch);
+  if (!checked) return [];
+  const brick = json as Brick;
+  const out: LibraryIssue[] = [];
+  const at = (p: string) => join(base, p);
+  const used = new Set<string>();
+  for (const b of checked.bind) {
+    if (b.param) used.add(b.param);
+    for (const n of b.expr?.names ?? []) used.add(n);
+  }
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') for (const n of textParams(v)) used.add(n);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(brick.fragment);
+  for (const name of checked.params.keys()) if (!used.has(name)) out.push({ path: at(`params.properties.${name}`), message: 'is used nowhere: no ${…} in the fragment and no "bind" entry names it' });
+  if (!brick.ports.length) out.push({ path: at('ports'), message: 'is empty: the brick clicks onto nothing' });
+  brick.models.forEach((m, i) => {
+    if (typeof m.url === 'string' && /^http:/i.test(m.url)) out.push({ path: at(`models[${i}].url`), message: 'is fetched over plain http: use https' });
+  });
+  if (typeof brick.thumbnail?.url === 'string' && /^http:/i.test(brick.thumbnail.url)) out.push({ path: at('thumbnail.url'), message: 'is fetched over plain http: use https' });
+  return out;
+}
+

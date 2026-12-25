@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schema/library-v1.json",
+  "format": "openflow3d-library",
+  "version": 1,
+  "id": "generic-conveyors",
+  "title": "Generic conveyor bricks",
+  "description": "Nine invented bricks for a tote or carton line 0.8 m above the floor: straights, curves, a merge, a divert, a workstation, an infeed, an outfeed and a platform. Their flow ports share the key \"belt-600\". Not any maker's equipment.",
+  "bricks": [
+    "bricks/straight.json",
+    "bricks/curve-left.json",
+    "bricks/curve-right.json",
+    "bricks/merge.json",
+    "bricks/divert.json",
+    "bricks/work-spur.json",
+    "bricks/source.json",
+    "bricks/sink.json",
+    "bricks/platform.json"
+  ]
+}

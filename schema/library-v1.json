@@ -1,0 +1,509 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/library-v1.json",
+  "title": "openflow3d library or brick",
+  "description": "A library of bricks, or one brick: a compose fragment with parameters, typed ports and model references. Experimental (v1.x). Metres and degrees. See docs/library.md.",
+  "oneOf": [
+    {
+      "title": "library",
+      "type": "object",
+      "required": [
+        "format",
+        "version",
+        "id",
+        "title",
+        "bricks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "format": {
+          "const": "openflow3d-library"
+        },
+        "version": {
+          "const": 1,
+          "description": "The library format version."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "bricks": {
+          "type": "array",
+          "maxItems": 2000,
+          "description": "Each brick, or the relative path of its .json file. A brick is there once for each version.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*\\.[jJ][sS][oO][nN]$"
+              },
+              {
+                "$ref": "#/$defs/brick"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "$ref": "#/$defs/brick"
+    }
+  ],
+  "$defs": {
+    "brick": {
+      "title": "brick",
+      "type": "object",
+      "required": [
+        "id",
+        "version",
+        "title",
+        "fragment",
+        "params",
+        "ports",
+        "models"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "With \"version\", it names the brick in a library."
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$",
+          "description": "MAJOR.MINOR.PATCH, with an optional \"-suffix\"."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Where a catalogue files it, like \"conveyor\"."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "keywords": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Words a catalogue search also matches."
+        },
+        "fragment": {
+          "type": "object",
+          "required": [
+            "compose",
+            "kind"
+          ],
+          "description": "A compose fragment (compose-v1.json), before the parameters are put in: a text may hold ${param}, and \"bind\" replaces whole values. It places no fragments of its own. At most 1000000 characters of JSON. With the parameters put in, it must be a fragment compose-v1.json accepts.",
+          "properties": {
+            "compose": {
+              "const": 1
+            },
+            "kind": {
+              "const": "fragment"
+            },
+            "nodes": {
+              "type": "array",
+              "maxItems": 1000
+            },
+            "use": false,
+            "connect": false
+          }
+        },
+        "params": {
+          "type": "object",
+          "required": [
+            "type",
+            "properties"
+          ],
+          "additionalProperties": false,
+          "description": "The brick's parameters: a JSON Schema of an object, in this subset.",
+          "properties": {
+            "type": {
+              "const": "object"
+            },
+            "properties": {
+              "type": "object",
+              "maxProperties": 64,
+              "propertyNames": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "number",
+                      "integer",
+                      "boolean",
+                      "string"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "A short name to show beside the input."
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "default": {
+                    "type": [
+                      "number",
+                      "boolean",
+                      "string"
+                    ],
+                    "maxLength": 1000,
+                    "description": "The value when none is given. A parameter without one must be in \"required\"."
+                  },
+                  "minimum": {
+                    "type": "number",
+                    "description": "The least a number or integer may be."
+                  },
+                  "maximum": {
+                    "type": "number",
+                    "description": "The most a number or integer may be."
+                  },
+                  "enum": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ],
+                      "maxLength": 1000
+                    },
+                    "description": "The values a number, an integer or a text may take."
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "The longest a text value may be. Default and most: 1000."
+                  }
+                }
+              }
+            },
+            "required": {
+              "type": "array",
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "description": "The parameters a value must be given for."
+            },
+            "additionalProperties": {
+              "const": false
+            }
+          }
+        },
+        "bind": {
+          "type": "array",
+          "maxItems": 256,
+          "description": "Values put into the fragment and the ports by JSON pointer.",
+          "items": {
+            "type": "object",
+            "required": [
+              "pointer"
+            ],
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "required": [
+                  "param"
+                ]
+              },
+              {
+                "required": [
+                  "expr"
+                ]
+              }
+            ],
+            "properties": {
+              "pointer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^/(fragment|ports)/",
+                "description": "An RFC 6901 JSON pointer into the brick, to a value that is there: \"/fragment/nodes/0/speed\", \"/ports/1/position/0\", \"/ports/1/heading\"."
+              },
+              "param": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The parameter whose value goes there."
+              },
+              "expr": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Arithmetic over number parameters whose result goes there: numbers, names, + - * / ^, brackets, min, max, abs, sqrt, floor, ceil."
+              }
+            }
+          }
+        },
+        "ports": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "key",
+              "position",
+              "heading",
+              "tolerance"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "description": "The port's name in the brick."
+              },
+              "kind": {
+                "enum": [
+                  "flow-in",
+                  "flow-out",
+                  "mount",
+                  "signal"
+                ],
+                "description": "flow-in: loads come in. flow-out: loads go out. mount: another brick is fixed here. signal: a signal, for the host to wire."
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$",
+                "description": "What fits: two ports are compatible when their keys are the same and their kinds pair up (flow-out with flow-in, mount with mount, signal with signal)."
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "position": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "description": "[x, y, z] in metres in the brick's own frame, y up."
+              },
+              "heading": {
+                "type": "number",
+                "minimum": -36000,
+                "maximum": 36000,
+                "description": "Degrees from +x toward +z. A flow port: the direction of travel. A mount or signal port: pointing out of the brick."
+              },
+              "tolerance": {
+                "type": "object",
+                "required": [
+                  "distance",
+                  "angle"
+                ],
+                "additionalProperties": false,
+                "description": "How far the port may be from its track's end, and from a port it meets.",
+                "properties": {
+                  "distance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "description": "Metres."
+                  },
+                  "angle": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 180,
+                    "description": "Degrees."
+                  }
+                }
+              },
+              "port": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "A flow port: the port of the fragment's \"ports\" it stands for. Give this or \"track\"."
+              },
+              "track": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A flow port: the track of the fragment it stands for (its start for flow-in, its end for flow-out). Give this or \"port\"."
+              }
+            },
+            "not": {
+              "required": [
+                "port",
+                "track"
+              ]
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "maxItems": 64,
+          "description": "The 3D models the brick is drawn with: references, never the files' bytes.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "required": [
+                  "path"
+                ]
+              },
+              {
+                "required": [
+                  "url"
+                ]
+              }
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$",
+                "description": "The file, relative to the folder the library file is in, with \"/\" between folders. It may not leave that folder."
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2048,
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s@/?#]+([/?#]\\S*)?$",
+                "description": "The file kept somewhere else: an http or https URL with no user name or password in it. It is named and never fetched."
+              },
+              "slot": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The model slot it fills, as in a models.json."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The node of the fragment it draws, by id."
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          }
+        },
+        "thumbnail": {
+          "type": "object",
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            }
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$",
+              "description": "The file, relative to the folder the library file is in, with \"/\" between folders. It may not leave that folder."
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s@/?#]+([/?#]\\S*)?$",
+              "description": "The file kept somewhere else: an http or https URL with no user name or password in it. It is named and never fetched."
+            }
+          },
+          "description": "A picture for a catalogue: a reference, never the file's bytes."
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "keyId",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "description": "Set by openLibraryBundle once a bundle's signature is checked; loadLibrary drops one found in a plain file.",
+          "properties": {
+            "keyId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

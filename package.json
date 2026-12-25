@@ -188,6 +188,10 @@
       "types": "./dist/compose/index.d.ts",
       "import": "./dist/compose/index.js"
     },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "import": "./dist/library/index.js"
+    },
     "./sd": {
       "types": "./dist/sd/index.d.ts",
       "import": "./dist/sd/index.js"

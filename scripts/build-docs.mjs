@@ -79,6 +79,7 @@ const pages = [
   ['docs/ifc.md', 'ifc.html', 'Building import from IFC'],
   ['docs/editor.md', 'editor.html', 'Layout editor'],
   ['docs/compose.md', 'compose.html', 'Composing scenarios from fragments, and merging edits'],
+  ['docs/library.md', 'library.html', 'Bricks and libraries: parts that click into place'],
   ['docs/studio.md', 'studio.html', 'Studio and batch runs (containers)'],
   ['docs/cookbook/README.md', 'cookbook.html', 'Scenario cookbook'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],

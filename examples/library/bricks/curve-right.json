@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "curve-right",
+  "version": "1.0.0",
+  "title": "Curve, 90° to the right",
+  "description": "A quarter turn to the right, seen along the direction of travel. Invented figures (an assumption), not any maker's equipment.",
+  "category": "conveyor",
+  "tags": [
+    "conveyor",
+    "curve"
+  ],
+  "keywords": [
+    "bend",
+    "turn",
+    "right"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "radius": {
+        "type": "number",
+        "title": "Radius (m)",
+        "default": 1,
+        "minimum": 0.5,
+        "maximum": 5
+      },
+      "speed": {
+        "type": "number",
+        "title": "Speed (m/s)",
+        "default": 1,
+        "minimum": 0.1,
+        "maximum": 3
+      }
+    }
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Curve right",
+    "nodes": [
+      {
+        "type": "track",
+        "id": "belt",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "arc": [
+                1,
+                90
+              ]
+            }
+          ]
+        },
+        "speed": 1
+      }
+    ]
+  },
+  "bind": [
+    {
+      "pointer": "/fragment/nodes/0/path/segments/0/arc/0",
+      "param": "radius"
+    },
+    {
+      "pointer": "/fragment/nodes/0/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/ports/1/position/0",
+      "param": "radius"
+    },
+    {
+      "pointer": "/ports/1/position/2",
+      "param": "radius"
+    }
+  ],
+  "ports": [
+    {
+      "id": "in",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "belt"
+    },
+    {
+      "id": "out",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        1,
+        0.8,
+        1
+      ],
+      "heading": 90,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "belt"
+    }
+  ],
+  "models": []
+}
