@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/project-v1.json",
+  "title": "openflow3d project manifest",
+  "description": "The files of one project: the scenario and its side files, each by a path relative to this file and a kind. Each file has its own format and schema; this one only names them. See docs/project.md.",
+  "type": "object",
+  "required": [
+    "project",
+    "scenario"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 2048
+    },
+    "project": {
+      "const": 1,
+      "description": "The manifest format version."
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "A short name to show."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 10000,
+      "description": "What the project is, for people."
+    },
+    "scenario": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$",
+      "description": "The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \"/\" between folders. It may not leave that folder."
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 1000,
+      "description": "The side files. A file is listed once.",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "path"
+            ]
+          },
+          {
+            "required": [
+              "url"
+            ]
+          }
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "compose",
+              "cinema",
+              "timeline",
+              "operations",
+              "cameras",
+              "models",
+              "rig",
+              "library",
+              "splat-alignment",
+              "other"
+            ],
+            "description": "What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\"other\", never checked)."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$",
+            "description": "The file, relative to the folder this file is in, with \"/\" between folders. It may not leave that folder."
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s@/?#]+([/?#]\\S*)?$",
+            "description": "A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A short name to show."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "A note for people. Nothing reads it."
+          }
+        }
+      }
+    }
+  }
+}

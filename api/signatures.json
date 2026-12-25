@@ -14968,6 +14968,114 @@
       "(input: unknown) => InteropIssue[]"
     ]
   },
+  "./project": {
+    "assertProject": [
+      "(json: unknown) => Project"
+    ],
+    "checkProject": [
+      "(project: unknown, read: ProjectRead, options?: CheckProjectOptions) => Promise<ProjectFileIssue[]>"
+    ],
+    "CheckProjectOptions": [
+      "name?: string",
+      "validators?: Partial<Record<ProjectFileKind, ProjectValidator>>"
+    ],
+    "Project": [
+      "$schema?: string",
+      "description?: string",
+      "files?: ProjectFileEntry[]",
+      "project: 1",
+      "scenario: string",
+      "title?: string"
+    ],
+    "PROJECT_CHECKED_KINDS": [
+      "readonly ProjectFileKind[]"
+    ],
+    "PROJECT_FIELDS": [
+      "readonly [\"$schema\", \"project\", \"title\", \"description\", \"scenario\", \"files\"]"
+    ],
+    "PROJECT_FILE_FIELDS": [
+      "readonly [\"kind\", \"path\", \"url\", \"title\", \"note\"]"
+    ],
+    "PROJECT_KINDS": [
+      "readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]"
+    ],
+    "PROJECT_LIMITS": [
+      "maxFiles: 1000",
+      "maxPath: 1024",
+      "maxText: 10000",
+      "maxTitle: 200",
+      "maxUrl: 2048"
+    ],
+    "ProjectCheckContext": [
+      "file: ProjectFile",
+      "scenario: unknown"
+    ],
+    "ProjectError": [
+      "new (issues: ProjectIssue[]) => ProjectError",
+      "issues: ProjectIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ProjectFile": [
+      "from: string",
+      "kind: ProjectFileKind",
+      "note?: string",
+      "path?: string",
+      "title?: string",
+      "url?: string"
+    ],
+    "ProjectFileEntry": [
+      "kind: \"models\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\"",
+      "note?: string",
+      "path?: string",
+      "title?: string",
+      "url?: string"
+    ],
+    "ProjectFileIssue": [
+      "file: string",
+      "message: string",
+      "path: string"
+    ],
+    "ProjectFileKind": [
+      "\"models\" | \"scenario\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\""
+    ],
+    "projectFiles": [
+      "(project: unknown) => ProjectFile[]"
+    ],
+    "ProjectIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "projectJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/project-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"The files of one project: the scenario and its side files, each by a path relative to this file and a kind. Each file has its own format and schema; this one only names them. See docs/project.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 2048; }; readonly project: { readonly const: 1; readonly description: \"The manifest format version.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly description: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"What the project is, for people.\"; }; readonly scenario: { readonly description: \"The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly files: { readonly type: \"array\"; readonly maxItems: 1000; readonly description: \"The side files. A file is listed once.\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly oneOf: readonly [{ readonly required: readonly [\"path\"]; }, { readonly required: readonly [\"url\"]; }]; readonly properties: { readonly kind: { readonly enum: readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]; readonly description: \"What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\\\"other\\\", never checked).\"; }; readonly path: { readonly description: \"The file, relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly url: { readonly type: \"string\"; readonly maxLength: 2048; readonly pattern: \"^[Hh][Tt][Tt][Pp][Ss]?://[^\\\\s@/?#]+([/?#]\\\\S*)?$\"; readonly description: \"A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly note: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"A note for people. Nothing reads it.\"; }; }; }; }; }",
+      "required: readonly [\"project\", \"scenario\"]",
+      "title: \"openflow3d project manifest\"",
+      "type: \"object\""
+    ],
+    "ProjectKind": [
+      "\"models\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\""
+    ],
+    "projectPath": [
+      "(path: unknown) => string"
+    ],
+    "ProjectRead": [
+      "(path: string) => unknown | Promise<unknown>"
+    ],
+    "projectUrl": [
+      "(url: unknown) => string"
+    ],
+    "ProjectValidator": [
+      "(json: unknown, context: ProjectCheckContext) => ProjectIssue[]"
+    ],
+    "validateProject": [
+      "(json: unknown) => ProjectIssue[]"
+    ]
+  },
   "./compose": {
     "COMPOSE_LIMITS": [
       "maxDepth: 16",
