@@ -49,7 +49,7 @@ Round 13's grades: engine A or B on every feature; data and interop A to C (even
 
 ## Bundle sizes
 
-Sizes in 1.2.0, December 25, 2026 (`node scripts/build-standalone.mjs`), the same as in 1.1.0: delivery 2 is in no page script. The core budgets were raised about 5% for the 1.1 work. Within 2 KiB of their budgets: `openflow3d-equipment-extra.js`, `openflow3d-editor.js`, `scene-extra.js` and `bundle-page.js`.
+Sizes in 1.2.0, December 25, 2026 (`node scripts/build-standalone.mjs`), the same as in 1.1.0: delivery 2 is in no page script. The core budgets were raised about 5% for the 1.1 work. Within 2 KiB of their budgets: `openflow3d-equipment-extra.js`, `openflow3d-editor.js`, `scene-extra.js` and `bundle-page.js`. The `scene-extra.js` budget was raised 287 → 288 for the storage-aisle front moves, then 288 → 292 KiB for the motion view option (one-time maintainer approval 2026-12-25 for motion); with the unreleased motion work it is 288.1 KiB.
 
 | Bundle | Size (gzipped) | Budget | Headroom |
 |---|---|---|---|
@@ -59,7 +59,7 @@ Sizes in 1.2.0, December 25, 2026 (`node scripts/build-standalone.mjs`), the sam
 | `openflow3d-editor.js` | 28.3 KiB | 30 KiB | 1.7 KiB |
 | `scene.js` | 272.9 KiB | 285 KiB | 12.1 KiB |
 | `scene-extra-site.js` | 411.8 KiB | 415 KiB | 3.2 KiB |
-| `scene-extra.js` | 286.7 KiB | 287 KiB | 0.3 KiB |
+| `scene-extra.js` | 286.7 KiB | 292 KiB | 5.3 KiB |
 | `scene-evidence.js` | 276.2 KiB | 287 KiB | 10.8 KiB |
 | `scene-cameras.js` | 288.0 KiB | 298 KiB | 10.0 KiB |
 | `scene-cinema.js` | 350.9 KiB | 358 KiB | 7.1 KiB |

@@ -14,6 +14,7 @@ openflow3d has two React entry points:
 | `models` | Applied to the live view (`setModels`). The library stays yours to dispose. |
 | `heat` | Applied to the live view (`setHeat`). |
 | `bottlenecks` | Applied to the live view (`setBottlenecks`). Compared by value, so an inline `{ threshold: 0.9 }` is fine. |
+| `motion` | Applied to the live view (`setMotion`). Compared by identity: keep a `loadMotion(...)` in `useMemo` (or outside the component), else each render sets it again. |
 | `initialView` | Switches the live view to it (`setView`). |
 | `onReady`, `onSelect`, `onContextLost`, `onContextRestored` | The latest callbacks are used; no rebuild. |
 | everything else (`theme`, `lighting`, `quality`, `qualityOptions`, `renderer`, `renderers`, `strings`, `tooltip`, `keyboard`, ...) | Read only when the view is built. To apply a change, give the component a new `key`. |
