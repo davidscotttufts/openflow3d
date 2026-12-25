@@ -4,7 +4,8 @@
 // test/fixtures/motion-timing-off.json; WRITE_MOTION_BASELINE=1 writes it again).
 import { describe, expect, it } from 'vitest';
 import { Load } from '../src/core/load.js';
-import { runScenario, runFingerprint, sha256Hex } from '../src/scenario/index.js';
+import { runFingerprint, sha256Hex } from '../src/scenario/index.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 import { registerEquipmentExtra } from '../src/equipment-extra/index.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,7 +34,7 @@ const FILES = [
 ];
 
 /** KPIs, a digest of every load event (load, time, place, event) and the run fingerprint. */
-function outcome(file: string) {
+async function outcome(file: string) {
   const events: string[] = [];
   const log = Load.prototype.log;
   Load.prototype.log = function (this: Load, t: number, at: string, event: string) {
@@ -41,7 +42,7 @@ function outcome(file: string) {
     return log.call(this, t, at, event);
   };
   try {
-    const { sim, built } = runScenario(read(file), { duration: 1800 });
+    const { sim, built } = await runScenarioYielding(read(file), { duration: 1800 });
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
     return { kpis, events: events.length, eventsDigest: sha256Hex(events.join('\n')), fingerprint: runFingerprint(sim, kpis) };
   } finally {
@@ -52,17 +53,17 @@ function outcome(file: string) {
 describe('motion timing options, when off', () => {
   const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
   if (env.WRITE_MOTION_BASELINE) {
-    it('writes the baseline', () => {
+    it('writes the baseline', async () => {
       const out: Record<string, unknown> = {};
-      for (const f of FILES) out[f] = outcome(f);
+      for (const f of FILES) out[f] = await outcome(f);
       writeFileSync(new URL(`../${FIXTURE}`, import.meta.url), `${JSON.stringify(out, null, 2)}\n`);
     }, 1_200_000);
     return;
   }
-  const want = read(FIXTURE) as Record<string, ReturnType<typeof outcome>>;
+  const want = read(FIXTURE) as Record<string, Awaited<ReturnType<typeof outcome>>>;
   for (const f of FILES)
-    it(`${f}: the same KPIs, load events and run fingerprint as v1.2.0`, () => {
-      const got = outcome(f);
+    it(`${f}: the same KPIs, load events and run fingerprint as v1.2.0`, async () => {
+      const got = await outcome(f);
       expect(got.kpis).toEqual(want[f]!.kpis);
       expect(got.events).toBe(want[f]!.events);
       expect(got.eventsDigest).toBe(want[f]!.eventsDigest);
