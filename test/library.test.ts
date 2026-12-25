@@ -670,7 +670,7 @@ describe('limits', () => {
 
 describe('paths and URLs', () => {
   it('keeps every path relative and inside the folder', () => {
-    for (const bad of ['/etc/passwd', '../a.glb', 'a/../../b.glb', 'C:/a.glb', 'a\\b.glb', 'https://example.com/a.glb', 'file:///a', 'data:x,y', 'a//b', 'a/', '.', '', '%2e%2e/a', 'a/.../b', 'a. /b', ' a', 'a\u0000b', 7, null]) {
+    for (const bad of ['/etc/passwd', '../a.glb', 'a/../../b.glb', 'C:/a.glb', 'a\\b.glb', 'https://example.com/a.glb', 'file:///a', 'data:x,y', 'a//b', 'a/', '.', '', '%2e%2e/a', 'a/..%2f..%2fx.json', '..%2fsecret.json', '%2e%2e%2fsecret.json', 'a%5c..%5cx.json', '%252e%252e/x', '50%.json', 'a/.../b', 'a. /b', ' a', 'a\u0000b', 7, null]) {
       expect(() => libraryPath(bad), JSON.stringify(bad)).toThrow(RangeError);
     }
     expect(libraryPath('./models//x/../belt.glb'.replace('//', '/'))).toBe('models/belt.glb');
@@ -1178,10 +1178,16 @@ describe('libraries', () => {
     const issues = await rejected(loadLibrary('library.json', reader));
     expect(issues.map((i) => i.path)).toEqual(['bricks[1]', 'bricks[2]', 'bricks[3].ports[1].position', 'bricks[4]', 'bricks[5].version']);
     expect(issues[0]!.message).toBe('could not read "missing.json": no such file');
-    expect(issues[1]!.message).toMatch(/^could not read "broken.json": /);
+    expect(issues[1]!.message).toBe('could not read "broken.json": is not JSON');
     expect(issues[2]!.message).toBe('is 5 m from where track "belt" ends, [4, 0.8, 0] (tolerance 0.01 m) (in bad.json)');
     expect(issues[3]!.message).toBe('could not read "thrown.json": permission denied');
     expect(issues[4]!.message).toBe('brick "straight" version "1.0.0" is also bricks[0]: a library holds each version of a brick once');
+    // A file that is not JSON is never quoted, whoever parses it.
+    const secret = 'SECRET-PASSWORD=hunter2 {';
+    for (const read of [() => secret, () => JSON.parse(secret)]) {
+      expect(await rejected(loadLibrary('b.json', read))).toEqual([{ path: '$', message: 'could not read "b.json": is not JSON' }]);
+      expect(await rejected(loadLibrary({ format: 'openflow3d-library', version: 1, id: 'x', title: 'X', bricks: ['b.json'] }, read))).toEqual([{ path: 'bricks[0]', message: 'could not read "b.json": is not JSON' }]);
+    }
     expect(await rejected(loadLibrary('nope.json', reader))).toEqual([{ path: '$', message: 'could not read "nope.json": no such file' }]);
     expect(await rejected(loadLibrary('thrown.json', reader))).toEqual([{ path: '$', message: 'could not read "thrown.json": permission denied' }]);
     expect(await rejected(loadLibrary('library.json'))).toEqual([{ path: '$', message: 'is a path: give a read function to read it with' }]);

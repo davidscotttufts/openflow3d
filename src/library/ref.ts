@@ -22,8 +22,9 @@ function show(v: unknown): string {
  * URL (so no `data:` URL carrying a file's bytes) or a drive, with a
  * backslash or a control character, with an empty part, leaving the library's
  * folder through `..`, or naming the folder itself. It also refuses what only
- * some readers take for `..`: a part of percent-encoded dots, a part that
- * ends in a space or a dot, and a space at either end.
+ * some readers take for `..` or `/`: any `%` (a reader that goes through a URL
+ * decodes `%2e%2e` to `..` and `%2f` to `/`), a part that ends in a space or a
+ * dot, and a space at either end.
  */
 export function libraryPath(path: unknown): string {
   const problem = (message: string): never => {
@@ -35,13 +36,14 @@ export function libraryPath(path: unknown): string {
   if (CONTROL.test(path)) return problem('must not hold control characters');
   if (path !== path.trim()) return problem('must not start or end with a space');
   if (path.includes('\\')) return problem('must use "/" between folders, not "\\"');
+  if (path.includes('%')) return problem('must not hold "%": a reader that decodes it could leave the library\'s folder');
   if (SCHEME.test(path)) return problem(/^[A-Za-z]:/.test(path) ? 'must be relative to the library\'s folder, not a drive' : 'must be a relative path, not a URL (a file kept elsewhere goes in "url")');
   if (path.startsWith('/')) return problem('must be relative to the library\'s folder, not absolute');
   const out: string[] = [];
   for (const part of path.split('/')) {
     if (part === '') return problem(path.endsWith('/') ? 'must name a file, not a folder (it ends in "/")' : 'has an empty part ("//")');
     if (part === '.') continue;
-    if (/^(\.|%2e)+$/i.test(part) && part !== '..') return problem('has a part that is only dots, plain or percent-encoded');
+    if (/^\.+$/.test(part) && part !== '..') return problem('has a part that is only dots');
     if (/[ .]$/.test(part) && part !== '..') return problem('has a part that ends in a space or a dot');
     if (part === '..') {
       if (!out.length) return problem('leaves the library\'s folder ("..")');

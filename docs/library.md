@@ -77,7 +77,7 @@ a little shortened:
 | `ports` | Where the brick joins others. Needed (`[]` for none). |
 | `models` | The 3D models it is drawn with, by reference. Needed (`[]` for none). |
 | `thumbnail` | A picture for a catalogue, by reference. |
-| `signature` | Set by `openLibraryBundle`. See [signed bundles](#private-libraries-and-signed-bundles). |
+| `signature` | Only a label, set by `openLibraryBundle`: the field by itself proves nothing. See [signed bundles](#private-libraries-and-signed-bundles). |
 
 The schema is [`schema/library-v1.json`](../schema/library-v1.json). It covers
 a library file and a brick file. An unknown field is an error.
@@ -270,14 +270,25 @@ compose site has them. The edits are the fragment for the site's `fragments`,
 the entry for its `use`, and the entries for its `connect`.
 
 ```ts run
-import { readFileSync } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative, sep } from 'node:path';
+// instantiateBrick is imported in the first example: on its own, this one needs it too.
 import { applyPlacement, findBrick, loadLibrary, nearestSnap, place, placeAt, type PlacedBrick } from 'openflow3d/library';
 import { composeScenario, type SiteSpec } from 'openflow3d/compose';
 import { Simulation, buildScenario, validateScenario } from 'openflow3d';
 
-// The module opens no file: you give it the function that does.
-const read = (path: string) => readFileSync(path, 'utf8');
-const library = await loadLibrary('examples/library/library.json', read);
+// The module opens no file: you give it the function that does. A link inside
+// the folder can lead out of it, so check where the file really is.
+function folderReader(folder: string) {
+  return async (path: string) => {
+    const root = await realpath(folder);
+    const file = await realpath(join(root, path));
+    const inside = relative(root, file);
+    if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) throw new Error('is a link out of the folder');
+    return readFile(file, 'utf8');
+  };
+}
+const library = await loadLibrary('library.json', folderReader('examples/library'));
 console.log(library.bricks.map((b) => b.id));
 // [ 'straight', 'curve-left', 'curve-right', 'merge', 'divert', 'work-spur', 'source', 'sink', 'platform' ]
 
@@ -385,8 +396,10 @@ its `.json` file:
 returns the file's JSON, parsed or as text, now or as a promise. `source` is
 the library itself or the path of its file; bricks named by file are relative
 to that file's folder. `read` is only ever given a relative path that stays
-inside the folder: an absolute path, a URL or a `..` that leaves is an error
-before `read` is called.
+inside the folder: an absolute path, a URL, a `%` or a `..` that leaves is an
+error before `read` is called. Those are rules about the path's text, so a
+`read` over real files must also refuse a link that leads out of the folder, as
+the one above does. A file that is not JSON is an error that does not quote it.
 
 A library may not hold the same brick twice with the same id and version, nor
 name the same file twice. The limits on every list and text are in
@@ -436,7 +449,9 @@ only then reads the library and checks it as `loadLibrary` does. The bundle's
 own errors tell you what went wrong: a changed file, an unknown signer, a
 wrong key.
 
-A brick's `signature` is `{ keyId, sha256 }`: the signer's key, and the
+A brick's `signature` is only a label. Anyone can write one into a file, so
+trust a brick because `openLibraryBundle` returned it, never because the field
+is there. It is `{ keyId, sha256 }`: the signer's key, and the
 brick's digest (`brickDigest`: SHA-256 of its canonical JSON). It is a record
 of a check that was made, not a signature to check again:
 

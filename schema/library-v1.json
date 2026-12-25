@@ -52,7 +52,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 1024,
-                "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*\\.[jJ][sS][oO][nN]$"
+                "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^%/\\\\\\u0000-\\u001f\\u007f][^%\\\\\\u0000-\\u001f\\u007f]*\\.[jJ][sS][oO][nN]$"
               },
               {
                 "$ref": "#/$defs/brick"
@@ -424,7 +424,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 1024,
-                "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$",
+                "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^%/\\\\\\u0000-\\u001f\\u007f][^%\\\\\\u0000-\\u001f\\u007f]*$",
                 "description": "The file, relative to the folder the library file is in, with \"/\" between folders. It may not leave that folder."
               },
               "url": {
@@ -472,7 +472,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$",
+              "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*:)[^%/\\\\\\u0000-\\u001f\\u007f][^%\\\\\\u0000-\\u001f\\u007f]*$",
               "description": "The file, relative to the folder the library file is in, with \"/\" between folders. It may not leave that folder."
             },
             "url": {

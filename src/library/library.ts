@@ -13,6 +13,8 @@ const reason = (e: unknown) => {
   const s = e instanceof Error ? e.message : String(e);
   return s.length > 300 ? `${s.slice(0, 297)}…` : s;
 };
+/** Why a file could not be read. A JSON parser's message quotes the text it failed on, so it is never passed on: the file may not be the caller's to show. */
+const whyNotRead = (e: unknown) => (e instanceof SyntaxError ? 'is not JSON' : reason(e));
 
 /**
  * How `loadLibrary` gets a file: the caller's function. It is given a
@@ -20,6 +22,10 @@ const reason = (e: unknown) => {
  * text, now or as a promise. Throw (or give `undefined`) when there is no
  * such file. It is never given a URL, an absolute path or a path that leaves
  * the folder through `..`.
+ *
+ * Those are rules about the text of the path. A link on disk can still lead
+ * out of the folder, so a `read` over real files must resolve the file's real
+ * path and check that it is inside the folder (docs/library.md has one).
  */
 export type LibraryRead = (path: string) => unknown | Promise<unknown>;
 
@@ -139,7 +145,7 @@ export async function loadLibrary(source: unknown, read?: LibraryRead): Promise<
     try {
       json = parse(await read(path));
     } catch (e) {
-      throw new LibraryError([{ path: '$', message: `could not read "${path}": ${reason(e)}` }]);
+      throw new LibraryError([{ path: '$', message: `could not read "${path}": ${whyNotRead(e)}` }]);
     }
     if (json === undefined) throw new LibraryError([{ path: '$', message: `could not read "${path}": no such file` }]);
     folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
@@ -156,7 +162,7 @@ export async function loadLibrary(source: unknown, read?: LibraryRead): Promise<
       try {
         brick = parse(await read!(folder + path));
       } catch (e) {
-        return err(at, `could not read "${folder + path}": ${reason(e)}`);
+        return err(at, `could not read "${folder + path}": ${whyNotRead(e)}`);
       }
       if (brick === undefined) return err(at, `could not read "${folder + path}": no such file`);
       bricks[i] = brick;

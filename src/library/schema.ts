@@ -14,7 +14,7 @@ const path = {
   minLength: 1,
   maxLength: L.maxPath,
   // Not absolute, no backslash, no scheme or drive, no control characters. `..` is checked by validateBrick.
-  pattern: '^(?![A-Za-z][A-Za-z0-9+.-]*:)[^/\\\\\\u0000-\\u001f\\u007f][^\\\\\\u0000-\\u001f\\u007f]*$',
+  pattern: '^(?![A-Za-z][A-Za-z0-9+.-]*:)[^%/\\\\\\u0000-\\u001f\\u007f][^%\\\\\\u0000-\\u001f\\u007f]*$',
 };
 const url = { type: 'string', maxLength: L.maxUrl, pattern: '^[Hh][Tt][Tt][Pp][Ss]?://[^\\s@/?#]+([/?#]\\S*)?$' };
 const reference = {
