@@ -678,9 +678,10 @@ function printRound(t, source, timed, reorder) {
   if (reorder) {
     const b = reorder.before;
     const a = reorder.after;
-    if (!reorder.improved) console.log(`  Stop order (a heuristic): no cheaper order found in ${reorder.evaluations} orders tried${reorder.fixed.length ? `; kept in place: ${reorder.fixed.join(', ')}` : ''}`);
+    const kind = reorder.exhaustive ? 'every order tried: the optimum' : 'a heuristic, not an optimum';
+    if (!reorder.improved) console.log(`  Stop order (${reorder.exhaustive ? 'every order tried' : 'a heuristic'}): no cheaper order found in ${reorder.evaluations} orders tried${reorder.fixed.length ? `; kept in place: ${reorder.fixed.join(', ')}` : ''}`);
     else {
-      console.log(`  Stop order (a heuristic, not an optimum): ${a.order.join(' → ')}`);
+      console.log(`  Stop order (${kind}): ${a.order.join(' → ')}`);
       console.log(`    cost ${b.cost.toFixed(2)} → ${a.cost.toFixed(2)}, rehandles ${b.rehandled} → ${a.rehandled}${b.palletMoves || a.palletMoves ? `, pallet moves ${b.palletMoves} → ${a.palletMoves}` : ''}, late ${b.late} → ${a.late}, missed ${b.missed} → ${a.missed}, back ${clock(b.returnTime)} → ${clock(a.returnTime)}; ${reorder.evaluations} orders tried${reorder.fixed.length ? `; kept in place: ${reorder.fixed.join(', ')}` : ''}`);
     }
   }

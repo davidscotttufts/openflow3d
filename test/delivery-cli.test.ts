@@ -112,13 +112,14 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(r.out).toMatch(/^ {2}break 09:34–10:04 at stop-3$/m);
     expect(r.out).toMatch(/cost \(your rates\) example units: 319\.58 = driver 150\.00 \+ overtime 71\.92/);
     expect(r.out).toMatch(/500 seeded runs \(seed 1\)/);
-    expect(r.out).toMatch(/Stop order \(a heuristic, not an optimum\): stop-1 → stop-2 → stop-3 → stop-5 → stop-4 → stop-6\n {4}cost 319\.58 → 311\.27, rehandles 117 → 117/);
+    expect(r.out).toMatch(/Stop order \(every order tried: the optimum\): stop-1 → stop-2 → stop-3 → stop-5 → stop-4 → stop-6\n {4}cost 319\.58 → 311\.27, rehandles 117 → 117/);
     expect((await cli('deliver', example('plan.json'), '--timing', '--round', example('round.json'), '--strict')).code).toBe(1);
     const j = JSON.parse((await cli('deliver', example('plan.json'), '--timing', '--round', example('round.json'), '--json', '--reorder')).out);
     expect(j.round.stops[4]).toMatchObject({ stop: 'stop-5', status: 'late' });
     expect(j.round.cost.total).toBeCloseTo(319.585, 3);
     expect(j.round.variability.stops).toHaveLength(6);
     expect(j.reorder.after.order[5]).toBe('stop-6');
+    expect(j.reorder).toMatchObject({ exhaustive: true, evaluations: 120 });
     // Without --timing the service is the fixed time only, and the CLI says so.
     expect((await cli('deliver', example('plan.json'), '--round', example('round.json'))).out).toMatch(/service is the round's fixed time only/);
     const round = JSON.parse(readFileSync(example('round.json'), 'utf8'));

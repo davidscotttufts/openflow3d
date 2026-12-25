@@ -6195,6 +6195,7 @@
       "after: RoundOrderScore",
       "before: RoundOrderScore",
       "evaluations: number",
+      "exhaustive: boolean",
       "fixed: string[]",
       "heuristic: string",
       "improved: boolean",

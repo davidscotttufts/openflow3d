@@ -23,8 +23,9 @@ It reports, per stop, per pallet and per compartment:
 - optionally, the round's timing and cost: arrival, wait, service and
   departure at each stop against its time windows, breaks and duty-hour
   findings against your limits, a cost breakdown from your rates, the same
-  over seeded runs with variable travel and service times, and a small
-  heuristic for the stop order that counts each order's rehandles again
+  over seeded runs with variable travel and service times, and a better
+  stop order (every order for a few stops, a small heuristic for more)
+  that counts each order's rehandles again
   (see "Timing and cost of the round").
 
 It also checks that every case comes off exactly once, and `checkDelivery`
@@ -435,6 +436,13 @@ Raise it to a little more than your layers' real unevenness (a gap of
 exactly 2 cm can come out a hair over 0.02 in floating point); the plan
 check uses the same setting, so it also accepts those gaps.
 
+**Also exported.**
+
+- `stackingRulesIssues(rules, plan?)`: every problem in a set of stacking
+  rules, as `path: message` lines (an empty list when they are valid).
+- `DEFAULT_SUPPORT_FRACTION`: the `supportFraction` used when the rules
+  give none, 0.6.
+
 ## Weight and balance
 
 `checkBalance(plan, vehicle)` weighs each axle group of the truck with the
@@ -462,7 +470,7 @@ steer axle under the cab is.
 | `floor.rows` | Optional. The front edge of each row, m, one per row of the plan (over every compartment), in place of `front`, `gap` and `bulkhead`. |
 | `steer`, `drive` | Axle groups `{ position, empty?, limit?, track? }`: the centre of the group; kg the empty vehicle puts on it; the most kg allowed on it; the track width (wheel centre to wheel centre), m. |
 | `empty` | Rigid only, instead of `steer.empty` and `drive.empty`: the empty truck's `{ weight, position }`. |
-| `kingpin` | Tractor-trailer: `{ position, empty?, limit? }`: the kingpin (the fifth wheel is at it); kg of the empty trailer on it; a fifth-wheel limit. |
+| `kingpin` | Tractor-trailer: `{ position, empty?, limit? }`: the kingpin (the fifth wheel is at it); kg of the empty trailer on it; a fifth-wheel limit. The position must be behind the tractor's steer group and at or ahead of the centre of its drive group (see the method). |
 | `trailer` | Tractor-trailer: the trailer's axle group `{ position, empty?, limit?, track? }`. |
 | `tractorEmpty`, `trailerEmpty` | Tractor-trailer, instead of the per-support `empty`s: each body's `{ weight, position }`. |
 | `grossLimit` | Most kg in all. |
@@ -490,7 +498,13 @@ W·(b − x)/(b − a) on the front one and W·(x − a)/(b − a) on the rear o
   The kingpin's load is then a weight on the tractor at the kingpin, shared
   between steer and drive the same way, with the tractor's own weight and
   anything `on: "tractor"`. The gross counts the kingpin load once, inside
-  the steer and drive loads.
+  the steer and drive loads. The kingpin must lie between the tractor's
+  supports: behind the steer group and at most at the drive group's centre
+  (`vehicleIssues` refuses it otherwise, as `kingpin.position: …`). A fifth
+  wheel sits over or just ahead of the drive axles; ahead of the steer axle
+  is not a tractor, and behind the drive group's centre every kg on the
+  kingpin would take weight off the steer axle (the drive group carrying
+  more than the kingpin load), which is not how a coupled rig is built.
 - A tandem or tridem is one group at the centre of its axles, with the
   group's limit: two supports per body keep the sums exact, so a group's
   load is not split between its axles.
@@ -613,6 +627,16 @@ on the round is not tracked). A group's load is not split between its axles.
 Only the loads that the plan's cases, the pallets and the extras put on the
 floor count; a case without a `weight` counts as 0 kg.
 
+**Also exported.**
+
+- `vehicleIssues(vehicle, plan?)`: every problem in a vehicle (and, with
+  the plan, whether its rows fit the floor) as `path: message` lines.
+- `assertVehicle(vehicle, plan)`: the same, thrown as one RangeError;
+  returns the vehicle.
+- `balanceOf(vehicle, places, cases, at, index)`: the weight and balance
+  with the given cases on board, from `floorPlaces`; `checkBalance` calls
+  it for the departure and each stop.
+
 ## Timing and cost of the round
 
 A `round` says when the truck leaves the depot, how long it drives between
@@ -629,8 +653,8 @@ The figures on this page are invented examples, labelled as such: not any
 real rule, road or rate.
 
 **The round** (`DeliveryRound`, JSON for the CLI's `--round`). Clock times are
-seconds after midnight or `"HH:MM"` (`"HH:MM:SS"`; hours up to 47, so
-`"25:30"` is 01:30 the next day). Durations are seconds unless the field
+seconds after midnight or `"HH:MM"` (`"HH:MM:SS"`; `"25:30"` is 01:30 the
+next day). Either form goes up to seven days: 604800 s or `"168:00"`. Durations are seconds unless the field
 name says otherwise.
 
 | Field | Meaning |
@@ -720,10 +744,17 @@ the same figures. The report has, per stop, the share of runs on time
 percentile of the late minutes (0 for a run on time; nearest rank: the
 ⌈0.95·n⌉-th smallest); and the return time, duty hours, the share of runs
 with a duty-hour finding and the mean of each cost part. The timeline
-itself is the run with every factor at 1.
+itself (and the score `suggestRoundOrder` uses) has no draws of its own:
+every factor at 1 and each stop's `fixedSeconds` at its distribution's
+mean (a `normal` at its stated mean, at least 0). Its unload times are the
+unload's, drawn with `timing.seed` when the timing has distributions.
 
-**Another stop order** (`suggestRoundOrder(plan, { round, timing })`). A
-small heuristic: from the plan's order, it scores every swap of two stops
+**Another stop order** (`suggestRoundOrder(plan, { round, timing })`). When
+the free stops have no more orders than `maxEvaluations` (n! for n free
+stops: up to 5 stops with the default 200), it scores every order and
+returns the cheapest, the optimum (`exhaustive: true`; a tie keeps the
+given order, else the first found). With more, it is a small heuristic:
+from the plan's order, it scores every swap of two stops
 and every 2-opt reversal of the stops between two places, moves to the
 cheapest that lowers the round's cost, and repeats until none does or
 `maxEvaluations` orders (default 200) have been scored. Stops with
@@ -731,8 +762,8 @@ cheapest that lowers the round's cost, and repeats until none does or
 the order changes which cases are on top of which, so each order is
 unloaded again: its rehandles, pallet moves and service times are its own,
 and the suggestion reports them before and after. It needs a travel
-matrix and cost rates, it is deterministic (no variability in the score),
-and it is not an optimum.
+matrix and cost rates, and it is deterministic (no variability in the
+score). The heuristic is not an optimum.
 
 A worked example, invented: three stops, one case each, with example
 windows, limits and rates.
@@ -804,8 +835,8 @@ Round (docs/cookbook/delivery/round.json: Invented example round (example times,
   cost (your rates) example units: 319.58 = driver 150.00 + overtime 71.92 + distance 41.36 + stops 15.00 + late 41.30; 6.60 h paid (1.60 overtime), 103.4 km
   500 seeded runs (seed 1): back at 13:01 on average, 13:15 at the 95th percentile; duty-hour findings in 51.8% of runs; mean cost 375.46
   ...
-  Stop order (a heuristic, not an optimum): stop-1 → stop-2 → stop-3 → stop-5 → stop-4 → stop-6
-    cost 319.58 → 311.27, rehandles 117 → 117, late 1 → 0, missed 0 → 0, back 12:36 → 13:09; 26 orders tried; kept in place: stop-6
+  Stop order (every order tried: the optimum): stop-1 → stop-2 → stop-3 → stop-5 → stop-4 → stop-6
+    cost 319.58 → 311.27, rehandles 117 → 117, late 1 → 0, missed 0 → 0, back 12:36 → 13:09; 120 orders tried; kept in place: stop-6
 ```
 
 `--json` has it as `round` (and `reorder` with `--reorder`). `--strict`
@@ -818,7 +849,8 @@ stacking and weight and balance findings. The service column is the
 late and a missed stop, a later window, both kinds of break, the duty
 findings, time-of-day factors), sum the cost again from the travel inputs
 for random rounds, check that the runs are the same for a seed, and check
-the re-order heuristic against every order of three stops.
+the re-order against every order of three stops and, on 60 random rounds
+of four stops, against the cheapest of every order.
 
 **What it leaves out.** Travel times are what you give: no traffic service,
 no live traffic, no road restrictions (heights, weights, low-emission or
@@ -829,6 +861,34 @@ simple ones above, not any regulation's full rules (no daily rest,
 weekly totals, split breaks or a break counted from on-duty time). A missed
 stop's cases are still counted as unloaded there. Only one truck and one
 round.
+
+**Also exported.**
+
+- `assertRound(round, plan?)`: `roundIssues` thrown as one RangeError;
+  returns the round.
+- `roundTimeline(round, draw)`: one run of the round from a draw (the order,
+  each stop's unload and fixed seconds, optional factors), without
+  variability.
+- `roundReport(round, order, unload, unloadAgain?)`: the timeline and the
+  seeded runs, as `simulateDelivery` builds its `round`.
+- `clockSeconds(t)`: seconds after midnight of a clock time (a RangeError
+  on anything else); `formatClock(s)`: back to `"HH:MM"` (`"HH:MM:SS"` when
+  the seconds are not whole minutes).
+- `timingVaries(timing)`: whether an unload `timing` has a distribution in
+  it (then each seeded run unloads again).
+
+```ts run
+import { assertRound, clockSeconds, formatClock, roundIssues, timingVaries } from 'openflow3d/delivery';
+
+if (clockSeconds('25:30') !== 91800 || formatClock(91800) !== '25:30' || formatClock(clockSeconds('168:00')) !== '168:00') throw new Error('unexpected clock');
+// Every bad window is reported, not only the first.
+const badWindows = { depart: '06:00', travel: { legs: [{ seconds: 600 }, { seconds: 600 }] }, stops: [{ stop: 'S1', windows: [['10:00', '09:00'], ['08:00', '08:30']] }] };
+console.log(roundIssues(badWindows));
+if (roundIssues(badWindows).length !== 2) throw new Error('expected two problems');
+let refused = false;
+try { assertRound(badWindows); } catch { refused = true; }
+if (!refused || !timingVaries({ handle: { uniform: [20, 40] } }) || timingVaries({ handle: 30, seed: 2 })) throw new Error('unexpected checks');
+```
 
 ## Improving a plan (a heuristic)
 

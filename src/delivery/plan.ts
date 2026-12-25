@@ -133,14 +133,14 @@ function suggest(word: string, options: Iterable<string>): string {
 /** The tolerance to use: a finite number ≥ 0, else a RangeError. */
 export function toleranceOf(opts: LoadPlanOptions | undefined): number {
   const t = opts?.tolerance ?? DELIVERY_TOLERANCE;
-  if (!(isNum(t) && t >= 0 && t < 0.5)) throw new RangeError(`tolerance must be a number of metres from 0 to 0.5, got ${String(t)}`);
+  if (!(isNum(t) && t >= 0 && t < 0.5)) throw new RangeError(`tolerance: must be a number of metres from 0 to 0.5, got ${String(t)}`);
   return t;
 }
 
 /** The support tolerance to use: a finite number ≥ 0, else a RangeError. */
 export function supportToleranceOf(opts: LoadPlanOptions | undefined): number {
   const t = opts?.supportTolerance ?? DELIVERY_SUPPORT_TOLERANCE;
-  if (!(isNum(t) && t >= 0 && t < 0.5)) throw new RangeError(`supportTolerance must be a number of metres from 0 to 0.5, got ${String(t)}`);
+  if (!(isNum(t) && t >= 0 && t < 0.5)) throw new RangeError(`supportTolerance: must be a number of metres from 0 to 0.5, got ${String(t)}`);
   return t;
 }
 

@@ -3,11 +3,11 @@
 // and a cost estimate from your own rates. Travel times are inputs (a matrix
 // or one time per leg); nothing here calls a map, routing or traffic service.
 // Service time at a stop is the unload's own time (`timing`) plus a fixed time.
-import { type Dist, checkDist, sample } from '../core/dist.js';
+import { type Dist, checkDist, mean as distMean, sample } from '../core/dist.js';
 import { Rng, streamSeed } from '../core/rng.js';
 import type { LoadPlan } from './plan.js';
 
-/** A time of day: seconds after midnight, or "HH:MM" / "HH:MM:SS" (hours 0–47; "25:30" is 01:30 the next day). */
+/** A time of day: seconds after midnight, or "HH:MM" / "HH:MM:SS" ("25:30" is 01:30 the next day). Either form at most seven days: 604800 s, "168:00". */
 export type ClockTime = number | string;
 
 /** One stop's settings on the round. Stops not listed have no window and no extra time. */
@@ -123,7 +123,7 @@ export interface DeliveryRound {
   depart: ClockTime;
   /** The depot's id in a travel matrix. Default "depot". */
   depot?: string;
-  /** Fixed time at every stop, seconds (a stop's own `fixedSeconds` replaces it). */
+  /** Fixed time at every stop, seconds (a stop's own `fixedSeconds` replaces it). A distribution counts at its mean in the timeline and is drawn in each seeded run. */
   fixedSeconds?: Dist;
   stops?: RoundStop[];
   travel: RoundTravel;
@@ -242,28 +242,31 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const q = (s: string) => JSON.stringify(s);
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
 const r3 = (v: number) => Math.round(v * 1e3) / 1e3;
-/** Seven days, the latest clock time accepted. */
+/** Seven days, the latest clock time accepted, as seconds or as "168:00". */
 const MAX_CLOCK = 7 * 86400;
 // Linear: anchored, no nested or overlapping repeats.
-const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+const CLOCK = /^(\d{1,3}):(\d{2})(?::(\d{2}))?$/;
+/** A value for an error message: NaN and ±Infinity as themselves (JSON shows them as null). */
+const show = (v: unknown): string => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : JSON.stringify(v));
 
 /** Seconds after midnight of a `ClockTime`; throws a RangeError on anything else. */
 export function clockSeconds(t: ClockTime): number {
   const s = clockOrNull(t);
-  if (s === null) throw new RangeError(`not a time of day: ${JSON.stringify(t)} (give seconds after midnight or "HH:MM")`);
+  if (s === null) throw new RangeError(`not a time of day: ${show(t)} (give seconds after midnight or "HH:MM")`);
   return s;
 }
 
 function clockOrNull(t: unknown): number | null {
   if (isNum(t)) return t >= 0 && t <= MAX_CLOCK ? t : null;
-  if (typeof t !== 'string' || t.length > 8) return null;
+  if (typeof t !== 'string' || t.length > 9) return null;
   const m = CLOCK.exec(t);
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2]);
   const sec = m[3] === undefined ? 0 : Number(m[3]);
-  if (h > 47 || min > 59 || sec > 59) return null;
-  return h * 3600 + min * 60 + sec;
+  if (min > 59 || sec > 59) return null;
+  const v = h * 3600 + min * 60 + sec;
+  return v <= MAX_CLOCK ? v : null;
 }
 
 /** "HH:MM" (or "HH:MM:SS" when the seconds are not whole minutes) of clock seconds; past midnight counts on (25:30). */
@@ -296,7 +299,7 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
     for (const k of Object.keys(o)) if (!known.includes(k)) add(`${path}${k}`, `unknown field (the fields are ${known.join(', ')})`);
   };
   const nonNeg = (v: unknown, path: string, what = 'a number ≥ 0', max = Infinity) => {
-    if (v !== undefined && !(isNum(v) && v >= 0 && v <= max)) add(path, `must be ${what}, got ${JSON.stringify(v)}`);
+    if (v !== undefined && !(isNum(v) && v >= 0 && v <= max)) add(path, `must be ${what}, got ${show(v)}`);
   };
   const dist = (v: unknown, path: string) => {
     if (v === undefined) return;
@@ -304,9 +307,9 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
     if (err) add(path, `${err} (a number of seconds or a distribution such as { "triangular": [60, 90, 180] })`);
   };
   fields(round, '', ROUND_FIELDS);
-  if (round.version !== undefined && round.version !== 1) add('version', `must be 1, got ${JSON.stringify(round.version)}`);
+  if (round.version !== undefined && round.version !== 1) add('version', `must be 1, got ${show(round.version)}`);
   if (round.name !== undefined && typeof round.name !== 'string') add('name', 'must be a string');
-  if (clockOrNull(round.depart) === null) add('depart', `must be a time of day: seconds after midnight (0 to ${MAX_CLOCK}) or "HH:MM", got ${JSON.stringify(round.depart)}`);
+  if (clockOrNull(round.depart) === null) add('depart', `must be a time of day: seconds after midnight (0 to ${MAX_CLOCK}) or "HH:MM", got ${show(round.depart)}`);
   if (round.depot !== undefined && !(typeof round.depot === 'string' && round.depot)) add('depot', 'must be a non-empty string');
   dist(round.fixedSeconds, 'fixedSeconds');
   if (round.fixedOrder !== undefined && typeof round.fixedOrder !== 'boolean') add('fixedOrder', 'must be true or false');
@@ -334,15 +337,17 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
               if (!Array.isArray(w) || w.length !== 2) return add(wp, 'must be [open, close], each seconds after midnight or "HH:MM"');
               const a = clockOrNull(w[0]);
               const b = clockOrNull(w[1]);
-              if (a === null) return add(`${wp}[0]`, `not a time of day: ${JSON.stringify(w[0])}`);
-              if (b === null) return add(`${wp}[1]`, `not a time of day: ${JSON.stringify(w[1])}`);
-              if (b < a) return add(wp, `closes (${formatClock(b)}) before it opens (${formatClock(a)})`);
+              if (a === null) add(`${wp}[0]`, `not a time of day: ${show(w[0])}`);
+              if (b === null) add(`${wp}[1]`, `not a time of day: ${show(w[1])}`);
+              if (a === null || b === null) return;
+              // Report a bad window and keep going: later windows are checked against it as given.
+              if (b < a) add(wp, `closes (${formatClock(b)}) before it opens (${formatClock(a)})`);
               if (a < last) add(wp, `opens (${formatClock(a)}) before the window before it closes (${formatClock(last)}): give windows earliest first, not overlapping`);
-              last = b;
+              last = Math.max(last, b);
             });
           }
         }
-        if (s.early !== undefined && s.early !== 'wait' && s.early !== 'serve') add(`${p}.early`, `must be "wait" or "serve", got ${JSON.stringify(s.early)}`);
+        if (s.early !== undefined && s.early !== 'wait' && s.early !== 'serve') add(`${p}.early`, `must be "wait" or "serve", got ${show(s.early)}`);
         nonNeg(s.lateGraceMinutes, `${p}.lateGraceMinutes`, 'minutes ≥ 0');
         dist(s.fixedSeconds, `${p}.fixedSeconds`);
         nonNeg(s.fixedCost, `${p}.fixedCost`, 'an amount ≥ 0');
@@ -378,7 +383,7 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
         m.forEach((row, i) => {
           if (!Array.isArray(row) || (n > 0 && row.length !== n)) return add(`travel.${name}[${i}]`, `must be a row of ${n > 0 ? n : 'the ids’'} numbers`);
           row.forEach((v, j) => {
-            if (!(isNum(v) && v >= 0 && v <= 1e7)) add(`travel.${name}[${i}][${j}]`, `must be a number ≥ 0, got ${JSON.stringify(v)}`);
+            if (!(isNum(v) && v >= 0 && v <= 1e7)) add(`travel.${name}[${i}][${j}]`, `must be a number ≥ 0, got ${show(v)}`);
           });
         });
       };
@@ -397,7 +402,7 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
           const p = `travel.legs[${i}]`;
           if (!isObj(l)) return add(p, 'must be an object { seconds, km?, toll? }');
           fields(l, `${p}.`, ['seconds', 'km', 'toll']);
-          if (!(isNum(l.seconds) && l.seconds >= 0 && l.seconds <= 1e7)) add(`${p}.seconds`, `must be a number of seconds ≥ 0, got ${JSON.stringify(l.seconds)}`);
+          if (!(isNum(l.seconds) && l.seconds >= 0 && l.seconds <= 1e7)) add(`${p}.seconds`, `must be a number of seconds ≥ 0, got ${show(l.seconds)}`);
           nonNeg(l.km, `${p}.km`, 'km ≥ 0');
           nonNeg(l.toll, `${p}.toll`, 'an amount ≥ 0');
         });
@@ -413,7 +418,7 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
     if (!isObj(d)) add('duty', `must be an object { ${DUTY_FIELDS.join(', ')} }`);
     else {
       fields(d, 'duty.', DUTY_FIELDS);
-      for (const k of ['maxDrivingHours', 'maxOnDutyHours', 'breakAfterDrivingHours']) if (d[k] !== undefined && !(isNum(d[k]) && (d[k] as number) > 0 && (d[k] as number) <= 168)) add(`duty.${k}`, `must be hours > 0 (at most 168), got ${JSON.stringify(d[k])}`);
+      for (const k of ['maxDrivingHours', 'maxOnDutyHours', 'breakAfterDrivingHours']) if (d[k] !== undefined && !(isNum(d[k]) && (d[k] as number) > 0 && (d[k] as number) <= 168)) add(`duty.${k}`, `must be hours > 0 (at most 168), got ${show(d[k])}`);
       nonNeg(d.breakMinutes, 'duty.breakMinutes', 'minutes > 0', 24 * 60);
       if (d.breakMinutes === 0) add('duty.breakMinutes', 'must be minutes > 0');
       if ((d.breakAfterDrivingHours === undefined) !== (d.breakMinutes === undefined)) add('duty', 'give breakAfterDrivingHours and breakMinutes together');
@@ -439,8 +444,8 @@ export function roundIssues(round: unknown, plan?: Pick<LoadPlan, 'stops'>): str
     if (!isObj(v)) add('variability', 'must be an object { replications, seed?, travelFactor?, serviceFactor? }');
     else {
       fields(v, 'variability.', VAR_FIELDS);
-      if (!(Number.isInteger(v.replications) && (v.replications as number) >= 1 && (v.replications as number) <= 10_000)) add('variability.replications', `must be a whole number from 1 to 10000, got ${JSON.stringify(v.replications)}`);
-      if (v.seed !== undefined && !Number.isSafeInteger(v.seed)) add('variability.seed', `must be a whole number, got ${JSON.stringify(v.seed)}`);
+      if (!(Number.isInteger(v.replications) && (v.replications as number) >= 1 && (v.replications as number) <= 10_000)) add('variability.replications', `must be a whole number from 1 to 10000, got ${show(v.replications)}`);
+      if (v.seed !== undefined && !Number.isSafeInteger(v.seed)) add('variability.seed', `must be a whole number, got ${show(v.seed)}`);
       dist(v.travelFactor, 'variability.travelFactor');
       dist(v.serviceFactor, 'variability.serviceFactor');
     }
@@ -689,13 +694,13 @@ export function roundCost(round: Pick<DeliveryRound, 'cost' | 'stops'>, timeline
   return out;
 }
 
-/** Fixed seconds per stop, drawn from the round's settings with `rng` (in stop order). */
-function drawFixed(round: DeliveryRound, order: readonly string[], rng: Rng): Map<string, number> {
+/** Fixed seconds per stop, drawn from the round's settings with `rng` (in stop order), or each distribution's mean without one. */
+function drawFixed(round: DeliveryRound, order: readonly string[], rng: Rng | null): Map<string, number> {
   const cfg = new Map((round.stops ?? []).map((s) => [s.stop, s]));
   const m = new Map<string, number>();
   for (const s of order) {
     const d = cfg.get(s)?.fixedSeconds ?? round.fixedSeconds;
-    m.set(s, d === undefined ? 0 : sample(d, rng));
+    m.set(s, d === undefined ? 0 : rng ? sample(d, rng) : Math.max(0, distMean(d)));
   }
   return m;
 }
@@ -723,7 +728,8 @@ const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
  */
 export function roundReport(round: DeliveryRound, order: readonly string[], unload: Map<string, number>, unloadAgain?: (seed: number) => Map<string, number>): RoundReport {
   const seed = round.variability?.seed ?? 1;
-  const base = roundTimeline(round, { order: [...order], unload, fixed: drawFixed(round, order, Rng.derive(seed, 'round:fixed')) });
+  // The base timeline: every factor at 1 and each fixed time at its mean (no draw).
+  const base = roundTimeline(round, { order: [...order], unload, fixed: drawFixed(round, order, null) });
   const report: RoundReport = { ...base };
   if (round.name !== undefined) report.name = round.name;
   if (round.cost?.currency !== undefined) report.currency = round.cost.currency;
