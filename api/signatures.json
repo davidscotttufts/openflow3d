@@ -2438,7 +2438,10 @@
       "maxSeekSteps?: number",
       "maxStepsPerFrame?: number",
       "models?: ModelLibrary",
+      "onContextLost?: (view: FlowView) => void",
+      "onContextRestored?: (view: FlowView) => void",
       "quality?: \"high\" | \"low\" | \"auto\"",
+      "qualityOptions?: Partial<ViewQualitySettings>",
       "reducedMotion?: boolean",
       "renderers?: EquipmentRenderer[]",
       "source: Simulation | Timeline<unknown>",
@@ -2487,7 +2490,7 @@
       "height: 0 | 2 | 1",
       "outfit: number",
       "sex: \"male\" | \"female\"",
-      "skin: \"african\" | \"asian\" | \"european\" | \"medium\""
+      "skin: \"medium\" | \"african\" | \"asian\" | \"european\""
     ],
     "dnaOf": [
       "(key: number) => Dna"
@@ -2521,6 +2524,7 @@
       "bottlenecks: { id: string; value: number; kind: \"utilisation\" | \"congestion\"; }[]",
       "camera: PerspectiveCamera | OrthographicCamera",
       "closeGallery: () => void",
+      "contextLost: boolean",
       "controls: OrbitControls<Camera>",
       "dispose: () => void",
       "equipment: Group<Object3DEventMap>",
@@ -2543,6 +2547,7 @@
       "play: () => void",
       "playing: boolean",
       "quality: \"high\" | \"low\"",
+      "qualitySettings: ViewQualitySettings",
       "reducedMotion: boolean",
       "renderAt: (t: number) => void",
       "renderWith: (fn: ((renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera | OrthographicCamera) => void) | null) => void",
@@ -2561,6 +2566,7 @@
       "setHeat: (kind: HeatKind | null) => void",
       "setMarkers: (fn: ((sim: Simulation) => readonly ViewMarker[]) | null) => void",
       "setModels: (models: ModelLibrary | null) => void",
+      "setQuality: (quality: QualityPreset | QualityOptions) => void",
       "setView: (mode: ViewMode) => void",
       "showStats: (show: boolean) => void",
       "sim: Simulation",
@@ -2592,7 +2598,10 @@
       "maxSeekSteps?: number",
       "maxStepsPerFrame?: number",
       "models?: ModelLibrary",
+      "onContextLost?: (view: FlowView) => void",
+      "onContextRestored?: (view: FlowView) => void",
       "quality?: \"high\" | \"low\" | \"auto\"",
+      "qualityOptions?: Partial<ViewQualitySettings>",
       "reducedMotion?: boolean",
       "renderer?: WebGLRenderer",
       "renderers?: EquipmentRenderer[]",
@@ -2681,6 +2690,7 @@
       "dispose: () => void",
       "environment: Texture<unknown, TextureEventMap>",
       "objects: Object3D<Object3DEventMap>[]",
+      "restore?: () => void",
       "sun: DirectionalLight"
     ],
     "LIGHTING_PRESETS": [
@@ -2700,6 +2710,7 @@
       "hoveredId: number",
       "idAt: (i: number | undefined) => number | null",
       "idOf: (object: Object3D, i: number | undefined) => number | null",
+      "lodScale: number",
       "mesh: InstancedMesh<BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>, Material<MaterialEventMap> | Material<MaterialEventMap>[], Object3DEventMap>",
       "motion?: LoadMotion",
       "object: Group<Object3DEventMap>",
@@ -2838,6 +2849,12 @@
       "spec: ModelSpec",
       "tint: boolean",
       "variants: PreparedModel[]"
+    ],
+    "QualityOptions": [
+      "{ preset?: QualityPreset; shadows?: boolean; shadowMapSize?: number; pixelRatio?: number; anisotropy?: number; lodScale?: number; }"
+    ],
+    "QualityPreset": [
+      "\"high\" | \"low\" | \"medium\""
     ],
     "rectProfile": [
       "(width: number, bottom: number, top: number, offset?: number) => [number, number][]"
@@ -3033,6 +3050,14 @@
     ],
     "ViewMode": [
       "\"ride\" | \"orbit\" | \"plan\" | \"walk\""
+    ],
+    "ViewQualitySettings": [
+      "anisotropy: number",
+      "lodScale: number",
+      "pixelRatio: number",
+      "preset: QualityPreset",
+      "shadowMapSize: number",
+      "shadows: boolean"
     ],
     "Walker": [
       "new (world: CollisionWorld | null, opts?: WalkOptions) => Walker",
@@ -3258,9 +3283,12 @@
       "maxSeekSteps?: number",
       "maxStepsPerFrame?: number",
       "models?: ModelLibrary",
+      "onContextLost?: (view: FlowView) => void",
+      "onContextRestored?: (view: FlowView) => void",
       "onReady?: (view: FlowView) => void",
       "onSelect?: (load: Load | null) => void",
       "quality?: \"high\" | \"low\" | \"auto\"",
+      "qualityOptions?: Partial<ViewQualitySettings>",
       "reducedMotion?: boolean",
       "renderer?: WebGLRenderer",
       "renderers?: EquipmentRenderer[]",
