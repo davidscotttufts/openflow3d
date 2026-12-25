@@ -19,6 +19,7 @@ import type { Load } from '../core/load.js';
 import type { Pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import type { Theme } from './theme.js';
+import type { LoadMotion } from './motion.js';
 
 /** Geometry for a load: a plain box standing in for a tote, base at y = 0, 1 × 1 × 1 before scaling. */
 export function toteGeometry(): BufferGeometry {
@@ -63,6 +64,8 @@ export class LoadLayer {
   colorOf: ((load: Load) => number | undefined) | undefined;
   /** Loads to leave out, because something else draws them (e.g. pallets drawn with their stacks). */
   skip: ((load: Load) => boolean) | undefined;
+  /** Turns each simulated pose into the drawn one (`loadMotion`); unset or null (the default) draws the simulated pose. */
+  declare motion?: LoadMotion | null;
   selectedId: number | null = null;
   hoveredId: number | null = null;
   /** Number of loads drawn in the last sync. */
@@ -150,6 +153,7 @@ export class LoadLayer {
     sim.forEachLoad((load, pose) => {
       if (restart) return;
       if (this.skip?.(load)) return;
+      this.motion?.(load, pose, sim);
       let model: PreparedModel | null = models?.forLoadOf(load) ?? null;
       if (model && model.far.length && camera) {
         const dx = pose.x - _cam.x;

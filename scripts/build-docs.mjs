@@ -69,6 +69,7 @@ const pages = [
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
+  ['docs/motion.md', 'motion.html', 'Believable load motion (visual only)'],
   ['docs/share.md', 'share.html', 'Watching together (shared viewing)'],
   ['docs/bundles.md', 'bundles.html', 'Signed and encrypted model bundles'],
   ['docs/splat.md', 'splat.html', 'Splat backdrop of the real building'],

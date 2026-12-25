@@ -2701,6 +2701,7 @@
       "idAt: (i: number | undefined) => number | null",
       "idOf: (object: Object3D, i: number | undefined) => number | null",
       "mesh: InstancedMesh<BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>, Material<MaterialEventMap> | Material<MaterialEventMap>[], Object3DEventMap>",
+      "motion?: LoadMotion",
       "object: Group<Object3DEventMap>",
       "pick: (raycaster: Raycaster) => number | null",
       "selectedId: number",
@@ -2711,6 +2712,18 @@
     ],
     "loadModels": [
       "(slots: ModelSlots, opts?: ModelLoaderOptions) => Promise<ModelLibrary>"
+    ],
+    "loadMotion": [
+      "(opts?: LoadMotionOptions) => LoadMotion"
+    ],
+    "LoadMotion": [
+      "(load: Load, pose: Pose, sim: Simulation) => Pose"
+    ],
+    "LoadMotionOptions": [
+      "chordHeadings?: boolean",
+      "easeDistance?: number",
+      "easedJoins?: boolean",
+      "stationEntry?: boolean"
     ],
     "materialCache": [
       "() => BuildContext[\"material\"] & { dispose(): void; owns(m: unknown): boolean; }"
@@ -2851,6 +2864,9 @@
     ],
     "robotPicker": [
       "(share: number) => (key: number) => boolean"
+    ],
+    "setMotion": [
+      "(view: FlowView, motion: LoadMotion | null) => void"
     ],
     "SEXES": [
       "readonly [\"male\", \"female\"]"

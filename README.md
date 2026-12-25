@@ -105,6 +105,8 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 
 Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
 
+Loads can be drawn turning smoothly through corners and easing across joins and into stations with `setMotion(view, loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true }))` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
+
 ## React
 
 ```tsx

@@ -9,7 +9,7 @@ The public API is everything exported from the package's entry points, and nothi
 | Entry point | What it holds |
 |---|---|
 | `openflow3d` | Simulation engine, equipment, scenarios (spec, validation, builder, comparison), metrics and export |
-| `openflow3d/three` | `FlowView`, renderers, models, lighting, themes, heat maps, strings, render hook |
+| `openflow3d/three` | `FlowView`, renderers, models, lighting, themes, heat maps, strings, render hook, believable load motion (`loadMotion`, `setMotion`, [motion.md](motion.md)) |
 | `openflow3d/react` | `<OpenFlowView>` and the UI kit (React 18 and 19) |
 | `openflow3d/r3f` | `<FlowScene>` for react-three-fiber |
 | `openflow3d/assets` | GLB writing and inspection |
