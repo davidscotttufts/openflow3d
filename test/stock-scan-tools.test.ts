@@ -68,6 +68,20 @@ describe.skipIf(!built)('openflow3d stock-scan', () => {
     expect((await cli('stock-scan', site, '--scan', scan, '--map', bad)).err).toMatch(/location\.pattern: it has no \{level\}/);
     expect((await cli('stock-scan', site, '--scan', scan, '--truck', 'x')).err).toMatch(/--truck does not apply to stock-scan/);
   }, 220_000);
+
+  it('--now takes seconds or a clock time HH:MM[:SS], and says so for anything else', async () => {
+    const at = async (now: string) => {
+      const r = await cli('stock-scan', site, '--scan', scan, '--map', map, '--now', now, '--json');
+      expect(r.code).toBe(0);
+      return JSON.parse(r.out);
+    };
+    const clock = await at('0:01:30');
+    expect(clock.book).toEqual({ source: 'model', at: 90, seed: 7 });
+    expect(clock).toEqual(await at('90'));
+    expect((await at('0:02')).book.at).toBe(120);
+    for (const bad of ['six', '1:75', '1:30:99', '1:2', '-5', '90m'])
+      expect((await cli('stock-scan', site, '--scan', scan, '--map', map, '--now', bad)).err, bad).toContain(`--now must be seconds (5400) or a clock time HH:MM or HH:MM:SS (1:30, 06:30:15), not "${bad}"`);
+  }, 220_000);
 });
 
 describe.skipIf(!built)('stock_scan', () => {

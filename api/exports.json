@@ -741,6 +741,7 @@
     "Volume": "interface"
   },
   "./live": {
+    "AnalogMessage": "interface",
     "ApplyResult": "type",
     "checkControllerMessage": "function",
     "CONTROLLER_LIMITS": "const",
@@ -757,10 +758,12 @@
     "LiveAlarm": "interface",
     "LiveConveyor": "class",
     "LiveConveyorOptions": "interface",
+    "LiveCounterReset": "interface",
     "LiveProblem": "interface",
     "LiveSource": "interface",
     "MESSAGE_KINDS": "const",
     "parseControllerRecording": "function",
+    "PlantAnalog": "interface",
     "PlantEquipment": "interface",
     "PlantZone": "interface",
     "STATION_STATES": "const",
@@ -769,6 +772,7 @@
     "validateControllerMap": "function"
   },
   "./live/node": {
+    "AnalogBridgePoint": "interface",
     "assertBridgeMap": "function",
     "BRIDGE_LIMITS": "const",
     "BridgeEmitter": "class",

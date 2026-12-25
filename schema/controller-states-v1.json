@@ -514,6 +514,82 @@
               "type": "number"
             }
           }
+        },
+        {
+          "description": "An analog value (a speed, a power, a temperature): any finite number, signed or scaled; recorded like a counter but never checked as one.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "value"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "analog"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds: Unix time, or another clock that does not go back when the gateway restarts."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "analog": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "An analog value's name, when no tag is used."
+            },
+            "kind": {
+              "const": "analog"
+            },
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "description": "The unit (\"m/s\", \"kW\"); shown, not converted."
+            }
+          }
         }
       ]
     },
@@ -1028,6 +1104,82 @@
               },
               "value": {
                 "type": "number"
+              }
+            }
+          },
+          {
+            "description": "An analog value (a speed, a power, a temperature): any finite number, signed or scaled; recorded like a counter but never checked as one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "value"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "analog"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds: Unix time, or another clock that does not go back when the gateway restarts."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "analog": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "An analog value's name, when no tag is used."
+              },
+              "kind": {
+                "const": "analog"
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "description": "The unit (\"m/s\", \"kW\"); shown, not converted."
               }
             }
           }

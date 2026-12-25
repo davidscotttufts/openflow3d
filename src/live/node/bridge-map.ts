@@ -75,14 +75,18 @@ export interface ReasonSource {
 
 /** One value read from the controller, and the controller message it becomes. */
 export interface BridgePoint {
-  /** The message's kind: "state" (a conveyor or machine), "station" (a station, a palletizer cell), "occupancy" (a photo-eye or zone) or "counter". */
+  /** The message's kind: "state" (a conveyor or machine), "station" (a station, a palletizer cell), "occupancy" (a photo-eye or zone) or "counter". A map may also hold analog points (`AnalogBridgePoint`, kind "analog"). */
   kind: 'state' | 'station' | 'occupancy' | 'counter';
   /** What the message is about: a tag in the controller mapping, ... */
   tag?: string;
   /** ... or a scenario id, ... */
   node?: string;
-  /** ... or for a counter, a counter name. Give exactly one. */
+  /** ... or for a counter, a counter name ... */
   counter?: string;
+  /** ... or for an analog value, its name. Give exactly one. */
+  analog?: string;
+  /** Analog: the value's unit ("m/s", "kW"), sent with each message. */
+  unit?: string;
   /** Read it over Modbus TCP ... */
   modbus?: ModbusAddress;
   /** ... or from OPC UA PubSub messages ... */
@@ -100,6 +104,17 @@ export interface BridgePoint {
   states?: Record<string, string>;
   /** State and station: where the reason (fault code) comes from. */
   reason?: ReasonSource;
+}
+
+/**
+ * A point that reads an analog value (a speed, a power, a temperature) and
+ * makes `analog` messages: signed or scaled with `scale` and `offset`, with an
+ * optional `unit`, kept apart from counters. It goes in a bridge map's
+ * `points` like any other (in TypeScript, `point as unknown as BridgePoint`:
+ * `BridgePoint` keeps the kinds of 1.0).
+ */
+export interface AnalogBridgePoint extends Omit<BridgePoint, 'kind' | 'invert' | 'states' | 'reason'> {
+  kind: 'analog';
 }
 
 export interface ModbusConnection {
@@ -229,14 +244,14 @@ export const BRIDGE_LIMITS = {
 } as const;
 
 const MAP_KEYS = ['$schema', 'version', 'name', 'source', 'heartbeat', 'modbus', 'opcua', 'opcuaClient', 'points', 'emulate'];
-const POINT_KEYS = ['kind', 'tag', 'node', 'counter', 'modbus', 'opcua', 'opcuaNode', 'bit', 'scale', 'offset', 'invert', 'states', 'reason'];
+const POINT_KEYS = ['kind', 'tag', 'node', 'counter', 'analog', 'unit', 'modbus', 'opcua', 'opcuaNode', 'bit', 'scale', 'offset', 'invert', 'states', 'reason'];
 const MODBUS_KEYS = ['unit', 'table', 'address', 'type', 'order'];
 const OPCUA_KEYS = ['publisher', 'writerGroup', 'dataSetWriter', 'field', 'nodeId'];
 const REASON_KEYS = ['modbus', 'opcua', 'opcuaNode', 'none', 'reasons'];
 const NODE_KEYS = ['nodeId', 'samplingInterval'];
 const CLIENT_KEYS = ['endpoint', 'securityPolicy', 'securityMode', 'publishingInterval', 'samplingInterval', 'queueSize', 'keepAliveCount', 'timeout', 'retry'];
 const CONN_KEYS = ['host', 'port', 'every', 'timeout', 'timeoutsBeforeReconnect', 'maxRegisters', 'maxBits', 'gap', 'retry'];
-const POINT_KINDS: readonly BridgePoint['kind'][] = ['state', 'station', 'occupancy', 'counter'];
+const POINT_KINDS: readonly string[] = ['state', 'station', 'occupancy', 'counter', 'analog'];
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v: unknown, max: number = CONTROLLER_LIMITS.idLength): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -444,7 +459,7 @@ export function validateBridgeMap(map: unknown): string[] {
       out.push(`points[${i}] must be an object { kind, tag, modbus | opcua }`);
       return;
     }
-    const name = isText(p.tag) ? p.tag : isText(p.node) ? p.node : isText(p.counter) ? p.counter : '';
+    const name = isText(p.tag) ? p.tag : isText(p.node) ? p.node : isText(p.counter) ? p.counter : isText(p.analog) ? p.analog : '';
     const w = `points[${i}]${name ? ` (${name})` : ''}`;
     let bad = false;
     for (const k of Object.keys(p))
@@ -453,16 +468,22 @@ export function validateBridgeMap(map: unknown): string[] {
         bad = true;
       }
     if (bad) return;
-    if (!POINT_KINDS.includes(p.kind as BridgePoint['kind'])) {
+    if (typeof p.kind !== 'string' || !POINT_KINDS.includes(p.kind)) {
       out.push(`${w}.kind must be one of ${POINT_KINDS.join(', ')}, got ${JSON.stringify(p.kind)}`);
       return;
     }
-    const kind = p.kind as BridgePoint['kind'];
-    const address = ['tag', 'node', 'counter'].filter((k) => p[k] !== undefined);
-    if (address.length !== 1) out.push(`${w}: give exactly one of tag, node or counter`);
+    const kind = p.kind as BridgePoint['kind'] | 'analog';
+    const address = ['tag', 'node', 'counter', 'analog'].filter((k) => p[k] !== undefined);
+    if (address.length !== 1) out.push(p.analog !== undefined || kind === 'analog' ? `${w}: give exactly one of tag, node, counter or analog` : `${w}: give exactly one of tag, node or counter`);
     for (const k of address) if (!isText(p[k])) out.push(`${w}.${k} must be text of 1 to ${CONTROLLER_LIMITS.idLength} characters`);
     if (p.counter !== undefined && kind !== 'counter') out.push(`${w}: counter is only for kind "counter"`);
+    if (p.analog !== undefined && kind !== 'analog') out.push(`${w}: analog is only for kind "analog"`);
     if (p.node !== undefined && kind === 'counter') out.push(`${w}: a counter point names a tag or a counter, not a node`);
+    if (p.node !== undefined && kind === 'analog') out.push(`${w}: an analog point names a tag or an analog name, not a node`);
+    if (p.unit !== undefined) {
+      if (kind !== 'analog') out.push(`${w}.unit is only for kind "analog"`);
+      else if (!isText(p.unit, CONTROLLER_LIMITS.unitLength)) out.push(`${w}.unit must be text of 1 to ${CONTROLLER_LIMITS.unitLength} characters`);
+    }
     // Two points making the same message about the same thing would fight: each change of one undoes the other.
     if (address.length === 1 && isText(p[address[0]!])) {
       const key = `${kind}|${address[0]}|${p[address[0]!]}`;
