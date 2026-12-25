@@ -117,8 +117,9 @@ There are two ways, and a brick may use both.
 **`${name}` inside a text.** Every text in the fragment may hold `${name}`,
 which is replaced by that parameter's value: `"mergePolicy": "${policy}"`,
 `"load": { "kind": "${kind}" }`. The text stays a text. Write `$${` for a
-plain `${`. A value is put in as it is: a `${…}` inside a value is not filled
-in again.
+plain `${`. A `${` that names no parameter, or has no `}` after a name, is an
+error. A value is put in as it is: a `${…}` inside a value is not filled in
+again.
 
 **`bind`, for whole values.** Each entry puts one value where a JSON pointer
 ([RFC 6901](https://www.rfc-editor.org/rfc/rfc6901)) says. This is how a
