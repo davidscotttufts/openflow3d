@@ -6721,6 +6721,9 @@
     "Aim": [
       "string | Point3"
     ],
+    "angleOfView": [
+      "(focalLength: number, size: number) => number"
+    ],
     "AppliedScript": [
       "building: BuildingShell",
       "cinema: Cinema",
@@ -6745,6 +6748,9 @@
     ],
     "attachCinema": [
       "(view: FlowView, opts?: CinemaOptions) => Cinema"
+    ],
+    "blurCircle": [
+      "(focalLength: number, fStop: number, focus: number, distance: number) => number"
     ],
     "BodyPose": [
       "h: number",
@@ -6781,6 +6787,7 @@
       "z1: number"
     ],
     "CameraAtOptions": [
+      "aspect?: number",
       "reduced?: boolean"
     ],
     "CameraPath": [
@@ -6799,9 +6806,15 @@
       "resolve?: TargetResolver"
     ],
     "CameraPose": [
+      "fStop?: number",
+      "focalLength?: number",
+      "focus?: number",
       "fov?: number",
       "position: Vec3",
+      "roll?: number",
+      "sensor?: readonly [number, number]",
       "shot: number",
+      "shutterAngle?: number",
       "target: Vec3"
     ],
     "carryPose": [
@@ -6871,7 +6884,8 @@
     ],
     "CinemaIssue": [
       "message: string",
-      "path: string"
+      "path: string",
+      "severity?: \"warning\""
     ],
     "cinemaJsonSchema": [
       "Record<string, unknown>"
@@ -6949,16 +6963,25 @@
       "surfaces?: Partial<Record<SurfaceName, SurfaceSpec>>",
       "vests?: boolean"
     ],
+    "circleOfConfusion": [
+      "(sensor?: Sensor) => number"
+    ],
     "CraneShot": [
       "azimuth: number",
       "caption?: string",
       "distance: number",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "fromHeight: number",
       "kind: \"crane\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "target: Aim",
       "title?: string",
@@ -6973,6 +6996,9 @@
     ],
     "DEFAULT_COLORS": [
       "Readonly<Record<keyof ThemeColors, number>>"
+    ],
+    "depthOfFieldLook": [
+      "(camera: { focalLength: number; fStop: number; focus: number; sensorHeight: number; }) => { blur: number; focus: number; }"
     ],
     "DockingInput": [
       "dock: BodyPose",
@@ -7047,10 +7073,16 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "from: Point3",
       "kind: \"dolly\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "target: Aim",
       "title?: string",
@@ -7089,6 +7121,9 @@
       "seed?: number",
       "weather?: WeatherSpec"
     ],
+    "exposureTime": [
+      "(shutterAngle: number, fps: number) => number"
+    ],
     "FacadeOptions": [
       "colors: Record<keyof ThemeColors, number>",
       "drop: number",
@@ -7122,6 +7157,9 @@
       "z0: number",
       "z1: number"
     ],
+    "focalLengthFor": [
+      "(angle: number, size: number) => number"
+    ],
     "FollowShot": [
       "ahead?: number",
       "azimuth?: number",
@@ -7129,9 +7167,15 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "kind: \"follow\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "side?: number",
       "smooth?: number",
       "start: number",
@@ -7174,10 +7218,16 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "kind: \"hold\"",
       "position: Point3",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "target: Aim",
       "title?: string",
@@ -7187,6 +7237,12 @@
       "centre: Vector3",
       "width: number",
       "yaw: number"
+    ],
+    "horizontalFov": [
+      "(focalLength: number, sensor?: Sensor, aspect?: number) => number"
+    ],
+    "hyperfocal": [
+      "(focalLength: number, fStop: number, coc: number) => number"
     ],
     "Interior": [
       "dispose: () => void",
@@ -7220,10 +7276,16 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "keys: { at: number; position: Point3; target: Aim; }[]",
       "kind: \"keys\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "title?: string",
       "transition?: Transition"
@@ -7232,6 +7294,10 @@
       "new (renderer: WebGLRenderer, samples?: number) => Lens",
       "dispose: () => void",
       "render: (scene: Scene, camera: PerspectiveCamera, look: LookState, exposure: number, focus: number) => void"
+    ],
+    "LENS_BLUR": [
+      "radius: 0.012",
+      "strength: 1.4"
     ],
     "lifter": [
       "(o: { object: Object3D; animations?: readonly AnimationClip[]; at: { x: number; z: number; yaw: number; }; from: Vector3; to: Vector3; width?: number; cycle?: number; start?: number; }) => { group: Group; update(t: number): void; boxAt(t: number): { position: Vector3; yaw: number; held: boolean; }; }"
@@ -7345,13 +7411,19 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "from: number",
       "height: number",
       "kind: \"orbit\"",
       "lookUp?: number",
       "radius: number",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "title?: string",
       "to: number",
@@ -7398,6 +7470,47 @@
       "path: [number, number][]",
       "speed?: number",
       "start?: number"
+    ],
+    "PHYSICAL_FIELDS": [
+      "readonly [\"focalLength\", \"sensor\", \"fStop\", \"focus\", \"shutterAngle\", \"roll\"]"
+    ],
+    "PHYSICAL_RANGES": [
+      "fStop: readonly [0.5, 128]",
+      "focalLength: readonly [1, 2000]",
+      "focus: readonly [0.01, 100000]",
+      "roll: readonly [-360, 360]",
+      "sensor: readonly [1, 200]",
+      "shutterAngle: readonly [1, 360]"
+    ],
+    "physicalAt": [
+      "(camera: PhysicalCamera, t: number) => PhysicalState | null"
+    ],
+    "PhysicalCamera": [
+      "fStop?: Keyed",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed"
+    ],
+    "PhysicalIssue": [
+      "message: string",
+      "path: string",
+      "severity?: \"warning\""
+    ],
+    "physicalIssues": [
+      "(o: Record<string, unknown>, path: string) => PhysicalIssue[]"
+    ],
+    "physicalLook": [
+      "<L extends { blur: number; focus: number; }>(look: L, shot: PhysicalState, distance: number, aspect?: number) => L"
+    ],
+    "PhysicalState": [
+      "fStop?: number",
+      "focalLength?: number",
+      "focus?: number",
+      "roll?: number",
+      "sensor?: readonly [number, number]",
+      "shutterAngle?: number"
     ],
     "pickQuality": [
       "(search?: string) => QualityName"
@@ -7512,8 +7625,32 @@
       "road: (a: string, b: string, opts?: { oneWay?: boolean; weight?: number; }) => RoadGraph",
       "route: (a: string, b: string) => string[] | null"
     ],
+    "rollUp": [
+      "(position: Vec3, target: Vec3, roll: number) => Vec3"
+    ],
     "scriptShots": [
       "(script: CinemaScript) => Shot[]"
+    ],
+    "Sensor": [
+      "readonly [number, number] | SensorFormat"
+    ],
+    "SENSOR_FORMATS": [
+      "Readonly<Record<SensorFormat, readonly [number, number]>>"
+    ],
+    "SENSOR_NAMES": [
+      "readonly SensorFormat[]"
+    ],
+    "sensorArea": [
+      "(sensor?: Sensor, aspect?: number) => readonly [number, number]"
+    ],
+    "SensorFormat": [
+      "\"full-frame\" | \"super35\" | \"aps-c\" | \"micro-four-thirds\" | \"1-inch\""
+    ],
+    "sensorSize": [
+      "(sensor?: Sensor) => readonly [number, number]"
+    ],
+    "sharpLimits": [
+      "(focalLength: number, fStop: number, focus: number, coc: number) => { near: number; far: number; }"
     ],
     "Shot": [
       "KeysShot | OrbitShot | DollyShot | CraneShot | FollowShot | HoldShot"
@@ -7523,7 +7660,8 @@
     ],
     "ShotIssue": [
       "message: string",
-      "path: string"
+      "path: string",
+      "severity?: \"warning\""
     ],
     "shotIssues": [
       "(shots: unknown, base?: string) => ShotIssue[]"
@@ -7881,6 +8019,9 @@
       "t: Float64Array<ArrayBuffer>",
       "x: Float64Array<ArrayBuffer>",
       "z: Float64Array<ArrayBuffer>"
+    ],
+    "verticalFov": [
+      "(focalLength: number, sensor?: Sensor, aspect?: number) => number"
     ],
     "WallFader": [
       "new (objects: readonly Object3D[], opts?: WallFaderOptions) => WallFader",

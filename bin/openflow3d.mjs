@@ -1469,7 +1469,9 @@ switch (cmd) {
     let cinema;
     if (flags.cinema) {
       cinema = read(flags.cinema);
-      const issues = validateCinema(cinema, { scenario });
+      const found = validateCinema(cinema, { scenario });
+      for (const w of found.filter((i) => i.severity === 'warning')) console.warn(`openflow3d: ${flags.cinema}: ${w.path || '(root)'}: ${w.message}`);
+      const issues = found.filter((i) => i.severity !== 'warning');
       if (issues.length) fail(`${flags.cinema}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
     }
     if (flags['include-sensitive-cameras'] && !flags.cameras) fail('--include-sensitive-cameras needs --cameras <cameras.json>');

@@ -83,6 +83,8 @@ export interface CinemaScript {
 export interface CinemaIssue {
   path: string;
   message: string;
+  /** 'warning' for something that works but is probably not meant (a shot's `fov` beside its `focalLength`). Without it, the issue is an error. */
+  severity?: 'warning';
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -122,7 +124,8 @@ const suggest = (k: string, known: readonly string[]) => {
 /**
  * Every problem in a cinema script, with paths (empty when it is valid). With
  * `scenario`, names of nodes and docks (`node:`, `truck:`, `trucks`) are
- * checked against it.
+ * checked against it. An issue with `severity: 'warning'` (a shot's `fov`
+ * beside its `focalLength`, say) does not make the script invalid.
  */
 export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { id?: unknown; type?: unknown }[] } } = {}): CinemaIssue[] {
   const out: CinemaIssue[] = [];
@@ -178,10 +181,10 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
       known(c, ['shots'], 'camera');
       const issues = shotIssues(c.shots, 'camera.shots');
       out.push(...issues);
-      if (!issues.length)
+      if (!issues.some((i) => i.severity !== 'warning'))
         (c.shots as Shot[]).forEach((sh, i) => {
           const p = `camera.shots[${i}]`;
-          for (const k of ['around', 'target'] as const) if (k in sh) ref((sh as unknown as Record<string, unknown>)[k], `${p}.${k}`);
+          for (const k of ['around', 'target', 'focus'] as const) if (k in sh) ref((sh as unknown as Record<string, unknown>)[k], `${p}.${k}`);
           if (sh.kind === 'keys') sh.keys.forEach((k, j) => ref(k.target, `${p}.keys[${j}].target`));
         });
     } else if ('tour' in c) {
@@ -507,9 +510,9 @@ export function modelCredit(bytes: ArrayBuffer): string | null {
   }
 }
 
-/** The script, or an error listing every problem with its path. */
+/** The script, or an error listing every problem with its path. Warnings (`severity: 'warning'`) do not throw. */
 export function assertCinema(script: unknown, opts: Parameters<typeof validateCinema>[1] = {}): CinemaScript {
-  const issues = validateCinema(script, opts);
+  const issues = validateCinema(script, opts).filter((i) => i.severity !== 'warning');
   if (issues.length) throw new Error(`Invalid cinema script:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
   return script as CinemaScript;
 }

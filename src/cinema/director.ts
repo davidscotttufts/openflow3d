@@ -6,6 +6,7 @@ import { Color, type PerspectiveCamera, type Scene, type Texture, Vector3, type 
 import { type RenderHookOptions, installRenderHook } from '../three/render-hook.js';
 import type { FlowView } from '../three/view.js';
 import { type CameraPose, CameraPath, type Shot, type TargetPose, type TargetResolver } from './camera.js';
+import { physicalLook, rollUp } from './physical.js';
 import type { Dollhouse, WallFader } from './cutaway.js';
 import type { EnvironmentSpec, SkyState } from './environment.js';
 import { type LookSpec, type LookState, lookAt } from './look.js';
@@ -365,9 +366,12 @@ export class Cinema {
     const persp = this.view.perspective;
     let target = { x: this.view.controls.target.x, y: this.view.controls.target.y, z: this.view.controls.target.z };
     if (this.path && this.active && camera === persp) {
-      const pose = this.path.at(t, { reduced: this.reducedMotion });
+      const pose = this.path.at(t, { reduced: this.reducedMotion, aspect: persp.aspect });
       persp.position.set(pose.position.x, pose.position.y, pose.position.z);
-      persp.up.set(0, 1, 0);
+      if (pose.roll) {
+        const up = rollUp(pose.position, pose.target, pose.roll);
+        persp.up.set(up.x, up.y, up.z);
+      } else persp.up.set(0, 1, 0);
       persp.lookAt(pose.target.x, pose.target.y, pose.target.z);
       const fov = pose.fov ?? this.fov0;
       if (persp.fov !== fov) {
@@ -383,6 +387,10 @@ export class Cinema {
     if (this.sky) this.lastSky = this.sky.update(t, camera.position, { renderer, still: this.reducedMotion });
     this.focusDistance = Math.hypot(camera.position.x - target.x, camera.position.y - target.y, camera.position.z - target.z);
     if (this.lookSpec && this.sky) this.light(t, renderer, camera, target);
+    // A shot with a physical camera sets the depth of field itself: its focus in place of the look's, and with
+    // an f-stop the blur of that lens in place of the look's `blur`.
+    const shot = this.path && this.active && camera === persp ? this.lastPose : null;
+    if (this.lastLook && shot && (shot.focus !== undefined || shot.fStop !== undefined)) this.lastLook = physicalLook(this.lastLook, shot, this.focusDistance, persp.aspect);
     this.updateCaption(t);
   }
 

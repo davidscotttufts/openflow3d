@@ -4,6 +4,7 @@
 // is damped by frame time: a "follow" shot smooths its target by averaging the
 // target's pose over a window of simulation time, not by easing frame to frame.
 import { type Ease, EASES, type Keyed, type Vec3, dist3, ease, keyedAt, lerp, lerp3, splineSegment } from './math.js';
+import { PHYSICAL_FIELDS, type PhysicalCamera, focalLengthFor, physicalAt, physicalIssues, sensorArea, verticalFov } from './physical.js';
 
 /** A point in world metres, as in scenario JSON: [x, y, z] (+Y up). */
 export type Point3 = readonly [number, number, number];
@@ -30,7 +31,11 @@ export type TargetResolver = (name: string, t: number) => TargetPose | null;
 /** How a shot begins: a hard cut (default), or a blend from the previous shot over `blend` seconds. */
 export type Transition = 'cut' | { blend: number; ease?: Ease; /** Lift the camera this many metres at the middle of the blend (a fly-over). Default 0. */ arc?: number };
 
-interface ShotBase {
+/**
+ * What every shot has. A shot may also describe its camera physically (`focalLength`, `sensor`, `fStop`, `focus`,
+ * `shutterAngle`, `roll`: see `PhysicalCamera`); without those fields it is drawn as it always was.
+ */
+interface ShotBase extends PhysicalCamera {
   /** Simulation time (seconds) the shot starts. Shots must be in time order. */
   start: number;
   /** Simulation time the shot ends. After it, the shot holds its last pose until the next one starts. */
@@ -38,7 +43,7 @@ interface ShotBase {
   /** How the shot's own move is timed over [start, end]. Default 'smooth'. */
   ease?: Ease;
   transition?: Transition;
-  /** Vertical field of view in degrees: a number, or [time, degrees] keys (absolute times). Default: the view's own. */
+  /** Vertical field of view in degrees: a number, or [time, degrees] keys (absolute times). Default: the view's own. Not used when the shot has a `focalLength`. */
   fov?: Keyed;
   /** A short title for the shot (a tour stop's name), for captions. */
   title?: string;
@@ -121,10 +126,22 @@ export const SHOT_KINDS = ['keys', 'orbit', 'dolly', 'crane', 'follow', 'hold'] 
 export interface CameraPose {
   position: Vec3;
   target: Vec3;
-  /** Degrees; undefined to keep the view's own. */
+  /** Degrees; undefined to keep the view's own. With a `focalLength`, the vertical field of view of that lens on the shot's sensor. */
   fov?: number;
   /** Index of the shot in force (−1 with no shots). */
   shot: number;
+  /** Focal length, mm, when the shot gives one. */
+  focalLength?: number;
+  /** The shot's sensor, `[width, height]` in mm, when the shot gives a focal length. */
+  sensor?: readonly [number, number];
+  /** The f-stop, when the shot gives one. */
+  fStop?: number;
+  /** Focus distance from the camera, m, when the shot gives a `focus` (a distance, or the distance to the point or target it names). */
+  focus?: number;
+  /** Shutter angle, degrees, when the shot gives one. */
+  shutterAngle?: number;
+  /** Roll about the viewing direction, degrees (clockwise seen from behind the camera), when a shot gives one. */
+  roll?: number;
 }
 
 export interface CameraPathOptions {
@@ -139,6 +156,12 @@ export interface CameraAtOptions {
    * transition is a cut. For `prefers-reduced-motion` and `?still`.
    */
   reduced?: boolean;
+  /**
+   * The picture's width / height. A shot with a `focalLength` then gets the
+   * field of view of the part of its sensor such a picture uses (see
+   * `sensorArea`). Without it, the sensor's own shape is used.
+   */
+  aspect?: number;
 }
 
 const DEG = Math.PI / 180;
@@ -163,7 +186,7 @@ export class CameraPath {
   private resolver: TargetResolver | null;
 
   constructor(shots: readonly Shot[], opts: CameraPathOptions = {}) {
-    const issues = shotIssues(shots, 'shots');
+    const issues = shotIssues(shots, 'shots').filter((i) => i.severity !== 'warning');
     if (issues.length) throw new RangeError(`CameraPath: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     this.shots = shots.map((s) => ({ ...s }));
     this.resolver = opts.resolve ?? null;
@@ -207,24 +230,25 @@ export class CameraPath {
     if (!Number.isFinite(t)) throw new RangeError(`CameraPath.at: t must be a finite number of seconds, got ${String(t)}`);
     const i = this.shotIndex(t);
     if (i < 0) return { position: { x: 20, y: 20, z: 20 }, target: { x: 0, y: 0, z: 0 }, shot: -1 };
-    const pose = opts.reduced ? this.poseOf(this.shots[i]!, this.shots[i]!.start) : this.blended(i, t);
+    const pose = opts.reduced ? this.poseOf(this.shots[i]!, this.shots[i]!.start, opts.aspect) : this.blended(i, t, opts.aspect);
     return { ...pose, shot: i };
   }
 
   /** Shot i's pose at time t, with its blend from the shot before it. */
-  private blended(i: number, t: number): Omit<CameraPose, 'shot'> {
+  private blended(i: number, t: number, aspect?: number): Omit<CameraPose, 'shot'> {
     const shot = this.shots[i]!;
-    const own = this.poseOf(shot, t);
+    const own = this.poseOf(shot, t, aspect);
     const tr = shot.transition ?? 'cut';
     if (i === 0 || tr === 'cut' || tr.blend <= 0 || t >= shot.start + tr.blend) return own;
     // From what the previous shot shows at this time (its end pose once it has ended): with its own
     // blend, which goes on if this shot starts before that is over.
-    const prev = this.blended(i - 1, t);
+    const prev = this.blended(i - 1, t, aspect);
     const u = ease(tr.ease ?? 'smooth', (t - shot.start) / tr.blend);
     const position = lerp3(prev.position, own.position, u);
     position.y += (tr.arc ?? 0) * Math.sin(Math.PI * u);
     const fov = own.fov !== undefined && prev.fov !== undefined ? lerp(prev.fov, own.fov, u) : own.fov;
-    return { position, target: lerp3(prev.target, own.target, u), ...(fov !== undefined ? { fov } : {}) };
+    const pose: Omit<CameraPose, 'shot'> = { position, target: lerp3(prev.target, own.target, u), ...(fov !== undefined ? { fov } : {}) };
+    return isPhysical(prev) || isPhysical(own) ? blendPhysical(pose, prev, own, u, aspect) : pose;
   }
 
   /**
@@ -253,12 +277,20 @@ export class CameraPath {
   }
 
   /** A shot's own pose at time t (clamped to the shot: before it starts, its first pose; after it ends, its last). */
-  private poseOf(shot: Shot, t: number): Omit<CameraPose, 'shot'> {
+  private poseOf(shot: Shot, t: number, aspect?: number): Omit<CameraPose, 'shot'> {
     const len = shot.end - shot.start;
     const tc = Math.min(shot.end, Math.max(shot.start, t));
     const u = len > 0 ? ease(shot.ease ?? 'smooth', (tc - shot.start) / len) : 1;
-    const fov = shot.fov === undefined ? undefined : keyedAt(shot.fov, tc);
-    const out = (position: Vec3, target: Vec3) => ({ position, target, ...(fov !== undefined ? { fov } : {}) });
+    const physical = physicalAt(shot, tc);
+    // A focal length wins over `fov`: the vertical field of view of that lens on the part of the sensor the picture uses.
+    const fov = physical?.focalLength !== undefined ? verticalFov(physical.focalLength, physical.sensor, aspect) : shot.fov === undefined ? undefined : keyedAt(shot.fov, tc);
+    const out = (position: Vec3, target: Vec3): Omit<CameraPose, 'shot'> => {
+      const pose: Omit<CameraPose, 'shot'> = { position, target, ...(fov !== undefined ? { fov } : {}) };
+      if (!physical) return pose;
+      // A focus on a point or a named target: its distance from the camera at this time.
+      const focus = physical.focus ?? (shot.focus !== undefined ? dist3(position, this.aim(shot.focus as Aim, tc, shot)) : undefined);
+      return { ...pose, ...physical, ...(focus !== undefined ? { focus } : {}) };
+    };
     switch (shot.kind) {
       case 'hold':
         return out(p3(shot.position), this.aim(shot.target, tc, shot));
@@ -340,6 +372,30 @@ export class CameraPath {
     }
     return { x: x / wsum, y: y / wsum, z: z / wsum, yaw: Math.atan2(s, c) };
   }
+}
+
+const isPhysical = (p: Omit<CameraPose, 'shot'>) => p.focalLength !== undefined || p.fStop !== undefined || p.focus !== undefined || p.shutterAngle !== undefined || p.roll !== undefined;
+
+/**
+ * The physical camera of a blend from `prev` to `own`, the share `u` of the
+ * way: numbers both shots give move from one to the other, a number only the
+ * new shot gives is the new shot's, and a roll only one of them gives moves
+ * from or to level. The focal length is then the one that gives the blended
+ * field of view on the new shot's sensor, so the two always agree.
+ */
+function blendPhysical(pose: Omit<CameraPose, 'shot'>, prev: Omit<CameraPose, 'shot'>, own: Omit<CameraPose, 'shot'>, u: number, aspect?: number): Omit<CameraPose, 'shot'> {
+  const mix = (a: number | undefined, b: number | undefined) => (b === undefined ? undefined : a === undefined ? b : lerp(a, b, u));
+  const out: Omit<CameraPose, 'shot'> = { ...pose };
+  if (own.focalLength !== undefined && own.sensor) {
+    out.sensor = own.sensor;
+    out.focalLength = pose.fov !== undefined && prev.fov !== undefined ? focalLengthFor(pose.fov, sensorArea(own.sensor, aspect)[1]) : own.focalLength;
+  }
+  for (const k of ['fStop', 'focus', 'shutterAngle'] as const) {
+    const v = mix(prev[k], own[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  if (prev.roll !== undefined || own.roll !== undefined) out.roll = lerp(prev.roll ?? 0, own.roll ?? 0, u);
+  return out;
 }
 
 /** A spline point at the share `along` (0..1) of the key count, so each key is reached at its own time. */
@@ -432,6 +488,8 @@ export function tour(pois: readonly PointOfInterest[], opts: TourOptions = {}): 
 export interface ShotIssue {
   path: string;
   message: string;
+  /** 'warning' for something that works but is probably not meant (a `fov` beside a `focalLength`). Without it, the issue is an error. */
+  severity?: 'warning';
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -446,9 +504,9 @@ const SHOT_FIELDS: Record<Shot['kind'], string[]> = {
   follow: ['target', 'back', 'up', 'side', 'ahead', 'smooth', 'azimuth'],
   hold: ['position', 'target'],
 };
-const COMMON = ['kind', 'start', 'end', 'ease', 'transition', 'fov', 'title', 'caption', 'fallback'];
+const COMMON = ['kind', 'start', 'end', 'ease', 'transition', 'fov', 'title', 'caption', 'fallback', ...PHYSICAL_FIELDS];
 
-/** Every problem in a list of shots (empty when it is valid). */
+/** Every problem in a list of shots (empty when it is valid). An issue with `severity: 'warning'` does not make the shots invalid. */
 export function shotIssues(shots: unknown, base = 'shots'): ShotIssue[] {
   const out: ShotIssue[] = [];
   const err = (path: string, message: string) => out.push({ path, message });
@@ -488,6 +546,7 @@ export function shotIssues(shots: unknown, base = 'shots'): ShotIssue[] {
     }
     for (const k of ['title', 'caption'] as const) if (o[k] !== undefined && typeof o[k] !== 'string') err(`${p}.${k}`, 'must be text');
     if (o.fallback !== undefined && !isPoint(o.fallback)) err(`${p}.fallback`, 'must be a point [x, y, z]');
+    out.push(...physicalIssues(o, p));
     const num = (k: string, min = -Infinity, optional = false) => {
       if (o[k] === undefined && optional) return;
       if (!isNum(o[k]) || (o[k] as number) < min) err(`${p}.${k}`, `must be a finite number${min > -Infinity ? ` ≥ ${min}` : ''}`);
