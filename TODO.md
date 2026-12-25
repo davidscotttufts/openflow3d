@@ -37,7 +37,7 @@ Done:
 
 Release readiness (`release` area):
 
-- [ ] `check:docs` runs and fully type-checks only ```` ```ts run ```` blocks; since 23 December it also checks that every import from openflow3d in any other code block names a real export (a wrong import like the one that was in docs/cinema.md now fails). Full type checks of fragments would need their surrounding declarations
+- [x] `check:docs` type-checks every ```` ```ts ```` and ```` ```tsx ```` block, not only ```` ```ts run ```` ones: fragments get their surrounding declarations from `<!-- ts-prelude -->` comments, and ```` ```ts no-check ```` marks a block that is partial on purpose (one, in docs/assistant.md). Pages with code but still no runnable example need a browser, a GPU, a broker or workers: accessibility, api, assets, capacity, embedding, learning, live, react
 
 Other areas, left as they are on purpose (each PR says why):
 

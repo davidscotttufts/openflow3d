@@ -41,6 +41,12 @@ Without a bundler:
 
 In React:
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+declare const scenario: ScenarioSpec;
+declare function setDraft(draft: ScenarioSpec): void;
+-->
+
 ```tsx
 import { LayoutEditor } from 'openflow3d/editor/react';
 

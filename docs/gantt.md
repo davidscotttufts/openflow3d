@@ -82,6 +82,11 @@ openflow3d run plant.json --states states.json    # segments and summary in one 
 
 `<GanttChart>` in `openflow3d/react` draws a log. See [React](react.md#resource-states-over-time-ganttchart).
 
+<!-- ts-prelude
+import type { StateRecorder } from 'openflow3d';
+declare const rec: StateRecorder;
+-->
+
 ```tsx
 import { GanttChart } from 'openflow3d/react';
 

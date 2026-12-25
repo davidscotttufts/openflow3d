@@ -163,6 +163,11 @@ as given.
 
 ## In code
 
+<!-- ts-prelude
+import type { ScenarioSpec } from 'openflow3d';
+declare const scenario: ScenarioSpec;
+-->
+
 ```ts
 import { proveScenario, verifyProof, proofReport } from 'openflow3d/ai';
 

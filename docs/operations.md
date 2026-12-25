@@ -45,12 +45,37 @@ To try many values, or search for the best ones, `sweepSite` and `optimizeSite`
 take what `evaluateBatch` and `optimize` do. A path that starts with
 `operations.` is in the operations file:
 
+<!-- ts-prelude
+import type { ScenarioSpec, Simulation } from 'openflow3d';
+import type { BuiltOperations, Change, HandoverStrings, Inspected, OperationsSpec, Site as SiteFiles } from 'openflow3d/operations';
+import { calibrateSite, findProblems, forecastTrucks, operationsTimeline, optimizeSite, staffingInWorker, sweepSite } from 'openflow3d/operations';
+import type { CheckPoint, CheckResult, Site } from 'openflow3d/operations/react';
+import { DoorBoard, EquipmentCheck, FloorHeatBar, Inspector, SiteOverlay, StaffingChart, TruckLists, hourMinute } from 'openflow3d/operations/react';
+import { pickAreaRenderer, zonesOf } from 'openflow3d/operations/three';
+import { OpenFlowView } from 'openflow3d/react';
+import { FlowView } from 'openflow3d/three';
+import type { DecisionVariable } from 'openflow3d/ai';
+import { useState } from 'react';
+declare const scenario: ScenarioSpec;
+declare const operations: OperationsSpec;
+declare const sim: Simulation;
+declare const site: SiteFiles;
+declare const built: BuiltOperations;
+declare const container: HTMLElement, left: HTMLElement, right: HTMLElement;
+declare const csv: string;
+declare const formatTime: (t: number) => string;
+declare const strings: Partial<HandoverStrings>;
+declare const timeline: ReturnType<typeof operationsTimeline>;
+declare function setChanges(changes: Change[]): void;
+declare function save(found: CheckResult): void;
+-->
+
 ```ts
 const site = { scenario, operations };
-const people = { name: 'people', path: 'nodes[id=pickers].size', type: 'int', min: 2, max: 8 };
-const batch = { name: 'batch', path: 'operations.pickAreas[id=picks].batch', type: 'int', min: 1, max: 6 };
+const people: DecisionVariable = { name: 'people', path: 'nodes[id=pickers].size', type: 'int', min: 2, max: 8 };
+const batch: DecisionVariable = { name: 'batch', path: 'operations.pickAreas[id=picks].batch', type: 'int', min: 1, max: 6 };
 sweepSite(site, [people, batch], [[3, 3], [4, 3], [3, 6]], { objective: 'Late orders' });
-optimizeSite(site, [people, batch], { objective: (kpis, v) => 50 * kpis['Late orders'] + 30 * v.people });
+optimizeSite(site, [people, batch], { objective: (kpis, v) => 50 * (kpis['Late orders'] ?? 0) + 30 * Number(v.people) });
 ```
 
 `calibrateSite` is [`calibrate`](data.md#whole-system-calibration) for a site:
@@ -549,7 +574,7 @@ import { showProblem } from 'openflow3d/operations/three';
 
 const { problems } = findProblems(scenario, operations);
 const view = new FlowView({ container, source: operationsTimeline(scenario, operations) });
-showProblem(view, problems[0]);
+showProblem(view, problems[0]!);
 ```
 
 ## Why was it late?
@@ -773,12 +798,20 @@ const site = () => timeline.context;
 The inspector shows what you choose, such as a truck clicked on the door board,
 and passes on clicks on the names in it: from a truck to an order, to who picked it.
 
+<!-- ts-prelude
+declare const site: Site;
+-->
+
 ```tsx
 const [what, setWhat] = useState<Inspected | null>(null);
 
-<DoorBoard site={site} onSelect={(door) => door.truck && setWhat({ truck: door.truck })} />
-<TruckLists site={site} onSelect={(truck) => setWhat({ truck: truck.id, at: truck.at })} />
-<Inspector site={site} what={what} onWhat={setWhat} />
+const panel = (
+  <>
+    <DoorBoard site={site} onSelect={(door) => door.truck && setWhat({ truck: door.truck })} />
+    <TruckLists site={site} onSelect={(truck) => setWhat({ truck: truck.id, at: truck.at })} />
+    <Inspector site={site} what={what} onWhat={setWhat} />
+  </>
+);
 ```
 
 It lists tasks if the site records them: `operationsTimeline(scenario, operations,
@@ -861,7 +894,7 @@ objects from one render to the next, or each render starts a comparison.
 ### Checking a machine
 
 ```tsx
-const points = [
+const points: CheckPoint[] = [
   { at: [1, 0.02, 0.3], text: 'Forks', help: 'No cracks or bends; both at the same height.' },
   { at: [0.15, 0.1, 1], text: 'Right rear tyre' },
 ];

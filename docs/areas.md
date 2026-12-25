@@ -101,6 +101,15 @@ as for the other track analyses.
 
 ## Drawing
 
+<!-- ts-prelude
+import type { AreasFile, LiveAreas } from 'openflow3d/areas';
+import type { FlowView } from 'openflow3d/three';
+declare const areas: AreasFile; // as in the first example
+declare const live: LiveAreas;
+declare const view: FlowView;
+declare function drawPreview(corners: readonly [number, number][]): void;
+-->
+
 ```ts
 import { AreasLayer } from 'openflow3d/areas/three';
 

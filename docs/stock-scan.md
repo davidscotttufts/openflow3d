@@ -194,6 +194,18 @@ nothing was counted.
 
 ## On the screen and in 3D
 
+<!-- ts-prelude
+import type { Timeline } from 'openflow3d';
+import type { LocationCheck, StockReconciliation } from 'openflow3d/operations';
+import { FlowView } from 'openflow3d/three';
+declare const container: HTMLElement;
+declare const timeline: Timeline;
+declare const r: StockReconciliation; // from checkStockScan, as above
+declare const place: LocationCheck | undefined;
+declare function setPlace(place: LocationCheck | undefined): void;
+declare function startWhatIf(): void;
+-->
+
 ```tsx
 import { StockScanView } from 'openflow3d/operations/react';
 import { scanColors, scanMarkers } from 'openflow3d/operations/three';

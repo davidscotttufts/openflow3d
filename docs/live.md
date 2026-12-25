@@ -11,6 +11,11 @@ orders, tasks, stock and shifts from a warehouse, yard or labour system, see
 To send orders the other way, from the simulation to vehicles, see
 [fleet write-back](fleet-control.md) (`openflow3d/fleet-control`).
 
+<!-- ts-prelude
+import type { Simulation } from 'openflow3d';
+declare const sim: Simulation;
+-->
+
 ```ts
 import { LiveFleet, connectMqtt, vda5050Report, vda5050Topic } from 'openflow3d';
 

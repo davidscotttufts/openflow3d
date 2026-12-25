@@ -35,6 +35,25 @@ Some tests run the built library (`dist/`, the CLI, the worker script). `npm run
   - New visible text goes in `Strings` (`src/three/strings.ts`).
 - **Sources for figures.** Default timings and rates in examples must be generic or cite a public source. Don't put customer or vendor-confidential data in examples.
 
+## Code in the docs
+
+`npm run check:docs` (part of `npm run check` and CI) checks every TypeScript block in `docs/` and `docs/course/`:
+
+- ```` ```ts run ```` blocks are joined per page, type-checked strictly against the source and run headless in Node. Keep them short, offline and deterministic, with invented data.
+- Every other ```` ```ts ```` or ```` ```tsx ```` block is type-checked on its own, strictly, but not run. Names it uses without defining come from a prelude, an HTML comment that GitHub and the docs site don't show:
+
+  ```md
+  <!-- ts-prelude
+  import type { FlowView } from 'openflow3d/three';
+  declare const view: FlowView;
+  -->
+  ```
+
+  A prelude applies to every block below it on the page. A later prelude adds to the earlier ones, and its `declare … name` replaces an earlier one of the same name. What a block imports or declares itself is left out of the prelude, so a block can show its own imports.
+- ```` ```ts no-check ````: a block that is partial on purpose (for example, it imports a file the reader copies into their app). Use it sparingly: only its imports from openflow3d are checked, as for ```` ```js ```` blocks.
+
+An error points at the page and line, such as `docs/agents.md:37:26 (code block)`. `node scripts/check-doc-snippets.mjs agents` checks only pages whose name contains `agents`; `DOCS_NO_RUN=1` skips running the examples.
+
 ## Adding equipment
 
 See "Writing your own" in [docs/equipment.md](docs/equipment.md).

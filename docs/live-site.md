@@ -198,6 +198,11 @@ await hook.close();
 
 In a service, the same with a drop folder (not run here):
 
+<!-- ts-prelude
+import type { LiveSite } from 'openflow3d/operations';
+declare const live: LiveSite;
+-->
+
 ```ts
 import { dropFolderWatcher } from 'openflow3d/live/node';
 const watcher = dropFolderWatcher({ dir: '/data/wms-drop', onFile: (text, name) => live.feedCsv(text, name) });

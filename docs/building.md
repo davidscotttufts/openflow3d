@@ -87,6 +87,16 @@ counted, as are readings for unknown sensors and readings older than the last.
 
 ## Readings
 
+<!-- ts-prelude
+import type { Simulation } from 'openflow3d';
+import type { BuildingFile, BuildingRules } from 'openflow3d/building';
+import type { FlowView } from 'openflow3d/three';
+declare const building: BuildingFile; // as in the example above
+declare const rules: BuildingRules;
+declare const sim: Simulation;
+declare const view: FlowView;
+-->
+
 ```ts
 // From a message (MQTT, WebSocket, a file):
 rules.apply({ buildingReadings: 1, source: 'bms', seq: 7, readings: [{ sensor: 'd3', t: 3600, value: 'open' }] });
