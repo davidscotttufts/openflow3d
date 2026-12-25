@@ -259,8 +259,9 @@ prints where the scan was, the three accuracies, the count of each status,
 the places to look at, most serious first, and on stderr every row not used,
 with its line. `--json` gives it all as data. Other options: `--operations`
 (the site's operations file), `--book book.csv` (compare with a warehouse
-system's export instead of the site's stock), `--now s` (the site's stock
-after `s` seconds of simulated time), `--seed`, `--min-confidence`,
+system's export instead of the site's stock), `--now t` (the site's stock
+at `t`: seconds of simulated time, or a clock time `HH:MM` or `HH:MM:SS`
+such as `6:00`), `--seed`, `--min-confidence`,
 `--strict` (exit 1 if any row was not used), and `--adopt`, which runs the
 site from the book and from the scanned stock for `--duration` seconds and
 prints both sets of KPIs side by side, labelled; `-o start.json` writes that

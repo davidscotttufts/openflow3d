@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/bridge-map-v1.json",
+  "version": 1,
+  "name": "Soft-PLC bench, emulator direction: the plant I/O controller.st reads and writes (invented)",
+  "source": "bench-plc-emulator",
+  "modbus": { "host": "127.0.0.1", "port": 1502 },
+  "points": [
+    { "kind": "occupancy", "tag": "BENCH.CV1.PE1", "modbus": { "table": "discrete", "address": 0 } },
+    { "kind": "state", "tag": "BENCH.CV1.STATE", "modbus": { "table": "input", "address": 0 }, "reason": { "modbus": { "table": "input", "address": 1 } } },
+    { "kind": "counter", "tag": "BENCH.CNT.OUT", "modbus": { "table": "input", "address": 2 } },
+    { "kind": "counter", "tag": "BENCH.CNT.REJECT", "modbus": { "table": "input", "address": 3 } }
+  ],
+  "emulate": {
+    "commands": [
+      { "kind": "run", "name": "CV1.RUN", "node": "cv1", "modbus": { "table": "coil", "address": 0 } },
+      { "kind": "output", "name": "PE1.ECHO", "modbus": { "table": "coil", "address": 1 } },
+      { "kind": "output", "name": "ALARM", "modbus": { "table": "coil", "address": 2 } },
+      { "kind": "divert", "name": "CV1.DIVERT", "node": "cv1", "modbus": { "table": "holding", "address": 0 } },
+      { "kind": "output", "name": "ALARM.CODE", "modbus": { "table": "holding", "address": 1 } }
+    ],
+    "clock": {
+      "step": { "modbus": { "table": "holding", "address": 2 } }
+    }
+  }
+}

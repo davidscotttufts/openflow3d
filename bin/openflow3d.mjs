@@ -89,6 +89,7 @@ Usage:
                                time (1:30) or a duration (90m, 1.5h), as in delay-impact;
                                --arrivals came.csv: the trucks that have really come by then (a row each, with the time;
                                --start "2026-03-02 06:00" is time 0 if it has dates); handover and plan-actual take it too
+                               handover without -o writes the page to stdout (for > page.html; a terminal gets a hint)
   openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
                                people and vehicles needed against possible in each hour, and the work carried to the next
   openflow3d maintenance <scenario.json> --jobs jobs.json [--operations ops.json] [--days 28] [--seeds 1-8] [--json]
@@ -286,13 +287,15 @@ Usage:
                                (schema/cosim-model-v1.json); --xml: write them as an FMI 3.0 modelDescription.xml
                                instead (the interface only; no binary FMU is built)
   openflow3d stock-scan <scenario.json> --scan scan.csv|.json --map scan-map.json [--operations ops.json] [--book book.csv]
-                        [--now s] [--seed n] [--min-confidence 0.8] [--adopt [--duration s] [-o start.json]] [--json] [--strict]
+                        [--now s|HH:MM[:SS]] [--seed n] [--min-confidence 0.8] [--adopt [--duration s] [-o start.json]]
+                        [--json] [--strict]
                                an inventory scan export (scanning robot, drone, RFID portal or handheld count) against the
                                book stock, place by place: matches, missing, unexpected, wrong item, quantity differs,
                                empty but booked, occupied but booked empty, count again (low confidence), not scanned;
                                location, item and unit accuracy, and the places to look at, most serious first; the map
                                says the columns, the location pattern, dates and confidence (docs/stock-scan.md); the
-                               book is the site's stock at --now (default 0), or --book, a warehouse system's export;
+                               book is the site's stock at --now (default 0; seconds, or a clock time such as 6:00 or
+                               06:30:15), or --book, a warehouse system's export;
                                --adopt: run the site from the book and from the scanned stock (a what-if) and compare
                                the KPIs, -o writes that start stock; --strict: exit 1 if any row was not used
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
@@ -1657,7 +1660,11 @@ switch (cmd) {
       throw e;
     }
     const text = flags.json ? JSON.stringify(h, null, 2) : handoverPage(h);
-    if (!flags.out) console.log(text);
+    if (!flags.out) {
+      // Kept on stdout for redirects (> page.html); a terminal gets a hint, on stderr.
+      if (!flags.json && process.stdout.isTTY) console.error('handover: writing HTML to the terminal; use -o file.html');
+      console.log(text);
+    }
     else {
       noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--arrivals', flags.arrivals]], [['-o', flags.out]]);
       writeFileSync(flags.out, text);
@@ -2444,7 +2451,7 @@ switch (cmd) {
     break;
   }
   case 'stock-scan': {
-    const syntax = 'stock-scan <scenario.json> --scan scan.csv --map scan-map.json [--operations ops.json] [--book book.csv] [--now s] [--json]';
+    const syntax = 'stock-scan <scenario.json> --scan scan.csv --map scan-map.json [--operations ops.json] [--book book.csv] [--now s|HH:MM[:SS]] [--json]';
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
     if (!flags.scan) usage('give the scan export with --scan', syntax);
     noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--scan', flags.scan], ['--map', flags.map], ['--book', flags.book]], [['-o', flags.out]]);

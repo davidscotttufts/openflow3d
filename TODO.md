@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 24, 2026 (1.1.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 25, 2026 (1.2.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -11,11 +11,12 @@ Open work for openflow3d, as of December 24, 2026 (1.1.0). The current state is 
 - [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
 - [x] Round 14 (main 3a64c9b, rc.10, before 1.0.0): four areas graded (engine B+, operations and live data B, 3D view B, AI and docs A−), every real bug fixed (#304, #310); the minor findings are under "After 1.0"
 - [x] Round 15 (main after the 1.1, wave 5 and extra-equipment merges, before 1.1.0): three graders (core A− to B, wave 5 B to A−, extra equipment A, the editor palette B), every bug and docs finding fixed (#338)
+- [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.1.0 release (the maintainer)
+## After the 1.2.0 release (the maintainer)
 
-- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.1.0; the docs install `@latest`
+- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.2.0; the docs install `@latest`
 - [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
 
 ## Assistant benchmark
@@ -41,8 +42,8 @@ Release readiness (`release` area):
 
 Other areas, left as they are on purpose (each PR says why):
 
-- [ ] `handover` writes its HTML to stdout without `-o` (kept for redirects); `stock-scan --now` takes seconds only (it has its own parser)
-- [ ] LiveConveyor accepts negative and fractional `counter` values: bridge maps use `counter` for signed or scaled analog values, so they stay; a separate analog field would let counters be checked
+- [x] `handover` writes its HTML to stdout without `-o` (kept for redirects; a terminal now gets a hint on stderr); `stock-scan --now` takes seconds or a clock time HH:MM[:SS] (`clockSeconds`)
+- [x] LiveConveyor accepts negative and fractional `counter` values by default (bridge maps use `counter` for signed or scaled analog values, so they stay); an `analog` message kind now carries those, and `counters: 'strict'` checks counters (negative and fractional invalid, a fall counted as a reset)
 
 ## After 1.0
 
@@ -74,7 +75,7 @@ Each changes counters, results or the frozen API, so it waited for 1.0 (docs/api
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
   - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
   - a VR headset, for XR (tested against a fake WebXR device only)
-  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode (a soft-PLC kit for the Modbus bridge is ready to run: bench/plc/README.md; not yet run against a real soft PLC)
+  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode (a soft-PLC kit for the Modbus bridge, and for plant emulation with the soft PLC as the controller, is ready to run: bench/plc/README.md; neither yet run against a real soft PLC)
   - five people to try the layout editor, with task times
   - a pilot site, for calibration against an anonymised site log, and a case study
   - a test fleet manager, for fleet write-back beyond simulated vehicles (and the owner's yes before any real site)

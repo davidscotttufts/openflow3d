@@ -2266,7 +2266,7 @@
       "\"idle\" | \"toPickup\" | \"loading\" | \"toDropoff\" | \"unloading\" | \"parking\""
     ],
     "VERSION": [
-      "\"1.1.0\""
+      "\"1.2.0\""
     ],
     "VerticalLift": [
       "new (sim: Simulation, opts: VerticalLiftOptions) => VerticalLift",
@@ -3957,7 +3957,7 @@
       "verdict: ProofStatus"
     ],
     "PROOF_ENGINE": [
-      "\"1.1.0\""
+      "\"1.2.0\""
     ],
     "PROOF_FORMAT": [
       "\"openflow3d.proof/1\""
@@ -4673,6 +4673,26 @@
     ]
   },
   "./live": {
+    "AnalogMessage": [
+      "analog?: string",
+      "at?: number",
+      "counter?: string",
+      "dest?: string",
+      "exit?: string | number",
+      "info?: Record<string, unknown>",
+      "kind: \"analog\"",
+      "load?: string | number",
+      "node?: string",
+      "occupied?: boolean",
+      "reason?: string | number",
+      "seq: number",
+      "source: string",
+      "state?: string | number",
+      "t: number",
+      "tag?: string",
+      "unit?: string",
+      "value: number"
+    ],
     "ApplyResult": [
       "\"dropped\" | \"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\" | \"unknown\" | \"conflict\" | \"tooLarge\""
     ],
@@ -4686,7 +4706,8 @@
       "reasonLength: 500",
       "recordingLines: 1000000",
       "tags: 10000",
-      "textLength: 65536"
+      "textLength: 65536",
+      "unitLength: 32"
     ],
     "ControllerMap": [
       "destinations?: Record<string, string>",
@@ -4698,6 +4719,7 @@
       "Record<string, unknown>"
     ],
     "ControllerMessage": [
+      "analog?: string",
       "at?: number",
       "counter?: string",
       "dest?: string",
@@ -4713,6 +4735,7 @@
       "state?: string | number",
       "t: number",
       "tag?: string",
+      "unit?: string",
       "value?: number"
     ],
     "ControllerMessageKind": [
@@ -4762,7 +4785,9 @@
       "new (sim: Simulation, opts: LiveConveyorOptions) => LiveConveyor",
       "activeAlarms: readonly LiveAlarm[]",
       "alarms: LiveAlarm[]",
+      "analogs: Readonly<Record<string, PlantAnalog>>",
       "apply: (msg: unknown) => ApplyResult",
+      "counterCheck: \"lenient\" | \"strict\"",
       "counters: Readonly<Record<string, number>>",
       "equipment: readonly PlantEquipment[]",
       "feed: (payload: unknown) => ApplyResult[]",
@@ -4772,6 +4797,7 @@
       "markers: () => { at: { x: number; y: number; z: number; }; text: string; color: number; }[]",
       "mode: \"mirror\" | \"shadow\"",
       "problems: LiveProblem[]",
+      "resets: LiveCounterReset[]",
       "sim: Simulation",
       "sources: readonly LiveSource[]",
       "stats: Record<\"dropped\" | \"invalid\" | \"removed\" | \"messages\" | \"applied\" | \"duplicate\" | \"outOfOrder\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"alarms\", number>",
@@ -4780,6 +4806,7 @@
     ],
     "LiveConveyorOptions": [
       "checkEvery?: number",
+      "counters?: \"lenient\" | \"strict\"",
       "drift?: ShadowOptions",
       "driftStart?: Record<string, number>",
       "faultAfter?: number",
@@ -4795,6 +4822,15 @@
       "staleAfter?: number",
       "tolerance?: number",
       "zoneAfter?: number"
+    ],
+    "LiveCounterReset": [
+      "counter: string",
+      "from: number",
+      "reason: string",
+      "source: string",
+      "t: number",
+      "tag?: string",
+      "to: number"
     ],
     "LiveProblem": [
       "reason: string",
@@ -4816,6 +4852,14 @@
     ],
     "parseControllerRecording": [
       "(text: string) => ControllerRecord[]"
+    ],
+    "PlantAnalog": [
+      "name: string",
+      "since: number",
+      "source: string",
+      "tag?: string",
+      "unit?: string",
+      "value: number"
     ],
     "PlantEquipment": [
       "kind: \"station\" | \"equipment\"",
@@ -4843,12 +4887,14 @@
       "\"idle\" | \"working\" | \"off\" | \"blocked\" | \"starved\" | \"faulted\""
     ],
     "TagMapping": [
+      "analog?: string",
       "at?: number",
       "counter?: string",
       "exits?: Record<string, string>",
       "node?: string",
       "reasons?: Record<string, string>",
       "states?: Record<string, string>",
+      "unit?: string",
       "zone?: number"
     ],
     "validateControllerMap": [
@@ -4856,6 +4902,20 @@
     ]
   },
   "./live/node": {
+    "AnalogBridgePoint": [
+      "analog?: string",
+      "bit?: number",
+      "counter?: string",
+      "kind: \"analog\"",
+      "modbus?: ModbusAddress",
+      "node?: string",
+      "offset?: number",
+      "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
+      "scale?: number",
+      "tag?: string",
+      "unit?: string"
+    ],
     "assertBridgeMap": [
       "(map: unknown, where?: string) => BridgeMap"
     ],
@@ -4916,6 +4976,7 @@
       "type: string"
     ],
     "BridgePoint": [
+      "analog?: string",
       "bit?: number",
       "counter?: string",
       "invert?: boolean",
@@ -4928,7 +4989,8 @@
       "reason?: ReasonSource",
       "scale?: number",
       "states?: Record<string, string>",
-      "tag?: string"
+      "tag?: string",
+      "unit?: string"
     ],
     "BridgeProblem": [
       "point?: string",
@@ -8359,7 +8421,7 @@
       "doorStatus: Record<DoorStatus, string>",
       "doors: string",
       "first: string",
-      "head: Record<\"order\" | \"from\" | \"to\" | \"late\" | \"door\" | \"truck\" | \"leaveBy\" | \"loads\" | \"team\" | \"booked\" | \"service\" | \"now\" | \"next\" | \"leaves\" | \"total\" | \"shipBy\" | \"stage\" | \"what\" | \"reason\", string>",
+      "head: Record<\"order\" | \"from\" | \"to\" | \"reason\" | \"late\" | \"door\" | \"truck\" | \"leaveBy\" | \"loads\" | \"team\" | \"booked\" | \"service\" | \"now\" | \"next\" | \"leaves\" | \"total\" | \"shipBy\" | \"stage\" | \"what\", string>",
       "lang: string",
       "lateOrders: string",
       "more: (n: number) => string",
@@ -9566,7 +9628,7 @@
     ],
     "WmsMap": [
       "codes?: Partial<Record<WmsCodeList, Record<string, string>>>",
-      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"t\" | \"kind\" | \"at\" | \"door\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"unloaded\" | \"qty\", string>>",
+      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"t\" | \"kind\" | \"at\" | \"seq\" | \"door\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"unloaded\" | \"qty\", string>>",
       "kinds?: Record<string, WmsEventKind>",
       "name?: string",
       "start?: string | number",
@@ -10580,7 +10642,7 @@
       "yaw: number"
     ],
     "XRMenuAction": [
-      "\"ride\" | \"play\" | \"pause\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\" | \"exit\""
+      "\"ride\" | \"play\" | \"pause\" | \"exit\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\""
     ],
     "XROptions": [
       "fade?: number",

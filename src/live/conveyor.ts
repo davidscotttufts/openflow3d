@@ -6,6 +6,7 @@ import { type Router, Track } from '../core/track.js';
 import { type DriftAlarm, type Forecast, ShadowTwin, type ShadowOptions } from '../data/shadow.js';
 import { type ControllerMap, type TagMapping, exitsOf, validateControllerMap } from './mapping.js';
 import {
+  type AnalogMessage,
   CONTROLLER_LIMITS,
   type ControllerMessage,
   EQUIPMENT_STATES,
@@ -74,6 +75,33 @@ export interface PlantZone {
   tag?: string;
 }
 
+/** An analog value as the plant last reported it. */
+export interface PlantAnalog {
+  /** The analog value's name. */
+  name: string;
+  value: number;
+  /** Its unit, from the message or the tag's mapping, if either gave one. */
+  unit?: string;
+  /** Simulation time of the report. */
+  since: number;
+  source: string;
+  tag?: string;
+}
+
+/** A counter that fell (strict counters): the plant reset it or it wrapped. The newest 100 are kept. */
+export interface LiveCounterReset {
+  /** Simulation time. */
+  t: number;
+  counter: string;
+  /** The value before, and the value that came in. */
+  from: number;
+  to: number;
+  /** In a sentence. */
+  reason: string;
+  source: string;
+  tag?: string;
+}
+
 /** A source (a gateway or PLC) as heard from. */
 export interface LiveSource {
   id: string;
@@ -137,17 +165,27 @@ export interface LiveConveyorOptions {
   maxSources?: number;
   /** Most plant load ids followed at once; the oldest is forgotten past it. Default 10000. */
   maxLoads?: number;
+  /**
+   * "lenient" (default): a counter may take any finite number, as bridge maps that send signed or
+   * scaled values as counters need. "strict": a negative or fractional counter value is invalid
+   * (dropped and counted in `.invalid`), and a value below the last is a reset or wrap: applied,
+   * counted in `.counterResets` and kept in `resets` with a reason. Send signed or scaled values as
+   * `analog` messages instead.
+   */
+  counters?: 'lenient' | 'strict';
   /** Called for each alarm as it is raised. An error it throws is counted, not passed on. */
   onAlarm?: (alarm: LiveAlarm) => void;
 }
 
-const OPTION_KEYS = ['id', 'mode', 'map', 'load', 'snap', 'tolerance', 'zoneAfter', 'faultAfter', 'checkEvery', 'forecast', 'drift', 'driftStart', 'staleAfter', 'maxSources', 'maxLoads', 'onAlarm'];
+const OPTION_KEYS = ['id', 'mode', 'map', 'load', 'snap', 'tolerance', 'zoneAfter', 'faultAfter', 'checkEvery', 'forecast', 'drift', 'driftStart', 'staleAfter', 'maxSources', 'maxLoads', 'counters', 'onAlarm'];
 const COUNTERS = ['messages', 'applied', 'duplicate', 'outOfOrder', 'invalid', 'unknown', 'dropped', 'conflict', 'tooLarge', 'removed', 'alarms'] as const;
 /** How many problems and alarms are kept. */
 const KEEP_PROBLEMS = 100;
 const KEEP_ALARMS = 1000;
 
-type Resolved = { node?: string; counter?: string; tag?: string; mapping?: TagMapping };
+/** A message as checked: one of 1.0's kinds, or an analog value. */
+type Msg = ControllerMessage | AnalogMessage;
+type Resolved = { node?: string; counter?: string; analog?: string; tag?: string; mapping?: TagMapping };
 
 /**
  * Conveyors and machines driven or checked by live controller data: the
@@ -167,7 +205,8 @@ type Resolved = { node?: string; counter?: string; tag?: string; mapping?: TagMa
  * `.invalid`, `.unknown` (a tag, node, exit or destination not in the model),
  * `.dropped` (a source over `maxSources`), `.conflict` (mirror: a load could
  * not be put where the plant says), `.tooLarge`, `.removed` (mirror: model
- * loads taken out because the plant saw none) and `.alarms`.
+ * loads taken out because the plant saw none) and `.alarms`; with strict
+ * counters, `.counterResets` (a counter that fell).
  */
 export class LiveConveyor {
   readonly id: string;
@@ -176,12 +215,17 @@ export class LiveConveyor {
   readonly alarms: LiveAlarm[] = [];
   /** Messages not applied, and why; the newest 100 are kept. */
   readonly problems: LiveProblem[] = [];
+  /** Counters that fell (strict counters only), oldest first; the newest 100 are kept. */
+  readonly resets: LiveCounterReset[] = [];
+  /** "lenient" or "strict" (the `counters` option). */
+  readonly counterCheck: 'lenient' | 'strict';
   private readonly tags = new Map<string, TagMapping>();
   private readonly dests = new Map<string, string>();
   private readonly sourceMap = new Map<string, LiveSource>();
   private readonly equipmentMap = new Map<string, PlantEquipment>();
   private readonly zoneMap = new Map<string, PlantZone>();
   private readonly counterMap = new Map<string, number>();
+  private readonly analogMap = new Map<string, PlantAnalog>();
   /** Plant load id → model load (mirror). */
   private readonly loadMap = new Map<string, Load>();
   /** Diverter track id → (plant load id → exit). */
@@ -237,6 +281,9 @@ export class LiveConveyor {
       }
     }
     this.loadInit = { ...(opts.load ?? {}) };
+    if (opts.counters !== undefined && opts.counters !== 'lenient' && opts.counters !== 'strict')
+      throw new Error(`${where}: counters must be "lenient" or "strict", got ${JSON.stringify(opts.counters)}`);
+    this.counterCheck = opts.counters ?? 'lenient';
     if (opts.onAlarm !== undefined && typeof opts.onAlarm !== 'function') throw new Error(`${where}: onAlarm must be a function (alarm) => void`);
     this.onAlarm = opts.onAlarm;
     if (opts.map !== undefined) {
@@ -282,6 +329,11 @@ export class LiveConveyor {
   /** The plant's counters, as last reported (running totals). */
   get counters(): Readonly<Record<string, number>> {
     return Object.fromEntries(this.counterMap);
+  }
+
+  /** The plant's analog values, as last reported, by name. */
+  get analogs(): Readonly<Record<string, PlantAnalog>> {
+    return Object.fromEntries([...this.analogMap].map(([k, a]) => [k, { ...a }]));
   }
 
   /** Sources heard from, in the order first heard. */
@@ -344,11 +396,16 @@ export class LiveConveyor {
   apply(msg: unknown): ApplyResult {
     const bad = checkControllerMessage(msg);
     if (bad) {
-      const m = (msg && typeof msg === 'object' ? msg : {}) as Partial<ControllerMessage>;
+      const m = (msg && typeof msg === 'object' ? msg : {}) as Partial<Msg>;
       return this.reject('invalid', bad, m);
     }
     // A plain copy of its own fields: nothing is read from a prototype.
-    const m = Object.fromEntries(Object.entries(msg as object)) as unknown as ControllerMessage;
+    const m = Object.fromEntries(Object.entries(msg as object)) as unknown as Msg;
+    if (this.counterCheck === 'strict' && m.kind === 'counter') {
+      const v = m.value as number;
+      if (v < 0) return this.reject('invalid', `counter value ${v} is negative (strict counters; send a signed value as an analog message)`, m);
+      if (!Number.isInteger(v)) return this.reject('invalid', `counter value ${v} is not a whole number (strict counters; send a scaled value as an analog message)`, m);
+    }
     // Order per source, as LiveFleet does: a repeat is a duplicate; lower is out of order, unless it fell
     // by over 1000, or it comes with a newer time than the last (a restart: a bridge starts again at 0;
     // its 0 itself may be lost or name an unmapped tag, so any lower seq with a newer t counts), or it
@@ -384,7 +441,7 @@ export class LiveConveyor {
     this.sim.metrics.inc(`${this.id}.${c}`);
   }
 
-  private reject(result: Exclude<ApplyResult, 'applied'>, reason: string, m: Partial<ControllerMessage> = {}, countMessage = true): Exclude<ApplyResult, 'applied'> {
+  private reject(result: Exclude<ApplyResult, 'applied'>, reason: string, m: Partial<Msg> = {}, countMessage = true): Exclude<ApplyResult, 'applied'> {
     if (countMessage) this.count('messages');
     this.count(result);
     const p: LiveProblem = { t: this.sim.time, result, reason };
@@ -397,20 +454,22 @@ export class LiveConveyor {
   }
 
   /** What a message is about: a node or a counter. A string is why it is unknown. */
-  private resolve(m: ControllerMessage): Resolved | string {
+  private resolve(m: Msg): Resolved | string {
     if (m.tag !== undefined) {
       const t = this.tags.get(m.tag);
       if (!t) return `tag "${m.tag}" is not in the mapping`;
-      if (m.kind === 'counter' ? t.counter === undefined : t.node === undefined) return `tag "${m.tag}" maps to a ${t.counter !== undefined ? 'counter' : 'node'}, not what a "${m.kind}" message needs`;
-      return { node: t.node, counter: t.counter, tag: m.tag, mapping: t };
+      const want = m.kind === 'counter' ? t.counter : m.kind === 'analog' ? t.analog : t.node;
+      if (want === undefined) return `tag "${m.tag}" maps to ${t.counter !== undefined ? 'a counter' : t.analog !== undefined ? 'an analog value' : 'a node'}, not what a "${m.kind}" message needs`;
+      return { node: t.node, counter: t.counter, analog: t.analog, tag: m.tag, mapping: t };
     }
     if (m.counter !== undefined) return { counter: m.counter };
+    if (m.analog !== undefined) return { analog: m.analog };
     const id = m.node as string;
     if (failures(this.sim).check(id) !== null) return `no "${id}" in the model`;
     return { node: id };
   }
 
-  private dispatch(m: ControllerMessage, r: Resolved): 'applied' | 'unknown' | 'conflict' {
+  private dispatch(m: Msg, r: Resolved): 'applied' | 'unknown' | 'conflict' {
     switch (m.kind) {
       case 'state':
       case 'station':
@@ -427,11 +486,38 @@ export class LiveConveyor {
         const base = this.driftBase.get(name);
         // A fall is the plant's counter being reset (to 0): count on from where it was.
         if (prev !== undefined && base !== undefined && (m.value as number) < prev) this.driftBase.set(name, base - prev);
+        if (this.counterCheck === 'strict' && prev !== undefined && (m.value as number) < prev) this.counterReset(name, prev, m, r);
         this.counterMap.set(name, m.value as number);
         if (!this.driftBase.has(name)) this.driftBase.set(name, this.driftStart[name] ?? (m.value as number));
         return 'applied';
       }
+      case 'analog': {
+        const name = r.analog as string;
+        const unit = m.unit ?? r.mapping?.unit;
+        const a: PlantAnalog = { name, value: m.value as number, since: this.sim.time, source: m.source };
+        if (unit !== undefined) a.unit = unit;
+        if (r.tag) a.tag = r.tag;
+        this.analogMap.set(name, a);
+        return 'applied';
+      }
     }
+  }
+
+  /** Strict counters: a counter fell. It is applied; this counts it and keeps why. */
+  private counterReset(name: string, prev: number, m: Msg, r: Resolved): void {
+    this.sim.metrics.inc(`${this.id}.counterResets`);
+    const to = m.value as number;
+    const rec: LiveCounterReset = {
+      t: this.sim.time,
+      counter: name,
+      from: prev,
+      to,
+      reason: `${name} fell from ${prev} to ${to}: ${to === 0 ? 'the plant reset it' : 'the plant reset it or it wrapped'}`,
+      source: m.source,
+    };
+    if (r.tag) rec.tag = r.tag;
+    this.resets.push(rec);
+    if (this.resets.length > KEEP_PROBLEMS) this.resets.splice(0, this.resets.length - KEEP_PROBLEMS);
   }
 
   private fail(reason: string): 'unknown';
