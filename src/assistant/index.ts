@@ -22,5 +22,6 @@ export {
   type TurnResult,
 } from './assistant.js';
 export { SIMULATION_TOOLS, SIMULATION_TOOL_DEFS, ToolLimitError, checkToolArguments, runSimulationTool, type AssistantTool, type SimulationToolName, type ToolLimits } from './tools.js';
+export type { ToolProvenance } from './provenance.js';
 export { inThreadToolRunner, serveAssistantTools, workerToolRunner, type ToolRunner, type WorkerToolRunnerOptions } from './worker.js';
 export { scriptedChat, type ScriptStep, type ScriptedChat } from './scripted.js';
