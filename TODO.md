@@ -16,7 +16,7 @@ Open work for openflow3d, as of December 25, 2026 (1.2.0). The current state is 
 
 ## After the 1.2.0 release (the maintainer)
 
-- [ ] `next` still points at 1.0.0-rc.8: remove it (`npm dist-tag rm openflow3d next`, needs an npm login) or move it to 1.2.0; the docs install `@latest`
+- [x] `next` moved to 1.2.0 by the maintainer (25 December 2026); `latest` and `next` are both 1.2.0
 - [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
 
 ## Assistant benchmark
