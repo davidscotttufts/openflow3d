@@ -6884,8 +6884,7 @@
     ],
     "CinemaIssue": [
       "message: string",
-      "path: string",
-      "severity?: \"warning\""
+      "path: string"
     ],
     "cinemaJsonSchema": [
       "Record<string, unknown>"
@@ -6962,6 +6961,9 @@
       "logo?: LogoSpec",
       "surfaces?: Partial<Record<SurfaceName, SurfaceSpec>>",
       "vests?: boolean"
+    ],
+    "cinemaWarnings": [
+      "(script: unknown) => CinemaIssue[]"
     ],
     "circleOfConfusion": [
       "(sensor?: Sensor) => number"
@@ -7495,8 +7497,7 @@
     ],
     "PhysicalIssue": [
       "message: string",
-      "path: string",
-      "severity?: \"warning\""
+      "path: string"
     ],
     "physicalIssues": [
       "(o: Record<string, unknown>, path: string) => PhysicalIssue[]"
@@ -7511,6 +7512,9 @@
       "roll?: number",
       "sensor?: readonly [number, number]",
       "shutterAngle?: number"
+    ],
+    "physicalWarnings": [
+      "(o: Record<string, unknown>, path: string) => PhysicalIssue[]"
     ],
     "pickQuality": [
       "(search?: string) => QualityName"
@@ -7660,14 +7664,16 @@
     ],
     "ShotIssue": [
       "message: string",
-      "path: string",
-      "severity?: \"warning\""
+      "path: string"
     ],
     "shotIssues": [
       "(shots: unknown, base?: string) => ShotIssue[]"
     ],
     "shotTargets": [
       "(shots: readonly Shot[]) => string[]"
+    ],
+    "shotWarnings": [
+      "(shots: unknown, base?: string) => ShotIssue[]"
     ],
     "simTarget": [
       "(sim: Simulation, name: string) => TargetPose | null"
