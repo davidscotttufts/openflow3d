@@ -38,7 +38,7 @@ Done:
 
 Release readiness (`release` area):
 
-- [ ] `check:docs` runs and fully type-checks only ```` ```ts run ```` blocks; since 23 December it also checks that every import from openflow3d in any other code block names a real export (a wrong import like the one that was in docs/cinema.md now fails). Full type checks of fragments would need their surrounding declarations
+- [x] `check:docs` type-checks every ```` ```ts ```` and ```` ```tsx ```` block, not only ```` ```ts run ```` ones: fragments get their surrounding declarations from `<!-- ts-prelude -->` comments, and ```` ```ts no-check ```` marks a block that is partial on purpose (one, in docs/assistant.md). Pages with code but still no runnable example need a browser, a GPU, a broker or workers: accessibility, api, assets, capacity, embedding, learning, live, react
 
 Other areas, left as they are on purpose (each PR says why):
 
@@ -75,7 +75,7 @@ Each changes counters, results or the frozen API, so it waited for 1.0 (docs/api
 - [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
   - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
   - a VR headset, for XR (tested against a fake WebXR device only)
-  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode (a soft-PLC kit for the Modbus bridge is ready to run: bench/plc/README.md; not yet run against a real soft PLC)
+  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode (a soft-PLC kit for the Modbus bridge, and for plant emulation with the soft PLC as the controller, is ready to run: bench/plc/README.md; neither yet run against a real soft PLC)
   - five people to try the layout editor, with task times
   - a pilot site, for calibration against an anonymised site log, and a case study
   - a test fleet manager, for fleet write-back beyond simulated vehicles (and the owner's yes before any real site)

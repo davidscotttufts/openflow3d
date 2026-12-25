@@ -42,6 +42,13 @@ The same `t` gives the same pixels, wherever `render(t)` is called from:
 
 ## Fast seeking: checkpoints
 
+<!-- ts-prelude
+import { Timeline, type ScenarioBuilder } from 'openflow3d';
+import type { SceneFrame } from 'openflow3d/embed';
+declare const build: ScenarioBuilder;
+declare function updateKpis(kpis: SceneFrame['kpis']): void;
+-->
+
 ```ts
 const timeline = new Timeline(build, { checkpoints: { every: 600, keep: 8 } });
 ```

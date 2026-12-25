@@ -54,6 +54,15 @@ export interface TrackOptions {
   /** This track's rank where it leads into a "priority" merge; higher goes first. A finite number. Default 0. */
   mergePriority?: number;
   /**
+   * As a merge: an extra clear gap (m) kept around loads in its merge zone, so a
+   * load waiting on one approach stops this much further short of a load on
+   * another (or of one landing on this track). For loads drawn turning as they
+   * come in, whose corners swing beyond their box: a 0.6 × 0.4 m tote turning
+   * on the spot reaches 0.06 m past its length. A number from 0 to 1. Default 0
+   * (results as before).
+   */
+  mergeClearance?: number;
+  /**
    * Keep `spacing` as a real clear gap where loads queue on a bend (an arc or
    * a corner): a load stops the extra distance its corners need to clear the
    * load ahead. Default `SimulationOptions.curveSpacing` (true); false spaces
@@ -92,6 +101,8 @@ export class Track implements FlowNode {
   mergeWeight: number;
   /** Rank at a "priority" merge this track leads into (`TrackOptions.mergePriority`). */
   mergePriority: number;
+  /** As a merge: the extra clear gap kept around loads in its merge zone (`TrackOptions.mergeClearance`). */
+  readonly mergeClearance: number;
   /** Whether queueing loads keep their gap on bends (`TrackOptions.curveSpacing`). */
   curveSpacing: boolean;
   /**
@@ -139,13 +150,15 @@ export class Track implements FlowNode {
     assertOneOf(opts.id, 'style', opts.style, ['roller', 'belt'] as const);
     assertOneOf(opts.id, 'supports', opts.supports, ['legs', 'hangers', 'none'] as const);
     if (opts.router !== undefined && typeof opts.router !== 'function') throw new TypeError(`Track "${opts.id}": router must be a function`);
-    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'curveSpacing']);
+    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'curveSpacing']);
     assertOneOf(opts.id, 'mergePolicy', opts.mergePolicy, ['first-come', 'alternate', 'priority'] as const);
     if (opts.mergeWeight !== undefined && !(typeof opts.mergeWeight === 'number' && Number.isFinite(opts.mergeWeight) && opts.mergeWeight > 0)) throw new Error(`Track "${opts.id}": mergeWeight must be a finite number above 0, got ${opts.mergeWeight}`);
     if (opts.mergePriority !== undefined && !(typeof opts.mergePriority === 'number' && Number.isFinite(opts.mergePriority))) throw new Error(`Track "${opts.id}": mergePriority must be a finite number, got ${opts.mergePriority}`);
     this.mergePolicy = opts.mergePolicy ?? 'alternate';
     this.mergeWeight = opts.mergeWeight ?? 1;
     this.mergePriority = opts.mergePriority ?? 0;
+    if (opts.mergeClearance !== undefined && !(typeof opts.mergeClearance === 'number' && opts.mergeClearance >= 0 && opts.mergeClearance <= 1)) throw new Error(`Track "${opts.id}": mergeClearance must be a number from 0 to 1, got ${opts.mergeClearance}`);
+    this.mergeClearance = opts.mergeClearance ?? 0;
     if (opts.curveSpacing !== undefined && typeof opts.curveSpacing !== 'boolean') throw new TypeError(`Track "${opts.id}": curveSpacing must be true or false, got ${JSON.stringify(opts.curveSpacing)}`);
     this.curveSpacing = opts.curveSpacing ?? sim.curveSpacing;
     this.id = opts.id;
@@ -551,11 +564,15 @@ export class Track implements FlowNode {
   private clearAt(load: Load, at: Pose, from?: Pose): boolean {
     loadBox(load, at, _mine);
     if (from) loadBox(load, from, _was);
-    // A load already touching another may move on as long as it hits nothing new: no deadlocks.
-    const blocks = (o: Load, on: Track) => hits(o, on, _mine) && !(from && hits(o, on, _was));
     let next: FlowNode | null | undefined;
     for (const e of this.exits) {
       if (!(e instanceof Track)) continue;
+      // At a merge with a clearance (mergeClearance), this load's box grows by it on every side.
+      const c = e.feeders.length > 1 ? e.mergeClearance : 0;
+      const grown = c > 0 ? ({ length: load.length + 2 * c, width: (load.width ?? load.length) + 2 * c, height: load.height } as Load) : null;
+      const mine = grown ? loadBox(grown, at, _mineC) : _mine, was = grown && from ? loadBox(grown, from, _wasC) : _was;
+      // A load already touching another may move on as long as it hits nothing new: no deadlocks.
+      const blocks = (o: Load, on: Track) => hits(o, on, mine) && !(from && hits(o, on, was));
       // An exit this load won't take, that another track leads into too: also clear of where its loads will be
       // in a moment, as one that came from there turns away along it (it could swing into this load).
       const ahead = e.feeders.length > 1 && (next ??= this.nextFor(load)) !== e && next !== null;
@@ -567,7 +584,7 @@ export class Track implements FlowNode {
         if (ahead)
           for (let d = e.speed * this.sim.dt; d < LOOK; d += 0.02) {
             loadBox(o, e.path.pointAt(Math.min(o.s + d, e.path.length), _p), _other);
-            if (obbOverlap(_mine, _other) && !(from && obbOverlap(_was, _other))) return false;
+            if (obbOverlap(mine, _other) && !(from && obbOverlap(was, _other))) return false;
           }
       }
     }
@@ -659,10 +676,12 @@ export class Track implements FlowNode {
     const oL = other.length;
     const oW = (other as Partial<Load>).width ?? oL;
     const oH = (other as Partial<Load>).height ?? 0.3;
-    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}`;
+    const c = exit.mergeClearance;
+    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}|${c}`;
     const hit = this.entryCache.get(key);
     if (hit !== undefined) return hit;
-    const probe = { length: L, width: W, height: H } as Load;
+    // (with a clearance, this load's box grows by it on every side: it then meets the others that much sooner)
+    const probe = { length: L + 2 * c, width: W + 2 * c, height: H } as Load;
     const oProbe = { length: oL, width: oW, height: oH } as Load;
     const refs: Obb[] = [];
     const p = pose();
@@ -1549,6 +1568,8 @@ const _was = newObb();
 const _bend = newObb();
 const _sib = newObb();
 const _mine = newObb();
+const _mineC = newObb();
+const _wasC = newObb();
 const _other = newObb();
 const _box = box(1, 1, 1);
 const _p = pose();

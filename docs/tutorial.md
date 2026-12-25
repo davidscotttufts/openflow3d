@@ -65,9 +65,14 @@ A tote every 8 seconds on average (exponential gaps, like real arrivals).
 
 ## 5. Show it
 
+<!-- ts-prelude
+import type { Simulation } from 'openflow3d';
+declare const sim: Simulation; // built above
+-->
+
 ```ts
 import { FlowView } from 'openflow3d/three';
-const view = new FlowView({ container: document.getElementById('app'), source: sim, speed: 5, bottlenecks: { threshold: 0.8 } });
+const view = new FlowView({ container: document.getElementById('app')!, source: sim, speed: 5, bottlenecks: { threshold: 0.8 } });
 ```
 
 The view draws the equipment from the simulation itself. Click a tote to follow

@@ -18,6 +18,12 @@ openflow3d draws every piece of equipment and every load with built-in shapes. M
 | `lift.vertical` | a vertical lift's mast (not the carriage), at its foot | `none` |
 | `vehicle`, `vehicle:<kind>` | fleet vehicles (all, or one kind) | `none` |
 
+<!-- ts-prelude
+import type { Timeline } from 'openflow3d';
+declare const container: HTMLElement;
+declare const source: Timeline;
+-->
+
 ```ts
 import { FlowView, loadModels } from 'openflow3d/three';
 
@@ -46,8 +52,12 @@ A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `
 
 A model with animation clips can play one, driven by simulation time rather than the wall clock, so seeking and frame-by-frame video show the same pose for the same time:
 
+<!-- ts-prelude
+import type { ModelSpec } from 'openflow3d/three';
+-->
+
 ```ts
-operator: { src: '/models/picker.glb', animation: { clip: 'pick', drive: (node, sim, duration) => sim.time % duration } }
+const operator: ModelSpec = { src: '/models/picker.glb', animation: { clip: 'pick', drive: (node, sim, duration) => sim.time % duration } };
 ```
 
 Without `drive`, a station's model loops while the station has loads and rests on the first frame when it is empty. Skinned (rigged) models work too: each placed copy gets its own skeleton.
@@ -59,12 +69,12 @@ People (crew members) can play a clip per state: `animation: { clip: 'Work', sta
 One slot can show different people. `variants` lists other files with the same rig and clip names; `variant(key)` picks one per placement (0 is `src`), and `vary(copy, key)` changes the copy: scale for height, or swap a material for a skin or a shirt. Copies share materials, so replace a material rather than editing it. The key is stable (a station's id, a crew member's index), so a layout always shows the same people.
 
 ```ts
-operator: {
+const people: ModelSpec = {
   src: '/models/man.glb',
   variants: ['/models/woman.glb'],
   variant: (key) => key % 2,
-  vary: (copy, key) => copy.scale.setScalar([0.96, 1, 1.05][key % 3]),
-}
+  vary: (copy, key) => copy.scale.setScalar([0.96, 1, 1.05][key % 3]!),
+};
 ```
 
 `peopleSlot(base)` (openflow3d/three) builds this from one MakeHuman figure: two builds, four skins, three heights, four outfits (overalls, T-shirts, a denim shirt, a work jacket) and four hairstyles per build, hair and clothes shades. `peopleSlot(base, { robots: 0.3 })` makes about 30% of them humanoid robots (`robot.glb`, an original design on the same rig): they play the same clips at the same pace, so a robot is never shown slower than a person. The robots are spread evenly through the stations and crew in the order the view places them, rather than at random, so they don't bunch up (`robotPicker(share)`).
