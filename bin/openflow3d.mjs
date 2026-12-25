@@ -48,7 +48,7 @@ import { delayImpact } from '../dist/operations/delay-impact.js';
 import { describeChange } from '../dist/operations/change-text.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
-import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, recheckStacking, simulateDelivery, stackingRulesIssues, validateLoadPlan } from '../dist/delivery/index.js';
+import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, recheckStacking, simulateDelivery, stackingRulesIssues, validateLoadPlan, vehicleIssues } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 // Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
@@ -210,8 +210,9 @@ Usage:
                                the ws:// broker too; -o: the audit log (every message sent or not, with the reason) as JSON lines
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
-                     [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
-                     [--support-tolerance m] [--rules rules.json [--strict]] [--improve [-o improved.json]]
+                     [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--pallet-move-side s] [--tolerance m]
+                     [--support-tolerance m] [--rules rules.json] [--vehicle vehicle.json] [--strict]
+                     [--improve [-o improved.json]]
                                unload a multi-stop delivery load plan stop by stop: cases unloaded and
                                rehandled (moved off and put back to reach them) per stop, fill, totals, and a
                                check that every case comes off once (exit 1 if not); --access also counts
@@ -225,7 +226,11 @@ Usage:
                                --improve: a greedy heuristic (restack, swap floor places), before and after;
                                --rules: stacking rules (maxHeight, maxWeight, supportFraction, per pallet too):
                                findings when loaded and after each stop (hanging cases settled), checked
-                               again independently; --strict: exit 1 if there is any stacking finding
+                               again independently; --vehicle: weight and balance (a rigid truck or a
+                               tractor-trailer, every figure yours): axle group loads, gross, centre of
+                               the load and findings at departure and after each stop; --pallet-move-side:
+                               seconds to move a pallet at a side door (with --doors; default --pallet-move);
+                               --strict: exit 1 if there is any stacking or weight and balance finding
                                (see docs/delivery.md)
   openflow3d energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--every 900]
                     [--carbon g-per-kWh] [--price per-kWh] [--json] [--csv equipment.csv]
@@ -396,7 +401,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'rules', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'rule', 'support-tolerance', 'rules', 'vehicle', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -452,7 +457,7 @@ const FOR = {
   cosim: ['model', 'seed', 'port', 'xml'],
   emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
   'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
-  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'rules', 'strict'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'support-tolerance', 'rules', 'vehicle', 'strict'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
   usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate', 'embed-scenario'],
@@ -480,7 +485,7 @@ if (FOR[usedBy])
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
 const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours', 'target-time', 'service-level', 'workers', 'max-triangles', 'max-mb', 'max-seconds']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
-const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration, 'target-time': SCENARIO_LIMITS.maxDuration, 'service-level': 1, workers: 64 };
+const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, 'pallet-move-side': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration, 'target-time': SCENARIO_LIMITS.maxDuration, 'service-level': 1, workers: 64 };
 const MIN = { scale: 0.000001 };
 /** A plain decimal number ("12", "0.5", "1e3"); not hex, binary, octal, "Infinity" or blank, which Number() would take. */
 const DECIMAL = /^[+]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
@@ -514,7 +519,7 @@ const timeFlag = (k, wrong = `--${k} must be seconds (5400), a time such as 1:30
   fail(wrong);
 };
 // Every number given is checked now, whether or not this run reads it.
-for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'workers', 'max-triangles', 'max-mb', 'max-seconds']) num(k);
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'pallet-move-side', 'tolerance', 'support-tolerance', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'workers', 'max-triangles', 'max-mb', 'max-seconds']) num(k);
 if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour' && cmd !== 'energy') fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
@@ -2191,8 +2196,8 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one load plan file${files.length ? `, not ${files.length}` : ''}`, syntax);
     if (flags.out && !flags.improve) fail('-o writes the improved plan: give --improve too');
     if (flags.rules === true) fail('--rules needs a file: --rules rules.json');
-    if (flags.strict && flags.rules === undefined) fail('--strict fails the run on stacking findings: give --rules too');
-    noClobber([['the plan', files[0]], ['--rules', flags.rules]], [['--csv', flags.csv], ['-o', flags.out]]);
+    if (flags.vehicle === true) fail('--vehicle needs a file: --vehicle vehicle.json');
+    noClobber([['the plan', files[0]], ['--rules', flags.rules], ['--vehicle', flags.vehicle]], [['--csv', flags.csv], ['-o', flags.out]]);
     const isCsv = /\.csv$/i.test(files[0]);
     let plan;
     if (isCsv) {
@@ -2217,6 +2222,12 @@ switch (cmd) {
     const where = (path) => (isCsv ? path.replace(/^cases\[(\d+)\]/, (m, i) => `${m} (line ${Number(i) + 2})`) : path);
     const issues = validateLoadPlan(plan, opts);
     if (issues.length) fail(`${files[0]}: not a valid load plan:\n${issues.map((i) => `  ${where(i.path)}: ${i.message}`).join('\n')}`);
+    if (flags.strict && flags.rules === undefined && flags.vehicle === undefined && plan.vehicle === undefined) fail('--strict fails the run on stacking or weight and balance findings: give --rules or --vehicle too');
+    const vehicle = flags.vehicle === undefined ? undefined : read(flags.vehicle);
+    if (vehicle !== undefined) {
+      const bad = vehicleIssues(vehicle, plan);
+      if (bad.length) fail(`${flags.vehicle}: not a valid vehicle for this plan:\n${bad.map((i) => `  ${i}`).join('\n')}`);
+    }
     const rules = flags.rules === undefined ? undefined : read(flags.rules);
     if (rules !== undefined) {
       const bad = stackingRulesIssues(rules, plan);
@@ -2224,11 +2235,13 @@ switch (cmd) {
     }
     const times = ['handle', 'rehandle', 'pallet-move'].filter((k) => flags[k] !== undefined);
     if (flags['pallet-move'] !== undefined && !opts.access) fail('--pallet-move is the time to move a pallet out of the way: give --access or --doors too');
-    const given = { ...(flags.handle !== undefined ? { handle: num('handle') } : {}), ...(flags.rehandle !== undefined ? { rehandle: num('rehandle') } : {}), ...(flags['pallet-move'] !== undefined ? { palletMove: num('pallet-move') } : {}) };
+    if (flags['pallet-move-side'] !== undefined && opts.access !== 'doors') fail('--pallet-move-side is the time to move a pallet at a side door: give --doors too');
+    if (flags['pallet-move-side'] !== undefined) times.push('pallet-move-side');
+    const given = { ...(flags.handle !== undefined ? { handle: num('handle') } : {}), ...(flags.rehandle !== undefined ? { rehandle: num('rehandle') } : {}), ...(flags['pallet-move'] !== undefined ? { palletMove: num('pallet-move') } : {}), ...(flags['pallet-move-side'] !== undefined ? { palletMoveSide: num('pallet-move-side') } : {}) };
     const timing = flags.timing ? { ...DEFAULT_DELIVERY_TIMING, ...given } : times.length ? given : undefined;
     let r;
     try {
-      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}), ...(rules ? { stacking: rules } : {}) });
+      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}), ...(rules ? { stacking: rules } : {}), ...(vehicle ? { vehicle } : {}) });
     } catch (e) {
       if (e instanceof LoadPlanError) fail(`${files[0]}: ${e.message}`);
       throw e;
@@ -2239,6 +2252,7 @@ switch (cmd) {
     const stackCheck = r.stacking ? recheckStacking(plan, r.stacking, { tolerance: r.options.tolerance, supportTolerance: r.options.supportTolerance, ...rules }) : null;
     if (stackCheck && !stackCheck.ok) process.exitCode = 1;
     if (flags.strict && r.stacking && (!r.stacking.ok || r.stops.some((s) => !s.stacking.ok))) process.exitCode = 1;
+    if (flags.strict && r.balance && (!r.balance.ok || r.stops.some((s) => !s.balance.ok))) process.exitCode = 1;
     const imp = flags.improve ? improveLoadPlan(plan, { ...(tolerance === undefined ? {} : { tolerance }), ...(supportTolerance === undefined ? {} : { supportTolerance }), ...(flags.rule ? { rule: flags.rule } : {}), access: flags.doors ? 'doors' : 'rear' }) : null;
     if (flags.csv) writeFileSync(flags.csv, deliveryCsv(r));
     if (imp && flags.out) writeFileSync(flags.out, `${JSON.stringify(imp.plan, null, 1)}\n`);
@@ -2279,6 +2293,27 @@ switch (cmd) {
         }
         if (stackCheck.ok) console.log('Stacking check: loads, support and findings found again ✓');
         else console.log(`Stacking check FAILED ✗\n${stackCheck.mismatches.map((m) => `  ${m}`).join('\n')}`);
+      }
+      if (r.balance) {
+        const states = [r.balance, ...r.stops.map((s) => s.balance)];
+        const v = vehicle ?? plan.vehicle;
+        const groups = r.balance.axles.map((a) => a.group);
+        const kg = (x) => x.toFixed(0);
+        const m = (x) => (x === null ? '-' : x.toFixed(2));
+        const cols = [['payload kg', (s) => kg(s.payload)], ['gross kg', (s) => kg(s.gross)], ...groups.map((g) => [`${g} kg`, (s) => kg(s.axles.find((a) => a.group === g).load)]), ['steer %', (s) => (s.axles[0].share * 100).toFixed(1)], ['centre m', (s) => m(s.centre)], ['lateral m', (s) => m(s.lateral)], ['findings', (s) => String(s.findings.length)]];
+        const aw = Math.max(5, ...states.map((s) => s.at.length + 6));
+        const label = (s) => (s.index < 0 ? 'depot' : `after ${s.at}`);
+        console.log(`Weight and balance (${flags.vehicle ?? 'the plan\'s vehicle'}${v.name ? `: ${v.name}` : ''}), ${v.kind}:`);
+        console.log(`  ${'at'.padEnd(aw)}  ${cols.map(([h]) => h.padStart(Math.max(h.length, 8))).join('  ')}`);
+        for (const s of states) console.log(`  ${label(s).padEnd(aw)}  ${cols.map(([h, f]) => f(s).padStart(Math.max(h.length, 8))).join('  ')}`);
+        const limits = r.balance.axles.filter((a) => a.limit !== undefined).map((a) => `${a.group} ${a.limit}`);
+        if (limits.length || v.grossLimit !== undefined) console.log(`  limits (yours), kg: ${[...limits, ...(v.grossLimit !== undefined ? [`gross ${v.grossLimit}`] : [])].join(', ')}`);
+        if (groups.includes('kingpin')) console.log('  the kingpin load is part of the steer and drive loads');
+        const found = states.filter((s) => s.findings.length);
+        if (!found.length) console.log('  no weight and balance findings ✓');
+        for (const s of found) for (const f of s.findings) console.log(`  ${label(s)}: ${f.code}: ${f.message}`);
+        const unweighed = plan.cases.filter((c) => c.weight === undefined).length;
+        if (unweighed) console.log(`  ${unweighed} case${unweighed === 1 ? '' : 's'} without a weight counted as 0 kg`);
       }
       if (imp) {
         console.log(`Improvement (a greedy heuristic, not an optimum): rehandles ${imp.before.rehandled} → ${imp.after.rehandled}, pallet moves (counted with ${flags.doors ? '--doors' : '--access'}) ${imp.before.palletMoves} → ${imp.after.palletMoves}`);

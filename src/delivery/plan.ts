@@ -3,6 +3,7 @@
 // could write it; `validateLoadPlan` checks it and names the path of each
 // problem, `loadPlanFromCsv` reads the flat one-row-per-case form.
 import { editDistance } from '../core/keys.js';
+import { type VehicleSpec, vehicleIssues } from './balance.js';
 import { DELIVERY_SUPPORT_TOLERANCE, DELIVERY_TOLERANCE, caseBox, footprintOverlap, type Box } from './geometry.js';
 
 export { DELIVERY_SUPPORT_TOLERANCE, DELIVERY_TOLERANCE };
@@ -71,6 +72,8 @@ export interface LoadPlan {
   pallets: PalletSpec[];
   cases: CaseSpec[];
   trailer: TrailerSpec;
+  /** Optional: the truck, for the weight and balance check (see `checkBalance`). */
+  vehicle?: VehicleSpec;
 }
 
 /** A problem in a load plan. */
@@ -153,10 +156,15 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
   const issues: LoadPlanIssue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
   if (!isObj(input)) return [{ path: '', message: 'a load plan must be an object { stops, pallets, cases, trailer }' }];
-  const known = new Set(['version', 'name', 'stops', 'pallets', 'cases', 'trailer']);
+  const known = new Set(['version', 'name', 'stops', 'pallets', 'cases', 'trailer', 'vehicle']);
   for (const k of Object.keys(input)) if (!known.has(k)) add(k, `unknown field${suggest(k, known)}`);
   if (input.version !== undefined && input.version !== 1) add('version', `must be 1, got ${JSON.stringify(input.version)}`);
   if (input.name !== undefined && typeof input.name !== 'string') add('name', 'must be a string');
+  const vehicleIssue = (i: string) => {
+    const p = i.slice(0, i.indexOf(':'));
+    add(p === 'vehicle' ? p : `vehicle.${p}`, i.slice(i.indexOf(':') + 2));
+  };
+  if (input.vehicle !== undefined) vehicleIssues(input.vehicle).forEach(vehicleIssue);
 
   // Stops.
   const stops = new Map<string, number>();
@@ -301,6 +309,8 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
       }
     }
   }
+  // The plan's rows on the vehicle's floor, once the rest is sound.
+  if (input.vehicle !== undefined && !issues.length) vehicleIssues(input.vehicle, input as unknown as LoadPlan).forEach(vehicleIssue);
   return issues;
 }
 

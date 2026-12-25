@@ -6,6 +6,7 @@ import { type Dist, sample } from '../core/dist.js';
 import { Rng } from '../core/rng.js';
 import { type BlockRule, blockingCases, buildOrder, caseBox, footprintOverlap, restsOn } from './geometry.js';
 import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, supportToleranceOf, toleranceOf } from './plan.js';
+import { type BalanceState, type VehicleSpec, assertVehicle, balanceOf, floorPlaces } from './balance.js';
 import { type StackingFinding, type StackingReport, type StackingRules, resolveStackingRules, settleCases, stackingOf } from './stacking.js';
 
 /** Where pallets come out: one rear door, or a door per compartment. */
@@ -40,6 +41,14 @@ export interface DeliveryTiming {
   rehandle?: Dist;
   /** Take one blocking pallet out and put it back (with `access`). */
   palletMove?: Dist;
+  /**
+   * The same through a side door, if it takes longer: with `access: 'doors'`,
+   * every compartment's door but the last compartment's (the rear door)
+   * counts as a side door. A side opening is narrow and a pallet jack cannot
+   * turn in it, so a pallet often has to be turned on the floor first or
+   * broken down. Default: `palletMove`, so results do not change.
+   */
+  palletMoveSide?: Dist;
   /** Carry the stop's cases to the customer in hand-truck trips. Without it, there are no trips. */
   trips?: DeliveryTrips;
   /** Seed of the random draws. Default 1. */
@@ -102,6 +111,13 @@ export interface DeliveryOptions extends LoadPlanOptions {
    * nothing changes.
    */
   stacking?: StackingRules;
+  /**
+   * The truck, for the weight and balance check (see `checkBalance`); the
+   * plan's own `vehicle` when left out. With one, the result has the
+   * departure state as `balance` and each stop the state after its unload.
+   * Without one nothing changes.
+   */
+  vehicle?: VehicleSpec;
 }
 
 /** The stacking check after one stop (only with `stacking` rules). */
@@ -173,6 +189,8 @@ export interface StopResult {
   compartments: (DeliveryCount & { compartment: string })[];
   /** Totals from the first stop up to and including this one. */
   running: { unloaded: number; rehandled: number; palletMoves: number; time?: number };
+  /** Weight and balance after the stop's unload (only with a vehicle). */
+  balance?: BalanceState;
   /** The stacking check of what is left after the stop (only with `stacking` rules). */
   stacking?: StopStacking;
 }
@@ -201,6 +219,8 @@ export interface DeliveryResult {
   conservation: DeliveryConservation;
   /** The stacking check of the loaded plan (only with `stacking` rules). */
   stacking?: StackingReport;
+  /** Weight and balance leaving the depot (only with a vehicle). */
+  balance?: BalanceState;
 }
 
 /**
@@ -290,6 +310,8 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   const findingKey = (f: StackingFinding) => `${f.code} ${f.pallet} ${f.case ?? ''}`;
   let stacked = stackRules ? stackingOf(plan, plan.cases, stackRules.rules, stackRules.tolerance, stackRules.supportTolerance) : null;
   const loadedStacking = stacked;
+  const vehicle = opts.vehicle === undefined ? plan.vehicle : assertVehicle(opts.vehicle, plan);
+  const floor = vehicle ? floorPlaces(plan, vehicle) : null;
   const rng = timing ? new Rng(timing.seed ?? 1) : null;
   const draw = (d: Dist | undefined) => (d === undefined || !rng ? 0 : sample(d, rng));
   const places = palletPlaces(plan);
@@ -366,7 +388,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       }
     }
 
-    const timed = timing ? timeStop(work, movedPallets, places, access, timing, draw) : null;
+    const timed = timing ? timeStop(work, movedPallets, places, access, timing, draw, compartments[compartments.length - 1]!) : null;
     const time = timed?.time ?? 0;
     const compAfter = compVolume();
     const compRows = compartments.map((c) => {
@@ -405,6 +427,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       stacked = stackingOf(plan, settleCases([...onBoard.values()].flat(), stackRules.tolerance, stackRules.supportTolerance), stackRules.rules, stackRules.tolerance, stackRules.supportTolerance, stacked, new Set(work.map((w) => w.pallet)));
       row.stacking = { ok: stacked.ok, findings: stacked.findings, appeared: stacked.findings.filter((f) => !before.has(findingKey(f))) };
     }
+    if (vehicle) row.balance = balanceOf(vehicle, floor!, [...onBoard.values()].flat(), stop, k);
     if (timed) {
       row.time = round(time, 3);
       row.timeParts = timed.parts;
@@ -436,6 +459,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   };
   if (timing) result.totals.time = running.time;
   if (loadedStacking) result.stacking = loadedStacking;
+  if (vehicle) result.balance = balanceOf(vehicle, floor!, plan.cases, 'depot', -1);
   if (plan.name !== undefined) result.name = plan.name;
   return result;
 }
@@ -446,7 +470,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
  * stop's cases, put the blockers back; shift the pallets back in; carry the
  * cases in hand-truck trips; close the doors.
  */
-function timeStop(work: { pallet: string; needed: CaseSpec[]; blockers: string[] }[], moved: string[], places: Map<string, { compartment: string; row: number; lane: number }>, access: false | AccessModel, timing: DeliveryTiming, draw: (d: Dist | undefined) => number) {
+function timeStop(work: { pallet: string; needed: CaseSpec[]; blockers: string[] }[], moved: string[], places: Map<string, { compartment: string; row: number; lane: number }>, access: false | AccessModel, timing: DeliveryTiming, draw: (d: Dist | undefined) => number, rearCompartment: string) {
   const events: DeliveryEvent[] = [];
   const parts = { park: 0, doors: 0, shifts: 0, moves: 0, picks: 0, trips: 0 };
   let t = 0;
@@ -459,7 +483,9 @@ function timeStop(work: { pallet: string; needed: CaseSpec[]; blockers: string[]
   const doors = access === 'doors' ? [...new Set(work.map((w) => places.get(w.pallet)!.compartment))] : [undefined];
   const doorTimes = doors.map(() => draw(timing.door));
   doors.forEach((c, i) => step('doors', c === undefined ? { kind: 'door-open' } : { kind: 'door-open', compartment: c }, doorTimes[i]! / 2));
-  const shiftTimes = moved.map(() => draw(timing.palletMove));
+  // With a door per compartment, all but the last compartment's open at the side.
+  const side = (p: string) => access === 'doors' && places.get(p)!.compartment !== rearCompartment;
+  const shiftTimes = moved.map((p) => draw(side(p) && timing.palletMoveSide !== undefined ? timing.palletMoveSide : timing.palletMove));
   moved.forEach((p, i) => step('shifts', { kind: 'shift-out', pallet: p }, shiftTimes[i]! / 2));
   for (const w of work) {
     const moveTimes = w.blockers.map(() => draw(timing.rehandle));

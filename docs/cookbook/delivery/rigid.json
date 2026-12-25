@@ -1,0 +1,39 @@
+{
+ "kind": "rigid",
+ "name": "Invented two-axle rigid truck (example figures, not a real model or a legal limit)",
+ "floor": {
+  "width": 2.45,
+  "length": 7.4,
+  "front": 0.1
+ },
+ "steer": {
+  "position": -1.3,
+  "empty": 2400,
+  "limit": 3900,
+  "track": 2.0
+ },
+ "drive": {
+  "position": 4.7,
+  "empty": 1400,
+  "limit": 5000,
+  "track": 1.8
+ },
+ "grossLimit": 7500,
+ "minSteerShare": 0.3,
+ "maxLateralShare": 0.08,
+ "palletTare": 25,
+ "extraLoads": [
+  {
+   "name": "driver",
+   "weight": 90,
+   "position": -1.8,
+   "lateral": -0.5
+  },
+  {
+   "name": "fuel",
+   "weight": 120,
+   "position": 1.6,
+   "lateral": -1.0
+  }
+ ]
+}

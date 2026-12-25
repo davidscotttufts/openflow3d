@@ -77,6 +77,32 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(again.totals).toMatchObject({ rehandled: 28, palletMoves: 7 });
   }, 60_000);
 
+  it('--vehicle: axle loads per stop and findings; --strict fails on them; a bad vehicle is refused', async () => {
+    const r = await cli('deliver', example('plan.json'), '--vehicle', example('rigid.json'));
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^Weight and balance \(.*rigid\.json: Invented two-axle rigid truck .*\), rigid:$/m);
+    expect(r.out).toMatch(/^ {2}at +payload kg +gross kg +steer kg +drive kg +steer % +centre m +lateral m +findings$/m);
+    expect(r.out).toMatch(/^ {2}depot +3164 +7424 +3257 +4167 +43\.9 +3\.47 +-0\.07 +0$/m);
+    expect(r.out).toMatch(/^ {2}after stop-2: lateral-imbalance: the drive axle group carries 1938 kg on the left and 1590\.8 kg on the right/m);
+    expect((await cli('deliver', example('plan.json'), '--vehicle', example('rigid.json'), '--strict')).code).toBe(1);
+    const tt = await cli('deliver', example('plan.json'), '--vehicle', example('tractor-trailer.json'), '--strict');
+    expect(tt.code).toBe(0);
+    expect(tt.out).toMatch(/steer kg +drive kg +trailer kg +kingpin kg/);
+    expect(tt.out).toMatch(/no weight and balance findings ✓/);
+    const j = JSON.parse((await cli('deliver', example('plan.json'), '--vehicle', example('tractor-trailer.json'), '--json')).out);
+    expect(j.balance.at).toBe('depot');
+    expect(j.stops[5].balance.payload).toBe(0);
+    writeFileSync(at('narrow.json'), JSON.stringify({ kind: 'rigid', floor: { width: 1.5 }, steer: { position: -1 }, drive: { position: 4 } }));
+    const bad = await cli('deliver', example('plan.json'), '--vehicle', at('narrow.json'));
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatch(/not a valid vehicle for this plan:\n {2}floor\.width: row 1 is 1\.6 m wide, wider than the floor \(1\.5 m\)/);
+    // Side-door pallet time needs --doors.
+    expect((await cli('deliver', example('plan.json'), '--pallet-move-side', '90')).err).toMatch(/give --doors too/);
+    const side = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--timing', '--pallet-move-side', '90', '--json')).out);
+    const plain = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--timing', '--json')).out);
+    expect(side.totals.time).toBeGreaterThan(plain.totals.time);
+  }, 60_000);
+
   it('--rules: stacking findings when loaded and after each stop, checked again; bad rules refused', async () => {
     const r = await cli('deliver', example('plan.json'), '--rules', example('rules.json'));
     expect(r.code).toBe(0);
@@ -98,7 +124,7 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(strict.out).toMatch(/Stacking check: loads, support and findings found again ✓/);
     writeFileSync(at('loose-rules.json'), JSON.stringify({ supportFraction: 0 }));
     expect((await cli('deliver', example('plan.json'), '--rules', at('loose-rules.json'), '--strict')).code).toBe(0);
-    expect((await cli('deliver', example('plan.json'), '--strict')).err).toMatch(/--strict fails the run on stacking findings: give --rules too/);
+    expect((await cli('deliver', example('plan.json'), '--strict')).err).toMatch(/--strict fails the run on stacking or weight and balance findings: give --rules or --vehicle too/);
     // Without --rules, nothing about stacking.
     const plain = JSON.parse((await cli('deliver', example('plan.json'), '--json')).out);
     expect(plain).not.toHaveProperty('stacking');
