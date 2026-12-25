@@ -4,6 +4,7 @@
 // bin/openflow3d.mjs, which checks the flags.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Simulation } from '../dist/core/index.js';
+import { clockSeconds } from '../dist/delivery/round.js';
 import { buildOperations, runOperations } from '../dist/operations/build.js';
 import { adoptScan, bookStock, readBookStock, readStockScan, reconcileStock, validateScanMap } from '../dist/operations/stock-scan.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -20,6 +21,29 @@ const NAMES = {
   match: 'matches',
   'not-scanned': 'not scanned',
 };
+
+/**
+ * --now: seconds of simulated time (5400), or a clock time "HH:MM" or "HH:MM:SS" (1:30, 06:30:15),
+ * read by the delivery rounds' clock parser (up to 168:00). Default 0.
+ * @param {string | undefined} v
+ * @param {(k: string) => number | undefined} num
+ * @param {(msg: string) => never} fail
+ */
+export function nowFlag(v, num, fail) {
+  if (v === undefined) return 0;
+  const s = String(v).trim();
+  const wrong = `--now must be seconds (5400) or a clock time HH:MM or HH:MM:SS (1:30, 06:30:15), not "${String(v).slice(0, 50)}"`;
+  if (s.includes(':')) {
+    try {
+      return clockSeconds(s);
+    } catch {
+      return fail(wrong);
+    }
+  }
+  // Seconds: as every number flag reads them (the same check as bin/openflow3d.mjs's DECIMAL), else the clear message.
+  if (!/^[+]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(String(v))) return fail(wrong);
+  return num('now') ?? 0;
+}
 
 /**
  * @param {object} o
@@ -51,7 +75,7 @@ export function stockScan({ flags, files, read, fail, num, exit }) {
     if (!/^(0(\.\d+)?|1(\.0*)?|\.\d+)$/.test(flags['min-confidence'])) fail(`--min-confidence must be a number from 0 to 1, not "${flags['min-confidence']}"`);
   }
   const seed = num('seed');
-  const now = num('now') ?? 0;
+  const now = nowFlag(flags.now, num, fail);
   if (flags.duration !== undefined && !flags.adopt) fail('--duration sets the length of the runs of --adopt; give --adopt too');
   if (flags.out !== undefined && !flags.adopt) fail('-o writes the start stock of --adopt; give --adopt too');
   // The book: the site's stock at --now, or a warehouse system's export.

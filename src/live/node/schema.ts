@@ -56,38 +56,60 @@ const opcuaNode = {
 
 const codes = (values: unknown, description: string) => ({ type: 'object', description, propertyNames: { minLength: 1, maxLength: CONTROLLER_LIMITS.idLength }, additionalProperties: values });
 
+/**
+ * `props` with `extra` put in after the key `after`, typed as `props`: the analog fields were added
+ * since 1.0, and the exported schema constant's type stays 1.0's (the API check: additions only).
+ */
+function insertAfter<T extends object>(props: T, after: keyof T, extra: Record<string, unknown>): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) {
+    out[k] = v;
+    if (k === after) Object.assign(out, extra);
+  }
+  return out as T;
+}
+
+const analogProperties: Record<string, unknown> = {
+  analog: { ...id, description: "Or, for kind analog, the analog value's name." },
+  unit: { type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.unitLength, description: 'Analog: the unit ("m/s", "kW"), sent with each message.' },
+};
+
 const point = {
   type: 'object',
   additionalProperties: false,
   required: ['kind'],
-  allOf: [{ oneOf: [{ required: ['tag'] }, { required: ['node'] }, { required: ['counter'] }] }, { oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }, { required: ['opcuaNode'] }] }],
-  properties: {
-    kind: { enum: ['state', 'station', 'occupancy', 'counter'], description: 'The controller message it becomes.' },
-    tag: { ...id, description: 'A tag in the controller mapping.' },
-    node: { ...id, description: 'Or a scenario id.' },
-    counter: { ...id, description: 'Or, for kind counter, a counter name.' },
-    modbus: modbusAddress,
-    opcua: pubsubField,
-    opcuaNode,
-    bit: { type: 'integer', minimum: 0, maximum: 31, description: 'Pick one bit (0 least significant) out of a whole-number value.' },
-    scale: { type: 'number', description: 'value = raw × scale + offset. Default 1.' },
-    offset: { type: 'number', description: 'Default 0.' },
-    invert: { type: 'boolean', description: 'Occupancy: 0 means occupied.' },
-    states: codes({ enum: [...new Set<string>([...EQUIPMENT_STATES, ...STATION_STATES])] }, 'Value codes → states ("3": "faulted"). Without one, the code is sent as it is.'),
-    reason: {
-      type: 'object',
-      additionalProperties: false,
-      description: 'State and station: where the reason (fault code) is read.',
-      oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }, { required: ['opcuaNode'] }],
-      properties: {
-        modbus: modbusAddress,
-        opcua: pubsubField,
-        opcuaNode,
-        none: { oneOf: [{ type: 'number' }, { type: 'string', maxLength: CONTROLLER_LIMITS.idLength }], description: 'The value meaning no reason. Default 0.' },
-        reasons: codes({ type: 'string', maxLength: CONTROLLER_LIMITS.reasonLength }, 'Codes → text. Without one, the code is sent as it is.'),
+  allOf: [{ oneOf: [{ required: ['tag'] }, { required: ['node'] }, { required: ['counter'] }, { required: ['analog'] }] }, { oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }, { required: ['opcuaNode'] }] }],
+  properties: insertAfter(
+    {
+      kind: { enum: ['state', 'station', 'occupancy', 'counter', 'analog'], description: 'The controller message it becomes.' },
+      tag: { ...id, description: 'A tag in the controller mapping.' },
+      node: { ...id, description: 'Or a scenario id.' },
+      counter: { ...id, description: 'Or, for kind counter, a counter name.' },
+      modbus: modbusAddress,
+      opcua: pubsubField,
+      opcuaNode,
+      bit: { type: 'integer', minimum: 0, maximum: 31, description: 'Pick one bit (0 least significant) out of a whole-number value.' },
+      scale: { type: 'number', description: 'value = raw × scale + offset. Default 1.' },
+      offset: { type: 'number', description: 'Default 0.' },
+      invert: { type: 'boolean', description: 'Occupancy: 0 means occupied.' },
+      states: codes({ enum: [...new Set<string>([...EQUIPMENT_STATES, ...STATION_STATES])] }, 'Value codes → states ("3": "faulted"). Without one, the code is sent as it is.'),
+      reason: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'State and station: where the reason (fault code) is read.',
+        oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }, { required: ['opcuaNode'] }],
+        properties: {
+          modbus: modbusAddress,
+          opcua: pubsubField,
+          opcuaNode,
+          none: { oneOf: [{ type: 'number' }, { type: 'string', maxLength: CONTROLLER_LIMITS.idLength }], description: 'The value meaning no reason. Default 0.' },
+          reasons: codes({ type: 'string', maxLength: CONTROLLER_LIMITS.reasonLength }, 'Codes → text. Without one, the code is sent as it is.'),
+        },
       },
     },
-  },
+    'counter',
+    analogProperties,
+  ),
 };
 
 /** JSON Schema of a bridge map (schema/bridge-map-v1.json). */

@@ -109,15 +109,17 @@ what it is about, where its value is read and how to decode it:
     { "kind": "station", "node": "pal", "modbus": { "table": "input", "address": 30 },
       "states": { "1": "idle", "2": "working", "3": "starved", "4": "faulted" } },
     { "kind": "occupancy", "tag": "HUB1.CV04.PE1", "modbus": { "table": "discrete", "address": 4 }, "invert": true },
-    { "kind": "counter", "tag": "HUB1.CNT.SHIP", "modbus": { "table": "holding", "address": 40, "type": "uint32", "order": "CDAB" } }
+    { "kind": "counter", "tag": "HUB1.CNT.SHIP", "modbus": { "table": "holding", "address": 40, "type": "uint32", "order": "CDAB" } },
+    { "kind": "analog", "analog": "main.speed", "unit": "m/s", "modbus": { "table": "holding", "address": 42, "type": "int16" }, "scale": 0.01 }
   ]
 }
 ```
 
 | Point field | |
 |---|---|
-| `kind` | The message it becomes: `state` (a conveyor or machine), `station` (a station or a palletizer cell), `occupancy` (a photo-eye or zone) or `counter`. |
-| `tag`, `node` or `counter` | What the message is about: a tag in the [controller mapping](live-conveyor.md#the-mapping-file), a scenario id, or a counter name. |
+| `kind` | The message it becomes: `state` (a conveyor or machine), `station` (a station or a palletizer cell), `occupancy` (a photo-eye or zone), `counter` (a running total) or `analog` (a signed or scaled value: a speed, a power, a temperature; kept apart from counters, so [strict counters](live-conveyor.md#strict-counters) can check those). |
+| `tag`, `node`, `counter` or `analog` | What the message is about: a tag in the [controller mapping](live-conveyor.md#the-mapping-file), a scenario id, a counter name, or an analog value's name. |
+| `unit` | Analog: the value's unit (`"m/s"`, `"kW"`), sent with each message. In TypeScript an analog point is an `AnalogBridgePoint` (`BridgePoint` keeps the kinds of 1.0). |
 | `modbus`, `opcua` or `opcuaNode` | Where the value is read: a Modbus address, an OPC UA PubSub field, or a node on an OPC UA server (below). |
 | `bit` | Pick one bit (0 = least significant) out of a whole-number value, as 0 or 1: a status word with a bit per photo-eye. |
 | `scale`, `offset` | The value is `raw × scale + offset`. |

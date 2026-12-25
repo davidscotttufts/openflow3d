@@ -154,6 +154,8 @@ the same file the [live bridge](live-bridges.md) reads, with an optional
     with a `reason` register for the fault code.
   - `station`: idle, working, blocked or faulted.
   - `counter`: any counter, such as `ship.consumed`.
+  - `analog` points (a speed, a power) have nothing in the model to come
+    from: the emulator leaves them alone.
 
   The emulator writes each value where the live bridge would read it, so
   pointing the live bridge at the emulator gives back what the model does.

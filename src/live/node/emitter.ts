@@ -39,7 +39,7 @@ export interface BridgeEmitterOptions {
 const KEEP_PROBLEMS = 100;
 
 /** The point's tag, node or counter, for messages and problems. */
-export const pointName = (p: BridgePoint): string => p.tag ?? p.node ?? p.counter ?? '?';
+export const pointName = (p: BridgePoint): string => p.tag ?? p.node ?? p.counter ?? p.analog ?? '?';
 
 /**
  * Makes controller messages from point values. `offer(i, value, reason)`
@@ -163,7 +163,12 @@ export class BridgeEmitter {
   private body(p: BridgePoint, raw: RawValue, reasonRaw?: RawValue): Record<string, unknown> | string {
     const v = pointValue(p, raw);
     if (typeof v === 'object') return v.problem;
-    const address = p.tag !== undefined ? { tag: p.tag } : p.node !== undefined ? { node: p.node } : { counter: p.counter };
+    const address = p.tag !== undefined ? { tag: p.tag } : p.node !== undefined ? { node: p.node } : p.analog !== undefined ? { analog: p.analog } : { counter: p.counter };
+    // An analog point (AnalogBridgePoint) is in the same list; BridgePoint keeps 1.0's kinds.
+    if ((p.kind as string) === 'analog') {
+      if (typeof v !== 'number') return 'an analog value needs a number';
+      return { kind: 'analog', ...address, value: v, ...(p.unit !== undefined ? { unit: p.unit } : {}) };
+    }
     if (p.kind === 'counter') {
       if (typeof v !== 'number') return 'a counter needs a number';
       return { kind: 'counter', ...address, value: v };

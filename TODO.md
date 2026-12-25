@@ -42,8 +42,8 @@ Release readiness (`release` area):
 
 Other areas, left as they are on purpose (each PR says why):
 
-- [ ] `handover` writes its HTML to stdout without `-o` (kept for redirects); `stock-scan --now` takes seconds only (it has its own parser)
-- [ ] LiveConveyor accepts negative and fractional `counter` values: bridge maps use `counter` for signed or scaled analog values, so they stay; a separate analog field would let counters be checked
+- [x] `handover` writes its HTML to stdout without `-o` (kept for redirects; a terminal now gets a hint on stderr); `stock-scan --now` takes seconds or a clock time HH:MM[:SS] (`clockSeconds`)
+- [x] LiveConveyor accepts negative and fractional `counter` values by default (bridge maps use `counter` for signed or scaled analog values, so they stay); an `analog` message kind now carries those, and `counters: 'strict'` checks counters (negative and fractional invalid, a fall counted as a reset)
 
 ## After 1.0
 
