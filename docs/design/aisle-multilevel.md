@@ -126,6 +126,22 @@ lane). Outbound trips end at the lane leading to the load's `dest`, else the
 first out/both lane with an `output`. Optional hook
 `StoragePolicy.frontLane(obs)`.
 
+**No lane at the transfer height.** Lanes need not include `transferHeight`:
+a rack whose conveyors meet its lifts only above and below the level where
+loads enter the rack is the expected case, and `front` replaces the implicit
+F1 entirely. Several lanes on each side are allowed.
+
+**Passing through without being stored.** A load that enters at one lane and
+whose `dest` is reached from another lane (or that a policy routes onward)
+rides the lift from lane to lane and leaves without going into the rack:
+`passThrough` in the results counts these per lane pair, they take lift time
+but no shuttle time, and `limitedBy` counts them against the lift. A lane's
+role then means which way loads cross it: an `in` lane only takes loads in,
+an `out` lane only gives them, a `both` lane does either. A load is passed
+through only if its `dest` is reachable from an out or both lane; otherwise
+it is stored as today. Optional `StoragePolicy.passThrough(load, obs)` can
+force storage (for example to buffer).
+
 **Secondary case: a `lift` node in front of a single-height front.** When the
 aisle keeps one front height and a separate `lift` node (from #372) brings
 loads up or down to it, `<lift>.L<j>.out` joins `<aisle>.F1.in` by a short
