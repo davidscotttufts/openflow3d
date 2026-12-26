@@ -768,7 +768,7 @@ export class LayoutModel {
     const k = /^(?:is required|unknown (?:field|key)|unknown node "(.*?)"|duplicate id "(.*?)")/.exec(message);
     const value = k?.[1] ?? k?.[2];
     const code: EditorIssueCode = !k ? 'invalid' : k[1] !== undefined ? 'unknownNode' : k[2] !== undefined ? 'duplicateId' : message[0] === 'i' ? 'required' : 'unknownField';
-    const params: Record<string, string> = { key: /([A-Za-z$_][\w$]*)[^.]*$/.exec(path)?.[1] ?? '' };
+    const params: Record<string, string> = { key: /[A-Za-z$_][\w$]*/.exec(path.slice(path.lastIndexOf('.') + 1))?.[0] ?? '' };
     if (value !== undefined) params.value = value;
     return { path, message, id: typeof n?.id === 'string' ? n.id : null, field: m?.[2] ?? null, severity, code, params };
   }
