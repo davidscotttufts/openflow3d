@@ -170,7 +170,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are on npm in 1.2.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are on npm in 1.3.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 
@@ -264,7 +264,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Experimental: AI, data and synthesis
 
-These entry points are new and may change between releases. They are on npm in 1.2.0 (`openflow3d@latest`).
+These entry points are new and may change between releases. They are on npm in 1.3.0 (`openflow3d@latest`).
 
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).

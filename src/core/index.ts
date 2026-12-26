@@ -71,7 +71,7 @@ export type { Activity, ActivityWork, SimEvents, HistoryRow } from './simulation
 export { equipmentPose, type EquipmentPose, type VehiclePose, type FleetPose, type DockPose, type SorterPose, type StoragePose, type ShuttlePose, type StackerPose, type LoadHandlerPose, type WorkstationPose } from './pose.js';
 export * from '../scenario/index.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 export { LiveFleet, type LiveFleetOptions, type LiveVehicle, type VehicleReport } from './live.js';
 export { vda5050Report, vda5050Topic, type Vda5050State, type Vda5050Options } from './vda5050.js';
 export { connectWebSocket, connectMqtt, mqttConnect, mqttSubscribe, type LiveConnection, type ConnectOptions, type MqttOptions } from './connect.js';
