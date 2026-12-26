@@ -405,8 +405,8 @@ export class StorageAisle implements FlowNode {
     this.startedAt = sim.time;
     this.inSplit = new TimeSplit(sim.time);
     this.outSplit = new TimeSplit(sim.time);
-    this.storedBy = new Array<number>(this.levels).fill(0);
-    this.retrievedBy = new Array<number>(this.levels).fill(0);
+    this.storedBy = Array.from({ length: this.levels }, () => 0);
+    this.retrievedBy = Array.from({ length: this.levels }, () => 0);
 
     const liftCount = opts.lifts ?? 1;
     const mkLift = (role: Lift['role'], z: number): Lift => ({
