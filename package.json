@@ -188,6 +188,10 @@
       "types": "./dist/interop/index.d.ts",
       "import": "./dist/interop/index.js"
     },
+    "./fit": {
+      "types": "./dist/fit/index.d.ts",
+      "import": "./dist/fit/index.js"
+    },
     "./compose": {
       "types": "./dist/compose/index.d.ts",
       "import": "./dist/compose/index.js"
