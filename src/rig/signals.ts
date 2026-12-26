@@ -1,7 +1,7 @@
 // Named signals from a simulation's equipment, for signal drivers. It only
 // reads what the engine already offers: nothing in the core is changed, and
 // reading changes no result.
-import { Fleet, LoopSorter, Palletizer, Station, StorageAisle, TruckDock, VerticalLift, Workstation } from '../core/index.js';
+import { Fleet, LoopSorter, Palletizer, Station, StorageAisle, TruckDock, VerticalLift, Workstation, WorkstationPort } from '../core/index.js';
 
 /**
  * The signals each kind of equipment gives, by name, with what they mean.
@@ -40,6 +40,8 @@ export const RIG_EQUIPMENT_SIGNALS: Readonly<Record<string, Readonly<Record<stri
   workstation: {
     picking: '1 while a pick is under way, else 0',
     holding: '1 while it holds a source load between picks, else 0',
+    sources: 'Source loads at the source port',
+    orders: 'Order loads at the order port',
     down: '1 while failed, else 0',
   },
   sorter: {
@@ -101,6 +103,8 @@ export function equipmentSignals(node: unknown, time: number): Record<string, nu
   } else if (node instanceof Workstation) {
     out.picking = flag(node.picking);
     out.holding = flag(node.holding);
+    out.sources = node.sourcePort.loads.length;
+    out.orders = node.orderPort.loads.length;
     out.down = flag(node.down);
   } else if (node instanceof LoopSorter) {
     out.fill = node.fill;
@@ -127,14 +131,22 @@ export function equipmentSignals(node: unknown, time: number): Record<string, nu
 
 /**
  * Every signal of a simulation, now: `time` (seconds), and each node's
- * signals as `<node id>.<name>`. Pass the result to `evaluateRig` as
+ * signals as `<node id>.<name>` (a workstation's under the workstation's id,
+ * found through its ports). Pass the result to `evaluateRig` as
  * `signals`. It reads the simulation and changes nothing.
  */
 export function simulationSignals(sim: { readonly time: number; readonly nodes: Iterable<{ readonly id: string }> }): Record<string, number> {
   const out: Record<string, number> = { time: sim.time };
+  const stations = new Set<Workstation>();
   for (const node of sim.nodes) {
-    const own = equipmentSignals(node, sim.time);
-    for (const k of Object.keys(own)) out[`${node.id}.${k}`] = own[k]!;
+    // A workstation is not a node itself: its ports are. Its signals go under its own id, once.
+    const of = node instanceof WorkstationPort ? node.station : node;
+    if (of instanceof Workstation) {
+      if (stations.has(of)) continue;
+      stations.add(of);
+    }
+    const own = equipmentSignals(of, sim.time);
+    for (const k of Object.keys(own)) out[`${(of as { id: string }).id}.${k}`] = own[k]!;
   }
   return out;
 }

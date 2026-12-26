@@ -220,13 +220,22 @@ Each signal is `<node id>.<name>`. `time` is the simulation's time in seconds.
 | Truck dock | `truck` (0 no truck, 1 at the door, between while it moves), `docked`, `yard`, `loads`, `down` |
 | Palletizer | `placing` (0 to 1 through placing the current case), `stack` (cases on the pallet), `down` |
 | Station | `occupancy`, `open`, `down` |
-| Workstation | `picking`, `holding`, `down` |
+| Workstation | `picking`, `holding`, `sources` and `orders` (loads at each port), `down` |
 | Loop sorter | `fill` (share of carriers loaded), `travel` (carrier 0 along the loop, m), `down` |
 | Fleet | `vehicle<i>.x`, `.y`, `.z` (m), `.yaw` (degrees), `.loaded`, `.down` |
 | Stacker crane (`openflow3d/equipment-extra`) | `x` (along the aisle, m), `height` (m), `down` |
 
 Flags are 1 or 0. `equipmentSignals(node, time)` gives one node's signals
 without the id in front, and `RIG_EQUIPMENT_SIGNALS` is this table as data.
+
+A workstation is not a node of the simulation: its two ports are. Its signals
+are under the workstation's own id (`ws.picking`), found through the ports.
+
+Each row is tested against a small run (`test/rig-signals.test.ts`): the
+values are finite, stay in range and change while the equipment works. Ranges:
+`truck`, `placing` and `fill` are 0 to 1; `travel` is 0 to the loop's length;
+heights and positions stay inside the equipment; `yaw` is in degrees; counts
+are whole numbers from 0 to the capacity.
 
 ### What the engine does not offer
 
