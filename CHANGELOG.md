@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Size budget of `scene-operations.js` raised 330 → 335 KiB for loads with stops in sequence, workstations that let loads pass and lift groups (one-time maintainer approval, 2026-12-26).
+
 ### Changes
 
 - **Loads with stops in sequence** (additions only; a scenario without `route` runs exactly as before: every example and cookbook output is byte for byte the same, and no random number is drawn for it). `route` on a scenario load (`LoadSpec`) and `LoadInit.route` in code: 1 to 16 stops instead of `dest`, each a node id or a list from which one is drawn when the load is made, from the stream `dest` uses. `dest` is the current stop and moves to the next one when a stop is over: at a station when processing ends, at a workstation's order port when the order is complete, at its source port when nothing more is picked from it, at a sink when consumed; only at the node the stop names, and nothing moves after the last. Counter `<source>.stop<k>`, stats `<source>.leg<k>` and `<source>.at<k>`, history event `stop`; `load.route` and `load.stop` in code. Stations and workstation ports may be stops anywhere, any other node only last; the validator refuses the rest, `route` with `dest`, and more than 16 stops, with paths. docs/equipment.md "Loads with stops in sequence"; example `docs/cookbook/order-stops.json`.
