@@ -32,6 +32,11 @@ export const frontLaneCheck: {
   fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number }, err: (at: string, m: string) => void) => void;
   /** The checks of banded shuttles' fields (`shuttle.levels`, `bands`, `change`, `changeTime`), set by src/core/equipment/storage-bands.ts. */
   bands?: (shuttle: Record<string, unknown>, levels: number, err: (at: string, m: string) => void) => void;
+  /**
+   * The checks of deep racks' fields (`depth` above 2, `placement`, `rehandleTo`, `shuttle.deepTime`), set by
+   * src/core/equipment/storage-deep.ts; without it `depth` must be 1 or 2 and the others are refused when the aisle is built.
+   */
+  deep?: (aisle: Record<string, unknown>, err: (at: string, m: string) => void) => void;
 } = {};
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
@@ -48,7 +53,7 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
   lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -438,7 +443,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         placed(n, p);
         positive(n, 'levels', p, { int: true, min: 1, max: L.maxLevels });
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
-        if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
+        const deep = frontLaneCheck.deep;
+        if (deep) deep(n, (q, m) => err(p + q, m));
+        else if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2 in this script (up to 8 in Node)');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
         positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);

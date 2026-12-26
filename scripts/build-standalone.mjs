@@ -136,6 +136,7 @@ const NO_XR = `class WebXRManager extends EventDispatcher {
 // standard, physical, line and points materials. openflow3d.js keeps them, for pages with
 // renderers of their own.
 const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
+// Camera labels are sprites, so the scripts that show cameras keep the sprite shaders.
 const CAMERA_PAGES = new Set(['scene-cameras.js', 'scene-extra-site.js']);
 const dropShaders = (src, keepSprite) => {
   const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
@@ -208,13 +209,14 @@ const noAisleLimits = {
     });
   },
 };
-// Shuttles that serve several levels (src/core/equipment/storage-bands.ts) run in Node (the CLI and the npm package)
-// only: openflow3d.js has no room for them (they would take about 1.7 KiB gzipped of its last 1.8), so there an
-// aisle with them is refused when it is built, as in the worker scripts and pages, which never import the module.
+// Shuttles that serve several levels (src/core/equipment/storage-bands.ts) and racks more than two deep
+// (storage-deep.ts) run in Node (the CLI and the npm package) only: openflow3d.js has no room for them (the bands
+// alone would take about 1.7 KiB gzipped of its last 1.8), so there an aisle with them is refused when it is built, as
+// in the worker scripts and pages, which never import the modules.
 const noBands = {
   name: 'no-bands',
   setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-bands\.ts$/ }, () => ({ contents: 'export {};', loader: 'js' }));
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-(bands|deep)\.ts$/ }, () => ({ contents: 'export {};', loader: 'js' }));
   },
 };
 const workers = new Set(['worker.js', 'live-worker.js', 'worker-extra.js']);

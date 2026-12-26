@@ -23,6 +23,11 @@ export interface HandlerSpec extends MotionLimits {
   change?: 'lift' | 'climb';
   /** An aisle's shuttle only (since 1.4): seconds to get on or off the lift when it changes level. Default 5. */
   changeTime?: number;
+  /**
+   * An aisle's shuttle only (since 1.4; docs/equipment.md, "Racks more than one load deep"): extra seconds per position
+   * deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.
+   */
+  deepTime?: number;
 }
 
 /** A level an inbound load can go to, with the slot the built-in rule would use there. */
@@ -158,7 +163,10 @@ export interface StorageAisleOptions {
   levels?: number;
   /** Bays along the aisle, per side. Default 20. */
   bays?: number;
-  /** Loads per bay per side: 1 single-deep, 2 double-deep. Default 1. */
+  /**
+   * Loads per bay per side: 1 single-deep, 2 double-deep. Default 1. Since 1.4 up to 8 (docs/equipment.md, "Racks more
+   * than one load deep"), in Node only; the type stays `1 | 2` within 1.x, so cast a deeper one (`depth: 3 as number as 2`).
+   */
   depth?: 1 | 2;
   /** Bay length along the aisle in metres. Default 0.75. */
   bayPitch?: number;
@@ -218,6 +226,20 @@ export interface StorageAisleOptions {
   queueCapacity?: number;
   /** Where retrieved loads are sent. */
   output?: FlowNode;
+  /**
+   * Where a new load goes (since 1.4; docs/equipment.md, "Racks more than one load deep"). "front-first": the first
+   * lane from the front of the aisle with room, as deep in it as it can reach. "by-class": by `load.data.class` (A, B or
+   * C): A loads in front positions near the lift, C loads in rear positions far from it, B (and loads with none) as
+   * "front-first". "same-sku": a lane whose loads all have the load's `data.sku`, else an empty lane, else as
+   * "front-first". Default "front-first". Node only: the standalone scripts refuse it.
+   */
+  placement?: 'front-first' | 'by-class' | 'same-sku';
+  /**
+   * Where a load in front of a deeper one being retrieved is moved to (since 1.4): "first", the first free place on
+   * the level from the front of the aisle; "nearest", the free place nearest it (ties to the lower slot). Default
+   * "first". Node only.
+   */
+  rehandleTo?: 'first' | 'nearest';
   /**
    * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (docs/equipment.md,
    * "Front lanes at several heights"). The aisle's own lifts reach every lane. Needs the front-lane module, which
@@ -292,10 +314,15 @@ const LIFT_PITCH = 0.65;
 const QUEUE_SPEED = 0.5;
 
 /**
- * @internal Set by storage-front.ts and storage-bands.ts when they are loaded, so scripts that never need front lanes
- * or banded shuttles leave them out.
+ * @internal Set by storage-front.ts, storage-bands.ts and storage-deep.ts when they are loaded, so scripts that never
+ * need front lanes, banded shuttles or racks more than two deep leave them out.
  */
-export const aisleExtensions: { front?: (aisle: StorageAisle, lanes: readonly FrontLaneOptions[]) => void; bands?: (aisle: StorageAisle, shuttle: Partial<HandlerSpec>) => void } = {};
+export const aisleExtensions: {
+  front?: (aisle: StorageAisle, lanes: readonly FrontLaneOptions[]) => void;
+  bands?: (aisle: StorageAisle, shuttle: Partial<HandlerSpec>) => void;
+  /** storage-deep.ts: racks more than two deep, `placement`, `rehandleTo` and `shuttle.deepTime`. */
+  deep?: (aisle: StorageAisle, opts: StorageAisleOptions) => void;
+} = {};
 
 /**
  * An automated storage aisle: a rack on both sides, one shuttle per level, one or
@@ -309,6 +336,8 @@ export const aisleExtensions: { front?: (aisle: StorageAisle, lanes: readonly Fr
  * one is free, and retrieving a deep load first moves the load in front of it
  * to another slot on the same level (counted in `<id>.relocations`). New loads
  * never take a level's last free slot, so there is always one to move it to.
+ * Racks up to 8 deep, `placement`, `rehandleTo` and `shuttle.deepTime` (since
+ * 1.4, Node only): docs/equipment.md, "Racks more than one load deep".
  *
  * Failures: `setShuttleDown(level)` stops one level (the others carry on);
  * `setLiftDown(i)` parks a lift at the bottom and any remaining lift serves
@@ -418,7 +447,7 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy', 'placement', 'rehandleTo']);
     for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])]);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
@@ -431,7 +460,7 @@ export class StorageAisle implements FlowNode {
     for (const h of ['shuttle', 'lift'] as const) if (opts[h] !== undefined && (opts[h] === null || typeof opts[h] !== 'object')) throw new TypeError(`"${id}": ${h} must be { speed?, accel?, handlingTime? }`);
     assertType(id, 'onStored', opts.onStored, 'function');
     assertType(id, 'onRetrieved', opts.onRetrieved, 'function');
-    if (opts.depth !== undefined && opts.depth !== 1 && opts.depth !== 2) throw new Error(`"${id}": depth must be 1 or 2 (got ${opts.depth})`);
+    assertBounded(id, 'depth', opts.depth, 1, 8);
     if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
     for (const k of ['bayPitch', 'slotDepth', 'levelHeight', 'tierHeight', 'aisleWidth'] as const) assertPositive(id, k, opts[k]);
     assertBounded(id, 'tiers', opts.tiers, 1, 8);
@@ -521,6 +550,11 @@ export class StorageAisle implements FlowNode {
       f(this, opts.front);
     }
     const sb = opts.shuttle;
+    if (opts.depth! > 2 || opts.placement || opts.rehandleTo || sb?.deepTime !== undefined) {
+      const f = aisleExtensions.deep;
+      if (!f) throw new Error(`"${id}": racks more than two deep, placement, rehandleTo and shuttle.deepTime are not in this script; run the scenario in Node (the openflow3d CLI or package)`);
+      f(this, opts);
+    }
     if (sb && BAND_KEYS.some((k) => sb[k] !== undefined)) {
       const f = aisleExtensions.bands;
       if (!f) throw new Error(`"${id}": shuttles that serve several levels are not in this script; run the scenario in Node (the openflow3d CLI or package)`);
