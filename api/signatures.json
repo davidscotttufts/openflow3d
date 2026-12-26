@@ -20,6 +20,44 @@
     "ActivityWork": [
       "\"store\" | \"retrieve\" | \"relocate\" | \"ride\" | \"stack\" | \"unstack\" | \"pick\" | \"load\" | \"unload\""
     ],
+    "AISLE_WORK_THRESHOLD": [
+      "0.5"
+    ],
+    "AisleGroup": [
+      "\"shuttles\" | \"lifts\" | \"front\""
+    ],
+    "AisleGroupLimits": [
+      "members: AisleMemberLimits[]",
+      "score: number",
+      "starved: number",
+      "utilisation: { mean: number; max: number; }"
+    ],
+    "AisleLimits": [
+      "aisle: string",
+      "elapsed: number",
+      "groups: Record<AisleGroup, AisleGroupLimits>",
+      "limitedBy: string[]",
+      "margin: number",
+      "perLevel: AisleRates",
+      "perShuttle: AisleRates & { shuttles: number; }",
+      "retrievalsPerHour: number",
+      "storagesPerHour: number",
+      "text: string"
+    ],
+    "AisleMemberLimits": [
+      "active: number",
+      "blocked: number",
+      "busy: number",
+      "down: number",
+      "id: string",
+      "starved: number",
+      "utilisation: number",
+      "waiting: number"
+    ],
+    "AisleRates": [
+      "retrievalsPerHour: { mean: number; min: number; max: number; }",
+      "storagesPerHour: { mean: number; min: number; max: number; }"
+    ],
     "AisleSpec": [
       "bayPitch?: number",
       "bays?: number",
@@ -49,6 +87,13 @@
     ],
     "AisleSpot": [
       "{ at: \"infeed\"; index: number; } | { at: \"outfeed\"; index: number; } | { at: \"lift\"; lift: number; } | { at: \"inBuffer\"; level: number; index: number; } | { at: \"outBuffer\"; level: number; index: number; } | { at: \"shuttle\"; level: number; } | { at: \"slot\"; slot: number; }"
+    ],
+    "AisleTimeSplit": [
+      "blocked: number",
+      "busy: number",
+      "down: number",
+      "starved: number",
+      "waiting: number"
     ],
     "AMR_BODY": [
       "VehicleBody"
@@ -1988,6 +2033,7 @@
       "liftStates: () => { z: number; y: number; role: string; down: boolean; }[]",
       "liftUtilisation: (i: number) => number",
       "liftX: number",
+      "limits: (opts?: { margin?: number; }) => AisleLimits",
       "locate: (load: Load) => AisleSpot | null",
       "output: FlowNode",
       "pendingRetrievals: () => Load[]",

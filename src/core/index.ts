@@ -24,6 +24,15 @@ export {
   type StoreOption,
   type RetrieveOption,
 } from './equipment/storage.js';
+export {
+  AISLE_WORK_THRESHOLD,
+  type AisleLimits,
+  type AisleTimeSplit,
+  type AisleMemberLimits,
+  type AisleGroupLimits,
+  type AisleRates,
+  type AisleGroup,
+} from './equipment/storage-limits.js';
 export { LoopSorter, SorterInduct, type LoopSorterOptions, type InductOptions, type ChuteOptions, type SorterPolicy } from './equipment/sorter.js';
 export { Workstation, WorkstationPort, type WorkstationOptions } from './equipment/workstation.js';
 export {

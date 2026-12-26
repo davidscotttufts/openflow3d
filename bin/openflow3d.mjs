@@ -6,6 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import {
   KpiRecorder,
   Simulation,
+  StorageAisle,
   assertScenario,
   buildScenario,
   compareScenarios,
@@ -69,13 +70,16 @@ Usage:
   openflow3d --version         print the version
   openflow3d validate <scenario.json>... [--strict] [--operations ops.json]
                                --strict: KPIs that read a counter nothing records are errors, not warnings
-  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--states states.csv|.json] [--activities tasks.csv|.json] [--json] [--strict] [--operations ops.json]
+  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--states states.csv|.json] [--activities tasks.csv|.json] [--json] [--limits] [--strict] [--operations ops.json]
                                --operations: how the site is run, for that one scenario: booked trucks, yards, people picking
                                (schema/operations-v1.json, docs/operations.md; validate and check take it too);
                                sanity warnings (unreachable routes, overloaded or unused stations…) follow the KPIs, on stderr;
                                --every (default 60) sets the --csv interval: at least the scenario's dt;
                                --states: each resource's state over time (busy, blocked, travel, starved, off, idle, down);
                                .json holds segments and summary, .csv the segments (summary beside it in <name>.summary.csv)
+                               --limits: what limits each storage aisle (each shuttle's, lift's and front place's time busy, blocked,
+                               starved, waiting and down; limitedBy; storages and retrievals per hour per level and per shuttle),
+                               as "aisles" in --json; without it the output is unchanged
                                the last line says whether loads are conserved (created = left + in the system);
                                --strict exits 1 when they are not, or when a KPI reads a counter nothing records
   openflow3d import-operations <scenario.json> --operations ops.json [--trucks trucks.csv] [--orders orders.csv] -o <new-ops.json> [--start 2026-03-02] [--docks "D1=door-1,D2=door-2"] [--area id] [--json] [--strict]
@@ -404,7 +408,7 @@ if (args.includes('--help') || args.includes('-h')) {
   await new Promise(() => {});
 }
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'reorder', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'embed-scenario', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'reorder', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'embed-scenario', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt', 'allow-mismatch', 'limits']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
@@ -435,7 +439,7 @@ for (const k of Object.keys(flags)) {
 // --csv, --budget on run). --debug goes with every command.
 const FOR = {
   validate: ['strict', 'operations'],
-  run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
+  run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'limits', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'arrivals', 'start', 'now', 'until', 'seed', 'seeds', 'json'],
   handover: ['operations', 'arrivals', 'start', 'now', 'ahead', 'seed', 'seeds', 'out', 'json'],
@@ -1026,7 +1030,9 @@ switch (cmd) {
       writeFileSync(flags.activities, /\.csv$/i.test(flags.activities) ? activitiesCSV(rows) : `${JSON.stringify(rows, null, 2)}\n`);
       if (tasks.dropped) console.error(`--activities: the oldest ${tasks.dropped} tasks were dropped (over 100,000)`);
     }
-    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved }, null, 2));
+    // --limits: what limits each storage aisle (docs/equipment.md); without it the output is as before, byte for byte.
+    const aisles = flags.limits ? Object.fromEntries(sim.nodes.filter((n) => n instanceof StorageAisle).map((a) => [a.id, a.limits()])) : undefined;
+    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved, ...(aisles && { aisles }) }, null, 2));
     else {
       console.log(`${spec.name ?? basename(files[0])}: ${Number(sim.time.toFixed(6))} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
@@ -1035,6 +1041,8 @@ switch (cmd) {
       if (flags.history) console.log(`Load history → ${flags.history}`);
       if (flags.states) console.log(`Resource states → ${flags.states}${statesSummary ? ` (summary → ${statesSummary})` : ''}`);
       if (flags.activities) console.log(`Tasks → ${flags.activities}`);
+      if (aisles && !Object.keys(aisles).length) console.log('--limits: no storage aisles in this scenario');
+      for (const [id, l] of Object.entries(aisles ?? {})) console.log(`  aisle ${id} limited by ${l.text}; storages + retrievals /h per level ${fmt(l.perLevel.storagesPerHour.mean)} + ${fmt(l.perLevel.retrievalsPerHour.mean)}, per shuttle ${fmt(l.perShuttle.storagesPerHour.mean)} + ${fmt(l.perShuttle.retrievalsPerHour.mean)}`);
       for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
       if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
       (conserved.ok ? console.log : console.error)(`${conserved.ok ? MARK.pass : MARK.fail} ${conservationLine(conserved)}`);
