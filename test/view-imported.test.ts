@@ -207,6 +207,13 @@ describe('setNodeDrawing', () => {
     expect(() => v.setNodeDrawing('t', 'gone' as never)).toThrow(/built-in,imported,hidden/);
     expect(() => view(line(), { drawnByModel: 't' })).toThrow(/drawnByModel/);
   });
+
+  it('an unknown id among several changes nothing (round 17)', () => {
+    const v = view(line());
+    expect(() => v.setNodeDrawing(['t', 'nope'], 'hidden')).toThrow(/nope/);
+    expect(v.nodeDrawing('t')).toBe('built-in');
+    expect(meshesOfNode(v, 't').every(isDrawn)).toBe(true);
+  });
 });
 
 /** An invented GLB: one box per node, the mesh named after the node. */
@@ -442,6 +449,65 @@ describe('loadPlantTiles', () => {
     await plant.ready;
     expect(plant.error?.message).toMatch(/version: must be 1/);
     expect(v.nodeDrawing('t')).toBe('built-in');
+  });
+
+  it('with no far model, zoomed out past every tile, covered nodes get their built-in shapes back, and step aside again (round 17)', async () => {
+    const v = view(line());
+    const f = fakeFiles();
+    const plant = loadPlantTiles(v, manifest(), { load: f.load, covers: ['t'] });
+    await plant.ready;
+    at(v, plant, 60, 5, 25);
+    await settle();
+    expect(v.nodeDrawing('t')).toBe('imported');
+    at(v, plant, 100, 500, 25); // beyond exit of every tile
+    expect(plant.loaded).toEqual([]);
+    expect(v.nodeDrawing('t')).toBe('built-in');
+    expect(meshesOfNode(v, 't').some(isDrawn)).toBe(true);
+    at(v, plant, 60, 5, 25);
+    expect(v.nodeDrawing('t')).toBe('built-in'); // until a tile arrives
+    await settle();
+    expect(v.nodeDrawing('t')).toBe('imported');
+    plant.dispose();
+    expect(v.nodeDrawing('t')).toBe('built-in');
+  });
+
+  it('when the far model failed, tiles stay the drawing and covered nodes come back once none is near (round 17)', async () => {
+    const v = view(line());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const f = fakeFiles();
+    const plant = loadPlantTiles(v, manifest({ far: { url: 'broken-far.glb', distance: 300 } }), { load: f.load, covers: ['t'] });
+    await plant.ready;
+    expect(plant.error?.message).toMatch(/far model/);
+    at(v, plant, 60, 5, 25);
+    await settle();
+    expect(plant.loaded.length).toBe(2);
+    expect(v.nodeDrawing('t')).toBe('imported');
+    at(v, plant, 100, 1000, 25);
+    expect(v.nodeDrawing('t')).toBe('built-in');
+    plant.dispose();
+  });
+
+  it('chooses tiles again only when the camera has moved or a tile came or went; queued tiles still load (round 17)', async () => {
+    const v = view(line());
+    const f = fakeFiles();
+    const plant = loadPlantTiles(v, manifest({ maxTiles: 4, enter: 200, exit: 250 }), { load: f.load, concurrency: 1 });
+    await plant.ready;
+    at(v, plant, 60, 5, 25);
+    // One at a time: each arrival lets the next start, with the camera still.
+    for (let i = 0; i < 6; i++) {
+      await settle();
+      plant.update();
+    }
+    expect(plant.loaded.length).toBe(4);
+    let passes = 0;
+    const m = plant.manifest!;
+    m.tiles = new Proxy(m.tiles, { get: (t, k, r) => (k === 'filter' && passes++, Reflect.get(t, k, r)) });
+    expect(plant.update()).toBe(false);
+    expect(plant.update()).toBe(false);
+    expect(passes).toBe(0); // the camera is still: no pass over the tiles
+    at(v, plant, 61, 5, 25);
+    expect(passes).toBe(1);
+    plant.dispose();
   });
 
   it('follows the view: its frames load tiles near the camera', async () => {

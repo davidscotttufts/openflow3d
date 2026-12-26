@@ -133,10 +133,10 @@ Without React, the same two callbacks are `FlowView` options.
 | Setting | high | medium | low | What it does |
 |---|---|---|---|---|
 | `shadows` | on | on | off | Sun shadows (also need `theme.shadows` and a lighting preset with a sun) |
-| `shadowMapSize` | 2048 | 1024 | 1024 | Shadow map size, px |
-| `pixelRatio` | 2 | 1.5 | 1 | Highest device pixel ratio drawn (at 1 or below, exactly that ratio) |
-| `anisotropy` | 0 | 0 | 0 | Anisotropic filtering of model textures, capped at the GPU's maximum; 0 leaves textures as loaded |
-| `lodScale` | 1 | 0.75 | 1 | Multiplies the `lod` distances of load models: below 1, simpler models nearer the camera |
+| `shadowMapSize` | 2048 | 1024 | 1024 | Shadow map size, px: a power of two from 256 to 8192, drawn at most at the GPU's largest texture size |
+| `pixelRatio` | 2 | 1.5 | 1 | Highest device pixel ratio drawn, 0.25 to 4 (at 1 or below, exactly that ratio) |
+| `anisotropy` | 0 | 0 | 0 | Anisotropic filtering of model textures, 0 to 16, capped at the GPU's maximum; 0 leaves textures as loaded |
+| `lodScale` | 1 | 0.75 | 1 | Multiplies the `lod` distances of load models, 0.05 to 20: below 1, simpler models nearer the camera |
 
 Antialiasing and the GPU power preference follow the preset the view is built with ('low': no antialiasing, low power) and do not change later. 'high' and 'low' render exactly as `quality` always did. Equipment has no level of detail of its own (only load model slots have `lod`), and the view draws no post-processing of its own: to add some, draw through `view.renderWith(fn)`. `view.qualitySettings` gives the settings in use.
 

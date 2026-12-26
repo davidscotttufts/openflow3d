@@ -68,6 +68,7 @@ export { recordStates, summarizeStates, statesCSV, stateSummaryCSV } from './sta
 export * from './collide/index.js';
 export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiUnit, type KpiRow, type StatSummary } from './export.js';
 export type { Activity, ActivityWork, SimEvents, HistoryRow } from './simulation.js';
+export { equipmentPose, type EquipmentPose, type VehiclePose, type FleetPose, type DockPose, type SorterPose, type StoragePose, type ShuttlePose, type StackerPose, type LoadHandlerPose, type WorkstationPose } from './pose.js';
 export * from '../scenario/index.js';
 
 export const VERSION = '1.2.0';

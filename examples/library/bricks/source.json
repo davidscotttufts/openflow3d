@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "source",
+  "version": "1.0.0",
+  "title": "Infeed",
+  "description": "Loads arrive at a steady rate and ride 1 m of belt. Invented figures (an assumption), not any maker's equipment.",
+  "category": "flow",
+  "tags": [
+    "source"
+  ],
+  "keywords": [
+    "arrivals",
+    "infeed",
+    "start"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "rate": {
+        "type": "number",
+        "title": "Loads an hour",
+        "default": 240,
+        "minimum": 1,
+        "maximum": 3600
+      },
+      "kind": {
+        "type": "string",
+        "title": "Load",
+        "default": "tote",
+        "enum": [
+          "tote",
+          "carton"
+        ]
+      }
+    }
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Infeed",
+    "nodes": [
+      {
+        "type": "source",
+        "id": "arrivals",
+        "output": "belt",
+        "rate": 240,
+        "load": {
+          "kind": "${kind}",
+          "length": 0.6,
+          "width": 0.4,
+          "height": 0.3
+        }
+      },
+      {
+        "type": "track",
+        "id": "belt",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 1
+            }
+          ]
+        },
+        "speed": 1
+      }
+    ]
+  },
+  "bind": [
+    {
+      "pointer": "/fragment/nodes/0/rate",
+      "param": "rate"
+    }
+  ],
+  "ports": [
+    {
+      "id": "out",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        1,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "belt"
+    }
+  ],
+  "models": []
+}

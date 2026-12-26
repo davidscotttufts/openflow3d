@@ -188,9 +188,25 @@
       "types": "./dist/interop/index.d.ts",
       "import": "./dist/interop/index.js"
     },
+    "./project": {
+      "types": "./dist/project/index.d.ts",
+      "import": "./dist/project/index.js"
+    },
+    "./rig": {
+      "types": "./dist/rig/index.d.ts",
+      "import": "./dist/rig/index.js"
+    },
+    "./rig/three": {
+      "types": "./dist/rig/three.d.ts",
+      "import": "./dist/rig/three.js"
+    },
     "./compose": {
       "types": "./dist/compose/index.d.ts",
       "import": "./dist/compose/index.js"
+    },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "import": "./dist/library/index.js"
     },
     "./sd": {
       "types": "./dist/sd/index.d.ts",
@@ -227,6 +243,10 @@
     "./twin": {
       "types": "./dist/twin/index.d.ts",
       "import": "./dist/twin/index.js"
+    },
+    "./timeline": {
+      "types": "./dist/timeline/index.d.ts",
+      "import": "./dist/timeline/index.js"
     },
     "./standalone/*": "./dist/standalone/*"
   },

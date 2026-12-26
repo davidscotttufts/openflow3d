@@ -77,7 +77,8 @@ which don't use it, don't carry it; the view only holds the function it is given
 - **What it needs.** The previous belt or station is read from the load's
   history. If `loadHistory` keeps so little that it is gone, a belt fed by one
   belt eases from that one and other joins are drawn as simulated. A load that
-  leaves a station with several slots eases from the station's first slot.
+  leaves a station eases from the slot it stood in (the station remembers it,
+  so a seek or replay draws the same).
   Loads on other equipment (shuttles, lifts, vehicles, sorters) are drawn as
   before.
 - **Pages.** `loadMotion` is not in the pages `openflow3d build` makes, so

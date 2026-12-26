@@ -207,7 +207,8 @@ Times are simulation seconds. Azimuths are degrees: 0 looks from +X, 90 from +Z.
 A shot starts with a cut, or with `"transition": { "blend": 3, "arc": 4 }`: a
 3 second move from the last shot that rises 4 m on the way. A shot may be
 shorter than its blend: the next blend goes on from where the camera is. `ease` is
-`linear`, `smooth`, `in`, `out`, `in-out` or `hold`. `fov` zooms.
+`linear`, `smooth`, `in`, `out`, `in-out` or `hold`. `fov` zooms. A shot may also give a
+focal length, sensor, f-stop, focus, shutter angle and roll: see "A physical camera" below.
 
 **Targets** are a point, or the name of something that moves:
 `truck:<dock>`, `loader:<dock>`, `vehicle:<fleet>/<i>`, `load:<id>`, `node:<id>` or `selected`.
@@ -217,6 +218,127 @@ depends on the frames before it and it can't seek. Here a follow shot averages
 the last `smooth` seconds of its target's path instead. A live simulation only
 knows its present, so `applyCinemaScript` first runs the scenario once,
 undrawn, and records where the targets go (`recordTargets`).
+
+## A physical camera
+
+A shot may describe its camera the way a camera operator would. Every field is
+optional. A shot with none of them is drawn exactly as before.
+
+```json
+{ "kind": "dolly", "start": 0, "end": 12, "from": [14, 1.6, 20], "to": [8, 1.6, 12], "target": "node:palletizer",
+  "focalLength": 50, "sensor": "full-frame", "fStop": 2.8, "focus": "node:palletizer", "shutterAngle": 180, "roll": 0 }
+```
+
+| Field | Meaning |
+|---|---|
+| `focalLength` | Focal length in mm. With the sensor it sets the field of view |
+| `sensor` | `full-frame` (36 × 24 mm, the default), `super35` (24.89 × 18.66), `aps-c` (23.6 × 15.7), `micro-four-thirds` (17.3 × 13), `1-inch` (13.2 × 8.8), or `[widthMm, heightMm]` |
+| `fStop` | The f-stop. With `focalLength` it sets the depth of field. It needs `focalLength` |
+| `focus` | What is sharp: a distance in metres, or a point or a named target to focus on. Default: what the shot looks at |
+| `shutterAngle` | Degrees, 1 to 360. 180 is the film standard |
+| `roll` | Degrees about the viewing direction. Positive turns the camera clockwise, seen from behind it |
+
+`focalLength`, `fStop`, `focus` (as a distance), `shutterAngle` and `roll` are a
+number or `[time, value]` pairs in simulation seconds, like `fov`. A focus pull
+is `"focus": [[10, 4], [13, 12]]`. A zoom is `"focalLength": [[0, 35], [8, 85]]`.
+
+**Field of view.** The vertical field of view is `2 × atan(h / 2f)`, with `f`
+the focal length and `h` the height of the sensor in use. A picture wider than
+the sensor uses its full width and less of its height, as a camera does when it
+records 16:9 on a 3:2 sensor. A 50 mm lens on full frame sees 39.6° across and
+27.0° up and down.
+
+**`fov` and `focalLength` together.** The focal length wins and `fov` is not
+used. That is not an error: `validateCinema` and `shotIssues` still return an
+empty list, and the script is valid. `cinemaWarnings(script)` and
+`shotWarnings(shots)` list it, with the path to the `fov`, and
+`openflow3d build` prints it. A `sensor` without a `focalLength` is the other
+warning: it does nothing.
+
+**Depth of field.** With an `fStop`, the shot sets the depth of field itself,
+in place of the look's `blur` and `focus`. The lens draws the blur of a thin
+lens of that focal length and f-stop, focused at `focus`. It needs a `look`,
+which is what turns the lens on. A shot with a `focus` but no `fStop` only moves
+the focus; the look's `blur` still says how strong the blur is.
+
+The lens has a limit. It draws no blur wider than 1.2 % of the picture's
+height, in front of the focus or behind it. The far background of a thin lens
+is blurred by more than that once the look's `blur` passes about 0.714, so from
+there the background stays at 1.2 % and only the blur near the focus still
+follows the lens. A lens shallower than `blur` 1 (85 mm at f/1.4 focused at
+2 m, say) is drawn at 1.
+
+**Shutter angle** says how long each frame is exposed: `exposureTime(180, 24)`
+is 1/48 s. It is carried on the pose for a renderer that draws motion blur.
+The built-in lens does not draw motion blur.
+
+**Blends.** In a blend between two shots, numbers that both shots give move
+from one to the other. The roll moves from or to level when only one shot has
+it.
+
+### The optics as functions
+
+The formulas are in `src/cinema/physical.ts`, with no three.js. They are the
+standard thin-lens ones. Focal lengths, sensor sizes and circles of confusion
+are in mm; distances are in metres.
+
+```ts run
+import { CameraPath, blurCircle, circleOfConfusion, depthOfFieldLook, exposureTime, horizontalFov, hyperfocal, sharpLimits, verticalFov } from 'openflow3d/cinema';
+
+const near = (a: number, b: number, tolerance: number) => {
+  if (Math.abs(a - b) > tolerance) throw new Error(`expected about ${b}, got ${a}`);
+};
+
+// 50 mm on full frame: 39.6° across, 27.0° up and down.
+near(horizontalFov(50, 'full-frame'), 39.6, 0.05);
+near(verticalFov(50, 'full-frame'), 27.0, 0.05);
+// A 16:9 picture uses the sensor's full width and 20.25 mm of its height.
+near(verticalFov(50, 'full-frame', 16 / 9), 22.9, 0.05);
+
+// Hyperfocal distance of 50 mm at f/8 with a 0.03 mm circle of confusion: f² / (N c) + f.
+near(hyperfocal(50, 8, 0.03), 10.47, 0.005);
+// Focused at 3 m, it is sharp from about 2.34 m to 4.19 m.
+const { near: nearLimit, far } = sharpLimits(50, 8, 3, 0.03);
+near(nearLimit, 2.34, 0.005);
+near(far, 4.19, 0.005);
+// At those limits the blur circle is the circle of confusion.
+near(blurCircle(50, 8, 3, far), 0.03, 1e-9);
+near(circleOfConfusion('full-frame'), 0.029, 0.0005);
+
+// 180° at 24 frames a second exposes each frame for 1/48 s.
+near(exposureTime(180, 24), 1 / 48, 1e-12);
+
+// What the look's depth of field is set to for a lens.
+const dof = depthOfFieldLook({ focalLength: 50, fStop: 2.8, focus: 4, sensorHeight: 24 });
+if (!(dof.blur > 0 && dof.blur <= 1) || dof.focus !== 4) throw new Error('a blur from 0 to 1, focused at 4 m');
+
+// A pose carries the derived field of view, the focus distance and the roll.
+const path = new CameraPath([{ kind: 'hold', start: 0, end: 10, position: [0, 2, 10], target: [0, 2, 0], focalLength: 50, fStop: 2.8, focus: [0, 2, 4], roll: 5 }]);
+const pose = path.at(5, { aspect: 16 / 9 });
+near(pose.fov!, 22.9, 0.05);
+near(pose.focus!, 6, 1e-9);
+if (pose.roll !== 5 || pose.focalLength !== 50) throw new Error('the roll and the focal length are on the pose');
+```
+
+| Function | Gives |
+|---|---|
+| `verticalFov(f, sensor, aspect?)`, `horizontalFov(f, sensor, aspect?)` | The field of view in degrees |
+| `angleOfView(f, size)`, `focalLengthFor(angle, size)` | The angle across `size` mm of sensor, and back |
+| `sensorSize(sensor)`, `sensorArea(sensor, aspect?)` | The sensor, and the part of it a picture uses, in mm |
+| `circleOfConfusion(sensor)` | The sensor's diagonal / 1500, in mm |
+| `hyperfocal(f, N, c)` | The hyperfocal distance in metres: `f² / (N c) + f` |
+| `sharpLimits(f, N, focus, c)` | The near and far limits of sharpness in metres |
+| `blurCircle(f, N, focus, distance)` | The blur circle of a point, in mm on the sensor |
+| `depthOfFieldLook({ focalLength, fStop, focus, sensorHeight })` | The look's `blur` and `focus` for that lens |
+| `physicalLook(look, pose, distance, aspect?)` | A look with a pose's focus and depth of field put in |
+| `exposureTime(shutterAngle, fps)` | Seconds each frame is exposed. The angle is 1 to 360, as a shot's is |
+| `rollUp(position, target, roll)` | The camera's up direction for a roll |
+| `cinemaWarnings(script)`, `shotWarnings(shots)` | What works but is probably not meant, with paths |
+
+`CameraPath.at(t, { aspect })` takes the picture's width / height. Without it,
+the sensor's own shape is used. If you draw poses yourself, set the camera's up
+to `rollUp(pose.position, pose.target, pose.roll ?? 0)` before it looks at the
+target.
 
 ## As code
 

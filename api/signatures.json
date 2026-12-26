@@ -466,6 +466,13 @@
     "DOCK_HEIGHT": [
       "1.2"
     ],
+    "DockPose": [
+      "doorOpen: number",
+      "kind: \"dock\"",
+      "leveller: boolean",
+      "phase: \"empty\" | \"arriving\" | \"docked\" | \"leaving\"",
+      "truck: number"
+    ],
     "DockSpec": [
       "capacity?: number",
       "firstAt?: number",
@@ -530,6 +537,12 @@
     ],
     "dxfToLayout": [
       "(text: string, opts?: DxfOptions) => Layout"
+    ],
+    "equipmentPose": [
+      "(sim: Simulation, id: string) => EquipmentPose | null"
+    ],
+    "EquipmentPose": [
+      "VehiclePose | FleetPose | DockPose | SorterPose | StoragePose | StackerPose | WorkstationPose"
     ],
     "EquipmentUse": [
       "digest: string",
@@ -685,6 +698,10 @@
       "dropoff?: (obs: { fleet: Fleet; vehicle: Vehicle; load: Load; dropoffs: string[]; }, ctx: DecisionContext) => string | undefined",
       "outranks?: (obs: { fleet: Fleet; a: Vehicle; b: Vehicle; }, ctx: DecisionContext) => boolean | undefined",
       "park?: (obs: { fleet: Fleet; vehicle: Vehicle; homes: string[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "FleetPose": [
+      "kind: \"fleet\"",
+      "vehicles: VehiclePose[]"
     ],
     "fleetRandom": [
       "FleetPolicy"
@@ -918,6 +935,12 @@
       "onLog: (e: HistoryEntry) => void",
       "s: number",
       "width: number"
+    ],
+    "LoadHandlerPose": [
+      "estimate: boolean",
+      "extension: number",
+      "load: number",
+      "reach: number"
     ],
     "LoadInit": [
       "color?: number",
@@ -1307,7 +1330,7 @@
       "(b: Obb, x: number, y: number, z: number) => boolean"
     ],
     "PolicyKind": [
-      "\"fleet\" | \"crew\" | \"release\" | \"storage\" | \"sorter\""
+      "\"fleet\" | \"sorter\" | \"storage\" | \"crew\" | \"release\""
     ],
     "policyNames": [
       "(kind?: PolicyKind) => { name: string; kind: PolicyKind; description: string; }[]"
@@ -1566,6 +1589,11 @@
       "level: number",
       "retrieveQueue: readonly Load[]"
     ],
+    "ShuttlePose": [
+      "handler: LoadHandlerPose",
+      "level: number",
+      "x: number"
+    ],
     "SimEvents": [
       "activity: Activity",
       "availability: { target: string; down: boolean; }",
@@ -1702,6 +1730,12 @@
     "SorterPolicy": [
       "chute?: (obs: { sorter: LoopSorter; load: Load; chutes: string[]; }, ctx: DecisionContext) => string | null | undefined"
     ],
+    "SorterPose": [
+      "discharge: number[]",
+      "kind: \"sorter\"",
+      "style: \"tilt-tray\" | \"cross-belt\"",
+      "tilt: number[]"
+    ],
     "sorterRandom": [
       "SorterPolicy"
     ],
@@ -1751,6 +1785,12 @@
       "max: number",
       "mean: number",
       "min: number"
+    ],
+    "StackerPose": [
+      "handler: LoadHandlerPose",
+      "kind: \"stacker\"",
+      "x: number",
+      "y: number"
     ],
     "Stat": [
       "new () => Stat",
@@ -2006,6 +2046,11 @@
       "retrieve?: (obs: { aisle: StorageAisle; candidates: RetrieveOption[]; }, ctx: DecisionContext) => number | null | undefined",
       "shuttle?: (obs: ShuttleDecision, ctx: DecisionContext) => \"store\" | number | null | undefined",
       "store?: (obs: { aisle: StorageAisle; load: Load; options: StoreOption[]; }, ctx: DecisionContext) => number | null | undefined"
+    ],
+    "StoragePose": [
+      "kind: \"storage\"",
+      "lifts: { y: number; }[]",
+      "shuttles: ShuttlePose[]"
     ],
     "StoreOption": [
       "address: SlotAddress",
@@ -2307,6 +2352,16 @@
     "VehicleKind": [
       "\"amr\" | \"agv\" | \"forklift\""
     ],
+    "VehiclePose": [
+      "estimate: boolean",
+      "fleet: string",
+      "forkHeight: number",
+      "forkPhase: \"still\" | \"toLevel\" | \"atLevel\" | \"back\"",
+      "index: number",
+      "kind: VehicleKind",
+      "progress: number",
+      "state: VehicleState"
+    ],
     "VehicleReport": [
       "battery?: number",
       "driving?: boolean",
@@ -2428,6 +2483,15 @@
       "role: \"source\" | \"order\"",
       "station: Workstation",
       "take: (load: Load) => void"
+    ],
+    "WorkstationPose": [
+      "estimate: boolean",
+      "kind: \"workstation\"",
+      "operator: \"human\" | \"robot\"",
+      "phase: \"lift\" | \"idle\" | \"reach\" | \"grip\" | \"place\"",
+      "progress: number",
+      "unit: number",
+      "units: number"
     ],
     "WorkstationSpec": [
       "holdSource?: boolean",
@@ -3320,7 +3384,7 @@
       "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
       "additionalProperties: false",
       "description: \"A whole-plant model in tiles: a GLB per tile with the box it fills, an optional far model, and when tiles load and unload (docs/assets.md).\"",
-      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly version: { readonly const: 1; }; readonly tiles: { readonly type: \"array\"; readonly maxItems: 100000; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"url\", \"bounds\"]; readonly properties: { readonly id: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 200; }; readonly url: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 2000; readonly description: \"Relative to the manifest, or absolute.\"; }; readonly bounds: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"min\", \"max\"]; readonly description: \"The box the tile lies in, layout metres (y up).\"; readonly properties: { readonly min: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; readonly max: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; }; }; }; }; }; readonly far: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"url\", \"distance\"]; readonly description: \"A low-detail stand-in shown beyond distance metres from the plant; tiles come back inside near.\"; readonly properties: { readonly url: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 2000; }; readonly distance: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly near: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; }; }; readonly enter: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Load a tile within this many metres of its box. Default 60.\"; }; readonly exit: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Unload a tile beyond this many metres (>= enter). Default 1.25 \\u00D7 enter.\"; }; readonly maxTiles: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 10000; readonly description: \"Tiles held at once. Default 16.\"; }; readonly covers: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; readonly minLength: 1; }; readonly description: \"Node ids the plant model draws.\"; }; readonly note: { readonly type: \"string\"; readonly maxLength: 2000; }; }",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly version: { readonly const: 1; }; readonly tiles: { readonly type: \"array\"; readonly maxItems: 100000; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"url\", \"bounds\"]; readonly properties: { readonly id: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 200; }; readonly url: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 2000; readonly description: \"Relative to the manifest, or absolute.\"; }; readonly bounds: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"min\", \"max\"]; readonly description: \"The box the tile lies in, layout metres (y up).\"; readonly properties: { readonly min: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; readonly max: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 3; readonly maxItems: 3; }; }; }; }; }; }; readonly far: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"url\", \"distance\"]; readonly description: \"A low-detail stand-in shown beyond distance metres from the plant; tiles come back inside near.\"; readonly properties: { readonly url: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 2000; }; readonly distance: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly near: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; }; }; readonly enter: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Load a tile within this many metres of its box. Default 60.\"; }; readonly exit: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Unload a tile beyond this many metres (>= enter). Default 1.25 \\u00D7 enter.\"; }; readonly maxTiles: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 10000; readonly description: \"Tiles held at once. Default 16.\"; }; readonly covers: { readonly type: \"array\"; readonly maxItems: 100000; readonly items: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 200; }; readonly description: \"Node ids the plant model draws.\"; }; readonly note: { readonly type: \"string\"; readonly maxLength: 2000; }; }",
       "required: readonly [\"version\", \"tiles\"]",
       "title: \"openflow3d tile manifest\"",
       "type: \"object\""
@@ -6822,7 +6886,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"conveyor\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\""
+      "\"lift\" | \"shuttle\" | \"dock\" | \"sorter\" | \"workstation\" | \"station\" | \"conveyor\" | \"palletizer\" | \"person\" | \"vehicle\" | \"other\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
@@ -6999,6 +7063,9 @@
     "Aim": [
       "string | Point3"
     ],
+    "angleOfView": [
+      "(focalLength: number, size: number) => number"
+    ],
     "AppliedScript": [
       "building: BuildingShell",
       "cinema: Cinema",
@@ -7023,6 +7090,9 @@
     ],
     "attachCinema": [
       "(view: FlowView, opts?: CinemaOptions) => Cinema"
+    ],
+    "blurCircle": [
+      "(focalLength: number, fStop: number, focus: number, distance: number) => number"
     ],
     "BodyPose": [
       "h: number",
@@ -7059,6 +7129,7 @@
       "z1: number"
     ],
     "CameraAtOptions": [
+      "aspect?: number",
       "reduced?: boolean"
     ],
     "CameraPath": [
@@ -7077,9 +7148,15 @@
       "resolve?: TargetResolver"
     ],
     "CameraPose": [
+      "fStop?: number",
+      "focalLength?: number",
+      "focus?: number",
       "fov?: number",
       "position: Vec3",
+      "roll?: number",
+      "sensor?: readonly [number, number]",
       "shot: number",
+      "shutterAngle?: number",
       "target: Vec3"
     ],
     "carryPose": [
@@ -7227,16 +7304,28 @@
       "surfaces?: Partial<Record<SurfaceName, SurfaceSpec>>",
       "vests?: boolean"
     ],
+    "cinemaWarnings": [
+      "(script: unknown) => CinemaIssue[]"
+    ],
+    "circleOfConfusion": [
+      "(sensor?: Sensor) => number"
+    ],
     "CraneShot": [
       "azimuth: number",
       "caption?: string",
       "distance: number",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "fromHeight: number",
       "kind: \"crane\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "target: Aim",
       "title?: string",
@@ -7251,6 +7340,9 @@
     ],
     "DEFAULT_COLORS": [
       "Readonly<Record<keyof ThemeColors, number>>"
+    ],
+    "depthOfFieldLook": [
+      "(camera: { focalLength: number; fStop: number; focus: number; sensorHeight: number; }) => { blur: number; focus: number; }"
     ],
     "DockingInput": [
       "dock: BodyPose",
@@ -7325,10 +7417,16 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "from: Point3",
       "kind: \"dolly\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "target: Aim",
       "title?: string",
@@ -7367,6 +7465,9 @@
       "seed?: number",
       "weather?: WeatherSpec"
     ],
+    "exposureTime": [
+      "(shutterAngle: number, fps: number) => number"
+    ],
     "FacadeOptions": [
       "colors: Record<keyof ThemeColors, number>",
       "drop: number",
@@ -7400,6 +7501,9 @@
       "z0: number",
       "z1: number"
     ],
+    "focalLengthFor": [
+      "(angle: number, size: number) => number"
+    ],
     "FollowShot": [
       "ahead?: number",
       "azimuth?: number",
@@ -7407,9 +7511,15 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "kind: \"follow\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "side?: number",
       "smooth?: number",
       "start: number",
@@ -7452,10 +7562,16 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "kind: \"hold\"",
       "position: Point3",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "target: Aim",
       "title?: string",
@@ -7465,6 +7581,12 @@
       "centre: Vector3",
       "width: number",
       "yaw: number"
+    ],
+    "horizontalFov": [
+      "(focalLength: number, sensor?: Sensor, aspect?: number) => number"
+    ],
+    "hyperfocal": [
+      "(focalLength: number, fStop: number, coc: number) => number"
     ],
     "Interior": [
       "dispose: () => void",
@@ -7498,10 +7620,16 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "keys: { at: number; position: Point3; target: Aim; }[]",
       "kind: \"keys\"",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "title?: string",
       "transition?: Transition"
@@ -7510,6 +7638,10 @@
       "new (renderer: WebGLRenderer, samples?: number) => Lens",
       "dispose: () => void",
       "render: (scene: Scene, camera: PerspectiveCamera, look: LookState, exposure: number, focus: number) => void"
+    ],
+    "LENS_BLUR": [
+      "radius: 0.012",
+      "strength: 1.4"
     ],
     "lifter": [
       "(o: { object: Object3D; animations?: readonly AnimationClip[]; at: { x: number; z: number; yaw: number; }; from: Vector3; to: Vector3; width?: number; cycle?: number; start?: number; }) => { group: Group; update(t: number): void; boxAt(t: number): { position: Vector3; yaw: number; held: boolean; }; }"
@@ -7623,13 +7755,19 @@
       "caption?: string",
       "ease?: Ease",
       "end: number",
+      "fStop?: Keyed",
       "fallback?: Point3",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
       "fov?: Keyed",
       "from: number",
       "height: number",
       "kind: \"orbit\"",
       "lookUp?: number",
       "radius: number",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed",
       "start: number",
       "title?: string",
       "to: number",
@@ -7676,6 +7814,49 @@
       "path: [number, number][]",
       "speed?: number",
       "start?: number"
+    ],
+    "PHYSICAL_FIELDS": [
+      "readonly [\"focalLength\", \"sensor\", \"fStop\", \"focus\", \"shutterAngle\", \"roll\"]"
+    ],
+    "PHYSICAL_RANGES": [
+      "fStop: readonly [0.5, 128]",
+      "focalLength: readonly [1, 2000]",
+      "focus: readonly [0.01, 100000]",
+      "roll: readonly [-360, 360]",
+      "sensor: readonly [1, 200]",
+      "shutterAngle: readonly [1, 360]"
+    ],
+    "physicalAt": [
+      "(camera: PhysicalCamera, t: number) => PhysicalState | null"
+    ],
+    "PhysicalCamera": [
+      "fStop?: Keyed",
+      "focalLength?: Keyed",
+      "focus?: string | Keyed | readonly [number, number, number]",
+      "roll?: Keyed",
+      "sensor?: Sensor",
+      "shutterAngle?: Keyed"
+    ],
+    "PhysicalIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "physicalIssues": [
+      "(o: Record<string, unknown>, path: string) => PhysicalIssue[]"
+    ],
+    "physicalLook": [
+      "<L extends { blur: number; focus: number; }>(look: L, shot: PhysicalState, distance: number, aspect?: number) => L"
+    ],
+    "PhysicalState": [
+      "fStop?: number",
+      "focalLength?: number",
+      "focus?: number",
+      "roll?: number",
+      "sensor?: readonly [number, number]",
+      "shutterAngle?: number"
+    ],
+    "physicalWarnings": [
+      "(o: Record<string, unknown>, path: string) => PhysicalIssue[]"
     ],
     "pickQuality": [
       "(search?: string) => QualityName"
@@ -7790,8 +7971,32 @@
       "road: (a: string, b: string, opts?: { oneWay?: boolean; weight?: number; }) => RoadGraph",
       "route: (a: string, b: string) => string[] | null"
     ],
+    "rollUp": [
+      "(position: Vec3, target: Vec3, roll: number) => Vec3"
+    ],
     "scriptShots": [
       "(script: CinemaScript) => Shot[]"
+    ],
+    "Sensor": [
+      "readonly [number, number] | SensorFormat"
+    ],
+    "SENSOR_FORMATS": [
+      "Readonly<Record<SensorFormat, readonly [number, number]>>"
+    ],
+    "SENSOR_NAMES": [
+      "readonly SensorFormat[]"
+    ],
+    "sensorArea": [
+      "(sensor?: Sensor, aspect?: number) => readonly [number, number]"
+    ],
+    "SensorFormat": [
+      "\"full-frame\" | \"super35\" | \"aps-c\" | \"micro-four-thirds\" | \"1-inch\""
+    ],
+    "sensorSize": [
+      "(sensor?: Sensor) => readonly [number, number]"
+    ],
+    "sharpLimits": [
+      "(focalLength: number, fStop: number, focus: number, coc: number) => { near: number; far: number; }"
     ],
     "Shot": [
       "KeysShot | OrbitShot | DollyShot | CraneShot | FollowShot | HoldShot"
@@ -7808,6 +8013,9 @@
     ],
     "shotTargets": [
       "(shots: readonly Shot[]) => string[]"
+    ],
+    "shotWarnings": [
+      "(shots: unknown, base?: string) => ShotIssue[]"
     ],
     "simTarget": [
       "(sim: Simulation, name: string) => TargetPose | null"
@@ -8159,6 +8367,9 @@
       "t: Float64Array<ArrayBuffer>",
       "x: Float64Array<ArrayBuffer>",
       "z: Float64Array<ArrayBuffer>"
+    ],
+    "verticalFov": [
+      "(focalLength: number, sensor?: Sensor, aspect?: number) => number"
     ],
     "WallFader": [
       "new (objects: readonly Object3D[], opts?: WallFaderOptions) => WallFader",
@@ -8582,7 +8793,7 @@
       "(site: BuiltOperations, opts?: { ahead?: number; }) => DoorState[]"
     ],
     "DoorStatus": [
-      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
+      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"arriving\" | \"leaving\" | \"closed\" | \"ready\" | \"free\" | \"booked\""
     ],
     "DoorWait": [
       "after: { runs: number; mean: number; }",
@@ -9680,7 +9891,7 @@
       "\"fast\" | \"slow\""
     ],
     "TimingPlace": [
-      "\"fleet\" | \"crew\" | \"workstation\" | \"dock\" | \"staging\" | \"pickArea\" | \"drivers\""
+      "\"fleet\" | \"dock\" | \"workstation\" | \"crew\" | \"staging\" | \"pickArea\" | \"drivers\""
     ],
     "timingPreset": [
       "<S, O = undefined>(scenario: S, operations: O, end: TimingEnd) => { scenario: S; operations: O; }"
@@ -9726,7 +9937,7 @@
       "loaded: number",
       "orders: string[]",
       "status: \"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\"",
-      "steps: InspectedStep<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\">[]",
+      "steps: InspectedStep<\"docked\" | \"left\" | \"arrived\" | \"called\" | \"emptied\">[]",
       "unloaded: number"
     ],
     "TruckForecast": [
@@ -9878,7 +10089,7 @@
       "workers: 10000"
     ],
     "WmsCodeList": [
-      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\" | \"place\""
+      "\"source\" | \"order\" | \"task\" | \"place\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\""
     ],
     "WmsEvent": [
       "at?: string",
@@ -10205,7 +10416,7 @@
       "tasks: string",
       "truck: string",
       "truckStatus: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\", string>",
-      "truckSteps: Record<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\", string>",
+      "truckSteps: Record<\"docked\" | \"left\" | \"arrived\" | \"called\" | \"emptied\", string>",
       "vehicle: string",
       "workerStatus: Record<VehicleState | \"walking\" | \"working\" | \"break\" | \"off\" | \"down\" | \"away\" | \"charging\", string>"
     ],
@@ -10685,7 +10896,7 @@
       "line: XZ[]",
       "outline: XZ[]",
       "points: XZ[]",
-      "type: \"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\"",
+      "type: \"source\" | \"fleet\" | \"dock\" | \"sorter\" | \"workstation\" | \"crew\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"palletizer\" | \"depalletizer\"",
       "width: number"
     ],
     "Junction": [
@@ -10754,7 +10965,7 @@
       "readonly [\"track\", \"source\", \"sink\", \"station\", \"aisle\", \"workstation\", \"sorter\", \"palletizer\", \"depalletizer\", \"dock\", \"fleet\", \"crew\"]"
     ],
     "PaletteKind": [
-      "\"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\""
+      "\"source\" | \"fleet\" | \"dock\" | \"sorter\" | \"workstation\" | \"crew\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"palletizer\" | \"depalletizer\""
     ],
     "paletteKinds": [
       "() => string[]"
@@ -15232,6 +15443,340 @@
       "(input: unknown) => InteropIssue[]"
     ]
   },
+  "./project": {
+    "assertProject": [
+      "(json: unknown) => Project"
+    ],
+    "checkProject": [
+      "(project: unknown, read: ProjectRead, options?: CheckProjectOptions) => Promise<ProjectFileIssue[]>"
+    ],
+    "CheckProjectOptions": [
+      "name?: string",
+      "validators?: Partial<Record<ProjectFileKind, ProjectValidator>>"
+    ],
+    "Project": [
+      "$schema?: string",
+      "description?: string",
+      "files?: ProjectFileEntry[]",
+      "project: 1",
+      "scenario: string",
+      "title?: string"
+    ],
+    "PROJECT_CHECKED_KINDS": [
+      "readonly ProjectFileKind[]"
+    ],
+    "PROJECT_FIELDS": [
+      "readonly [\"$schema\", \"project\", \"title\", \"description\", \"scenario\", \"files\"]"
+    ],
+    "PROJECT_FILE_FIELDS": [
+      "readonly [\"kind\", \"path\", \"url\", \"title\", \"note\"]"
+    ],
+    "PROJECT_KINDS": [
+      "readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]"
+    ],
+    "PROJECT_LIMITS": [
+      "maxFiles: 1000",
+      "maxPath: 1024",
+      "maxText: 10000",
+      "maxTitle: 200",
+      "maxUrl: 2048"
+    ],
+    "ProjectCheckContext": [
+      "file: ProjectFile",
+      "scenario: unknown"
+    ],
+    "ProjectError": [
+      "new (issues: ProjectIssue[]) => ProjectError",
+      "issues: ProjectIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ProjectFile": [
+      "from: string",
+      "kind: ProjectFileKind",
+      "note?: string",
+      "path?: string",
+      "title?: string",
+      "url?: string"
+    ],
+    "ProjectFileEntry": [
+      "kind: \"models\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\"",
+      "note?: string",
+      "path?: string",
+      "title?: string",
+      "url?: string"
+    ],
+    "ProjectFileIssue": [
+      "file: string",
+      "message: string",
+      "path: string"
+    ],
+    "ProjectFileKind": [
+      "\"models\" | \"scenario\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\""
+    ],
+    "projectFiles": [
+      "(project: unknown) => ProjectFile[]"
+    ],
+    "ProjectIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "projectJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/project-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"The files of one project: the scenario and its side files, each by a path relative to this file and a kind. Each file has its own format and schema; this one only names them. See docs/project.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 2048; }; readonly project: { readonly const: 1; readonly description: \"The manifest format version.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly description: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"What the project is, for people.\"; }; readonly scenario: { readonly description: \"The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly files: { readonly type: \"array\"; readonly maxItems: 1000; readonly description: \"The side files. A file is listed once.\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly oneOf: readonly [{ readonly required: readonly [\"path\"]; }, { readonly required: readonly [\"url\"]; }]; readonly properties: { readonly kind: { readonly enum: readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]; readonly description: \"What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\\\"other\\\", never checked).\"; }; readonly path: { readonly description: \"The file, relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly url: { readonly type: \"string\"; readonly maxLength: 2048; readonly pattern: \"^[Hh][Tt][Tt][Pp][Ss]?://[^\\\\s@/?#]+([/?#]\\\\S*)?$\"; readonly description: \"A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly note: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"A note for people. Nothing reads it.\"; }; }; }; }; }",
+      "required: readonly [\"project\", \"scenario\"]",
+      "title: \"openflow3d project manifest\"",
+      "type: \"object\""
+    ],
+    "ProjectKind": [
+      "\"models\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\""
+    ],
+    "projectPath": [
+      "(path: unknown) => string"
+    ],
+    "ProjectRead": [
+      "(path: string) => unknown | Promise<unknown>"
+    ],
+    "projectUrl": [
+      "(url: unknown) => string"
+    ],
+    "ProjectValidator": [
+      "(json: unknown, context: ProjectCheckContext) => ProjectIssue[]"
+    ],
+    "validateProject": [
+      "(json: unknown) => ProjectIssue[]"
+    ]
+  },
+  "./rig": {
+    "assertRig": [
+      "(json: unknown) => Rig"
+    ],
+    "axisAngle": [
+      "(axis: RigVec3, degrees: number) => RigQuat"
+    ],
+    "checkRig": [
+      "(rig: Pick<Rig, \"joints\">, partNames: readonly PartName[]) => RigPartIssue[]"
+    ],
+    "clampedJoints": [
+      "(pose: Pick<RigPose, \"joints\">) => RigClamp[]"
+    ],
+    "composeTransforms": [
+      "(a: RigTransform, b: RigTransform) => RigTransform"
+    ],
+    "driverValue": [
+      "(driver: RigDriver, t: number, signals?: RigSignals) => { value: number | undefined; missing?: string; }"
+    ],
+    "equipmentSignals": [
+      "(node: unknown, time: number) => Record<string, number>"
+    ],
+    "evaluateRig": [
+      "(rig: Pick<Rig, \"joints\">, options?: EvaluateRigOptions) => RigPose"
+    ],
+    "EvaluateRigOptions": [
+      "signals?: any",
+      "t?: number",
+      "values?: any"
+    ],
+    "jointValues": [
+      "(pose: Pick<RigPose, \"joints\">) => Record<string, number>"
+    ],
+    "keysValue": [
+      "(driver: Pick<RigKeysDriver, \"keys\" | \"curve\" | \"loop\">, t: number) => number"
+    ],
+    "mulQuat": [
+      "(a: RigQuat, b: RigQuat) => RigQuat"
+    ],
+    "partLabel": [
+      "(part: RigJoint[\"part\"]) => string"
+    ],
+    "PartName": [
+      "string | readonly string[]"
+    ],
+    "partPath": [
+      "(part: RigJoint[\"part\"]) => string[]"
+    ],
+    "pathLength": [
+      "(points: readonly RigVec3[]) => number"
+    ],
+    "pathPoint": [
+      "(points: readonly RigVec3[], distance: number) => RigVec3"
+    ],
+    "resolvePart": [
+      "(part: RigJoint[\"part\"], names: readonly PartName[]) => number[]"
+    ],
+    "Rig": [
+      "$schema?: string",
+      "joints: RigJoint[]",
+      "model?: string",
+      "note?: string",
+      "rig: 1",
+      "title?: string"
+    ],
+    "RIG_DRIVER_TYPES": [
+      "readonly [\"constant\", \"keys\", \"signal\", \"path\"]"
+    ],
+    "RIG_EQUIPMENT_SIGNALS": [
+      "Readonly<Record<string, Readonly<Record<string, string>>>>"
+    ],
+    "RIG_FIELDS": [
+      "readonly [\"$schema\", \"rig\", \"title\", \"model\", \"note\", \"joints\"]"
+    ],
+    "RIG_JOINT_FIELDS": [
+      "readonly [\"id\", \"part\", \"parent\", \"type\", \"axis\", \"origin\", \"limits\", \"rest\", \"driver\", \"note\"]"
+    ],
+    "RIG_JOINT_TYPES": [
+      "readonly [\"prismatic\", \"revolute\", \"continuous\", \"fixed\"]"
+    ],
+    "RIG_LIMITS": [
+      "maxJoints: 1000",
+      "maxKeys: 10000",
+      "maxName: 200",
+      "maxPartPath: 32",
+      "maxPathPoints: 10000",
+      "maxText: 10000"
+    ],
+    "RigClamp": [
+      "id: string",
+      "limit: \"min\" | \"max\"",
+      "value: number",
+      "wanted: number"
+    ],
+    "RigConstantDriver": [
+      "type: \"constant\"",
+      "value: number"
+    ],
+    "RigDriver": [
+      "RigConstantDriver | RigKeysDriver | RigSignalDriver | RigPathDriver"
+    ],
+    "RigError": [
+      "new (issues: RigIssue[]) => RigError",
+      "issues: RigIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "RigIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "RigJoint": [
+      "axis?: RigVec3",
+      "driver?: RigDriver",
+      "id: string",
+      "limits?: RigLimits",
+      "note?: string",
+      "origin?: RigVec3",
+      "parent?: string",
+      "part: string | string[]",
+      "rest?: number",
+      "type: \"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\""
+    ],
+    "RigJointPose": [
+      "id: string",
+      "parent?: string",
+      "part: string[]",
+      "quaternion: RigQuat",
+      "total: RigTransform",
+      "translation: RigVec3",
+      "type: \"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\"",
+      "value: number",
+      "wanted: number"
+    ],
+    "RigJointType": [
+      "\"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\""
+    ],
+    "rigJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/rig-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Which named parts of a model move, and what drives them. Metres and degrees. See docs/rig.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 10000; }; readonly rig: { readonly const: 1; readonly description: \"The rig format version.\"; }; readonly title: { readonly type: \"string\"; readonly maxLength: 200; }; readonly model: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"The model file this rig is for. A note: nothing opens it.\"; }; readonly note: { type: string; maxLength: 10000; }; readonly joints: { readonly type: \"array\"; readonly maxItems: 1000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"part\", \"type\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly pattern: \"^[A-Za-z0-9_-]+$\"; readonly description: \"Unique in the file.\"; readonly type: string; readonly minLength: number; readonly maxLength: 200; }; readonly part: { readonly oneOf: readonly [{ type: string; minLength: number; maxLength: 200; }, { readonly type: \"array\"; readonly minItems: 1; readonly maxItems: 32; readonly items: { type: string; minLength: number; maxLength: 200; }; }]; readonly description: \"The node's name in the model, or, where a name repeats, names from an ancestor down to the part. One joint to a part.\"; }; readonly parent: { readonly description: \"The id of the joint this part rides on.\"; readonly type: string; readonly minLength: number; readonly maxLength: 200; }; readonly type: { readonly enum: readonly [\"prismatic\", \"revolute\", \"continuous\", \"fixed\"]; readonly description: \"prismatic slides along the axis (metres); revolute turns about it between limits (degrees); continuous turns without limits (degrees); fixed does not move.\"; }; readonly axis: { readonly description: \"The direction to slide along or turn about (right-handed), in the coordinates of the part's parent node. Any length but zero.\"; readonly type: string; readonly items: { type: string; }; readonly minItems: number; readonly maxItems: number; }; readonly origin: { readonly description: \"A point the axis of a revolute or continuous joint passes through. Default [0, 0, 0].\"; readonly type: string; readonly items: { type: string; }; readonly minItems: number; readonly maxItems: number; }; readonly limits: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly min: { type: string; }; readonly max: { type: string; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"The fastest the joint should move, metres or degrees a second. Not enforced: rigWarnings reports keys that are faster.\"; }; }; }; readonly rest: { readonly description: \"The value the joint has in the model as it was made. Default 0.\"; readonly type: string; }; readonly driver: { readonly oneOf: readonly [{ type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; value: { description: string; type: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; keys: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; curve: { enum: string[]; description: string; }; loop: { type: string; exclusiveMinimum: number; description: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; signal: { description: string; type: string; minLength: number; maxLength: 200; }; scale: { description: string; type: string; }; offset: { description: string; type: string; }; min: { description: string; type: string; }; max: { description: string; type: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; from: { oneOf: ({ type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; value: { description: string; type: string; }; }; } | { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; keys: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; curve: { enum: string[]; description: string; }; loop: { type: string; exclusiveMinimum: number; description: string; }; }; } | { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; signal: { description: string; type: string; minLength: number; maxLength: 200; }; scale: { description: string; type: string; }; offset: { description: string; type: string; }; min: { description: string; type: string; }; max: { description: string; type: string; }; }; })[]; description: string; }; }; }]; readonly description: \"What gives the joint its value. Without one the joint stays at rest unless the caller gives a value.\"; }; readonly note: { type: string; maxLength: 10000; }; }; }; }; }",
+      "required: readonly [\"rig\", \"joints\"]",
+      "title: \"openflow3d rig\"",
+      "type: \"object\""
+    ],
+    "RigKeysDriver": [
+      "curve?: \"linear\" | \"step\"",
+      "keys: [number, number][]",
+      "loop?: number",
+      "type: \"keys\""
+    ],
+    "RigLimits": [
+      "max?: number",
+      "min?: number",
+      "speed?: number"
+    ],
+    "RigPartIssue": [
+      "joint: string",
+      "message: string",
+      "path: string",
+      "suggestion?: string"
+    ],
+    "RigPathDriver": [
+      "from: RigConstantDriver | RigKeysDriver | RigSignalDriver",
+      "points: RigVec3[]",
+      "type: \"path\""
+    ],
+    "RigPose": [
+      "joints: RigJointPose[]",
+      "missing: string[]",
+      "t: number"
+    ],
+    "RigQuat": [
+      "[number, number, number, number]"
+    ],
+    "RigSignalDriver": [
+      "max?: number",
+      "min?: number",
+      "offset?: number",
+      "scale?: number",
+      "signal: string",
+      "type: \"signal\""
+    ],
+    "RigSignals": [
+      "any"
+    ],
+    "RigTransform": [
+      "quaternion: RigQuat",
+      "translation: RigVec3"
+    ],
+    "RigVec3": [
+      "[number, number, number]"
+    ],
+    "rigWarnings": [
+      "(rig: Pick<Rig, \"joints\">) => RigIssue[]"
+    ],
+    "rotate": [
+      "(q: RigQuat, v: RigVec3) => RigVec3"
+    ],
+    "sanitizePartName": [
+      "(name: string) => string"
+    ],
+    "signalValue": [
+      "(signals: RigSignals | undefined, name: string) => number | undefined"
+    ],
+    "simulationSignals": [
+      "(sim: { readonly time: number; readonly nodes: Iterable<{ readonly id: string; }>; }) => Record<string, number>"
+    ],
+    "validateRig": [
+      "(json: unknown) => RigIssue[]"
+    ]
+  },
+  "./rig/three": {
+    "applyRig": [
+      "(root: Object3D, pose: Pick<RigPose, \"joints\">) => string[]"
+    ],
+    "partPaths": [
+      "(root: Object3D) => string[][]"
+    ],
+    "restoreRig": [
+      "(root: Object3D) => void"
+    ]
+  },
   "./compose": {
     "COMPOSE_LIMITS": [
       "maxDepth: 16",
@@ -15354,6 +15899,292 @@
     ],
     "validateComposeFile": [
       "(input: unknown) => ComposeIssue[]"
+    ]
+  },
+  "./library": {
+    "applyPlacement": [
+      "(site: SiteSpec, placement: Placement) => SiteSpec"
+    ],
+    "Brick": [
+      "$schema?: string",
+      "bind?: BrickBinding[]",
+      "category?: string",
+      "description?: string",
+      "fragment: FragmentSpec",
+      "id: string",
+      "keywords?: string[]",
+      "models: BrickModel[]",
+      "params: BrickParams",
+      "ports: BrickPort[]",
+      "signature?: BrickSignature",
+      "tags?: string[]",
+      "thumbnail?: BrickThumbnail",
+      "title: string",
+      "version: string"
+    ],
+    "BRICK_FIELDS": [
+      "readonly [\"$schema\", \"id\", \"version\", \"title\", \"description\", \"category\", \"tags\", \"keywords\", \"fragment\", \"params\", \"bind\", \"ports\", \"models\", \"thumbnail\", \"signature\"]"
+    ],
+    "BRICK_FUNCTIONS": [
+      "readonly [\"min\", \"max\", \"abs\", \"sqrt\", \"floor\", \"ceil\"]"
+    ],
+    "BRICK_MODEL_FIELDS": [
+      "readonly [\"path\", \"url\", \"slot\", \"node\", \"title\"]"
+    ],
+    "BRICK_PARAM_FIELDS": [
+      "readonly [\"type\", \"title\", \"description\", \"default\", \"minimum\", \"maximum\", \"enum\", \"maxLength\"]"
+    ],
+    "BRICK_PORT_FIELDS": [
+      "readonly [\"id\", \"kind\", \"key\", \"title\", \"position\", \"heading\", \"tolerance\", \"port\", \"track\"]"
+    ],
+    "BrickBinding": [
+      "expr?: string",
+      "param?: string",
+      "pointer: string"
+    ],
+    "brickDigest": [
+      "(brick: Brick) => string"
+    ],
+    "BrickInstance": [
+      "brick: InstantiatedBrick",
+      "instance: string"
+    ],
+    "BrickModel": [
+      "node?: string",
+      "path?: string",
+      "slot?: string",
+      "title?: string",
+      "url?: string"
+    ],
+    "BrickParam": [
+      "default?: string | number | boolean",
+      "description?: string",
+      "enum?: (string | number)[]",
+      "maxLength?: number",
+      "maximum?: number",
+      "minimum?: number",
+      "title?: string",
+      "type: \"string\" | \"number\" | \"boolean\" | \"integer\""
+    ],
+    "BrickParams": [
+      "additionalProperties?: false",
+      "properties: Record<string, BrickParam>",
+      "required?: string[]",
+      "type: \"object\""
+    ],
+    "BrickPort": [
+      "heading: number",
+      "id: string",
+      "key: string",
+      "kind: \"mount\" | \"signal\" | \"flow-in\" | \"flow-out\"",
+      "port?: string",
+      "position: Point",
+      "title?: string",
+      "tolerance: PortTolerance",
+      "track?: string"
+    ],
+    "BrickSignature": [
+      "keyId: string",
+      "sha256: string"
+    ],
+    "BrickThumbnail": [
+      "path?: string",
+      "url?: string"
+    ],
+    "BrickTransform": [
+      "at: Point",
+      "rotate: number"
+    ],
+    "BrickValues": [
+      "{ [x: string]: string | number | boolean; }"
+    ],
+    "brickWarnings": [
+      "(json: unknown, base?: string) => LibraryIssue[]"
+    ],
+    "bundleLibrary": [
+      "(library: LoadedLibrary, options: CreateBundleOptions) => Promise<CreatedBundle>"
+    ],
+    "compatiblePorts": [
+      "(a: InstantiatedBrick, b: InstantiatedBrick) => PortPair[]"
+    ],
+    "findBrick": [
+      "(library: Library | LoadedLibrary, id: string, version?: string) => Brick | undefined"
+    ],
+    "instantiateBrick": [
+      "(brick: Brick, values?: BrickValues) => InstantiatedBrick"
+    ],
+    "InstantiatedBrick": [
+      "fragment: FragmentSpec",
+      "fragmentName: string",
+      "id: string",
+      "models: BrickModel[]",
+      "ports: BrickPort[]",
+      "title: string",
+      "values: BrickValues",
+      "version: string"
+    ],
+    "joinPorts": [
+      "(a: BrickInstance, portA: string, b: BrickInstance, portB: string) => ConnectionSpec[]"
+    ],
+    "Library": [
+      "$schema?: string",
+      "bricks: (string | Brick)[]",
+      "description?: string",
+      "format: \"openflow3d-library\"",
+      "id: string",
+      "title: string",
+      "version: 1"
+    ],
+    "LIBRARY_BUNDLE_FILE": [
+      "\"library.json\""
+    ],
+    "LIBRARY_FIELDS": [
+      "readonly [\"$schema\", \"format\", \"version\", \"id\", \"title\", \"description\", \"bricks\"]"
+    ],
+    "LIBRARY_FORMAT": [
+      "\"openflow3d-library\""
+    ],
+    "LIBRARY_LIMITS": [
+      "maxBind: 256",
+      "maxBricks: 2000",
+      "maxDistance: 10",
+      "maxEnum: 100",
+      "maxExpr: 500",
+      "maxExtent: 100000",
+      "maxFragmentChars: 1000000",
+      "maxId: 64",
+      "maxKeywords: 64",
+      "maxModels: 64",
+      "maxNodes: 1000",
+      "maxParams: 64",
+      "maxPath: 1024",
+      "maxPointer: 500",
+      "maxPorts: 64",
+      "maxString: 1000",
+      "maxTags: 32",
+      "maxText: 10000",
+      "maxTitle: 200",
+      "maxUrl: 2048",
+      "maxVersion: 32"
+    ],
+    "LIBRARY_VERSION": [
+      "1"
+    ],
+    "LibraryError": [
+      "new (issues: LibraryIssue[], what?: string) => LibraryError",
+      "issues: LibraryIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "LibraryIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "libraryJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "libraryPath": [
+      "(path: unknown) => string"
+    ],
+    "LibraryRead": [
+      "(path: string) => unknown | Promise<unknown>"
+    ],
+    "libraryUrl": [
+      "(url: unknown) => string"
+    ],
+    "libraryWarnings": [
+      "(json: unknown) => LibraryIssue[]"
+    ],
+    "LoadedLibrary": [
+      "$schema?: string",
+      "bricks: Brick[]",
+      "description?: string",
+      "format: \"openflow3d-library\"",
+      "id: string",
+      "title: string",
+      "version: 1"
+    ],
+    "loadLibrary": [
+      "(source: unknown, read?: LibraryRead) => Promise<LoadedLibrary>"
+    ],
+    "meetingPorts": [
+      "(placed: readonly PlacedBrick[], candidate: PlacedBrick) => { a: PlacedBrick; portA: string; portB: string; }[]"
+    ],
+    "nearestSnap": [
+      "(placed: readonly PlacedBrick[], candidate: InstantiatedBrick, placement: BrickTransform, maxDistance: number, options?: { maxAngle?: number; }) => Snap | null"
+    ],
+    "OpenedLibrary": [
+      "library: LoadedLibrary",
+      "meta: BundleMeta",
+      "signer: { keyId: string; publicKey: string; }"
+    ],
+    "openLibraryBundle": [
+      "(bundle: unknown, options: OpenBundleOptions) => Promise<OpenedLibrary>"
+    ],
+    "PARAM_TYPES": [
+      "readonly [\"number\", \"integer\", \"boolean\", \"string\"]"
+    ],
+    "ParamType": [
+      "\"string\" | \"number\" | \"boolean\" | \"integer\""
+    ],
+    "place": [
+      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string) => Placement"
+    ],
+    "placeAt": [
+      "(b: BrickInstance, transform: BrickTransform) => Placement"
+    ],
+    "PlacedBrick": [
+      "at: Point",
+      "brick: InstantiatedBrick",
+      "instance: string",
+      "rotate: number",
+      "taken?: readonly string[]"
+    ],
+    "placedBricks": [
+      "(site: SiteSpec, bricks: Iterable<InstantiatedBrick>) => PlacedBrick[]"
+    ],
+    "Placement": [
+      "edits: PlacementEdits",
+      "transform: BrickTransform"
+    ],
+    "PlacementEdits": [
+      "connect: ConnectionSpec[]",
+      "fragment: { name: string; fragment: FragmentSpec; }",
+      "use: InstanceSpec"
+    ],
+    "PORT_KINDS": [
+      "readonly [\"flow-in\", \"flow-out\", \"mount\", \"signal\"]"
+    ],
+    "PortKind": [
+      "\"mount\" | \"signal\" | \"flow-in\" | \"flow-out\""
+    ],
+    "PortPair": [
+      "portA: string",
+      "portB: string"
+    ],
+    "portsFit": [
+      "(a: BrickPort, b: BrickPort) => boolean"
+    ],
+    "PortTolerance": [
+      "angle: number",
+      "distance: number"
+    ],
+    "removeInstance": [
+      "(site: SiteSpec, instance: string) => SiteSpec"
+    ],
+    "Snap": [
+      "a: PlacedBrick",
+      "distance: number",
+      "portA: string",
+      "portB: string",
+      "transform: BrickTransform"
+    ],
+    "validateBrick": [
+      "(json: unknown) => LibraryIssue[]"
+    ],
+    "validateLibrary": [
+      "(json: unknown) => LibraryIssue[]"
     ]
   },
   "./sd": {
@@ -15635,7 +16466,7 @@
       "lastSeen: number",
       "name?: string",
       "speed: number",
-      "status: \"stale\" | \"moving\" | \"still\"",
+      "status: \"still\" | \"stale\" | \"moving\"",
       "stillFor: number",
       "tag: string",
       "team?: string",
@@ -16293,7 +17124,177 @@
       "(payload: unknown, opts?: ValidateTwinArtifactOptions) => TwinArtifactIssue[]"
     ],
     "ValidateTwinArtifactOptions": [
+      "hostedViewer?: boolean",
       "type?: unknown"
+    ]
+  },
+  "./timeline": {
+    "addClip": [
+      "(timeline: Timeline, track: number, clip: TimelineClip) => Timeline"
+    ],
+    "addKey": [
+      "(timeline: Timeline, ref: ClipRef, key: TimelineKey) => Timeline"
+    ],
+    "addTrack": [
+      "(timeline: Timeline, track: TimelineTrack) => Timeline"
+    ],
+    "assertTimeline": [
+      "(timeline: unknown) => Timeline"
+    ],
+    "bezierEase": [
+      "(handles: TimelineBezier, x: number) => number"
+    ],
+    "clipLocalTime": [
+      "(clip: TimelineClip, t: number) => number"
+    ],
+    "ClipRef": [
+      "clip: number",
+      "track: number"
+    ],
+    "curveAt": [
+      "(curve: TimelineCurve, u: number) => number"
+    ],
+    "evaluateTimeline": [
+      "(timeline: Timeline, t: number) => Map<string, TimelineValue>"
+    ],
+    "evaluateTrack": [
+      "(track: TimelineTrack, t: number) => TimelineValue | undefined"
+    ],
+    "frameAt": [
+      "(t: number, fps: number) => number"
+    ],
+    "isStepCurve": [
+      "(c: TimelineCurve | undefined) => boolean"
+    ],
+    "isTimelineCurve": [
+      "(c: unknown) => c is TimelineCurve"
+    ],
+    "keyIndexAt": [
+      "(clip: Pick<TimelineClip, \"keys\">, t: number) => number"
+    ],
+    "KeyRef": [
+      "clip: number",
+      "key: number",
+      "track: number"
+    ],
+    "keysAt": [
+      "(kind: TimelineValueKind, keys: readonly TimelineKey[], local: number) => TimelineValue | undefined"
+    ],
+    "moveClip": [
+      "(timeline: Timeline, ref: ClipRef, start: number, toTrack?: number) => Timeline"
+    ],
+    "moveKey": [
+      "(timeline: Timeline, ref: KeyRef, t: number) => Timeline"
+    ],
+    "removeClip": [
+      "(timeline: Timeline, ref: ClipRef) => Timeline"
+    ],
+    "removeKey": [
+      "(timeline: Timeline, ref: KeyRef) => Timeline"
+    ],
+    "removeTrack": [
+      "(timeline: Timeline, track: number) => Timeline"
+    ],
+    "setKey": [
+      "(timeline: Timeline, ref: KeyRef, change: Partial<Pick<TimelineKey, \"value\" | \"curve\">>) => Timeline"
+    ],
+    "snapToFrame": [
+      "(t: number, fps: number) => number"
+    ],
+    "Timeline": [
+      "$schema?: string",
+      "duration: number",
+      "fps?: number",
+      "markers?: TimelineMarker[]",
+      "timeline: 1",
+      "title?: string",
+      "tracks: TimelineTrack[]"
+    ],
+    "TIMELINE_CURVES": [
+      "readonly (Ease | \"step\")[]"
+    ],
+    "TIMELINE_FIELDS": [
+      "clip: readonly [\"name\", \"start\", \"duration\", \"offset\", \"speed\", \"loop\", \"before\", \"after\", \"keys\"]",
+      "key: readonly [\"t\", \"value\", \"curve\"]",
+      "marker: readonly [\"t\", \"name\", \"duration\", \"color\", \"note\"]",
+      "timeline: readonly [\"timeline\", \"$schema\", \"title\", \"duration\", \"fps\", \"tracks\", \"markers\"]",
+      "track: readonly [\"target\", \"kind\", \"name\", \"muted\", \"clips\"]"
+    ],
+    "TIMELINE_LIMITS": [
+      "fps: readonly [0.001, 1000]",
+      "frames: readonly [1, 1000000]",
+      "maxClips: 10000",
+      "maxKeys: 100000",
+      "maxMarkers: 10000",
+      "maxText: 10000",
+      "maxTracks: 10000"
+    ],
+    "TIMELINE_VALUE_KINDS": [
+      "readonly TimelineValueKind[]"
+    ],
+    "TimelineBezier": [
+      "readonly [number, number, number, number]"
+    ],
+    "TimelineClip": [
+      "after?: TimelineOutside",
+      "before?: TimelineOutside",
+      "duration: number",
+      "keys: TimelineKey[]",
+      "loop?: number",
+      "name?: string",
+      "offset?: number",
+      "speed?: number",
+      "start: number"
+    ],
+    "timelineColor": [
+      "(c: unknown) => number | null"
+    ],
+    "TimelineCurve": [
+      "Ease | \"step\" | { bezier: TimelineBezier; }"
+    ],
+    "timelineFrameCount": [
+      "(timeline: Pick<Timeline, \"duration\" | \"fps\">, fps?: number) => number"
+    ],
+    "timelineFrames": [
+      "(timeline: Pick<Timeline, \"duration\" | \"fps\">, fps?: number) => number[]"
+    ],
+    "TimelineIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "timelineJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "TimelineKey": [
+      "curve?: TimelineCurve",
+      "t: number",
+      "value: TimelineValue"
+    ],
+    "TimelineMarker": [
+      "color?: string | number",
+      "duration?: number",
+      "name: string",
+      "note?: string",
+      "t: number"
+    ],
+    "TimelineOutside": [
+      "\"none\" | \"hold\""
+    ],
+    "TimelineTrack": [
+      "clips: TimelineClip[]",
+      "kind: TimelineValueKind",
+      "muted?: boolean",
+      "name?: string",
+      "target: string"
+    ],
+    "TimelineValue": [
+      "string | number | boolean | number[]"
+    ],
+    "TimelineValueKind": [
+      "\"string\" | \"number\" | \"boolean\" | \"color\" | \"vector\""
+    ],
+    "validateTimeline": [
+      "(timeline: unknown) => TimelineIssue[]"
     ]
   }
 }

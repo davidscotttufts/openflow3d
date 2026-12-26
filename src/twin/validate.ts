@@ -5,8 +5,10 @@
 // openflow3d/equipment-extra's; this file registers nothing (the viewer
 // imports it directly, as it refuses those kinds itself). No three.js.
 import { validateScenario } from '../scenario/validate.js';
+import { EXTRA_NODE_TYPES } from '../scenario/kinds.js';
+import { checkModelOptions } from '../assets/spec.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
-import { TWIN_ARTIFACT_TYPES, isTwinArtifactType, type TwinArtifactType } from './types.js';
+import { BASE64_PATTERN, TWIN_ARTIFACT_TYPES, isTwinArtifactType, type TwinArtifactType } from './types.js';
 
 /** A problem in a twin artifact: the path to the value (`scenario.nodes[2].speed`, `view.heat`) and what is wrong. */
 export interface TwinArtifactIssue {
@@ -51,6 +53,13 @@ export interface TwinArtifact {
 export interface ValidateTwinArtifactOptions {
   /** The type id the host gave the artifact, checked against `TWIN_ARTIFACT_TYPES` (reported at path `type`). */
   type?: unknown;
+  /**
+   * Check for the hosted viewer (openwop-viewer.js) itself: nodes of
+   * openflow3d/equipment-extra (stacker, cubegrid, tugger), which it does not
+   * draw, are errors at `scenario.nodes[i].type`. Default false: they pass,
+   * as a page made with `openflow3d build` (scene-extra.js) draws them.
+   */
+  hostedViewer?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -60,17 +69,20 @@ const LIGHTING_PRESETS = ['daylight', 'studio', 'warehouse', 'flat'] as const;
 const VIEW_KEYS = ['lighting', 'heat', 'speed', 'autoplay', 'view', 'dark', 'bottlenecks'];
 const CAMERA_VIEWS = ['orbit', 'plan', 'ride', 'walk'];
 const HEAT = ['congestion', 'utilisation'];
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const BASE64 = new RegExp(BASE64_PATTERN);
 const typesText = TWIN_ARTIFACT_TYPES.map((t) => `"${t}"`).join(' or ');
 
 /**
  * Check a twin artifact's payload (experimental). Returns every problem, each
  * with a path: `scenario...` for the scenario (validateScenario's paths under
  * `scenario`), `view.heat`, `models.load.src`, `files["a.glb"]`, `type`.
- * Empty when openwop-viewer.js can show it. Other top-level fields are allowed
- * and ignored (a host may add its own). A node type that is neither a core
- * type nor registered in this process (`registerNodeKind`) is an error at
- * `scenario.nodes[i].type`: no node is ever skipped.
+ * With `{ hostedViewer: true }`, empty when openwop-viewer.js can show it.
+ * Without it, nodes of openflow3d/equipment-extra pass (a page made with
+ * `openflow3d build` draws them) though the hosted viewer refuses them. Other
+ * top-level fields are allowed and ignored (a host may add its own). A node
+ * type that is neither a core type nor registered in this process
+ * (`registerNodeKind`) is an error at `scenario.nodes[i].type`: no node is
+ * ever skipped.
  */
 export function validateTwinArtifact(payload: unknown, opts: ValidateTwinArtifactOptions = {}): TwinArtifactIssue[] {
   const issues: TwinArtifactIssue[] = [];
@@ -83,7 +95,15 @@ export function validateTwinArtifact(payload: unknown, opts: ValidateTwinArtifac
   const p = payload;
   if (p.type !== undefined && !isTwinArtifactType(p.type)) err('type', `must be ${typesText}, not ${JSON.stringify(p.type)}`);
   if (p.scenario === undefined) err('scenario', 'missing: a twin artifact needs a scenario');
-  else for (const i of validateScenario(p.scenario)) err(i.path === '$' || i.path === '' ? 'scenario' : `scenario.${i.path}`, i.message);
+  else {
+    for (const i of validateScenario(p.scenario)) err(i.path === '$' || i.path === '' ? 'scenario' : `scenario.${i.path.startsWith('$.') ? i.path.slice(2) : i.path}`, i.message);
+    const nodes = (p.scenario as { nodes?: unknown } | null)?.nodes;
+    if (opts.hostedViewer && Array.isArray(nodes))
+      nodes.forEach((n, i) => {
+        const t = (n as { type?: unknown } | null)?.type;
+        if (typeof t === 'string' && EXTRA_NODE_TYPES.includes(t)) err(`scenario.nodes[${i}].type`, `openwop-viewer.js does not draw "${t}" nodes (openflow3d/equipment-extra): make a page with \`openflow3d build\`, whose scene-extra.js does`);
+      });
+  }
   if (p.title !== undefined && typeof p.title !== 'string') err('title', 'must be a string');
   if (p.meshopt !== undefined && typeof p.meshopt !== 'boolean') err('meshopt', 'must be true or false');
   if (p.view !== undefined) {
@@ -101,7 +121,7 @@ export function validateTwinArtifact(payload: unknown, opts: ValidateTwinArtifac
   const files = isObj(p.files) ? p.files : undefined;
   if (p.files !== undefined) {
     if (!files) err('files', 'must be an object of base64 strings by file name');
-    else for (const [name, b64] of Object.entries(files)) if (typeof b64 !== 'string' || !BASE64.test(b64)) err(`files[${JSON.stringify(name)}]`, 'must be the file as a base64 string');
+    else for (const [name, b64] of Object.entries(files)) if (typeof b64 !== 'string' || !b64 || !BASE64.test(b64)) err(`files[${JSON.stringify(name)}]`, 'must be the file as a base64 string: not empty, of A-Z a-z 0-9 + / in groups of four, with at most two = at the end');
   }
   if (p.models !== undefined) {
     if (!isObj(p.models)) err('models', 'must be an object of model slots: { "<slot>": { src, ... } }');
@@ -122,9 +142,16 @@ export function validateTwinArtifact(payload: unknown, opts: ValidateTwinArtifac
           else
             m.lod.forEach((l, i) => {
               if (!isObj(l)) return err(`${at}.lod[${i}]`, 'must be { distance, src }');
+              for (const k of Object.keys(l)) if (k !== 'distance' && k !== 'src') err(`${at}.lod[${i}].${k}`, 'unknown field (expected distance, src)');
               if (!(typeof l.distance === 'number' && Number.isFinite(l.distance) && l.distance >= 0)) err(`${at}.lod[${i}].distance`, 'must be a number of metres, 0 or more');
               if (l.src !== null) named(l.src, `${at}.lod[${i}].src`);
             });
+        }
+        // The rest of the settings, as the viewer's loadModels checks them (src and lod are checked above, against files).
+        const { src: _s, lod: _l, ...rest } = m;
+        for (const msg of checkModelOptions(rest)) {
+          const k = /^(?:unknown option "([^"]+)"|([\w.[\]]+) must)/.exec(msg);
+          err(k ? `${at}.${k[1] ?? k[2]}` : at, msg);
         }
       }
   }
