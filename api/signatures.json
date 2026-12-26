@@ -10515,14 +10515,20 @@
       "{ op: \"add\"; node: NodeSpec; index?: number; } | { op: \"remove\"; id: string; } | { op: \"set\"; id: string; key: string; value: unknown; } | { op: \"move\"; id: string; by: XZ; } | { op: \"rotate\"; id: string; degrees: number; about?: XZ; } | { op: \"moveEnd\"; id: string; end: \"start\" | \"end\"; to: XZ; } | { op: \"extend\"; id: string; segment: Segment; } | { op: \"connect\"; from: string; to: string; } | { op: \"disconnect\"; from: string; to: string; } | { op: \"scenario\"; key: string; value: unknown; }"
     ],
     "EditorIssue": [
+      "code?: EditorIssueCode",
       "field: string",
       "id: string",
       "message: string",
+      "params?: Record<string, string>",
       "path: string",
       "severity: \"warning\" | \"error\""
     ],
+    "EditorIssueCode": [
+      "\"invalid\" | \"required\" | \"unknownField\" | \"unknownNode\" | \"duplicateId\" | \"buildFailed\" | \"trackNotJoined\" | \"trackLeadsNowhere\" | \"nothingLeadsIn\""
+    ],
     "editorStrings": [
-      "(given: Partial<EditorStrings> | undefined, who?: string) => EditorStrings"
+      "(given: Partial<EditorStrings> | undefined, who?: string) => EditorStrings",
+      "(given: Partial<EditorStrings> | Record<string, unknown> | undefined, opts: { who?: string; ignoreUnknown?: boolean; }) => EditorStrings"
     ],
     "EditorStrings": [
       "addExit: string",
@@ -10602,6 +10608,7 @@
       "(node: NodeSpec, spec: ScenarioSpec) => FieldSpec[]"
     ],
     "FieldSpec": [
+      "code?: string",
       "description?: string",
       "key: string",
       "kind: FieldKind",
@@ -10792,6 +10799,7 @@
       "flush: () => void",
       "mode: \"run\" | \"edit\"",
       "model: LayoutModel",
+      "restart: () => boolean",
       "run: () => boolean",
       "setTool: (tool: \"select\" | \"track\") => void",
       "tool: \"track\" | \"select\"",
@@ -10806,12 +10814,15 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
       "settle?: number",
+      "shareRenderer?: boolean",
       "snap?: boolean",
       "snapRadius?: number",
       "strings?: Partial<EditorStrings>",
+      "theme?: \"light\" | \"dark\"",
       "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
     ],
     "mountLayoutEditor": [
@@ -10832,13 +10843,16 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
       "settle?: number",
+      "shareRenderer?: boolean",
       "snap?: boolean",
       "snapRadius?: number",
       "strings?: Partial<EditorStrings>",
       "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\"",
       "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
     ]
   },

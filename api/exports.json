@@ -1653,6 +1653,7 @@
     "defaultEditorStrings": "const",
     "Edit": "type",
     "EditorIssue": "interface",
+    "EditorIssueCode": "type",
     "editorStrings": "function",
     "EditorStrings": "interface",
     "emptyLayout": "function",

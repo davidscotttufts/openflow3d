@@ -18,8 +18,14 @@ export interface FieldSpec {
   kind: FieldKind;
   /** The scenario format requires it. */
   required: boolean;
-  /** From the schema's description, if it has one. */
+  /** From the schema's description (English), if it has one. */
   description?: string;
+  /**
+   * With `description`: a stable key to look a translation of it up by,
+   * `<node type>.<key>` ("track.speed"). The numbers a translation may need
+   * are `min`, `max` and `options`.
+   */
+  code?: string;
   /** For `choice`: the allowed values. For `ref` and `refs`: the ids it may name. */
   options?: readonly string[];
   /** Limits from the schema, for number inputs. */
@@ -76,7 +82,7 @@ export function fieldsFor(node: NodeSpec, spec: ScenarioSpec): FieldSpec[] {
   for (const [key, p] of Object.entries(schema.properties)) {
     if (key === 'type') continue;
     const f: FieldSpec = { key, kind: 'json', required: required.has(key) };
-    if (p.description) f.description = p.description;
+    if (p.description) (f.description = p.description), (f.code = `${node.type}.${key}`);
     if (key === 'exits' && node.type === 'track') {
       f.kind = 'refs';
       f.options = refOptions(spec, 'flow', node.id);
