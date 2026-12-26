@@ -12,7 +12,7 @@ forklifts), docks, palletizers and walking crews. A plant is described as **scen
 (`schema/scenario-v1.json`), simulated headless or in a Web Worker, and drawn with three.js. The
 same scenario and seed always give the same run.
 
-The npm package is `openflow3d` (`@latest` is 1.2.0; 1.0.0 was the first stable release). It ships four binaries:
+The npm package is `openflow3d` (`@latest` is 1.3.0; 1.0.0 was the first stable release). It ships four binaries:
 
 | Binary | File | What it does |
 |---|---|---|
