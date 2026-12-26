@@ -60,6 +60,7 @@ const pages = [
   ['docs/areas.md', 'areas.html', 'Areas with live figures'],
   ['docs/building.md', 'building.html', 'Building systems and rules'],
   ['docs/layers.md', 'layers.html', 'Layers, see-through, measuring and the site on the map'],
+  ['docs/timeline.md', 'timeline.html', 'Timelines: keyframed values on tracks'],
   ['docs/kinematics.md', 'kinematics.html', 'Robot arms: kinematics and move times'],
   ['docs/equipment-extra.md', 'equipment-extra.html', 'Stacker cranes, cube-grid storage and tugger trains'],
   ['docs/twin.md', 'twin.html', 'The twin artifact: schema and validator for OpenWOP hosts'],

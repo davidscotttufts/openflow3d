@@ -228,6 +228,10 @@
       "types": "./dist/twin/index.d.ts",
       "import": "./dist/twin/index.js"
     },
+    "./timeline": {
+      "types": "./dist/timeline/index.d.ts",
+      "import": "./dist/timeline/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
