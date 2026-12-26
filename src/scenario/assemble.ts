@@ -136,7 +136,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
           capacity: n.capacity,
-          processTime: () => sample(pt, sim.rng),
+          // A literal 0 (or { const: 0 }) stays a number, so checks can tell a queue station from one doing work.
+          processTime: pt === 0 || (typeof pt === 'object' && 'const' in pt && pt.const === 0) ? 0 : () => sample(pt, sim.rng),
           slotPitch: n.slotPitch,
           columns: n.columns,
           operator: n.operator,

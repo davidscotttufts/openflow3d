@@ -62,15 +62,19 @@ function layoutWarnings(spec: ScenarioSpec): string[] {
     if (n.type === 'track' && n.exits?.includes(n.id)) warnings.push(`${n.id}: the track lists itself among its exits, so loads can go round it for ever.`);
   }
   // A track with no exits that something leads into (another node names it: a source's output, a track's exits): its loads stay at its end.
-  const named = new Set<string>();
+  // An aisle sends loads out only when an order stream releases from it, so an aisle nothing draws from feeds nothing.
+  const drawn = new Set((spec.demand ?? []).flatMap((d) => d.release.from));
+  const feeders = new Map<string, Set<string>>();
   const collect = (v: unknown, self: string): void => {
     if (typeof v === 'string') {
-      if (v !== self) named.add(v);
+      if (v !== self) (feeders.get(v) ?? feeders.set(v, new Set()).get(v)!).add(self);
     } else if (v && typeof v === 'object') for (const x of Object.values(v)) collect(x, self);
   };
   for (const n of spec.nodes) collect(n, n.id);
+  const feeds = (id: string): boolean => byId.get(id)?.type !== 'aisle' || drawn.has(id);
   for (const n of spec.nodes)
-    if (n.type === 'track' && !n.exits?.length && named.has(n.id)) warnings.push(`${n.id}: the track has no exits, so it fills up and then holds up what feeds it; give it exits (a sink if loads leave here).`);
+    if (n.type === 'track' && !n.exits?.length && [...(feeders.get(n.id) ?? [])].some(feeds))
+      warnings.push(`${n.id}: the track has no exits, so it fills up and then holds up what feeds it; give it exits (a sink if loads leave here).`);
   for (const d of spec.demand ?? []) {
     if (d.type !== 'orders') continue;
     let stocked = 0;
