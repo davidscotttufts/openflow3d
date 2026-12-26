@@ -36,7 +36,8 @@ describe('energy of the equipment-extra nodes', () => {
     expect(sumOf(r.low, kind)).toBeLessThan(sumOf(r.default, kind));
     expect(sumOf(r.high, kind)).toBeGreaterThan(sumOf(r.default, kind));
     expect(r.low.kpis).toEqual(r.default.kpis);
-  });
+    // Four one-hour runs in one library call each: the cube grid takes about 5 s on a loaded machine.
+  }, 30_000);
 
   it('the presets bracket the defaults; the core kinds are as they were', () => {
     expect(ENERGY_KINDS).not.toContain('stacker');
