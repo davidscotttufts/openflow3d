@@ -143,6 +143,8 @@
     "LearnedPoint": "type",
     "LiftDecision": "interface",
     "LiftInlet": "class",
+    "LiftLevelSpec": "interface",
+    "LiftSpec": "interface",
     "linearPolicy": "function",
     "LiveConnection": "interface",
     "LiveFleet": "class",
