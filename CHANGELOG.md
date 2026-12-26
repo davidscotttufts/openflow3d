@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- CI: the tests run in four shards per Node version, side by side with the build checks and the benchmark figures, so a run takes about 6 minutes instead of 20; the required checks `check (22)` and `check (24)` pass only when every part passed.
+
 ## 1.3.0 (26 December 2026)
 
 A minor release, backwards compatible with 1.2.0: the core API and the scenario format only gain optional additions, and every new entry point is experimental. It brings the twin artifact and backend-callable tools with provenance, mounting inside a host app (context loss, quality presets), believable load motion in the view and opt-in motion timing in the simulation, imported plant models that draw the equipment they cover and whole-plant tiles, read-only equipment positions for rigs, binary FMUs for co-simulation, analog live values, and, from the OpenFlow3D Studio session, the timeline, physical camera, project manifest, brick library and rig file formats (#347 to #377). Proofs made by 1.2.0 still verify.
