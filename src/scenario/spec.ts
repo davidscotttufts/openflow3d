@@ -52,6 +52,16 @@ export interface TrackSpec {
   mergeWeight?: number;
   /** This track's rank at a "priority" merge it leads into; higher goes first. Default 0. */
   mergePriority?: number;
+  /** As a merge: extra clear gap (m, 0 to 1) kept around loads in its merge zone (`TrackOptions.mergeClearance`). Default 0. Changes timing. */
+  mergeClearance?: number;
+  /** As a merge: keep loads in its zone clear by the square of their diagonal, all they sweep turning (`TrackOptions.mergeSweep`). Default false. Changes timing. */
+  mergeSweep?: boolean;
+  /** Seconds each load stops at this track's end to be transferred at a right angle (`TrackOptions.transferTime`), 0 to 600. Changes timing. */
+  transferTime?: number;
+  /** Braking into and speeding up out of the transfer, m/s², above 0 up to 50 (`TrackOptions.transferAccel`). Changes timing. */
+  transferAccel?: number;
+  /** Seconds a load takes to roll off this track's end onto the next node, 0 to 600, or "length" (`TrackOptions.handoverTime`). Changes timing. */
+  handoverTime?: number | 'length';
 }
 
 export interface StationSpec {
@@ -78,6 +88,10 @@ export interface StationSpec {
   crewPriority?: number;
   /** A skill the crew member must have to work here. */
   crewSkill?: string;
+  /** Seconds each load takes to move into its place before work starts, 0 to 600 (`StationOptions.entryTime`). Changes timing. */
+  entryTime?: number;
+  /** Speed (m/s, above 0 up to 10) at which each load moves into its place: its length / entrySpeed seconds before work starts (`StationOptions.entrySpeed`). Changes timing. */
+  entrySpeed?: number;
 }
 
 /** A pool of people who walk to stations that name it as their `crew`. */

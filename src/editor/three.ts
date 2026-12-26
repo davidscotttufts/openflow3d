@@ -38,8 +38,26 @@ export interface LayoutEditorOptions extends LayoutModelOptions {
   preview?: boolean;
   /** Options for the FlowViews it makes (models, lighting, theme, …); `container`, `source` and `renderer` are its own. */
   viewOptions?: Partial<Omit<FlowViewOptions, 'container' | 'source' | 'renderer'>>;
-  /** Makes a view; default `new FlowView(options)` on a WebGL renderer the editor keeps (given your own, no renderer is passed). */
+  /** Makes a view; default `new FlowView(options)` on a WebGL renderer the editor keeps (given your own, no renderer is passed unless `shareRenderer`). */
   createView?: (options: FlowViewOptions) => EditorView;
+  /**
+   * With your own `createView`: pass it the editor's WebGL renderer as
+   * `options.renderer`, so every view it makes shares one WebGL context, and
+   * `dispose()` releases it. Default false (no renderer is passed).
+   */
+  shareRenderer?: boolean;
+  /**
+   * Which of its own panels to show: the toolbar, the palette and the side
+   * panel (items, properties, problems). Default all; `false` leaves one out,
+   * for a host app that drives the editor through its handle and model.
+   */
+  parts?: { toolbar?: boolean; palette?: boolean; side?: boolean };
+  /**
+   * Light (default) or dark colours for its panels and plan. Either is
+   * restyled by the `--of3d-ed-*` CSS custom properties (docs/editor.md).
+   * The 3D view's colours are `viewOptions.theme`.
+   */
+  theme?: 'light' | 'dark';
   /** Called after every change with the scenario as it is now. */
   onChange?: (scenario: LayoutModel['scenario']) => void;
   /** Called by Export with the JSON text; default: the browser downloads it as `<name>.json`. */
@@ -63,6 +81,13 @@ export interface LayoutEditor {
   run(): boolean;
   /** Back from running to editing. */
   edit(): void;
+  /**
+   * Running: start the run again from time 0, keeping the speed and the view.
+   * False when not running (or the layout no longer builds). Play, pause,
+   * speed, time and plan/3D are on `view`, a FlowView unless `createView` made
+   * something else (`play()`, `pause()`, `speed`, `seek(t)`, `setView(mode)`).
+   */
+  restart(): boolean;
   /** Show the whole layout. */
   fit(): void;
   /** Rebuild the 3D view and the build check now, instead of after `settle` ms. */
@@ -75,39 +100,42 @@ const SVG = 'http://www.w3.org/2000/svg';
 let editors = 0;
 
 const CSS = `
-.of3d-ed{display:grid;grid-template-rows:auto 1fr;height:100%;min-height:420px;font:13px/1.35 system-ui,sans-serif;color:#1d2733;background:#f4f6f8}
+.of3d-ed{display:grid;grid-template-rows:auto 1fr;height:100%;min-height:420px;font:13px/1.35 system-ui,sans-serif;color:var(--of3d-ed-text,#1d2733);background:var(--of3d-ed-bg,#f4f6f8)}
+.of3d-ed[data-theme=dark]{--of3d-ed-text:#e3e8ee;--of3d-ed-bg:#12171d;--of3d-ed-panel:#1b222b;--of3d-ed-line:#3a4552;--of3d-ed-muted:#a7b2be;--of3d-ed-stage:#0e1319;--of3d-ed-grid:#56626f;--of3d-ed-ink:#d5dde6;--of3d-ed-accent:#2f74d0;--of3d-ed-error:#ff8a80;--of3d-ed-warning:#f2b84b;--of3d-ed-warning-text:#f2b84b;--of3d-ed-link:#93a0ae;--of3d-ed-paper:#1b222b}
 .of3d-ed button,.of3d-ed input,.of3d-ed select,.of3d-ed textarea{font:inherit;color:inherit}
-.of3d-ed-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:#fff;border-bottom:1px solid #c9d1da}
-.of3d-ed-bar button,.of3d-ed-pal button,.of3d-ed-side button{border:1px solid #8a96a3;background:#fff;border-radius:5px;padding:4px 9px;cursor:pointer}
-.of3d-ed button[aria-pressed=true],.of3d-ed button[aria-current=true]{background:#1f5fae;border-color:#1f5fae;color:#fff}
+.of3d-ed-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:var(--of3d-ed-panel,#fff);border-bottom:1px solid var(--of3d-ed-line,#c9d1da)}
+.of3d-ed-bar button,.of3d-ed-pal button,.of3d-ed-side button{border:1px solid #8a96a3;background:var(--of3d-ed-panel,#fff);border-radius:5px;padding:4px 9px;cursor:pointer}
+.of3d-ed button[aria-pressed=true],.of3d-ed button[aria-current=true]{background:var(--of3d-ed-accent,#1f5fae);border-color:var(--of3d-ed-accent,#1f5fae);color:#fff}
 .of3d-ed button:disabled{opacity:.55;cursor:default}
 .of3d-ed :focus-visible{outline:3px solid #f0a000;outline-offset:1px}
-.of3d-ed-sep{width:1px;align-self:stretch;background:#c9d1da;margin:0 2px}
-.of3d-ed-main{display:grid;grid-template-columns:auto 1fr 300px;min-height:0}
-.of3d-ed-pal{display:flex;flex-direction:column;gap:4px;padding:8px;background:#fff;border-right:1px solid #c9d1da;overflow:auto}
-.of3d-ed-pal h2,.of3d-ed-side h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin:2px 0 4px;color:#46525e}
-.of3d-ed-stage{position:relative;min-height:0;overflow:hidden;background:#e9edf1}
+.of3d-ed-sep{width:1px;align-self:stretch;background:var(--of3d-ed-line,#c9d1da);margin:0 2px}
+.of3d-ed-main{display:grid;grid-template-columns:auto 1fr auto;grid-row:2;min-height:0}
+.of3d-ed-pal{display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--of3d-ed-panel,#fff);border-right:1px solid var(--of3d-ed-line,#c9d1da);overflow:auto}
+.of3d-ed-pal h2,.of3d-ed-side h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin:2px 0 4px;color:var(--of3d-ed-muted,#46525e)}
+.of3d-ed-stage{grid-column:2;position:relative;min-height:0;overflow:hidden;background:var(--of3d-ed-stage,#e9edf1)}
 .of3d-ed-stage>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:2}
-.of3d-ed-side{overflow:auto;background:#fff;border-left:1px solid #c9d1da;padding:8px;display:flex;flex-direction:column;gap:12px}
+.of3d-ed-side{grid-column:3;width:300px;box-sizing:border-box;overflow:auto;background:var(--of3d-ed-panel,#fff);border-left:1px solid var(--of3d-ed-line,#c9d1da);padding:8px;display:flex;flex-direction:column;gap:12px}
 .of3d-ed-side ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:200px;overflow:auto}
 .of3d-ed-side li button{width:100%;text-align:left}
 .of3d-ed-field{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
-.of3d-ed-field input,.of3d-ed-field select,.of3d-ed-field textarea{border:1px solid #8a96a3;border-radius:4px;padding:3px 5px;background:#fff}
+.of3d-ed-field input,.of3d-ed-field select,.of3d-ed-field textarea{border:1px solid #8a96a3;border-radius:4px;padding:3px 5px;background:var(--of3d-ed-panel,#fff)}
 .of3d-ed-field [aria-invalid=true]{border-color:#b3261e;border-width:2px}
 .of3d-ed-field fieldset{border:0;padding:0;margin:0;display:flex;gap:4px}
 .of3d-ed-field fieldset input{width:30%}
-.of3d-ed-desc{color:#46525e;font-size:12px}
-.of3d-ed-err{color:#b3261e;font-size:12px}
-.of3d-ed-warn{color:#7a4d00;font-size:12px}
+.of3d-ed-desc{color:var(--of3d-ed-muted,#46525e);font-size:12px}
+.of3d-ed-err{color:var(--of3d-ed-error,#b3261e);font-size:12px}
+.of3d-ed-warn{color:var(--of3d-ed-warning-text,#7a4d00);font-size:12px}
 .of3d-ed-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .of3d-ed[data-mode=run] .of3d-ed-pal,.of3d-ed[data-mode=run] .of3d-ed-side,.of3d-ed[data-mode=run] .of3d-ed-stage>svg,.of3d-ed[data-mode=run] [data-edit]{display:none}
-.of3d-ed[data-mode=run] .of3d-ed-main{grid-template-columns:1fr}
 .of3d-ed:not([data-mode=run]) [data-run],.of3d-ed[data-look] .of3d-ed-stage>svg{display:none}
 .of3d-ed[data-look] .of3d-ed-pal,.of3d-ed[data-look] .of3d-ed-side{opacity:.5}
 .of3d-ed-time{font-variant-numeric:tabular-nums}
 `;
 
 const KIND_MARK: Record<string, string> = { source: 'S', sink: 'K', crew: 'C' };
+/** The plan's colours: `--of3d-ed-<key>` on the editor (or a parent), else these. */
+const PLAN = { grid: '#9aa5b1', ink: '#2f3b47', accent: '#1f5fae', error: '#b3261e', warning: '#a86b00', link: '#5b6876', paper: '#fff' };
+type PlanKey = keyof typeof PLAN;
 
 /**
  * Mount a layout editor in `container` (give it a size). Change the layout
@@ -124,6 +152,8 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   if (!(typeof settle === 'number' && settle >= 0)) throw new RangeError(`mountLayoutEditor: settle must be milliseconds ≥ 0, got ${String(settle)}`);
   const preview = options.preview ?? true;
   const makeView = options.createView ?? ((o: FlowViewOptions) => new FlowView(o));
+  const { theme, parts = {} } = options;
+  if (theme !== undefined && theme !== 'light' && theme !== 'dark') throw new RangeError(`mountLayoutEditor: theme must be "light" or "dark", got ${String(theme)}`);
   const doc = container.ownerDocument;
   const uid = `of3d-ed-${++editors}`;
   const vp = new Viewport();
@@ -135,7 +165,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     if (text !== undefined) e.textContent = text;
     return e;
   };
-  const root = el('div', { class: 'of3d-ed', 'data-mode': 'edit' });
+  const root = el('div', { class: 'of3d-ed', 'data-mode': 'edit', ...(theme && { 'data-theme': theme }) });
   const style = el('style', {}, CSS);
   const button = (label: string, onClick: () => void, attrs: Record<string, string> = {}) => {
     const b = el('button', { type: 'button', ...attrs }, label);
@@ -240,10 +270,10 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   const probList = el('ul');
   probSec.append(el('h2', { id: `${uid}-probs`, tabindex: '-1' }, t.problems), probSummary, probList);
   side.append(itemsSec, propsSec, probSec);
-  main.append(pal, stage, side);
+  main.append(...[parts.palette !== false && pal, stage, parts.side !== false && side].filter((x) => !!x));
   const help = el('p', { id: `${uid}-help`, class: 'of3d-ed-sr' }, t.keyboardHelp);
   const live = el('div', { class: 'of3d-ed-sr', role: 'status', 'aria-live': 'polite' });
-  root.append(style, bar, main, help, live);
+  root.append(...[style, parts.toolbar !== false && bar, main, help, live].filter((x) => !!x));
   container.append(root);
 
   const announce = (text: string) => {
@@ -260,6 +290,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   };
 
   // ------------------------------------------------------------ state
+  const pc: Record<PlanKey, string> = { ...PLAN };
   const state = {
     mode: 'edit' as 'edit' | 'run',
     look: false,
@@ -320,7 +351,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     const run = autoplay;
     // Running starts playing unless the reader asked for reduced motion (as a FlowView does).
     if (run) autoplay = !(options.viewOptions?.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    const next = makeView({ ...options.viewOptions, container: stage, source: sim, autoplay, keyboard: run, tooltip: run, ...(!options.createView && { renderer: renderer() }) });
+    const next = makeView({ ...options.viewOptions, container: stage, source: sim, autoplay, keyboard: run, tooltip: run, ...((!options.createView || options.shareRenderer) && { renderer: renderer() }) });
     state.view = next;
     next.setView('plan');
     if (run) state.offFrame = (next as Ctl).on?.('frame', syncRun as never) ?? null;
@@ -347,15 +378,16 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     for (const b of viewBtns) b.setAttribute('aria-pressed', String(b.dataset.view === (v.view ?? 'plan')));
   };
   /** Start the run again from time 0, in the same view (a run only goes forward, so going back means building it again). */
-  const restart = () => {
+  const restart = (): boolean => {
     const v = ctl();
-    if (!v) return;
+    if (!v) return false;
     const { view: m, speed } = v;
-    if (!showView(true)) return;
+    if (!showView(true)) return false;
     const n = state.view as Ctl;
     if (speed !== undefined) n.speed = speed;
     if (m && m !== 'plan') n.setView(m as ViewMode);
     syncRun();
+    return true;
   };
   /** The 3D look while editing: the preview in an orbit view, the plan and the tools put away until it ends. */
   const orbitFrame = () => {
@@ -406,6 +438,8 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
 
   const drawPlan = () => {
     svg.replaceChildren();
+    const cs = (doc.defaultView ?? globalThis).getComputedStyle(root);
+    for (const k in PLAN) pc[k as PlanKey] = cs.getPropertyValue(`--of3d-ed-${k}`).trim() || PLAN[k as PlanKey];
     const g = ns('g', { 'aria-hidden': 'true' });
     svg.append(g);
     // Grid: lines every grid step, or every 2, 5, 10… steps when they would be closer than 8 px.
@@ -416,11 +450,11 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     let d = '';
     for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) d += `M${scr([x, z0])[0].toFixed(1)} 0V${vp.height}`;
     for (let z = Math.ceil(z0 / step) * step; z <= z1; z += step) d += `M0 ${scr([x0, z])[1].toFixed(1)}H${vp.width}`;
-    g.append(ns('path', { d, stroke: '#9aa5b1', 'stroke-opacity': preview && state.view ? 0.35 : 0.5, 'stroke-width': 1, fill: 'none' }));
+    g.append(ns('path', { d, stroke: pc.grid, 'stroke-opacity': preview && state.view ? 0.35 : 0.5, 'stroke-width': 1, fill: 'none' }));
     const bad = new Map<string, 'error' | 'warning'>();
     for (const i of issues()) if (i.id && bad.get(i.id) !== 'error') bad.set(i.id, i.severity);
     const sel = model.selection;
-    const colour = (id: string) => (id === sel ? '#1f5fae' : bad.get(id) === 'error' ? '#b3261e' : bad.get(id) === 'warning' ? '#a86b00' : '#2f3b47');
+    const colour = (id: string) => (id === sel ? pc.accent : bad.get(id) === 'error' ? pc.error : bad.get(id) === 'warning' ? pc.warning : pc.ink);
     // Links that the layout does not show by touching: dashed from the out side to the in side.
     const ports = model.ports();
     const port = (id: string, kinds: string[]) => ports.find((p) => p.id === id && kinds.includes(p.port))?.at;
@@ -431,7 +465,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
       if (!a || !b || dist(a, b) < 0.05) continue;
       const [ax, ay] = scr(a);
       const [bx, by] = scr(b);
-      g.append(ns('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: '#5b6876', 'stroke-dasharray': '4 3', 'stroke-width': 1.2 }));
+      g.append(ns('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: pc.link, 'stroke-dasharray': '4 3', 'stroke-width': 1.2 }));
     }
     for (const s of model.shapes()) {
       const c = colour(s.id);
@@ -443,7 +477,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
         if (s.type === 'track') {
           const [sx, sy] = scr(s.line[0]!);
           const [ex, ey] = scr(s.line[s.line.length - 1]!);
-          g.append(ns('circle', { cx: sx, cy: sy, r: 4, fill: '#fff', stroke: c, 'stroke-width': 1.5 }));
+          g.append(ns('circle', { cx: sx, cy: sy, r: 4, fill: pc.paper, stroke: c, 'stroke-width': 1.5 }));
           g.append(ns('circle', { cx: ex, cy: ey, r: 4, fill: c }));
           // An arrow halfway along shows which way it runs.
           const mid = Math.floor((s.line.length - 1) / 2);
@@ -454,7 +488,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
           g.append(ns('path', { d: 'M-5 -4L4 0L-5 4Z', fill: c, transform: `translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${ang.toFixed(1)})` }));
         }
       } else if (s.outline) {
-        g.append(ns('polygon', { points: pts(s.outline), fill: '#ffffff', 'fill-opacity': 0.15, stroke: c, 'stroke-width': w }));
+        g.append(ns('polygon', { points: pts(s.outline), fill: pc.paper, 'fill-opacity': 0.15, stroke: c, 'stroke-width': w }));
       } else if (s.points) {
         for (const [a, b] of s.lanes ?? []) {
           const [ax, ay] = scr(a);
@@ -467,12 +501,12 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
         }
       } else if (s.anchor) {
         const [px, py] = scr(s.anchor);
-        g.append(ns('circle', { cx: px, cy: py, r: 8, fill: '#fff', stroke: c, 'stroke-width': w }));
+        g.append(ns('circle', { cx: px, cy: py, r: 8, fill: pc.paper, stroke: c, 'stroke-width': w }));
         g.append(ns('text', { x: px, y: py + 4, 'text-anchor': 'middle', 'font-size': 10, fill: c }, KIND_MARK[s.type] ?? ''));
       }
       if (s.anchor && vp.scale > 12) {
         const [px, py] = scr(s.anchor);
-        g.append(ns('text', { x: px + 8, y: py - 8, 'font-size': 11, fill: c, 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 }, s.id));
+        g.append(ns('text', { x: px + 8, y: py - 8, 'font-size': 11, fill: c, 'paint-order': 'stroke', stroke: pc.paper, 'stroke-width': 3 }, s.id));
       }
     }
     for (const j of model.junctions()) {
@@ -486,10 +520,10 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     const draft = state.draft;
     if (draft) {
       const line = draft.segments.length ? (draftLine(draft) ?? [draft.start]) : [draft.start];
-      g.append(ns('polyline', { points: pts(line), fill: 'none', stroke: '#1f5fae', 'stroke-width': 3 }));
+      g.append(ns('polyline', { points: pts(line), fill: 'none', stroke: pc.accent, 'stroke-width': 3 }));
       if (state.hover) {
         const v = draft.preview(state.hover, state.arc ? 'arc' : 'straight');
-        g.append(ns('polyline', { points: pts(v.line), fill: 'none', stroke: '#1f5fae', 'stroke-width': 2, 'stroke-dasharray': '5 4' }));
+        g.append(ns('polyline', { points: pts(v.line), fill: 'none', stroke: pc.accent, 'stroke-width': 2, 'stroke-dasharray': '5 4' }));
         if (v.into) ring(g, v.into.at);
       }
     } else if (state.tool === 'track' && state.hover) {
@@ -995,6 +1029,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     setTool,
     run,
     edit,
+    restart,
     fit,
     flush,
     dispose() {

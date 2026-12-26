@@ -46,14 +46,14 @@
     "warmup": {
       "type": "number",
       "minimum": 0,
-      "description": "Seconds to run before a view shows the first frame."
+      "description": "Seconds run before a view's first frame."
     },
     "streams": {
       "enum": [
         "shared",
         "separate"
       ],
-      "description": "Random streams: \"separate\" (default: demand and failures on their own streams, for common random numbers across structural variants) or \"shared\" (one for everything)."
+      "description": "\"separate\" (default: demand and failures on own streams, for common random numbers) or \"shared\"."
     },
     "nodes": {
       "type": "array",
@@ -93,7 +93,7 @@
                     },
                     "minItems": 3,
                     "maxItems": 3,
-                    "description": "[x, y, z] in metres, y up"
+                    "description": "[x,y,z] m, y up"
                   },
                   "heading": {
                     "type": "number",
@@ -166,7 +166,7 @@
                               },
                               "minItems": 3,
                               "maxItems": 3,
-                              "description": "[x, y, z] in metres, y up"
+                              "description": "[x,y,z] m, y up"
                             }
                           },
                           "additionalProperties": false
@@ -188,11 +188,11 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 100,
-                "description": "Gap in metres kept between queued loads (SCENARIO_LIMITS.maxSpacing at most). Default 0.05."
+                "description": "Gap in metres between queued loads. Default 0.05."
               },
               "curveSpacing": {
                 "type": "boolean",
-                "description": "Keep spacing as a real clear gap where loads queue on a bend (an arc or a corner). Default true; false spaces loads along the belt only."
+                "description": "Spacing as a clear gap on bends too. Default true; false: along the belt only."
               },
               "width": {
                 "type": "number",
@@ -234,16 +234,51 @@
                   "alternate",
                   "priority"
                 ],
-                "description": "Where several tracks lead into this one: who goes first when loads wait on two at once. \"alternate\" (default) takes turns by mergeWeight; \"first-come\" keeps the merge for the approach that got there first; \"priority\" lets the higher mergePriority go first. Where this track ends (its exits), a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a track a few metres long) off the main track."
+                "description": "Who goes first when tracks leading into this one both have loads waiting: \"alternate\" (default) turns by mergeWeight; \"first-come\" the earlier arrival; \"priority\" the higher mergePriority. At its exits a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a few metres) off the main track."
               },
               "mergeWeight": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "description": "Share of turns at an \"alternate\" merge this track leads into. Default 1."
+                "description": "Share of turns at an \"alternate\" merge it leads into. Default 1."
               },
               "mergePriority": {
                 "type": "number",
-                "description": "Rank at a \"priority\" merge this track leads into; higher goes first. Default 0."
+                "description": "Rank at a \"priority\" merge it leads into; higher first. Default 0."
+              },
+              "mergeClearance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "As a merge: extra clear gap (m) around loads in its zone. Default 0. Changes timing."
+              },
+              "mergeSweep": {
+                "type": "boolean",
+                "description": "As a merge: clear loads by their diagonal (turning sweep). Default false. Changes timing."
+              },
+              "transferTime": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 600,
+                "description": "Right-angle transfer at the end: seconds each load stops to be turned. Changes timing."
+              },
+              "transferAccel": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 50,
+                "description": "Braking into and out of the transfer, m/s². Changes timing."
+              },
+              "handoverTime": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  {
+                    "const": "length"
+                  }
+                ],
+                "description": "Seconds to roll off onto the next node, both held; \"length\": length at the slower speed. Changes timing."
               }
             },
             "description": "A conveyor along a path."
@@ -274,7 +309,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "yaw": {
                 "type": "number",
@@ -480,7 +515,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -497,11 +532,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -520,7 +555,7 @@
               "columns": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Load positions across the station; the rest go in rows. Default 1."
+                "description": "Load positions across; the rest go in rows. Default 1."
               },
               "operator": {
                 "enum": [
@@ -540,15 +575,27 @@
               },
               "crew": {
                 "type": "string",
-                "description": "Id of a crew whose people walk here to do the work."
+                "description": "Id of the crew whose people walk here to work."
               },
               "crewPriority": {
                 "type": "number",
-                "description": "Priority of this station for the crew (higher first). Default 0."
+                "description": "Priority for the crew (higher first). Default 0."
               },
               "crewSkill": {
                 "type": "string",
-                "description": "A skill the crew member must have to work here."
+                "description": "Skill a crew member needs to work here."
+              },
+              "entryTime": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 600,
+                "description": "Seconds a load takes to move into place before work. Changes timing."
+              },
+              "entrySpeed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10,
+                "description": "m/s a load moves into place at (length / entrySpeed s before work). Changes timing."
               }
             },
             "description": "A place where loads are worked on for a process time (picking, packing, a machine)."
@@ -561,7 +608,7 @@
               "home"
             ],
             "additionalProperties": false,
-            "description": "A pool of people who walk to the stations that name it as their crew.",
+            "description": "People who walk to the stations naming it as their crew.",
             "properties": {
               "type": {
                 "const": "crew",
@@ -579,7 +626,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "size": {
                 "type": "integer",
@@ -615,7 +662,7 @@
                   "minItems": 2,
                   "maxItems": 2
                 },
-                "description": "Working hours as [start, end] seconds of the day."
+                "description": "Shifts as [start, end] seconds of the day."
               },
               "breaks": {
                 "type": "object",
@@ -642,7 +689,7 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1,
-                "description": "Work slows by this share per hour since the last break (0 to 1)."
+                "description": "Work slows by this share per hour since the last break."
               },
               "learning": {
                 "type": "object",
@@ -693,7 +740,7 @@
                       },
                       "minItems": 3,
                       "maxItems": 3,
-                      "description": "[x, y, z] in metres, y up"
+                      "description": "[x,y,z] m, y up"
                     },
                     "description": "Waypoints by id: { \"a\": [x, y, z], … } in metres."
                   },
@@ -713,7 +760,7 @@
                 "description": "Walk only along these waypoints and lanes (instead of straight or manhattan lines)."
               },
               "policy": {
-                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "description": "Rule name (e.g. \"fleet.nearestLoad\") or { name, params }; omitted: built-in.",
                 "oneOf": [
                   {
                     "type": "string"
@@ -764,7 +811,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "yaw": {
                 "type": "number",
@@ -799,7 +846,7 @@
               "liftLoads": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Loads per lift trip (load-handling devices × loads each). Default 1."
+                "description": "Loads per lift trip (handling devices × loads each). Default 1."
               },
               "bayPitch": {
                 "type": "number",
@@ -820,12 +867,12 @@
               "slotDepth": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "description": "Rack depth per storage position in metres. Default 0.65."
+                "description": "Rack depth per position in metres. Default 0.65."
               },
               "frontLength": {
                 "type": "number",
                 "minimum": 0,
-                "description": "Distance from the lift to the first bay in metres. Default 3 (longer if the buffers need it)."
+                "description": "Metres from the lift to the first bay. Default 3 (more if buffers need it)."
               },
               "bufferCapacity": {
                 "type": "integer",
@@ -935,7 +982,7 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "A node id; a list draws one at random per load."
+                        "description": "Node id; a list: one at random per load."
                       },
                       "color": {
                         "oneOf": [
@@ -960,7 +1007,7 @@
                 "description": "Stock at the start: count loads, or a share of the storage positions, spread over skus SKUs."
               },
               "policy": {
-                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "description": "Rule name (e.g. \"fleet.nearestLoad\") or { name, params }; omitted: built-in.",
                 "oneOf": [
                   {
                     "type": "string"
@@ -1204,7 +1251,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -1221,11 +1268,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -1233,7 +1280,7 @@
                 ]
               },
               "rate": {
-                "description": "Per hour: a number, or a daily profile of [hour 0–24, per hour] points joined by straight lines. The day repeats, so after the last point the rate runs straight back to the first point's value at the next day's first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, not a step. For a step, give two points at the same hour, old value then new: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.",
+                "description": "Per hour: a number, or daily [hour 0–24, per hour] points, linear between and wrapping at midnight: [[0, 60], [12, 180]] goes 60 → 180 at noon → 60. For a step repeat the hour: [[0, 60], [12, 60], [12, 180], [24, 180]].",
                 "oneOf": [
                   {
                     "type": "number",
@@ -1294,7 +1341,7 @@
                         "minItems": 1
                       }
                     ],
-                    "description": "A node id; a list draws one at random per load."
+                    "description": "Node id; a list: one at random per load."
                   },
                   "color": {
                     "oneOf": [
@@ -1342,14 +1389,14 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               }
             },
             "description": "Takes loads out of the system and counts them (<id>.consumed, time in system <id>.timeInSystem)."
           },
           {
             "type": "object",
-            "description": "Closed-loop tilt-tray or cross-belt sorter. Inducts are node ids that tracks lead into.",
+            "description": "Closed-loop tilt-tray or cross-belt sorter. Inducts: node ids tracks lead into.",
             "required": [
               "type",
               "id",
@@ -1383,7 +1430,7 @@
                     },
                     "minItems": 3,
                     "maxItems": 3,
-                    "description": "[x, y, z] in metres, y up"
+                    "description": "[x,y,z] m, y up"
                   },
                   "heading": {
                     "type": "number",
@@ -1456,7 +1503,7 @@
                               },
                               "minItems": 3,
                               "maxItems": 3,
-                              "description": "[x, y, z] in metres, y up"
+                              "description": "[x,y,z] m, y up"
                             }
                           },
                           "additionalProperties": false
@@ -1565,7 +1612,7 @@
                 "description": "Where loads leave the loop."
               },
               "policy": {
-                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "description": "Rule name (e.g. \"fleet.nearestLoad\") or { name, params }; omitted: built-in.",
                 "oneOf": [
                   {
                     "type": "string"
@@ -1617,7 +1664,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "yaw": {
                 "type": "number",
@@ -1630,12 +1677,12 @@
               },
               "holdSource": {
                 "type": "boolean",
-                "description": "Keep a source load while an order that needs its SKU is on its way. Default false."
+                "description": "Keep a source load while an order needing its SKU is on its way. Default false."
               },
               "maxHold": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "description": "Longest a source is held for an inbound order, in seconds. Default 120."
+                "description": "Longest a source is held for an inbound order, s. Default 120."
               },
               "sourcePorts": {
                 "type": "integer",
@@ -1837,7 +1884,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -1854,11 +1901,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -1893,7 +1940,7 @@
           },
           {
             "type": "object",
-            "description": "Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way. Lanes are two-way unless marked [from, to, \"one-way\"], and vehicles going opposite ways on a two-way lane meet head-on; for vehicles that pass each other, use a loop of one-way lanes.",
+            "description": "Mobile robots on a waypoint graph. Pickups: node ids tracks lead into. A vehicle reserves the next waypoint before driving, so a lane holds one vehicle at a time: on shared lanes put waypoints every few metres, and homes off the through lanes. Lanes are two-way unless marked [from, to, \"one-way\"]; opposite ways on a two-way lane meet head-on, so for passing use a loop of one-way lanes.",
             "required": [
               "type",
               "id",
@@ -1959,7 +2006,7 @@
                   },
                   "minItems": 3,
                   "maxItems": 3,
-                  "description": "[x, y, z] in metres, y up"
+                  "description": "[x,y,z] m, y up"
                 },
                 "description": "Waypoints by id: { \"a\": [x, y, z], … } in metres. Vehicles drive between them along lanes."
               },
@@ -2087,7 +2134,7 @@
                 "description": "Where a carried load sits on the vehicle."
               },
               "policy": {
-                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "description": "Rule name (e.g. \"fleet.nearestLoad\") or { name, params }; omitted: built-in.",
                 "oneOf": [
                   {
                     "type": "string"
@@ -2138,7 +2185,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "yaw": {
                 "type": "number",
@@ -2199,7 +2246,7 @@
                         "minItems": 1
                       }
                     ],
-                    "description": "A node id; a list draws one at random per load."
+                    "description": "Node id; a list: one at random per load."
                   },
                   "color": {
                     "oneOf": [
@@ -2225,7 +2272,7 @@
                   "warn",
                   "refuse"
                 ],
-                "description": "A case bigger than the pallet: stack it anyway with a warning (default), or refuse it."
+                "description": "Case bigger than the pallet: stack with a warning (default) or refuse."
               }
             },
             "description": "Stacks cases into pallets."
@@ -2255,7 +2302,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "yaw": {
                 "type": "number",
@@ -2307,7 +2354,7 @@
                         "minItems": 1
                       }
                     ],
-                    "description": "A node id; a list draws one at random per load."
+                    "description": "Node id; a list: one at random per load."
                   },
                   "color": {
                     "oneOf": [
@@ -2341,7 +2388,7 @@
           },
           {
             "type": "object",
-            "description": "Truck dock door: inbound trucks are unloaded onto output; outbound trucks take loads.",
+            "description": "Truck dock door: inbound trucks unload onto output; outbound trucks take loads.",
             "required": [
               "type",
               "id",
@@ -2367,7 +2414,7 @@
                 },
                 "minItems": 3,
                 "maxItems": 3,
-                "description": "[x, y, z] in metres, y up"
+                "description": "[x,y,z] m, y up"
               },
               "yaw": {
                 "type": "number",
@@ -2575,7 +2622,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -2592,11 +2639,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -2676,7 +2723,7 @@
                         "minItems": 1
                       }
                     ],
-                    "description": "A node id; a list draws one at random per load."
+                    "description": "Node id; a list: one at random per load."
                   },
                   "color": {
                     "oneOf": [
@@ -3022,7 +3069,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -3039,11 +3086,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -3115,7 +3162,7 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "A node id; a list draws one at random per load."
+                        "description": "Node id; a list: one at random per load."
                       },
                       "color": {
                         "oneOf": [
@@ -3423,7 +3470,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -3440,11 +3487,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -3659,7 +3706,7 @@
                               },
                               "minItems": 2,
                               "maxItems": 2,
-                              "description": "[k, mean], k a whole number ≥ 1"
+                              "description": "[k (integer ≥ 1), mean]"
                             }
                           },
                           "additionalProperties": false
@@ -3676,11 +3723,11 @@
                                 "type": "number"
                               },
                               "minItems": 1,
-                              "description": "Observed values, drawn back at random"
+                              "description": "Values to resample"
                             },
                             "smooth": {
                               "type": "boolean",
-                              "description": "Draw along straight lines between the sorted values"
+                              "description": "Linear between sorted values"
                             }
                           },
                           "additionalProperties": false
@@ -3948,7 +3995,7 @@
                         },
                         "minItems": 2,
                         "maxItems": 2,
-                        "description": "[k, mean], k a whole number ≥ 1"
+                        "description": "[k (integer ≥ 1), mean]"
                       }
                     },
                     "additionalProperties": false
@@ -3965,11 +4012,11 @@
                           "type": "number"
                         },
                         "minItems": 1,
-                        "description": "Observed values, drawn back at random"
+                        "description": "Values to resample"
                       },
                       "smooth": {
                         "type": "boolean",
-                        "description": "Draw along straight lines between the sorted values"
+                        "description": "Linear between sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -4215,7 +4262,7 @@
                               },
                               "minItems": 2,
                               "maxItems": 2,
-                              "description": "[k, mean], k a whole number ≥ 1"
+                              "description": "[k (integer ≥ 1), mean]"
                             }
                           },
                           "additionalProperties": false
@@ -4232,11 +4279,11 @@
                                 "type": "number"
                               },
                               "minItems": 1,
-                              "description": "Observed values, drawn back at random"
+                              "description": "Values to resample"
                             },
                             "smooth": {
                               "type": "boolean",
-                              "description": "Draw along straight lines between the sorted values"
+                              "description": "Linear between sorted values"
                             }
                           },
                           "additionalProperties": false
@@ -4279,7 +4326,7 @@
             "description": "Id of the order stream (for its counters and for operations files)."
           },
           "rate": {
-            "description": "Per hour: a number, or a daily profile of [hour 0–24, per hour] points joined by straight lines. The day repeats, so after the last point the rate runs straight back to the first point's value at the next day's first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, not a step. For a step, give two points at the same hour, old value then new: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.",
+            "description": "Per hour: a number, or daily [hour 0–24, per hour] points, linear between and wrapping at midnight: [[0, 60], [12, 180]] goes 60 → 180 at noon → 60. For a step repeat the hour: [[0, 60], [12, 60], [12, 180], [24, 180]].",
             "oneOf": [
               {
                 "type": "number",
@@ -4494,7 +4541,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -4511,11 +4558,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false
@@ -4586,7 +4633,7 @@
                 "description": "\"rotate\" (default) spreads retrievals over aisles whose queues are equally short; \"first\" takes aisles in from order."
               },
               "policy": {
-                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "description": "Rule name (e.g. \"fleet.nearestLoad\") or { name, params }; omitted: built-in.",
                 "oneOf": [
                   {
                     "type": "string"
@@ -4835,7 +4882,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -4852,11 +4899,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false
@@ -5058,7 +5105,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -5075,11 +5122,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false
@@ -5092,7 +5139,7 @@
     },
     "equipment": {
       "type": "array",
-      "description": "The equipment records node values were taken from (written by `openflow3d equip`). A note: the build does not read it.",
+      "description": "Records node values came from (by `openflow3d equip`); not read by the build.",
       "items": {
         "type": "object",
         "required": [
@@ -5126,7 +5173,7 @@
       }
     },
     "kpis": {
-      "description": "Each has a name and exactly one of count, rate, mean, utilisation: one figure per KPI.",
+      "description": "Each: a name and exactly one of count, rate, mean, utilisation: one figure per KPI.",
       "type": "array",
       "items": {
         "type": "object",
