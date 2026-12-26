@@ -955,6 +955,38 @@
                     "minimum": 0,
                     "maximum": 3600,
                     "description": "Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0."
+                  },
+                  "changeLift": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "speed": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 20,
+                        "description": "Top speed in m/s. Default: the aisle's lift speed."
+                      },
+                      "accel": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 50,
+                        "description": "Acceleration and deceleration in m/s². Default: the aisle's lift accel."
+                      },
+                      "transferTime": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 3600,
+                        "description": "Seconds for a shuttle to get on or off it. Default: changeTime."
+                      },
+                      "position": {
+                        "enum": [
+                          "front-end",
+                          "far-end"
+                        ],
+                        "description": "\"front-end\": by the aisle's lifts, where shuttles hand over (default); \"far-end\": beyond the rack's far end."
+                      }
+                    },
+                    "description": "With change \"lift\": a lift at one end of the aisle for shuttles changing level only (never loads), booked in place of the aisle's lifts. Left out, shuttles ride the aisle's lifts."
                   }
                 },
                 "description": "Shuttle motion and handling, and the levels each shuttle serves (levels or bands; one each by default)."

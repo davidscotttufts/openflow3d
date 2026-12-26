@@ -39,6 +39,14 @@ export interface HandlerSpec extends MotionLimits {
    */
   perBand?: number;
   /**
+   * An aisle's shuttle only, with `change: "lift"` (since 1.4; docs/equipment.md, "A lift for shuttles only"): a
+   * dedicated lift at one end of the aisle that carries shuttles changing level and never loads; shuttles book it in
+   * place of the aisle's lifts. `speed` and `accel` default to the aisle's `lift`, `transferTime` (seconds to get on or
+   * off it) to `changeTime`, `position` to "front-end" (by the load lifts; "far-end": beyond the rack's far end). Left out,
+   * shuttles ride the aisle's lifts.
+   */
+  changeLift?: { speed?: number; accel?: number; transferTime?: number; position?: 'front-end' | 'far-end' };
+  /**
    * An aisle's shuttle only (since 1.4; docs/equipment.md, "Racks more than one load deep"): extra seconds per position
    * deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.
    */

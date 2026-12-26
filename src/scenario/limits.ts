@@ -62,3 +62,29 @@ export const SCENARIO_LIMITS = {
  * (src/core/equipment/storage-bands.ts) and the telescope's time per position deeper (storage-deep.ts).
  */
 export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'climbSpeed', 'climbAccel', 'perBand', 'deepTime'] as const;
+/**
+ * @internal The shapes of an aisle shuttle's band fields (v1.4), which the compact schema leaves out; schema-help.ts
+ * adds them to the described schema. Here, not there, so the banded-shuttle module (Node only) can add `changeLift`
+ * without importing the full schema (a tool that openflow3d.js stubs).
+ */
+export const BAND_SHAPES: Record<string, unknown> = {
+  levels: { type: 'integer', minimum: 1, maximum: 200 },
+  bands: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'integer', minimum: 0 } } },
+  change: { enum: ['lift', 'climb'] },
+  changeTime: { type: 'number', minimum: 0, maximum: 3600 },
+  climbSpeed: { type: 'number', exclusiveMinimum: 0, maximum: 20 },
+  climbAccel: { type: 'number', exclusiveMinimum: 0, maximum: 50 },
+  perBand: { type: 'integer', minimum: 1, maximum: 200 },
+  deepTime: { type: 'number', minimum: 0, maximum: 3600 },
+};
+/** @internal The descriptions of an aisle shuttle's band fields (v1.4; docs/equipment.md, "Shuttles that serve several levels"); the banded-shuttle module adds `changeLift`'s. */
+export const BANDS: Record<string, string> = {
+  levels: 'Levels each shuttle serves, adjacent, from the bottom (the top band may be shorter). Default 1: a shuttle per level.',
+  bands: 'Or the bands as inclusive level ranges, e.g. [[0, 3], [4, 7]], covering every level once.',
+  change: '"lift": a shuttle changes level by riding the aisle\'s lift, which loads also use; "climb": it climbs the rack where it stands (climbSpeed, climbAccel). Default "lift".',
+  changeTime: 'Seconds to get on or off the lift, or (climb) to latch onto the level climbed to. Default 5.',
+  climbSpeed: 'With change "climb": climbing top speed in m/s. Default 1.',
+  climbAccel: 'With change "climb": climbing acceleration and deceleration in m/s². Default 1.',
+  perBand: 'Shuttles in each band, at most the levels of the smallest band; never two on one level (each locks its level, a climbing one every level it passes). Default 1.',
+  deepTime: 'Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.',
+};
