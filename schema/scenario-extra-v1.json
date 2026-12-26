@@ -833,7 +833,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 8,
-                "description": "Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8 (racks more than two deep run in Node: the CLI and the npm package). Default 1."
+                "description": "Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8. Default 1."
               },
               "lifts": {
                 "enum": [

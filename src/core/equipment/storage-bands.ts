@@ -21,12 +21,12 @@ import type { Load } from '../load.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { BANDS, BAND_KEYS, BAND_SHAPES, SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { SCENARIO_LIMITS } from '../../scenario/limits.js';
 import { frontLaneCheck } from '../../scenario/validate.js';
 import { AISLE_WORK_THRESHOLD, type AisleGroupLimits, type AisleLimits, type AisleTimeSplit, TimeSplit, aisleLimits } from './storage-limits.js';
-import { type AisleShuttleBand, type HandlerSpec, StorageAisle, aisleExtensions } from './storage.js';
+import { type AisleShuttleBand, type AisleShuttleState, type HandlerSpec, StorageAisle, aisleExtensions } from './storage.js';
 
-interface Lift { readonly mover: Mover; readonly busy: BusyTracker; readonly split: TimeSplit; active: boolean; down: boolean }
+interface Lift { readonly mover: Mover; readonly busy: BusyTracker; readonly split: TimeSplit; readonly z?: number; active: boolean; down: boolean }
 interface Shuttle { readonly mover: Mover; readonly busy: BusyTracker; readonly split: TimeSplit; retrieveQueue: Load[]; active: boolean; preferRetrieve: boolean; down: boolean }
 interface Unit extends Shuttle, AisleShuttleBand {
   level: number;
@@ -65,7 +65,10 @@ interface Inner {
   frontLength: number;
   rackLength: number;
   liftSpec: HandlerSpec;
+  liftX: number;
   levelY(level: number): number;
+  shuttleStates(): AisleShuttleState[];
+  shuttleLiftState(): { x: number; y: number } | null;
   walledIn(load: Load, level: number): boolean;
   dispatchShuttle(sh: Shuttle, level: number): void;
   liftDone(lift: Lift): void;
@@ -236,8 +239,21 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
   let changes = 0;
   if (climbing) A.climbedTo = (v) => climbed[v] ?? 0;
 
+  /** The lift each shuttle riding one is on (from getting on until it is off), for drawing. */
+  const riding = new Map<Unit, Lift>();
+  A.shuttleStates = () => {
+    const t = sim.time;
+    return units.map((u) => {
+      const l = riding.get(u);
+      if (l) return { x: l === cl ? clX : A.liftX, y: l.mover.positionAt(t) - A.slotOffset, z: l.z ?? 0, level: u.level };
+      return { x: u.mover.positionAt(t), y: climbing ? u.climb.positionAt(t) : A.levelY(u.level), z: 0, level: u.level };
+    });
+  };
+  if (cl) A.shuttleLiftState = () => ({ x: clX, y: cl.mover.positionAt(sim.time) - A.slotOffset });
+
   /** u has arrived at level `to`. */
   const arrive = (u: Unit, to: number) => {
+    riding.delete(u);
     u.level = to;
     u.since = sim.time;
     u.changes++;
@@ -262,6 +278,7 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     u.split.set(sim.time, 'busy');
     // it leaves its level as it gets on
     if (lock[u.level] === u) lock[u.level] = undefined;
+    riding.set(u, lift!);
     A.after(on, () =>
       A.moveThen(lift!.mover, y(b.to), () =>
         A.after(on, () => {
@@ -425,18 +442,3 @@ function withShuttleLift(l: AisleLimits, s: AisleTimeSplit): AisleLimits {
 
 aisleExtensions.bands = installBands;
 frontLaneCheck.bands = checkBands;
-// `shuttle.changeLift` is known only where this module is loaded (Node): the scripts without it refuse the field as
-// unknown, and their bundles stay as they were.
-(BAND_KEYS as unknown as string[]).push('changeLift');
-BAND_SHAPES.changeLift = {
-  type: 'object',
-  additionalProperties: false,
-  properties: { speed: { type: 'number', exclusiveMinimum: 0, maximum: 20 }, accel: { type: 'number', exclusiveMinimum: 0, maximum: 50 }, transferTime: { type: 'number', minimum: 0, maximum: 3600 }, position: { enum: ['front-end', 'far-end'] } },
-};
-Object.assign(BANDS, {
-  changeLift: 'With change "lift": a lift at one end of the aisle for shuttles changing level only (never loads), booked in place of the aisle\'s lifts. Left out, shuttles ride the aisle\'s lifts.',
-  'changeLift.speed': 'Top speed in m/s. Default: the aisle\'s lift speed.',
-  'changeLift.accel': 'Acceleration and deceleration in m/s². Default: the aisle\'s lift accel.',
-  'changeLift.transferTime': 'Seconds for a shuttle to get on or off it. Default: changeTime.',
-  'changeLift.position': '"front-end": by the aisle\'s lifts, where shuttles hand over (default); "far-end": beyond the rack\'s far end.',
-});

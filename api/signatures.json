@@ -77,6 +77,12 @@
       "changes: number",
       "level: number"
     ],
+    "AisleShuttleState": [
+      "level: number",
+      "x: number",
+      "y: number",
+      "z: number"
+    ],
     "AisleSpec": [
       "bayPitch?: number",
       "bays?: number",
@@ -2100,8 +2106,10 @@
       "setShuttleDown: (level: number, down: boolean) => void",
       "shuttleBands?: readonly AisleShuttleBand[]",
       "shuttleBusyTime: (level: number) => number",
+      "shuttleLiftState: () => { x: number; y: number; } | null",
       "shuttlePositions: () => number[]",
       "shuttleSpec: HandlerSpec",
+      "shuttleStates: () => AisleShuttleState[]",
       "shuttleUtilisation: (level: number) => number",
       "sim: Simulation",
       "slotAddress: (slot: number) => SlotAddress",

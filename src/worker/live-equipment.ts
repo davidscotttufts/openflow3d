@@ -250,12 +250,19 @@ function sorterPart(s: LoopSorter): Part {
   };
 }
 
-/** Each level's shuttle, each lift (height, role, down, utilisation) and the stock count. */
+/**
+ * Each level's shuttle, each lift (height, role, down, utilisation) and the stock count; with shuttles that serve
+ * several levels also each shuttle (x, height, z, level) and the shuttle lift's height (`shuttleStates`, `shuttleLiftState`).
+ */
 function aislePart(s: StorageAisle): Part {
   const shuttles = s.shuttlePositions().length;
   const lifts = s.liftStates().length;
+  // (both sides build the aisle from the same scenario, so they agree on these)
+  const units = s.shuttleBands ? s.shuttleStates().length : 0;
+  const cl = s.shuttleLiftState() ? 1 : 0;
+  const base = shuttles + lifts * 4 + 1;
   return {
-    size: shuttles + lifts * 4 + 1,
+    size: base + units * 4 + cl,
     write(node, _sim, f, o) {
       const aisle = node as StorageAisle;
       const xs = aisle.shuttlePositions();
@@ -269,6 +276,16 @@ function aislePart(s: StorageAisle): Part {
         f[k + 3] = aisle.liftUtilisation(i);
       }
       f[o + shuttles + lifts * 4] = aisle.stored;
+      if (!units) return;
+      const ss = aisle.shuttleStates();
+      for (let i = 0; i < units; i++) {
+        const k = o + base + i * 4, u = ss[i]!;
+        f[k] = u.x;
+        f[k + 1] = u.y;
+        f[k + 2] = u.z;
+        f[k + 3] = u.level;
+      }
+      if (cl) f[o + base + units * 4] = aisle.shuttleLiftState()!.y;
     },
     bind(node) {
       const aisle = node as StorageAisle;
@@ -282,7 +299,20 @@ function aislePart(s: StorageAisle): Part {
       self.liftStates = () => ls;
       self.liftUtilisation = (i: number) => util[i] ?? 0;
       shadow(aisle, 'stored', () => stored);
+      const ss = aisle.shuttleStates().map((u) => ({ ...u }));
+      const sl = aisle.shuttleLiftState();
+      const lift = sl && { ...sl };
+      if (units) self.shuttleStates = () => ss;
+      if (cl) self.shuttleLiftState = () => lift;
       return (a, b, o, t) => {
+        for (let i = 0; i < units; i++) {
+          const k = o + base + i * 4, u = ss[i]!;
+          u.x = mix(a, b, k, t);
+          u.y = mix(a, b, k + 1, t);
+          u.z = mix(a, b, k + 2, t);
+          u.level = pick(a, b, k + 3);
+        }
+        if (lift) lift.y = mix(a, b, o + base + units * 4, t);
         for (let i = 0; i < shuttles; i++) xs[i] = mix(a, b, o + i, t);
         for (let i = 0; i < lifts; i++) {
           const k = o + shuttles + i * 4;

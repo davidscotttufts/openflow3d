@@ -134,6 +134,18 @@ export interface AisleFrontLane {
   readonly passedTo: Readonly<Record<string, number>>;
 }
 
+/**
+ * Where one shuttle of an aisle is, for drawing (`aisle.shuttleStates()`, since 1.4), in the aisle's frame: `x` along
+ * the aisle, `y` the height of the level its deck runs on (between levels while it climbs or rides a lift), `z` across.
+ */
+export interface AisleShuttleState {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** The level it is on (while it changes level, the one it left). */
+  readonly level: number;
+}
+
 /** One shuttle of an aisle whose shuttles serve several levels (`aisle.shuttleBands`, since 1.4). */
 export interface AisleShuttleBand {
   /** The levels it serves, [from, to] inclusive. */
@@ -188,7 +200,7 @@ export interface StorageAisleOptions {
   bays?: number;
   /**
    * Loads per bay per side: 1 single-deep, 2 double-deep. Default 1. Since 1.4 up to 8 (docs/equipment.md, "Racks more
-   * than one load deep"), in Node only; the type stays `1 | 2` within 1.x, so cast a deeper one (`depth: 3 as number as 2`).
+   * than one load deep"); the type stays `1 | 2` within 1.x, so cast a deeper one (`depth: 3 as number as 2`).
    */
   depth?: 1 | 2;
   /** Bay length along the aisle in metres. Default 0.75. */
@@ -254,13 +266,13 @@ export interface StorageAisleOptions {
    * lane from the front of the aisle with room, as deep in it as it can reach. "by-class": by `load.data.class` (A, B or
    * C): A loads in front positions near the lift, C loads in rear positions far from it, B (and loads with none) as
    * "front-first". "same-sku": a lane whose loads all have the load's `data.sku`, else an empty lane, else as
-   * "front-first". Default "front-first". Node only: the standalone scripts refuse it.
+   * "front-first". Default "front-first".
    */
   placement?: 'front-first' | 'by-class' | 'same-sku';
   /**
    * Where a load in front of a deeper one being retrieved is moved to (since 1.4): "first", the first free place on
    * the level from the front of the aisle; "nearest", the free place nearest it (ties to the lower slot). Default
-   * "first". Node only.
+   * "first".
    */
   rehandleTo?: 'first' | 'nearest';
   /**
@@ -360,7 +372,7 @@ export const aisleExtensions: {
  * to another slot on the same level (counted in `<id>.relocations`). New loads
  * never take a level's last free slot, so there is always one to move it to.
  * Racks up to 8 deep, `placement`, `rehandleTo` and `shuttle.deepTime` (since
- * 1.4, Node only): docs/equipment.md, "Racks more than one load deep".
+ * 1.4): docs/equipment.md, "Racks more than one load deep".
  *
  * Failures: `setShuttleDown(level)` stops one level (the others carry on);
  * `setLiftDown(i)` parks a lift at the bottom and any remaining lift serves
@@ -574,18 +586,18 @@ export class StorageAisle implements FlowNode {
     sim.add(this);
     if (opts.front !== undefined) {
       const f = aisleExtensions.front;
-      if (!f) throw new Error(`"${id}": front lanes are not in this script; use openflow3d or worker.js`);
+      if (!f) throw new Error(`"${id}": front lanes are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)`);
       f(this, opts.front);
     }
     const sb = opts.shuttle;
     if (opts.depth! > 2 || opts.placement || opts.rehandleTo || sb?.deepTime !== undefined) {
       const f = aisleExtensions.deep;
-      if (!f) throw new Error(`"${id}": racks more than two deep, placement, rehandleTo and shuttle.deepTime are not in this script; run the scenario in Node (the openflow3d CLI or package)`);
+      if (!f) throw new Error(`"${id}": racks more than two deep, placement, rehandleTo and shuttle.deepTime are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)`);
       f(this, opts);
     }
     if (sb && BAND_KEYS.some((k) => sb[k] !== undefined)) {
       const f = aisleExtensions.bands;
-      if (!f) throw new Error(`"${id}": shuttles that serve several levels are not in this script; run the scenario in Node (the openflow3d CLI or package)`);
+      if (!f) throw new Error(`"${id}": shuttles that serve several levels are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)`);
       f(this, sb);
     }
   }
@@ -710,6 +722,22 @@ export class StorageAisle implements FlowNode {
   shuttlePositions(): number[] {
     const t = this.sim.time;
     return this.shuttleList.map((s) => s.mover.positionAt(t));
+  }
+
+  /**
+   * Each shuttle, for drawing (since 1.4): one per level, or with shuttles that serve several levels one per shuttle in
+   * `shuttleBands` order, climbing the rack or riding a lift between levels.
+   */
+  shuttleStates(): AisleShuttleState[] {
+    return this.shuttlePositions().map((x, level) => ({ x, y: this.levelY(level), z: 0, level }));
+  }
+
+  /**
+   * The lift for shuttles only (`shuttle.changeLift`, since 1.4), for drawing: where it stands along the aisle and the
+   * height of the level its deck is at, in the aisle's frame; null without one.
+   */
+  shuttleLiftState(): { x: number; y: number } | null {
+    return null;
   }
 
   /** Seconds a lift has been busy so far. */

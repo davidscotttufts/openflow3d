@@ -10,6 +10,8 @@ export { ScenarioPool } from '../worker/index.js';
 /** Internal: what openflow3d-equipment-extra.js takes from the global besides the public library (not part of the API). */
 export { loadInit } from '../scenario/assemble.js';
 export { instanced, shadow } from '../three/handling.js';
+/** Internal: the aisle shuttle's band field shapes, which openflow3d-tools.js and openflow3d-editor.js read through the scenario schema (not part of the API). */
+export { BAND_SHAPES } from '../scenario/limits.js';
 
 /**
  * Internal: the three.js classes openflow3d-tools.js (USDZ export) and

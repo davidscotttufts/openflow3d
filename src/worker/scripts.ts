@@ -18,8 +18,8 @@ export function workerScriptFor(scenario: unknown, use: 'run' | 'live' = 'run'):
   if (use !== 'run' && use !== 'live') throw new TypeError(`workerScriptFor: use must be "run" or "live", got ${JSON.stringify(use)}`);
   if (extraTypesIn(scenario).length) return 'worker-extra.js';
   if (use === 'run') return 'worker.js';
-  // live-worker.js has no room for lifts; worker-extra.js has them. (Aisles' front lanes are in worker.js only: a
-  // live view of one runs with openflow3d.js on the page's thread, or in a worker script of your own that imports openflow3d.)
+  // live-worker.js has no room for lifts; worker-extra.js has them. (Every worker script runs aisles' front lanes,
+  // banded and climbing shuttles and deep racks.)
   const nodes = (scenario as { nodes?: unknown } | null)?.nodes;
   return Array.isArray(nodes) && nodes.some((n) => (n as { type?: unknown } | null)?.type === 'lift') ? 'worker-extra.js' : 'live-worker.js';
 }

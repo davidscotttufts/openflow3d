@@ -1,10 +1,8 @@
-// Aisles' front lanes at several heights: registered on import (the Node entry and openflow3d.js have them, and
-// worker.js imports them itself; the pages, live-worker.js and worker-extra.js leave them out).
+// Aisles' front lanes at several heights, shuttles that serve several levels and racks more than two deep: registered
+// on import (the Node entry and openflow3d.js have them through here; the worker scripts and the page runtime import
+// them through src/standalone/aisle-stages.ts).
 import '../core/equipment/storage-front.js';
-// Shuttles that serve several levels: likewise, in Node only (openflow3d.js leaves them out, scripts/build-standalone.mjs;
-// the worker scripts and pages never import them).
 import '../core/equipment/storage-bands.js';
-// Racks more than two deep, placement and rehandleTo: likewise, in Node only.
 import '../core/equipment/storage-deep.js';
 export type * from './spec.js';
 export { validateScenario, assertScenario, ScenarioError, SCENARIO_LIMITS, type ScenarioIssue } from './validate.js';

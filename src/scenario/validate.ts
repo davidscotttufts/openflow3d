@@ -473,7 +473,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
         if (n.front !== undefined) {
           const check = frontLaneCheck.fn;
-          if (!check) err(`${p}.front`, 'front lanes are not in this script; use openflow3d or worker.js');
+          if (!check) err(`${p}.front`, 'front lanes are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)');
           else check(n.front, { levels: num('levels', 8), levelHeight: num('levelHeight', 0.5), firstLevel: num('firstLevel', 0.6), lifts: n.lifts === 2 ? 2 : 1, inSide: n.inSide === 1 ? 1 : -1 }, (q, m) => err(`${p}.front${q}`, m));
           if (Array.isArray(n.front)) n.front.forEach((x, j) => isObj(x) && x.role !== 'in' && out(x, 'output', `${p}.front[${j}]`));
         }

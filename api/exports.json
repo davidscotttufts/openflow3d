@@ -10,6 +10,7 @@
     "AisleMemberLimits": "interface",
     "AisleRates": "interface",
     "AisleShuttleBand": "interface",
+    "AisleShuttleState": "interface",
     "AisleSpec": "interface",
     "AisleSpot": "type",
     "AisleTimeSplit": "interface",
