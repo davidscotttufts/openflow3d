@@ -17,6 +17,15 @@ const NAME = /^[A-Za-z0-9_-]+$/;
 /** What separates an instance's prefix from the ids inside it ("cell:belt"). Node ids may not contain "/", so not that. */
 export const SEPARATOR = ':';
 
+/**
+ * A reference to a node of the whole site from inside a fragment: "/" and the
+ * node's composed id ("/pack:bench"). Only where a load is sent (`dest`) and
+ * where orders are released (`release.from`, `release.to`): tracks still join
+ * only through ports.
+ */
+const isSiteRef = (v: string): boolean => v.length > 1 && v.startsWith('/');
+const SITE_REF_AT = /(\.dest(\[\d+\])?|\.release\.(from|to)\[\d+\]|^release\.(from|to)\[\d+\])$/;
+
 const PART_KEYS = ['nodes', 'demand', 'failures', 'kpis', 'equipment', 'use', 'connect'];
 const KEYS = {
   site: ['$schema', 'compose', 'kind', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'fragments', 'tolerance', ...PART_KEYS],
@@ -358,6 +367,8 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
         }
       }
       const local = (v: string, path: string) => {
+        // "/id" where a load is sent or an order released: a node of the whole site, checked once it is composed.
+        if (isSiteRef(v) && SITE_REF_AT.test(path)) return v;
         if (!ids.has(v)) err(path, `unknown node "${v}" in fragment "${name}"${suggest(v, ids.keys())}; a fragment names only its own nodes, and reaches others through its ports`);
         return v;
       };
@@ -383,6 +394,14 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   for (const k of ['name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams'] as const) if (s[k] !== undefined) scenario[k] = s[k];
   scenario.nodes = top.nodes;
   for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) if (top[k].length || s[k] !== undefined) scenario[k] = top[k];
+
+  // "/id" in a destination or a release names a node of the whole site: now there is one, it is a plain id.
+  const whole = (v: string, path: string) => (isSiteRef(v) && SITE_REF_AT.test(path) ? v.slice(1) : v);
+  for (const n of top.nodes) nodeRefs(n, '', whole);
+  for (const d of top.demand) {
+    const r = d.release;
+    if (isObj(r)) for (const k of ['from', 'to']) if (Array.isArray(r[k])) r[k] = (r[k] as unknown[]).map((v, j) => (typeof v === 'string' ? whole(v, `release.${k}[${j}]`) : v));
+  }
 
   const found = validateScenario(scenario);
   if (found.length) {

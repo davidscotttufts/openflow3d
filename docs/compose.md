@@ -54,6 +54,15 @@ A fragment names only its own nodes. It reaches the rest of the site only
 through its ports, so a track exit or an output naming a node it doesn't have
 is an error that names the fragment and the field.
 
+There is one exception, for where a load is going rather than which track it
+runs onto. In a destination (`load.dest`, also an entry of a `dest` list) and
+in an order release (`release.to`, `release.from` of `demand`), an id that
+starts with `/` names a node of the whole site by its composed id:
+`"dest": "/pack:bench"`. It is not renamed when the fragment is placed, the
+`/` is taken off in the scenario, and the scenario's own check then refuses a
+node that is not there. A brick's `node` parameter
+([library.md](library.md#naming-a-node-of-the-site)) is written this way.
+
 ## A site
 
 ```json

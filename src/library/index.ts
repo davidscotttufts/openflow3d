@@ -22,6 +22,7 @@ export type {
   BrickBinding,
   BrickInstance,
   BrickModel,
+  BrickNodeRef,
   BrickParam,
   BrickParams,
   BrickPort,
@@ -46,5 +47,6 @@ export { libraryPath, libraryUrl } from './ref.js';
 export { LibraryError, brickWarnings, instantiateBrick, validateBrick } from './brick.js';
 export { findBrick, libraryWarnings, loadLibrary, validateLibrary, type LibraryRead } from './library.js';
 export { applyPlacement, compatiblePorts, joinPorts, meetingPorts, nearestSnap, place, placeAt, placedBricks, portsFit, removeInstance } from './solver.js';
+export { composeBricks, nodeRefIssues } from './site.js';
 export { LIBRARY_BUNDLE_FILE, brickDigest, bundleLibrary, openLibraryBundle, type OpenedLibrary } from './bundle.js';
 export { libraryJsonSchema } from './schema.js';
