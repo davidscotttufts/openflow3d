@@ -15268,6 +15268,9 @@
     "equipmentSignals": [
       "(node: unknown, time: number) => Record<string, number>"
     ],
+    "estimatedSignals": [
+      "(sim: { readonly time: number; readonly nodes: Iterable<{ readonly id: string; }>; }) => string[]"
+    ],
     "evaluateRig": [
       "(rig: Pick<Rig, \"joints\">, options?: EvaluateRigOptions) => RigPose"
     ],
@@ -15300,6 +15303,13 @@
     "pathPoint": [
       "(points: readonly RigVec3[], distance: number) => RigVec3"
     ],
+    "poseSignals": [
+      "(pose: EquipmentPose | null) => PoseSignals"
+    ],
+    "PoseSignals": [
+      "estimated: string[]",
+      "signals: Record<string, number>"
+    ],
     "resolvePart": [
       "(part: RigJoint[\"part\"], names: readonly PartName[]) => number[]"
     ],
@@ -15315,6 +15325,9 @@
       "readonly [\"constant\", \"keys\", \"signal\", \"path\"]"
     ],
     "RIG_EQUIPMENT_SIGNALS": [
+      "Readonly<Record<string, Readonly<Record<string, string>>>>"
+    ],
+    "RIG_ESTIMATED_SIGNALS": [
       "Readonly<Record<string, Readonly<Record<string, string>>>>"
     ],
     "RIG_FIELDS": [

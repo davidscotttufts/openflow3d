@@ -246,14 +246,14 @@ Each signal is `<node id>.<name>`. `time` is the simulation's time in seconds.
 | Equipment | Signals |
 |---|---|
 | Vertical lift | `height` (carriage floor above the lift's position, m), `loads` (on the carriage), `down` |
-| Storage aisle | `lift<i>.height` (m), `lift<i>.down`, `shuttle<i>.x` (level i's shuttle along the aisle, m), `down` |
-| Truck dock | `truck` (0 no truck, 1 at the door, between while it moves), `docked`, `yard`, `loads`, `down` |
+| Storage aisle | `lift<i>.height` (m), `lift<i>.down`, `shuttle<i>.x` (level i's shuttle along the aisle, m), `down`; the shuttle's arms: `shuttle<i>.reach` (m across the aisle, + to the right, − to the left, 0 when in), `shuttle<i>.extension` (0 to 1), `shuttle<i>.handling`, `shuttle<i>.estimate` |
+| Truck dock | `truck` (0 no truck, 1 at the door, between while it moves), `docked`, `yard`, `loads`, `down`; `door` (0 shut to 1 open), `leveller`, `phase` (0 no truck, 1 backing up, 2 at the door, 3 pulling away), `estimate` |
 | Palletizer | `placing` (0 to 1 through placing the current case), `stack` (cases on the pallet), `down` |
 | Station | `occupancy`, `open`, `down` |
-| Workstation | `picking`, `holding`, `sources` and `orders` (loads at each port), `down` |
-| Loop sorter | `fill` (share of carriers loaded), `travel` (carrier 0 along the loop, m), `down` |
-| Fleet | `vehicle<i>.x`, `.y`, `.z` (m), `.yaw` (degrees), `.loaded`, `.down` |
-| Stacker crane (`openflow3d/equipment-extra`) | `x` (along the aisle, m), `height` (m), `down` |
+| Workstation | `picking`, `holding`, `sources` and `orders` (loads at each port), `down`; the pick of one unit: `pickPhase` (0 idle, 1 reach, 2 grip, 3 lift, 4 place), `pickProgress` (0 to 1 through the phase), `pickCycle` (0 to 1 through the unit), `pickUnit`, `pickUnits`, `estimate` |
+| Loop sorter | `fill` (share of carriers loaded), `travel` (carrier 0 along the loop, m), `down`; `carrier<i>.discharge` (−1 to 1: + to the right of travel, − to the left), `carrier<i>.tilt` (degrees, 30 at full discharge, 0 for a cross-belt), `estimate` |
+| Fleet | `vehicle<i>.x`, `.y`, `.z` (m), `.yaw` (degrees), `.loaded`, `.down`; `.fork` (fork tops or load deck above the vehicle's floor position, m), `.forkPhase` (0 still, 1 going to the pick or put level, 2 at it, 3 coming back), `.handling` (0 to 1 through loading or unloading), `.estimate` |
+| Stacker crane (`openflow3d/equipment-extra`) | `x` (along the aisle, m), `height` (m), `down`; the forks: `reach` (m, signed by side), `extension` (0 to 1), `handling`, `estimate` |
 
 Flags are 1 or 0. `equipmentSignals(node, time)` gives one node's signals
 without the id in front, and `RIG_EQUIPMENT_SIGNALS` is this table as data.
@@ -261,28 +261,93 @@ without the id in front, and `RIG_EQUIPMENT_SIGNALS` is this table as data.
 A workstation is not a node of the simulation: its two ports are. Its signals
 are under the workstation's own id (`ws.picking`), found through the ports.
 
-Each row is tested against a small run (`test/rig-signals.test.ts`): the
-values are finite, stay in range and change while the equipment works. Ranges:
-`truck`, `placing` and `fill` are 0 to 1; `travel` is 0 to the loop's length;
-heights and positions stay inside the equipment; `yaw` is in degrees; counts
-are whole numbers from 0 to the capacity.
+Each row is tested against a small run (`test/rig-signals.test.ts`,
+`test/rig-pose-signals.test.ts`): the values are finite, stay in range and
+change while the equipment works. Ranges: `truck`, `placing`, `fill`, `door`,
+`extension`, `handling`, `pickProgress` and `pickCycle` are 0 to 1; `travel`
+is 0 to the loop's length; heights and positions stay inside the equipment;
+`yaw` and `tilt` are in degrees; counts are whole numbers from 0 to the
+capacity.
+
+### Moving parts, and which figures are estimates
+
+The signals after the semicolon in each row come from the engine's
+`equipmentPose(sim, id)` ([equipment.md](equipment.md), "Equipment pose
+state"): forks, doors, trays, load arms and the picking cycle. They are read
+at the simulation's own time. Two things differ from the pose record: a tilt
+is in degrees here (the record has radians, a rig turns in degrees), and a
+phase is a number, so that a driver can read it.
+
+Some of these the engine computes. Others it does not: it times a phase (a
+handling time, a manoeuvre) and the motion inside the phase is an estimate, a
+shape laid over that time. A picture made from an estimate shows when
+something happens and roughly how, not a measured motion. Which is which:
+
+| Signal | Estimate? |
+|---|---|
+| `vehicle<i>.fork`, `.forkPhase` | While the vehicle loads or unloads (`vehicle<i>.estimate` is 1): the forks go to the pick or put level in the first 40% of the handling time, stay 20%, and come back in the last 40%. While driving or standing the height is the fleet's carrying height, a set figure |
+| `vehicle<i>.handling` | No: the share of the handling time gone |
+| Dock `door` | Always. The engine does not time a door: it opens over the last 5 s of the truck's arrival (or half the manoeuvre, if that is shorter) and shuts over the same time as the truck leaves |
+| Dock `leveller`, `phase`, `truck` | No |
+| Sorter `carrier<i>.discharge`, `.tilt` | Always. The engine hands a load to its chute in one step; the motion is laid over the second after it |
+| `shuttle<i>.reach`, `.extension` | No (`shuttle<i>.estimate` is 0): the arms follow the load as the engine moves it between the deck and a slot. The empty strokes are not timed, so the arms are in at once after a put and start out at a pick |
+| Stacker crane `reach`, `extension` | Always: a stroke out and back laid over the handling time |
+| Workstation `pickPhase`, `pickProgress`, `pickCycle`, `pickUnit` | Always: the engine times a pick as one block, split here evenly by unit and then 35% reach, 15% grip, 15% lift, 35% place |
+| Workstation `pickUnits` | No |
+
+A host can tell them apart in three ways. Each record has an `estimate`
+signal that is 1 while its figures are estimates. `estimatedSignals(sim)`
+lists the names that are estimates now. `RIG_ESTIMATED_SIGNALS` is the table
+above as data: each signal that can be an estimate, with the flag that says
+when.
+
+```ts run
+import { Fleet, equipmentPose, vec3 as v3 } from 'openflow3d';
+import { estimatedSignals, poseSignals, simulationSignals as readSignals } from 'openflow3d/rig';
+
+const yard = new Simulation({ seed: 1 });
+new Fleet(yard, { id: 'trucks', kind: 'forklift', waypoints: { a: v3(0, 0, 0), b: v3(10, 0, 0) }, lanes: [['a', 'b']], vehicles: 1 });
+
+const read = readSignals(yard);
+console.log(read['trucks.vehicle0.fork'], read['trucks.vehicle0.estimate']); // 0.15 0: standing, at the carrying height
+console.log(estimatedSignals(yard)); // []: nothing is being handled
+// One vehicle on its own, from its pose record:
+console.log(poseSignals(equipmentPose(yard, 'trucks/vehicle/0')).signals); // { fork: 0.15, forkPhase: 0, handling: 0, estimate: 0 }
+if (read['trucks.vehicle0.fork'] !== 0.15 || estimatedSignals(yard).length) throw new Error('expected a standing forklift at its carrying height');
+```
+
+A mast that follows the forks is one joint:
+
+```json
+{ "id": "carriage", "part": "Carriage", "type": "prismatic", "axis": [0, 1, 0],
+  "limits": { "min": 0, "max": 3 },
+  "driver": { "type": "signal", "signal": "trucks.vehicle0.fork" } }
+```
+
+and a tray that tilts is a `revolute` joint about the direction of travel
+driven by `sorter.carrier<i>.tilt`, which is already in degrees.
+
+The old signals and the pose signals agree where they describe the same
+thing, and the tests check it on real runs: `docked` is `leveller` and is 1
+exactly in `phase` 2; `truck`, `shuttle<i>.x`, `lift<i>.height` and the
+stacker crane's `x` and `height` equal the pose's; `picking` is 1 exactly
+while `pickPhase` is not 0.
+
+A loop sorter has two signals for every carrier. For a sorter of several
+hundred carriers, read only the node you draw: `equipmentSignals(node, time)`,
+or `poseSignals(equipmentPose(sim, id))`.
 
 ### What the engine does not offer
 
-These have no figure in the engine today, so no signal. A rig can still move
-them from keys, or from a signal your own code works out.
+These have no figure in the engine, so no signal. A rig can still move them
+from keys, or from a signal your own code works out.
 
-- **A forklift's forks and mast.** A fleet vehicle has a position, a heading
-  and a load. Its carrying height is one fixed number, not a height over time.
-- **A dock's door and leveller.** The dock knows whether a truck is at the door
-  (`docked`, `truck`). It has no door position.
-- **A sorter's tray tilt or belt.** The engine knows which carrier unloads at
-  which chute. The tilt is drawn by the renderer and is not a figure.
-- **A shuttle's or a crane's load arms.** The handling time is one duration.
-  There is no reach over time.
-- **A robot's joints at a workstation.** The workstation knows that a pick is
-  under way, not where the arm is. `openflow3d/kinematics` works arm joints
-  out on its own; its joint angles can be given as signals.
+- **A robot's joint angles at a workstation.** The pick phases say when the
+  arm reaches, grips, lifts and places, as an estimate. The engine computes no
+  joint angles. `openflow3d/kinematics` works arm joints out on its own; drive
+  it with the phases and give its angles as signals.
+- **A dock leveller's angle.** `leveller` says whether it is out, not how far.
+- **A shuttle's empty arm strokes**, as above.
 - **Rollers, belts and wheels turning.** A track has a speed. A `continuous`
   joint driven by `time` with a `scale` of degrees a second will turn one.
 - **A station's or a palletizer's tool.** Only `placing`, the progress of one
@@ -343,6 +408,7 @@ It is in no page script: import it in your own code.
 | `evaluateRig(rig, { t, signals, values })` | The pose at one moment |
 | `clampedJoints(pose)`, `jointValues(pose)` | The joints a limit stopped; the values by id |
 | `simulationSignals(sim)`, `equipmentSignals(node, time)` | Signals from a simulation |
+| `poseSignals(pose)`, `estimatedSignals(sim)`, `RIG_ESTIMATED_SIGNALS` | Signals from an equipment pose; which signals are estimates |
 | `keysValue`, `pathPoint`, `pathLength`, `driverValue`, `signalValue` | The drivers on their own |
 | `axisAngle`, `rotate`, `mulQuat`, `composeTransforms` | The rotations a pose is made with |
 | `RIG_LIMITS`, `RIG_JOINT_TYPES`, `RIG_DRIVER_TYPES`, `RIG_EQUIPMENT_SIGNALS`, `rigJsonSchema` | The caps, the names, the schema |

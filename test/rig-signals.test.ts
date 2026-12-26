@@ -199,7 +199,8 @@ describe('signals of a workstation', () => {
     expect(Object.keys(equipmentSignals(ws, 0))).toEqual(Object.keys(RIG_EQUIPMENT_SIGNALS.workstation!));
     // The workstation is not a node of the simulation; its two ports are. Its signals are there once, under its own id.
     expect([...sim.nodes].some((n) => n === (ws as unknown))).toBe(false);
-    expect(Object.keys(simulationSignals(sim)).filter((k) => k.startsWith('ws.'))).toEqual(['ws.picking', 'ws.holding', 'ws.sources', 'ws.orders', 'ws.down']);
+    expect(Object.keys(simulationSignals(sim)).filter((k) => k.startsWith('ws.'))).toEqual(Object.keys(RIG_EQUIPMENT_SIGNALS.workstation!).map((k) => `ws.${k}`));
+    expect(Object.keys(simulationSignals(sim)).filter((k) => k.startsWith('ws.')).slice(0, 5)).toEqual(['ws.picking', 'ws.holding', 'ws.sources', 'ws.orders', 'ws.down']);
     const w = await watch(sim, 900, 0.5);
     expect(sim.metrics.count('ws.picks')).toBeGreaterThan(20);
     w.flag('ws.picking');
@@ -212,7 +213,7 @@ describe('signals of a workstation', () => {
     w.moves('ws.picking');
     w.moves('ws.sources');
     w.moves('ws.orders');
-    expect(w.names(/^ws\./)).toHaveLength(5);
+    expect(w.names(/^ws\./)).toHaveLength(Object.keys(RIG_EQUIPMENT_SIGNALS.workstation!).length);
   }, 120_000);
 });
 
