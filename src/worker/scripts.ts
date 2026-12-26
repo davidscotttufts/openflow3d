@@ -5,8 +5,9 @@ import { extraTypesIn } from '../scenario/kinds.js';
 /**
  * The ready-made worker script in `openflow3d/standalone/` that runs
  * `scenario` (experimental): `worker-extra.js` when it has stacker cranes,
- * cube-grid storage or tugger trains (openflow3d/equipment-extra), else
- * `worker.js` for `ScenarioPool` runs or `live-worker.js` for a `WorkerTimeline`.
+ * cube-grid storage or tugger trains (openflow3d/equipment-extra), or for a
+ * `WorkerTimeline` of a scenario with a `lift` (since 1.4), else `worker.js`
+ * for `ScenarioPool` runs or `live-worker.js` for a `WorkerTimeline`.
  * `worker-extra.js` does both jobs.
  *
  * ```ts
@@ -15,7 +16,11 @@ import { extraTypesIn } from '../scenario/kinds.js';
  */
 export function workerScriptFor(scenario: unknown, use: 'run' | 'live' = 'run'): 'worker.js' | 'live-worker.js' | 'worker-extra.js' {
   if (use !== 'run' && use !== 'live') throw new TypeError(`workerScriptFor: use must be "run" or "live", got ${JSON.stringify(use)}`);
-  return extraTypesIn(scenario).length ? 'worker-extra.js' : use === 'run' ? 'worker.js' : 'live-worker.js';
+  if (extraTypesIn(scenario).length) return 'worker-extra.js';
+  if (use === 'run') return 'worker.js';
+  // live-worker.js has no room for lifts; worker-extra.js has them.
+  const nodes = (scenario as { nodes?: unknown } | null)?.nodes;
+  return Array.isArray(nodes) && nodes.some((n) => (n as { type?: unknown } | null)?.type === 'lift') ? 'worker-extra.js' : 'live-worker.js';
 }
 
 /** A worker's error, with where to find node types it doesn't have (internal). */

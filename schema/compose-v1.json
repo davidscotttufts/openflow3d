@@ -217,7 +217,7 @@
               "track": {
                 "type": "string",
                 "minLength": 1,
-                "description": "A track of the fragment (\"<instance>:<id>\" for one in a fragment it places)."
+                "description": "A track of the fragment (\"<instance>:<id>\" for one in a fragment it places), or a lift level's end, \"<lift>.L<k>.in\" or \"<lift>.L<k>.out\" (only heights are matched there)."
               },
               "position": {
                 "type": "array",
