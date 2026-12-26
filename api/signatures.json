@@ -15611,6 +15611,292 @@
       "(input: unknown) => ComposeIssue[]"
     ]
   },
+  "./library": {
+    "applyPlacement": [
+      "(site: SiteSpec, placement: Placement) => SiteSpec"
+    ],
+    "Brick": [
+      "$schema?: string",
+      "bind?: BrickBinding[]",
+      "category?: string",
+      "description?: string",
+      "fragment: FragmentSpec",
+      "id: string",
+      "keywords?: string[]",
+      "models: BrickModel[]",
+      "params: BrickParams",
+      "ports: BrickPort[]",
+      "signature?: BrickSignature",
+      "tags?: string[]",
+      "thumbnail?: BrickThumbnail",
+      "title: string",
+      "version: string"
+    ],
+    "BRICK_FIELDS": [
+      "readonly [\"$schema\", \"id\", \"version\", \"title\", \"description\", \"category\", \"tags\", \"keywords\", \"fragment\", \"params\", \"bind\", \"ports\", \"models\", \"thumbnail\", \"signature\"]"
+    ],
+    "BRICK_FUNCTIONS": [
+      "readonly [\"min\", \"max\", \"abs\", \"sqrt\", \"floor\", \"ceil\"]"
+    ],
+    "BRICK_MODEL_FIELDS": [
+      "readonly [\"path\", \"url\", \"slot\", \"node\", \"title\"]"
+    ],
+    "BRICK_PARAM_FIELDS": [
+      "readonly [\"type\", \"title\", \"description\", \"default\", \"minimum\", \"maximum\", \"enum\", \"maxLength\"]"
+    ],
+    "BRICK_PORT_FIELDS": [
+      "readonly [\"id\", \"kind\", \"key\", \"title\", \"position\", \"heading\", \"tolerance\", \"port\", \"track\"]"
+    ],
+    "BrickBinding": [
+      "expr?: string",
+      "param?: string",
+      "pointer: string"
+    ],
+    "brickDigest": [
+      "(brick: Brick) => string"
+    ],
+    "BrickInstance": [
+      "brick: InstantiatedBrick",
+      "instance: string"
+    ],
+    "BrickModel": [
+      "node?: string",
+      "path?: string",
+      "slot?: string",
+      "title?: string",
+      "url?: string"
+    ],
+    "BrickParam": [
+      "default?: string | number | boolean",
+      "description?: string",
+      "enum?: (string | number)[]",
+      "maxLength?: number",
+      "maximum?: number",
+      "minimum?: number",
+      "title?: string",
+      "type: \"string\" | \"number\" | \"boolean\" | \"integer\""
+    ],
+    "BrickParams": [
+      "additionalProperties?: false",
+      "properties: Record<string, BrickParam>",
+      "required?: string[]",
+      "type: \"object\""
+    ],
+    "BrickPort": [
+      "heading: number",
+      "id: string",
+      "key: string",
+      "kind: \"mount\" | \"flow-in\" | \"flow-out\" | \"signal\"",
+      "port?: string",
+      "position: Point",
+      "title?: string",
+      "tolerance: PortTolerance",
+      "track?: string"
+    ],
+    "BrickSignature": [
+      "keyId: string",
+      "sha256: string"
+    ],
+    "BrickThumbnail": [
+      "path?: string",
+      "url?: string"
+    ],
+    "BrickTransform": [
+      "at: Point",
+      "rotate: number"
+    ],
+    "BrickValues": [
+      "{ [x: string]: string | number | boolean; }"
+    ],
+    "brickWarnings": [
+      "(json: unknown, base?: string) => LibraryIssue[]"
+    ],
+    "bundleLibrary": [
+      "(library: LoadedLibrary, options: CreateBundleOptions) => Promise<CreatedBundle>"
+    ],
+    "compatiblePorts": [
+      "(a: InstantiatedBrick, b: InstantiatedBrick) => PortPair[]"
+    ],
+    "findBrick": [
+      "(library: Library | LoadedLibrary, id: string, version?: string) => Brick | undefined"
+    ],
+    "instantiateBrick": [
+      "(brick: Brick, values?: BrickValues) => InstantiatedBrick"
+    ],
+    "InstantiatedBrick": [
+      "fragment: FragmentSpec",
+      "fragmentName: string",
+      "id: string",
+      "models: BrickModel[]",
+      "ports: BrickPort[]",
+      "title: string",
+      "values: BrickValues",
+      "version: string"
+    ],
+    "joinPorts": [
+      "(a: BrickInstance, portA: string, b: BrickInstance, portB: string) => ConnectionSpec[]"
+    ],
+    "Library": [
+      "$schema?: string",
+      "bricks: (string | Brick)[]",
+      "description?: string",
+      "format: \"openflow3d-library\"",
+      "id: string",
+      "title: string",
+      "version: 1"
+    ],
+    "LIBRARY_BUNDLE_FILE": [
+      "\"library.json\""
+    ],
+    "LIBRARY_FIELDS": [
+      "readonly [\"$schema\", \"format\", \"version\", \"id\", \"title\", \"description\", \"bricks\"]"
+    ],
+    "LIBRARY_FORMAT": [
+      "\"openflow3d-library\""
+    ],
+    "LIBRARY_LIMITS": [
+      "maxBind: 256",
+      "maxBricks: 2000",
+      "maxDistance: 10",
+      "maxEnum: 100",
+      "maxExpr: 500",
+      "maxExtent: 100000",
+      "maxFragmentChars: 1000000",
+      "maxId: 64",
+      "maxKeywords: 64",
+      "maxModels: 64",
+      "maxNodes: 1000",
+      "maxParams: 64",
+      "maxPath: 1024",
+      "maxPointer: 500",
+      "maxPorts: 64",
+      "maxString: 1000",
+      "maxTags: 32",
+      "maxText: 10000",
+      "maxTitle: 200",
+      "maxUrl: 2048",
+      "maxVersion: 32"
+    ],
+    "LIBRARY_VERSION": [
+      "1"
+    ],
+    "LibraryError": [
+      "new (issues: LibraryIssue[], what?: string) => LibraryError",
+      "issues: LibraryIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "LibraryIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "libraryJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "libraryPath": [
+      "(path: unknown) => string"
+    ],
+    "LibraryRead": [
+      "(path: string) => unknown | Promise<unknown>"
+    ],
+    "libraryUrl": [
+      "(url: unknown) => string"
+    ],
+    "libraryWarnings": [
+      "(json: unknown) => LibraryIssue[]"
+    ],
+    "LoadedLibrary": [
+      "$schema?: string",
+      "bricks: Brick[]",
+      "description?: string",
+      "format: \"openflow3d-library\"",
+      "id: string",
+      "title: string",
+      "version: 1"
+    ],
+    "loadLibrary": [
+      "(source: unknown, read?: LibraryRead) => Promise<LoadedLibrary>"
+    ],
+    "meetingPorts": [
+      "(placed: readonly PlacedBrick[], candidate: PlacedBrick) => { a: PlacedBrick; portA: string; portB: string; }[]"
+    ],
+    "nearestSnap": [
+      "(placed: readonly PlacedBrick[], candidate: InstantiatedBrick, placement: BrickTransform, maxDistance: number, options?: { maxAngle?: number; }) => Snap | null"
+    ],
+    "OpenedLibrary": [
+      "library: LoadedLibrary",
+      "meta: BundleMeta",
+      "signer: { keyId: string; publicKey: string; }"
+    ],
+    "openLibraryBundle": [
+      "(bundle: unknown, options: OpenBundleOptions) => Promise<OpenedLibrary>"
+    ],
+    "PARAM_TYPES": [
+      "readonly [\"number\", \"integer\", \"boolean\", \"string\"]"
+    ],
+    "ParamType": [
+      "\"string\" | \"number\" | \"boolean\" | \"integer\""
+    ],
+    "place": [
+      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string) => Placement"
+    ],
+    "placeAt": [
+      "(b: BrickInstance, transform: BrickTransform) => Placement"
+    ],
+    "PlacedBrick": [
+      "at: Point",
+      "brick: InstantiatedBrick",
+      "instance: string",
+      "rotate: number",
+      "taken?: readonly string[]"
+    ],
+    "placedBricks": [
+      "(site: SiteSpec, bricks: Iterable<InstantiatedBrick>) => PlacedBrick[]"
+    ],
+    "Placement": [
+      "edits: PlacementEdits",
+      "transform: BrickTransform"
+    ],
+    "PlacementEdits": [
+      "connect: ConnectionSpec[]",
+      "fragment: { name: string; fragment: FragmentSpec; }",
+      "use: InstanceSpec"
+    ],
+    "PORT_KINDS": [
+      "readonly [\"flow-in\", \"flow-out\", \"mount\", \"signal\"]"
+    ],
+    "PortKind": [
+      "\"mount\" | \"flow-in\" | \"flow-out\" | \"signal\""
+    ],
+    "PortPair": [
+      "portA: string",
+      "portB: string"
+    ],
+    "portsFit": [
+      "(a: BrickPort, b: BrickPort) => boolean"
+    ],
+    "PortTolerance": [
+      "angle: number",
+      "distance: number"
+    ],
+    "removeInstance": [
+      "(site: SiteSpec, instance: string) => SiteSpec"
+    ],
+    "Snap": [
+      "a: PlacedBrick",
+      "distance: number",
+      "portA: string",
+      "portB: string",
+      "transform: BrickTransform"
+    ],
+    "validateBrick": [
+      "(json: unknown) => LibraryIssue[]"
+    ],
+    "validateLibrary": [
+      "(json: unknown) => LibraryIssue[]"
+    ]
+  },
   "./sd": {
     "attachSd": [
       "(sim: Simulation, model: SdModelSpec | CompiledSd, opts?: AttachSdOptions) => SdLink"

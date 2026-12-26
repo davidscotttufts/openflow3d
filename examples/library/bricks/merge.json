@@ -1,0 +1,168 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "merge",
+  "version": "1.0.0",
+  "title": "Merge, side infeed at 90°",
+  "description": "Two approaches onto one belt: straight on, and from the side. The approaches take turns. Invented figures (an assumption), not any maker's equipment.",
+  "category": "conveyor",
+  "tags": [
+    "conveyor",
+    "merge"
+  ],
+  "keywords": [
+    "junction",
+    "join"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "speed": {
+        "type": "number",
+        "title": "Speed (m/s)",
+        "default": 1,
+        "minimum": 0.1,
+        "maximum": 3
+      },
+      "policy": {
+        "type": "string",
+        "title": "Who goes first",
+        "default": "alternate",
+        "enum": [
+          "alternate",
+          "first-come"
+        ]
+      }
+    }
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Merge",
+    "nodes": [
+      {
+        "type": "track",
+        "id": "main-in",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 1.5
+            }
+          ]
+        },
+        "speed": 1,
+        "exits": [
+          "out"
+        ]
+      },
+      {
+        "type": "track",
+        "id": "side-in",
+        "path": {
+          "start": [
+            1.5,
+            0.8,
+            -1.5
+          ],
+          "heading": 90,
+          "segments": [
+            {
+              "straight": 1.5
+            }
+          ]
+        },
+        "speed": 1,
+        "exits": [
+          "out"
+        ]
+      },
+      {
+        "type": "track",
+        "id": "out",
+        "path": {
+          "start": [
+            1.5,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 1.5
+            }
+          ]
+        },
+        "speed": 1,
+        "mergePolicy": "${policy}"
+      }
+    ]
+  },
+  "bind": [
+    {
+      "pointer": "/fragment/nodes/0/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/fragment/nodes/1/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/fragment/nodes/2/speed",
+      "param": "speed"
+    }
+  ],
+  "ports": [
+    {
+      "id": "in",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "main-in"
+    },
+    {
+      "id": "side",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        1.5,
+        0.8,
+        -1.5
+      ],
+      "heading": 90,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "side-in"
+    },
+    {
+      "id": "out",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        3,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "out"
+    }
+  ],
+  "models": []
+}
