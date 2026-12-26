@@ -24,7 +24,7 @@ The loop runs with no DOM: in a page, a worker or Node.
 
 | Tool | Does | Like the MCP tool |
 |---|---|---|
-| `scenario_schema` | the JSON Schema of scenario files, with a description, unit and default on every property when `maxResultChars` lets its 61,000 characters through (else without them, 38,000) | yes |
+| `scenario_schema` | the JSON Schema of scenario files, with a description, unit and default on every property when `maxResultChars` lets its 66,000 characters through (else without them, 39,000) | yes |
 | `validate_scenario` | problems with JSON paths and "did you mean" | yes |
 | `run_scenario` | KPIs, counters, busiest parts | yes, with short limits |
 | `check_scenario` | conservation, Little's law, keeping up, reached sinks | yes |

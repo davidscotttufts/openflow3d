@@ -220,7 +220,7 @@ describe('scenario cookbook (docs/cookbook)', () => {
   const files: string[] = readdirSync(dir).filter((f: string) => f.endsWith('.json')).sort();
 
   it('has the patterns, each with its page, listed in the index', () => {
-    expect(files).toEqual(['amr-fleet.json', 'crew-stations.json', 'divert.json', 'dock.json', 'loop.json', 'merge.json', 'spur-station.json', 'stations-along-line.json', 'storage-aisle.json']);
+    expect(files).toEqual(['amr-fleet.json', 'crew-stations.json', 'divert.json', 'dock.json', 'loop.json', 'merge.json', 'spur-station.json', 'stations-along-line.json', 'storage-aisle-lanes.json', 'storage-aisle.json']);
     const index = readFileSync(new URL('README.md', dir), 'utf8');
     for (const f of files) {
       expect(readFileSync(new URL(f.replace('.json', '.md'), dir), 'utf8')).toMatch(new RegExp(`\\(${f.replace('.', '\\.')}\\)`));
@@ -228,7 +228,7 @@ describe('scenario cookbook (docs/cookbook)', () => {
     }
   });
 
-  for (const f of ['amr-fleet', 'crew-stations', 'divert', 'dock', 'loop', 'merge', 'spur-station', 'stations-along-line', 'storage-aisle'])
+  for (const f of ['amr-fleet', 'crew-stations', 'divert', 'dock', 'loop', 'merge', 'spur-station', 'stations-along-line', 'storage-aisle', 'storage-aisle-lanes'])
     it(`${f}.json validates, runs and passes every sanity check with no failure`, () => {
       const spec = JSON.parse(readFileSync(new URL(`${f}.json`, dir), 'utf8'));
       expect(validateScenario(spec)).toEqual([]);
