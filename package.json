@@ -16,6 +16,10 @@
       "types": "./dist/three/index.d.ts",
       "import": "./dist/three/index.js"
     },
+    "./three/imported": {
+      "types": "./dist/three/imported.d.ts",
+      "import": "./dist/three/imported.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"

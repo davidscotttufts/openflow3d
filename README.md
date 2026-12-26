@@ -107,6 +107,8 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 
 Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
 
+Loads can be drawn turning smoothly through corners and easing across joins and into stations with the view option `motion: loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true })` or `view.setMotion(...)` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
+
 ## React
 
 ```tsx
@@ -129,7 +131,7 @@ function Twin() {
 }
 ```
 
-`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
+`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks`, `motion` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
 
 If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`. Every component and prop is in [React and react-three-fiber](docs/react.md).
 

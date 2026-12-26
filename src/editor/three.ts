@@ -1043,7 +1043,9 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
       cancelAnimationFrame(state.raf);
       dropView();
       if (state.renderer) {
+        // The views on it are gone: give its WebGL context back too (a host app may mount the editor many times).
         state.renderer.dispose();
+        state.renderer.forceContextLoss?.();
         state.renderer.domElement.remove();
       }
       root.remove();
