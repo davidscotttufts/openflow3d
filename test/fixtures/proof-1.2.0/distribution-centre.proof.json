@@ -1,0 +1,308 @@
+{
+  "format": "openflow3d.proof/1",
+  "engine": "1.2.0",
+  "revision": 2,
+  "scenario": {
+    "name": "Distribution centre",
+    "digest": "0be203202aaad470e83296213b8f2ac1338be343e0912218982bf7cddec453e3",
+    "nodes": 16
+  },
+  "settings": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "duration": 14400,
+    "warmup": 0,
+    "level": 0.95,
+    "precision": 0.1,
+    "dt": 0.02,
+    "streams": "separate",
+    "selfTest": true
+  },
+  "references": [],
+  "equipment": [],
+  "reference": {
+    "seed": 1,
+    "fingerprint": "f5a97adf5dbdee05f496754cca1484c7753b2a13c3deb55eaebf436b21502eaa",
+    "kpis": {
+      "Cases sorted / h": 480,
+      "Recirculations": 0,
+      "Sorter loaded": 0.050416352513317775,
+      "Pallets built": 54,
+      "Inbound trucks unloaded": 8,
+      "Outbound trucks shipped": 5,
+      "Forklifts busy": 0.25500625000000016,
+      "Depalletizer busy": 0.6666666666666666
+    }
+  },
+  "determinism": {
+    "status": "pass",
+    "detail": "Seed 1 run twice ended in the same state (fingerprint f5a97adf5dbd…)."
+  },
+  "checks": [
+    {
+      "name": "valid",
+      "kind": "static",
+      "status": "pass",
+      "detail": "The scenario is valid."
+    },
+    {
+      "name": "KPI names",
+      "kind": "static",
+      "status": "pass",
+      "detail": "Every KPI reads something the simulation records."
+    },
+    {
+      "name": "reachable",
+      "status": "pass",
+      "detail": "Every load destination can be reached from where its loads enter.",
+      "kind": "static"
+    },
+    {
+      "name": "time step",
+      "status": "pass",
+      "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+      "values": {
+        "dt": 0.02
+      },
+      "kind": "static"
+    },
+    {
+      "name": "conservation",
+      "kind": "run",
+      "status": "pass",
+      "detail": "2258 created = 51 in the system + 0 into sinks + 2207 merged or shipped by other equipment.",
+      "values": {
+        "created": 2258,
+        "inSystem": 51,
+        "consumed": 0,
+        "removedElsewhere": 2207
+      }
+    },
+    {
+      "name": "Little's law",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Mean loads in the system 47.94; throughput × mean time in system = 46.662 (551.75/h × 304.452 s, counting 2207 loads that left through equipment other than sinks), plus 51 still inside.",
+      "values": {
+        "meanInSystem": 47.94,
+        "throughputPerHour": 551.75,
+        "meanTimeInSystem": 304.452,
+        "loadSeconds": 690329.66,
+        "expectedLoadSeconds": 690328.64
+      }
+    },
+    {
+      "name": "keeping up",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Loads in the system are steady (loads 47.938 then 47.531 on average).",
+      "values": {
+        "middleThird": 47.938,
+        "lastThird": 47.531
+      }
+    },
+    {
+      "name": "arrivals turned away",
+      "kind": "run",
+      "status": "pass",
+      "detail": "No source dropped an arrival."
+    },
+    {
+      "name": "utilisation",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Every busy share is between 0 and 100%."
+    },
+    {
+      "name": "KPIs",
+      "kind": "run",
+      "status": "pass",
+      "detail": "8 KPIs are finite numbers."
+    },
+    {
+      "name": "fleet traffic",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Vehicles rarely waited for each other.",
+      "values": {
+        "forklifts.blockedWaits": 49,
+        "forklifts.moves": 910
+      }
+    },
+    {
+      "name": "fleet lockups",
+      "kind": "run",
+      "status": "pass",
+      "detail": "No fleet locked up.",
+      "values": {
+        "forklifts.deadlocks": 0
+      }
+    },
+    {
+      "name": "connected",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Every track a station, aisle or dock puts loads on starts where it hands them over."
+    },
+    {
+      "name": "sinks reached",
+      "kind": "run",
+      "status": "pass",
+      "detail": "No sink but a reject sink: reject (fed only by a sorter's reject chute) received nothing: no load was rejected."
+    },
+    {
+      "name": "loads conserved",
+      "kind": "run",
+      "status": "pass",
+      "detail": "On every seed, loads created = loads that left + loads in the system, counted where they are. Seed 1: 2258 = 2207 + 51.",
+      "values": {
+        "created": 2258,
+        "left": 2207,
+        "inSystem": 51,
+        "rejected": 0,
+        "unplaced": 0,
+        "duplicated": 0
+      }
+    },
+    {
+      "name": "precision",
+      "kind": "run",
+      "status": "warn",
+      "detail": "Forklifts busy is 0.2728 ± 18.79%: wider than ±10%. Use more seeds or a longer run before quoting it.",
+      "values": {
+        "Forklifts busy": 0.1879
+      }
+    },
+    {
+      "name": "demand",
+      "kind": "reference",
+      "status": "skip",
+      "detail": "The scenario has no source, so there is no arrival rate to compare with."
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Cases sorted / h",
+      "n": 3,
+      "mean": 480,
+      "sd": 0,
+      "half": 0,
+      "low": 480,
+      "high": 480,
+      "relative": 0
+    },
+    {
+      "name": "Recirculations",
+      "n": 3,
+      "mean": 0,
+      "sd": 0,
+      "half": 0,
+      "low": 0,
+      "high": 0,
+      "relative": null
+    },
+    {
+      "name": "Sorter loaded",
+      "n": 3,
+      "mean": 0.0505618551588084,
+      "sd": 0.00013936049936702887,
+      "half": 0.00034621861330847743,
+      "low": 0.050215636545499924,
+      "high": 0.050908073772116876,
+      "relative": 0.006847427022229475
+    },
+    {
+      "name": "Pallets built",
+      "n": 3,
+      "mean": 53.333333333333336,
+      "sd": 0.5773502691896258,
+      "half": 1.4343333333333335,
+      "low": 51.899,
+      "high": 54.76766666666667,
+      "relative": 0.02689375
+    },
+    {
+      "name": "Inbound trucks unloaded",
+      "n": 3,
+      "mean": 8,
+      "sd": 0,
+      "half": 0,
+      "low": 8,
+      "high": 8,
+      "relative": 0
+    },
+    {
+      "name": "Outbound trucks shipped",
+      "n": 3,
+      "mean": 5,
+      "sd": 0,
+      "half": 0,
+      "low": 5,
+      "high": 5,
+      "relative": 0
+    },
+    {
+      "name": "Forklifts busy",
+      "n": 3,
+      "mean": 0.27279976851851867,
+      "sd": 0.020629246725783465,
+      "half": 0.05125002584978518,
+      "low": 0.2215497426687335,
+      "high": 0.32404979436830383,
+      "relative": 0.18786682308458827
+    },
+    {
+      "name": "Depalletizer busy",
+      "n": 3,
+      "mean": 0.6666666666666666,
+      "sd": 0,
+      "half": 0,
+      "low": 0.6666666666666666,
+      "high": 0.6666666666666666,
+      "relative": 0
+    }
+  ],
+  "selfTest": [
+    {
+      "name": "Deterministic line: loads per hour",
+      "expected": 360,
+      "got": 360,
+      "error": 0,
+      "tolerance": 0.002,
+      "status": "pass"
+    },
+    {
+      "name": "Deterministic line: busy share",
+      "expected": 0.6,
+      "got": 0.6,
+      "error": 0,
+      "tolerance": 0.002,
+      "status": "pass"
+    },
+    {
+      "name": "M/M/1 at 80% load: busy share",
+      "expected": 0.8,
+      "got": 0.804597,
+      "error": 0.00575,
+      "tolerance": 0.02,
+      "status": "pass"
+    },
+    {
+      "name": "M/M/1 at 80% load: mean wait (s)",
+      "expected": 240,
+      "got": 249.724,
+      "error": 0.0405,
+      "tolerance": 0.15,
+      "status": "pass"
+    }
+  ],
+  "limits": [
+    "The checks show that the model is consistent with itself and with the figures in the scenario. They do not show that the scenario describes the real plant: process times, rates and routing are the author's inputs.",
+    "The reference checks are worked out by hand formulas (arrival rates, process times), not by a second simulator. Give outside figures as `references` to compare KPIs with another tool or with measurements."
+  ],
+  "verdict": "warn",
+  "digest": "51cbda6d609020b2eb2897458634b4cf178c69d0ad7ae7fd50bbec79a5b322e0"
+}

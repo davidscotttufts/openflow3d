@@ -198,7 +198,12 @@ function timeStep(spec: ScenarioSpec): StaticCheck {
     if (n.type === 'station') proc(n.id, n.processTime);
     else if (n.type === 'workstation') proc(n.id, n.pickTime);
     else if (n.type === 'palletizer' || n.type === 'depalletizer') proc(n.id, n.cycleTime);
-    else if (n.type === 'track') pitch(n.id, loadLength + (n.spacing ?? 0.05), n.speed ?? 0.8);
+    else if (n.type === 'track') {
+      pitch(n.id, loadLength + (n.spacing ?? 0.05), n.speed ?? 0.8);
+      // A transfer or a timed hand-over is a short task at the track's end, counted in whole steps like a process time.
+      const stop = (n.transferTime ?? 0) + (typeof n.handoverTime === 'number' ? n.handoverTime : 0);
+      if (stop > 0) proc(n.id, stop);
+    }
     else if (n.type === 'sorter' && n.pitch !== undefined && n.speed !== undefined) pitch(n.id, n.pitch, n.speed);
   }
   const s = shortest as { id: string; t: number } | null;

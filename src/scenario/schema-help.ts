@@ -278,7 +278,7 @@ const EQUIPMENT: Record<string, string> = { version: "The record's version." };
 type Schema = { description?: string; properties?: Record<string, Schema>; items?: Schema; oneOf?: Schema[]; const?: unknown };
 
 /** The generic text of `dist`: replaced where a property says what it measures. */
-const GENERIC_DIST = 'Seconds (or a count): a number, or a distribution object.';
+const GENERIC_DIST = 'Seconds or a count: a number or a distribution.';
 
 /** Set a description, unless the schema has one of its own (other than the generic distribution text). */
 function describe(s: Schema | undefined, text: string): void {

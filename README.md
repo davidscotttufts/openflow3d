@@ -56,6 +56,8 @@ npm install openflow3d@latest three
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
 
+With TypeScript, add `@types/three` too (`npm install -D @types/three`, the same version as `three`): the 3D entry points' type declarations refer to it. It is an optional peer dependency, so nothing asks for it when you use only the core. The package ships [docs/api.md](docs/api.md), [docs/editor.md](docs/editor.md), [docs/embedding.md](docs/embedding.md) and [docs/react.md](docs/react.md) under `node_modules/openflow3d/docs/`; the rest of the docs are [online](https://davidscotttufts.github.io/openflow3d/docs/).
+
 **ES modules only.** Every entry point (`openflow3d`, `openflow3d/three`, `openflow3d/assets`, ...) is an ES module with an `import` condition and no `require` one, so `require('openflow3d')` and `require.resolve('openflow3d/assets')` fail. A CommonJS script or host loads it with a dynamic import, which works in any CommonJS file:
 
 ```js
@@ -119,7 +121,7 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 
 Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture. Seeking is deterministic: `seek(t)` gives the same run as running from the start to `t`, and paused (`pause()`, or `autoplay: false`) the view holds that time, so `view.pause(); view.renderAt(t)` gives the same still picture every time, for screenshots and picture comparisons. A plain `Simulation` source seeks forward only.
 
-Loads can be drawn turning smoothly through corners and easing across joins and into stations with `setMotion(view, loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true }))` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
+Loads can be drawn turning smoothly through corners and easing across joins and into stations with the view option `motion: loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true })` or `view.setMotion(...)` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
 
 ## React
 
@@ -143,7 +145,7 @@ function Twin() {
 }
 ```
 
-`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
+`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks`, `motion` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
 
 If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`. Every component and prop is in [React and react-three-fiber](docs/react.md).
 

@@ -16,6 +16,10 @@
       "types": "./dist/three/index.d.ts",
       "import": "./dist/three/index.js"
     },
+    "./three/imported": {
+      "types": "./dist/three/imported.d.ts",
+      "import": "./dist/three/imported.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"
@@ -234,7 +238,11 @@
     "LICENSE",
     "NOTICE",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "docs/api.md",
+    "docs/editor.md",
+    "docs/embedding.md",
+    "docs/react.md"
   ],
   "sideEffects": [
     "./dist/core/policies.js",
@@ -321,6 +329,7 @@
   "peerDependencies": {
     "@react-three/fiber": ">=8",
     "@sparkjsdev/spark": ">=2.4.0 <3.0.0",
+    "@types/three": ">=0.167.0",
     "koffi": ">=3.5.0 <4.0.0",
     "node-opcua": "^2.187.32",
     "react": ">=18",
@@ -351,6 +360,9 @@
       "optional": true
     },
     "koffi": {
+      "optional": true
+    },
+    "@types/three": {
       "optional": true
     }
   },

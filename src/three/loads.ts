@@ -64,7 +64,7 @@ export class LoadLayer {
   colorOf: ((load: Load) => number | undefined) | undefined;
   /** Loads to leave out, because something else draws them (e.g. pallets drawn with their stacks). */
   skip: ((load: Load) => boolean) | undefined;
-  /** Turns each simulated pose into the drawn one (`loadMotion`); unset or null (the default) draws the simulated pose. */
+  /** Turns each simulated pose into the drawn one (`loadMotion`; a `FlowView` sets it from its `motion` option or `setMotion`); unset or null (the default) draws the simulated pose. */
   declare motion?: LoadMotion | null;
   selectedId: number | null = null;
   hoveredId: number | null = null;
