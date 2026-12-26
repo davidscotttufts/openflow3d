@@ -162,6 +162,9 @@
     "CheckDistOptions": [
       "nonNegative?: boolean"
     ],
+    "checkDxfSignature": [
+      "(file: string | Uint8Array | ArrayBuffer) => void"
+    ],
     "checkMlp": [
       "(net: MlpSpec, inputs: number) => void"
     ],
@@ -486,16 +489,40 @@
       "output: FlowNode",
       "place?: [dx: number, dz: number]"
     ],
+    "DxfFormatError": [
+      "new (code: DxfFormatError[\"code\"], message: string) => DxfFormatError",
+      "code: \"DXF_BINARY\" | \"DWG_UNSUPPORTED\"",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "DxfImportReport": [
+      "conveyors: number",
+      "entities: number",
+      "joined: number",
+      "layers: Record<string, DxfLayerRole>",
+      "pieces: number",
+      "piecesPerConveyor: number[]",
+      "skipped: number",
+      "stations: number",
+      "warnings: ImportWarning[]"
+    ],
     "DxfLayer": [
       "entities: number",
       "name: string",
       "types: Record<string, number>"
+    ],
+    "DxfLayerRole": [
+      "\"none\" | \"station\" | \"conveyor\""
     ],
     "dxfLayers": [
       "(text: string) => DxfLayer[]"
     ],
     "DxfOptions": [
       "conveyorLayer?: RegExp",
+      "layers?: Record<string, DxfLayerRole>",
+      "onCodedWarning?: (warning: ImportWarning) => void",
+      "onReport?: (report: DxfImportReport) => void",
       "onWarning?: (message: string) => void",
       "scale?: number",
       "stableIds?: boolean",
@@ -738,6 +765,14 @@
       "load: number",
       "t: number"
     ],
+    "ImportWarning": [
+      "code: ImportWarningCode",
+      "message: string",
+      "params: Record<string, string | number | string[]>"
+    ],
+    "ImportWarningCode": [
+      "\"LAYOUT_TOO_FEW_POINTS\" | \"LAYOUT_ZERO_LENGTH\" | \"LAYOUT_SHARED_END\" | \"LAYOUT_CLOSED_LOOP\" | \"LAYOUT_STATION_UNREACHED\" | \"DXF_NO_UNITS\" | \"DXF_NOT_NUMBERS\" | \"DXF_NOT_NUMBERS_COUNT\" | \"DXF_TOO_FEW_POINTS\" | \"DXF_ZERO_LENGTH\" | \"DXF_TILTED\" | \"DXF_BAD_RADIUS\" | \"DXF_EMPTY_POLYLINE\""
+    ],
     "InductOptions": [
       "at: number",
       "capacity?: number",
@@ -785,6 +820,7 @@
     "LayoutOptions": [
       "height?: number",
       "name?: string",
+      "onCodedWarning?: (warning: ImportWarning) => void",
       "onWarning?: (message: string) => void",
       "processTime?: number",
       "rate?: number",
@@ -6866,7 +6902,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"conveyor\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
@@ -10595,14 +10631,20 @@
       "{ op: \"add\"; node: NodeSpec; index?: number; } | { op: \"remove\"; id: string; } | { op: \"set\"; id: string; key: string; value: unknown; } | { op: \"move\"; id: string; by: XZ; } | { op: \"rotate\"; id: string; degrees: number; about?: XZ; } | { op: \"moveEnd\"; id: string; end: \"start\" | \"end\"; to: XZ; } | { op: \"extend\"; id: string; segment: Segment; } | { op: \"connect\"; from: string; to: string; } | { op: \"disconnect\"; from: string; to: string; } | { op: \"scenario\"; key: string; value: unknown; }"
     ],
     "EditorIssue": [
+      "code?: EditorIssueCode",
       "field: string",
       "id: string",
       "message: string",
+      "params?: Record<string, string>",
       "path: string",
       "severity: \"warning\" | \"error\""
     ],
+    "EditorIssueCode": [
+      "\"invalid\" | \"required\" | \"unknownField\" | \"unknownNode\" | \"duplicateId\" | \"buildFailed\" | \"trackNotJoined\" | \"trackLeadsNowhere\" | \"nothingLeadsIn\""
+    ],
     "editorStrings": [
-      "(given: Partial<EditorStrings> | undefined, who?: string) => EditorStrings"
+      "(given: Partial<EditorStrings> | undefined, who?: string) => EditorStrings",
+      "(given: Partial<EditorStrings> | Record<string, unknown> | undefined, opts: { who?: string; ignoreUnknown?: boolean; }) => EditorStrings"
     ],
     "EditorStrings": [
       "addExit: string",
@@ -10682,6 +10724,7 @@
       "(node: NodeSpec, spec: ScenarioSpec) => FieldSpec[]"
     ],
     "FieldSpec": [
+      "code?: string",
       "description?: string",
       "key: string",
       "kind: FieldKind",
@@ -10872,6 +10915,7 @@
       "flush: () => void",
       "mode: \"run\" | \"edit\"",
       "model: LayoutModel",
+      "restart: () => boolean",
       "run: () => boolean",
       "setTool: (tool: \"select\" | \"track\") => void",
       "tool: \"track\" | \"select\"",
@@ -10886,12 +10930,15 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
       "settle?: number",
+      "shareRenderer?: boolean",
       "snap?: boolean",
       "snapRadius?: number",
       "strings?: Partial<EditorStrings>",
+      "theme?: \"light\" | \"dark\"",
       "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
     ],
     "mountLayoutEditor": [
@@ -10912,13 +10959,16 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
       "settle?: number",
+      "shareRenderer?: boolean",
       "snap?: boolean",
       "snapRadius?: number",
       "strings?: Partial<EditorStrings>",
       "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\"",
       "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
     ]
   },

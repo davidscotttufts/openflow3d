@@ -46,7 +46,17 @@ A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `
 - **Origin:** with fit `none` the model's origin goes to the node's position. `offset` (metres, after scale and turns) moves a model whose base is not on y = 0, or whose origin is at a corner.
 - **Fit `unit`** (loads, shuttles, lifts): the model is scaled to a 1 × 1 × 1 box, base centred on the origin, then stretched to each load's `length × height × width` or to the part's size. One tote model serves every tote size.
 - **Fit `none`** (stations, operators, whole nodes): the model is used at its own size, placed at the node's frame. `offset` shifts it.
-- **Colour:** loads are tinted by their colour (`colorOf`, `load.color` or the theme), by multiplying the model's colours. Make tintable parts light grey. For textured models set `tint: false`: they keep their look, and only selection and hover tint them.
+- **Colour:** loads are tinted by their colour (`colorOf`, `load.color` or the theme), by multiplying the model's colours. Make tintable parts light grey. For textured models set `tint: false`: they keep their look, and only selection and hover tint them. A textured or brightly coloured model with the default `tint: true` looks washed out or off-colour, because its colours are multiplied by the load colour. `tint` is on by default and stays so (changing it would change every existing scene), but it only applies to load slots (`load`, `load:<kind>`). `node:<id>`, `vehicle:<kind>` and the fixed slots always draw the model's own colours, so they need no `tint: false`:
+
+  ```ts
+  import { loadModels } from 'openflow3d/three';
+
+  const models = await loadModels({
+    'load:carton': { src: '/models/carton-textured.glb', tint: false }, // keeps its printed texture
+    load: '/models/tote-grey.glb', // light grey, so each load shows its colour
+    'node:pack': { src: '/models/bench.glb', scale: 0.001, up: 'z' }, // its own colours, no tint option needed
+  });
+  ```
 
 ## Animation
 
@@ -111,6 +121,33 @@ Only load slots (`load` and `load:<kind>`) use `lod`. Equipment, people and vehi
 
    `--simplify 0.5` keeps about half the triangles (a number > 0 and <= 1); use it to make `lod` versions. `--ktx2` converts textures to KTX2/Basis, which use much less GPU memory. `--keep-names` keeps node and material names. Before running gltfpack the command checks that the input is an existing `.glb`/`.gltf` file, that the output ends in `.glb` or `.gltf`, is not the input and goes into a folder that exists. Without gltfpack it says how to install it and prints the exact command it would have run. If gltfpack fails, or writes nothing, the command fails too. The tests check all of this with a stand-in gltfpack; the real one isn't installed in CI.
 4. Load the compressed files with `loadModels`. The meshopt decoder is built in and needs no network. For KTX2 textures pass `ktx2: { transcoderPath, renderer }`, and for Draco geometry (for example from `gltf-transform draco`) pass `dracoDecoderPath`. Both point at decoder files that you host. KTX2 needs the npm package: the no-bundler script (`openflow3d.js`) leaves the KTX2 loader out and says so if you pass `ktx2`.
+
+### Draco and KTX2
+
+The package ships no Draco or KTX2 decoder: they are large, and a page fetches them from wherever it hosts them. There are two ways to give `loadModels` decoders:
+
+- **Paths:** `dracoDecoderPath` (a folder with `draco_decoder.js`, `.wasm` and `draco_wasm_wrapper.js`, from `three/examples/jsm/libs/draco/`) and `ktx2: { transcoderPath, renderer }` (a folder with `basis_transcoder.js` and `.wasm`, from `three/examples/jsm/libs/basis/`, and the renderer the models are drawn with). `loadModels` then sets up three.js's `DRACOLoader` and `KTX2Loader` itself.
+- **Your own loader:** pass `loader`, a `GLTFLoader` you have configured. Every file is read with it, and `loadModels` sets nothing on it, so `meshopt`, `dracoDecoderPath` and `ktx2` are ignored. Use it to share one decoder between several libraries, to serve decoders from your own store, or to add other plugins.
+
+<!-- ts-prelude
+declare const renderer: import('three').WebGLRenderer;
+-->
+
+```ts
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { loadModels } from 'openflow3d/three';
+
+const loader = new GLTFLoader()
+  .setDRACOLoader(new DRACOLoader().setDecoderPath('/decoders/draco/'))
+  .setKTX2Loader(new KTX2Loader().setTranscoderPath('/decoders/basis/').detectSupport(renderer))
+  .setMeshoptDecoder(MeshoptDecoder); // your own loader gets no meshopt decoder unless you set it
+const models = await loadModels({ 'node:press': '/models/press-draco.glb' }, { loader });
+```
+
+Without a decoder, a file that needs one fails to load with an error that names its slot and file. A host that can't host decoders can refuse such files at upload: `inspectGltf` (in `openflow3d/assets`) lists the extensions a file needs (`extensionsRequired`, such as `KHR_draco_mesh_compression` or `KHR_texture_basisu`).
 
 **Budgets that work well in the browser:** loads under 1,000 triangles and no textures, or one small texture; equipment under 50,000 triangles each; the whole scene under 1–2 million triangles and 100 MB of GPU texture memory.
 
