@@ -29,14 +29,14 @@ const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sort
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
-  track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority'],
+  track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'mergeSweep', 'transferTime', 'transferAccel', 'handoverTime'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
-  station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
+  station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
@@ -322,6 +322,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.mergePolicy !== undefined && !['first-come', 'alternate', 'priority'].includes(n.mergePolicy as string)) err(`${p}.mergePolicy`, 'must be "first-come", "alternate" or "priority"');
         positive(n, 'mergeWeight', p);
         if (n.mergePriority !== undefined && !isNum(n.mergePriority)) err(`${p}.mergePriority`, 'must be a number (higher goes first)');
+        positive(n, 'mergeClearance', p, { min: 0, max: 1 });
+        if (n.mergeSweep !== undefined && typeof n.mergeSweep !== 'boolean') err(`${p}.mergeSweep`, 'must be true or false');
+        positive(n, 'transferTime', p, { min: 0, max: 600 });
+        positive(n, 'transferAccel', p, { max: 50 });
+        const ho = n.handoverTime;
+        if (ho !== undefined && ho !== 'length' && !(isNum(ho) && ho >= 0 && ho <= 600)) err(`${p}.handoverTime`, 'must be a number of seconds from 0 to 600, or "length"');
         if (n.exits !== undefined) {
           if (!Array.isArray(n.exits)) err(`${p}.exits`, 'must be a list of node ids');
           else n.exits.forEach((e, j) => ref(e, `${p}.exits[${j}]`, flowTargets));
@@ -336,6 +342,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'columns', p, { int: true, min: 1 });
         if (isNum(n.slotPitch)) long(n.slotPitch * Math.ceil((isNum(n.capacity) ? n.capacity : 1) / (isNum(n.columns) ? n.columns : 1)), `${p}.slotPitch`);
         if (n.crewPriority !== undefined && !isNum(n.crewPriority)) err(`${p}.crewPriority`, 'must be a number (higher first)');
+        positive(n, 'entryTime', p, { min: 0, max: 600 });
+        positive(n, 'entrySpeed', p, { max: 10 });
         if (n.processTime === undefined) err(`${p}.processTime`, 'is required (seconds per load)');
         else dist(n.processTime, `${p}.processTime`);
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
