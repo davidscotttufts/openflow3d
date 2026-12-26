@@ -234,6 +234,7 @@ time or speed out. The low and high columns are the ends `timingPreset` uses:
 | `storageShuttle.speed` | 2 | 2–4 | — | — | m/s | within range | Shuttle speed 2 to 4 m/s ([L16] Table 2; [EK23]) |
 | `storageShuttle.accel` | 2 | 1–3 | — | — | m/s² | within range | 1 to 3 m/s² ([L16] Table 2) |
 | `storageShuttle.handlingTime` | 3 | 3–3.4 | — | — | s | adjusted (was 2) | Load transfer 3.4 s ([L16]), 3 s ([EK23]) |
+| `storageShuttle.changeTime` | 5 | — | — | — | s | assumption | Getting on or off the aisle's lift, for shuttles that serve several levels (`shuttle.changeTime`). No open source found; set your own |
 | `storageLift.speed` | 3 | 1.5–3 | — | — | m/s | within range | 1.5 to 3 m/s ([L16] Table 2); 2 m/s ([EK23]) |
 | `storageLift.accel` | 2 | 1.5–2.25 | — | — | m/s² | adjusted (was 3) | 1.5 to 2.25 m/s² ([L16] Table 2) |
 | `storageLift.handlingTime` | 1.5 | 1.5–3 | — | — | s | within range | 1.5 s ([L16]), 3 s ([EK23]) |

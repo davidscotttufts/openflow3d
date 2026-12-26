@@ -5,12 +5,24 @@ import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Activity, ActivityWork, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, assertBounded, assertType, assertSizes, checkPolicy, warnUnknownKeys } from './check.js';
-import { SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { BAND_KEYS, SCENARIO_LIMITS } from '../../scenario/limits.js';
 import { type AisleLimits, TimeSplit, aisleLimits } from './storage-limits.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
   handlingTime: number;
+  /**
+   * An aisle's shuttle only (since 1.4; docs/equipment.md, "Shuttles that serve several levels"): each shuttle serves
+   * a band of this many adjacent levels, counted from the bottom (the top band may be shorter). Default 1, a shuttle
+   * per level.
+   */
+  levels?: number;
+  /** An aisle's shuttle only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
+  bands?: [number, number][];
+  /** An aisle's shuttle only (since 1.4): how a shuttle changes level within its band. "lift": it rides the aisle's lift. Default "lift". */
+  change?: 'lift' | 'climb';
+  /** An aisle's shuttle only (since 1.4): seconds to get on or off the lift when it changes level. Default 5. */
+  changeTime?: number;
 }
 
 /** A level an inbound load can go to, with the slot the built-in rule would use there. */
@@ -94,6 +106,16 @@ export interface AisleFrontLane {
   readonly passedTo: Readonly<Record<string, number>>;
 }
 
+/** One shuttle of an aisle whose shuttles serve several levels (`aisle.shuttleBands`, since 1.4). */
+export interface AisleShuttleBand {
+  /** The levels it serves, [from, to] inclusive. */
+  readonly band: readonly [number, number];
+  /** The level it is on now (the one it is going to, while it rides the lift). */
+  readonly level: number;
+  /** Level changes it has made. */
+  readonly changes: number;
+}
+
 /** What a lift sequencing policy sees. */
 export interface LiftDecision {
   aisle: StorageAisle;
@@ -171,7 +193,12 @@ export interface StorageAisleOptions {
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it (a front that moves totes sideways). Default false: it turns where it enters the rack's buffers. */
   frontCrosswise?: boolean;
-  /** Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 3 s. */
+  /**
+   * Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 3 s. Since 1.4, also the levels each shuttle serves
+   * (`levels` or `bands`) and how it changes level (`change`, `changeTime`): docs/equipment.md, "Shuttles that serve
+   * several levels". Those need the banded-shuttle module, which the Node entry (the CLI and the npm package) loads;
+   * in the standalone scripts (openflow3d.js, the workers, the pages) an aisle with them throws.
+   */
   shuttle?: Partial<HandlerSpec>;
   /** Lift motion and handling. Defaults: 3 m/s, 2 m/s², 1.5 s. */
   lift?: Partial<HandlerSpec>;
@@ -264,8 +291,11 @@ const LIFT_PITCH = 0.65;
 /** How fast a load waiting in a feed or buffer moves up when the place in front of it frees, m/s. */
 const QUEUE_SPEED = 0.5;
 
-/** @internal Set by storage-front.ts when it is loaded, so scripts that never need front lanes leave them out. */
-export const aisleExtensions: { front?: (aisle: StorageAisle, lanes: readonly FrontLaneOptions[]) => void } = {};
+/**
+ * @internal Set by storage-front.ts and storage-bands.ts when they are loaded, so scripts that never need front lanes
+ * or banded shuttles leave them out.
+ */
+export const aisleExtensions: { front?: (aisle: StorageAisle, lanes: readonly FrontLaneOptions[]) => void; bands?: (aisle: StorageAisle, shuttle: Partial<HandlerSpec>) => void } = {};
 
 /**
  * An automated storage aisle: a rack on both sides, one shuttle per level, one or
@@ -310,6 +340,8 @@ export class StorageAisle implements FlowNode {
   output: FlowNode | undefined;
   /** The front lanes, when given (`StorageAisleOptions.front`). */
   declare readonly front?: readonly AisleFrontLane[];
+  /** With shuttles that serve several levels (`shuttle.levels` or `shuttle.bands`): each shuttle, from the bottom band. */
+  declare readonly shuttleBands?: readonly AisleShuttleBand[];
   private downFlag = false;
   /**
    * True while the whole aisle is failed. Routing avoids it. Setting it directly works like
@@ -387,7 +419,7 @@ export class StorageAisle implements FlowNode {
   ) {
     this.id = assertId('StorageAisle', opts);
     warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy']);
-    for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime']);
+    for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])]);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
     assertFinite(id, 'yaw', opts.yaw);
@@ -487,6 +519,12 @@ export class StorageAisle implements FlowNode {
       const f = aisleExtensions.front;
       if (!f) throw new Error(`"${id}": front lanes are not in this script; use openflow3d or worker.js`);
       f(this, opts.front);
+    }
+    const sb = opts.shuttle;
+    if (sb && BAND_KEYS.some((k) => sb[k] !== undefined)) {
+      const f = aisleExtensions.bands;
+      if (!f) throw new Error(`"${id}": shuttles that serve several levels are not in this script; run the scenario in Node (the openflow3d CLI or package)`);
+      f(this, sb);
     }
   }
 
@@ -640,11 +678,9 @@ export class StorageAisle implements FlowNode {
    * (docs/equipment.md, "What limits an aisle").
    */
   limits(opts: { margin?: number } = {}): AisleLimits {
-    const margin = opts.margin ?? 0.05;
-    if (!(typeof margin === 'number' && margin >= 0 && margin <= 1)) throw new RangeError(`"${this.id}": limits margin must be a share from 0 to 1 (got ${String(margin)})`);
     const t = this.sim.time;
     return aisleLimits({
-      aisle: this.id, elapsed: t - this.startedAt, margin,
+      aisle: this.id, elapsed: t - this.startedAt, margin: opts.margin,
       shuttles: this.shuttleList.map((s) => s.split.read(t)), lifts: this.liftList.map((l) => l.split.read(t)),
       infeed: this.inSplit.read(t), outfeed: this.outSplit.read(t),
       stored: this.storedBy.slice(), retrieved: this.retrievedBy.slice(),

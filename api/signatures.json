@@ -46,6 +46,7 @@
       "aisle: string",
       "elapsed: number",
       "groups: Record<AisleGroup, AisleGroupLimits>",
+      "levelChanges?: { count: number; liftShare: number; }",
       "limitedBy: string[]",
       "margin: number",
       "passThrough?: Record<string, number>",
@@ -61,6 +62,7 @@
       "busy: number",
       "down: number",
       "id: string",
+      "movingShuttles?: number",
       "starved: number",
       "utilisation: number",
       "waiting: number"
@@ -68,6 +70,11 @@
     "AisleRates": [
       "retrievalsPerHour: { mean: number; min: number; max: number; }",
       "storagesPerHour: { mean: number; min: number; max: number; }"
+    ],
+    "AisleShuttleBand": [
+      "band: readonly [number, number]",
+      "changes: number",
+      "level: number"
     ],
     "AisleSpec": [
       "bayPitch?: number",
@@ -836,7 +843,11 @@
     ],
     "HandlerSpec": [
       "accel: number",
+      "bands?: [number, number][]",
+      "change?: \"lift\" | \"climb\"",
+      "changeTime?: number",
       "handlingTime: number",
+      "levels?: number",
       "speed: number"
     ],
     "hasPolicy": [
@@ -2078,6 +2089,7 @@
       "retrieveWhere: (match: (load: Load) => boolean, dest?: string | null) => Load | null",
       "setLiftDown: (i: number, down: boolean) => void",
       "setShuttleDown: (level: number, down: boolean) => void",
+      "shuttleBands?: readonly AisleShuttleBand[]",
       "shuttleBusyTime: (level: number) => number",
       "shuttlePositions: () => number[]",
       "shuttleSpec: HandlerSpec",

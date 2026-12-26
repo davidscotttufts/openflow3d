@@ -21,6 +21,7 @@ all). Each has a short page saying when to use it and what to change.
 | [Recirculating loop](loop.md) | [loop.json](loop.json) | Loads that find their spur full go round again |
 | [Storage aisle](storage-aisle.md) | [storage-aisle.json](storage-aisle.json) | A shuttle aisle feeding a pick station, orders released from stock |
 | [Storage aisle with front lanes](storage-aisle-lanes.md) | [storage-aisle-lanes.json](storage-aisle-lanes.json) | An aisle fed and emptied at three heights, with loads passing between lanes unstored |
+| [Storage aisle with a shuttle per two levels](storage-aisle-bands.md) | [storage-aisle-bands.json](storage-aisle-bands.json) | The pick-station aisle with 8 levels, each shuttle serving two and changing level by the lift |
 | [AMR fleet](amr-fleet.md) | [amr-fleet.json](amr-fleet.json) | Mobile robots carrying loads from a conveyor end to a drop point |
 | [Dock](dock.md) | [dock.json](dock.json) | Inbound trucks unloaded onto a conveyor that loads outbound trucks |
 | [Crew and stations](crew-stations.md) | [crew-stations.json](crew-stations.json) | Fewer people than stations: one operator walking between two |

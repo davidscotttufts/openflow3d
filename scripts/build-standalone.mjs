@@ -136,21 +136,6 @@ const NO_XR = `class WebXRManager extends EventDispatcher {
 // standard, physical, line and points materials. openflow3d.js keeps them, for pages with
 // renderers of their own.
 const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
-// Camera labels are sprites, so the scripts that show cameras keep the sprite shaders.
-// The worker scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's own objects,
-// which no worker message makes): there the report is one that refuses, and its bookkeeping (TimeSplit) stays.
-const noAisleLimits = {
-  name: 'no-aisle-limits',
-  setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-limits\.ts$/ }, (a) => {
-      const src = readFileSync(a.path, 'utf8');
-      const cut = src.indexOf('\nconst share = ');
-      if (cut < 0) throw new Error('no-aisle-limits: storage-limits.ts changed; update the plugin');
-      return { contents: `${src.slice(0, cut)}\nexport function aisleLimits(x) { throw new Error(\`"\${x.aisle}": limits() is not in the worker scripts\`); }\n`, loader: 'ts' };
-    });
-  },
-};
-
 const CAMERA_PAGES = new Set(['scene-cameras.js', 'scene-extra-site.js']);
 const dropShaders = (src, keepSprite) => {
   const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
@@ -209,6 +194,29 @@ const noLift = {
     }));
   },
 };
+// The worker scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's own objects,
+// which no worker message makes): there the report is one that refuses, and its bookkeeping (TimeSplit), which only
+// that report reads, keeps nothing.
+const noAisleLimits = {
+  name: 'no-aisle-limits',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-limits\.ts$/ }, (a) => {
+      const src = readFileSync(a.path, 'utf8');
+      const cut = src.indexOf('\n/** @internal A state over time');
+      if (cut < 0 || !src.includes('\nexport class TimeSplit {')) throw new Error('no-aisle-limits: storage-limits.ts changed; update the plugin');
+      return { contents: `${src.slice(0, cut)}\nexport class TimeSplit { set() {} }\nexport function aisleLimits(x) { throw new Error(\`"\${x.aisle}": limits() is not in the worker scripts\`); }\n`, loader: 'ts' };
+    });
+  },
+};
+// Shuttles that serve several levels (src/core/equipment/storage-bands.ts) run in Node (the CLI and the npm package)
+// only: openflow3d.js has no room for them (they would take about 1.7 KiB gzipped of its last 1.8), so there an
+// aisle with them is refused when it is built, as in the worker scripts and pages, which never import the module.
+const noBands = {
+  name: 'no-bands',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-bands\.ts$/ }, () => ({ contents: 'export {};', loader: 'js' }));
+  },
+};
 const workers = new Set(['worker.js', 'live-worker.js', 'worker-extra.js']);
 const pages = new Set(['scene.js', 'scene-extra.js', 'scene-extra-site.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
@@ -227,7 +235,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) ? [noWebGPU, noAisleLimits] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco, noBands] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) ? [noWebGPU, noAisleLimits] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

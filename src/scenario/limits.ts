@@ -56,3 +56,6 @@ export const SCENARIO_LIMITS = {
   /** SKUs in one order stream's `skus.count` (the sampler keeps a table of this size). */
   maxSkus: 10_000_000,
 } as const;
+
+/** @internal An aisle shuttle's fields for shuttles that serve several levels (src/core/equipment/storage-bands.ts). */
+export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime'] as const;

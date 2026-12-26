@@ -128,6 +128,14 @@ export interface HandlerSpec {
   speed?: number;
   accel?: number;
   handlingTime?: number;
+  /** An aisle's `shuttle` only (since 1.4): each shuttle serves this many adjacent levels, from the bottom (the top band may be shorter). Default 1. */
+  levels?: number;
+  /** An aisle's `shuttle` only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
+  bands?: [number, number][];
+  /** An aisle's `shuttle` only (since 1.4): how a shuttle changes level in its band; "lift" rides the aisle's lift ("climb" is not built yet). Default "lift". */
+  change?: 'lift' | 'climb';
+  /** An aisle's `shuttle` only (since 1.4): seconds to get on or off the lift. Default 5. */
+  changeTime?: number;
 }
 
 export interface AisleSpec {

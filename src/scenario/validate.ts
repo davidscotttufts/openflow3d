@@ -4,7 +4,7 @@ import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
-import { SCENARIO_LIMITS } from './limits.js';
+import { BAND_KEYS, SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
@@ -28,7 +28,11 @@ const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum
  * @internal The checks of an aisle's `front` lanes, set by the front-lane module (src/core/equipment/storage-front.ts)
  * when it is loaded; without it a scenario with front lanes is reported as not runnable in this script.
  */
-export const frontLaneCheck: { fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number }, err: (at: string, m: string) => void) => void } = {};
+export const frontLaneCheck: {
+  fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number }, err: (at: string, m: string) => void) => void;
+  /** The checks of banded shuttles' fields (`shuttle.levels`, `bands`, `change`, `changeTime`), set by src/core/equipment/storage-bands.ts. */
+  bands?: (shuttle: Record<string, unknown>, levels: number, err: (at: string, m: string) => void) => void;
+} = {};
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'lift'];
@@ -453,7 +457,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           if (v === undefined) continue;
           if (!isObj(v)) err(`${p}.${h}`, 'must be { speed?, accel?, handlingTime? }');
           else {
-            closed(v, ['speed', 'accel', 'handlingTime'], `${p}.${h}`);
+            // (banded shuttles: checked by their module; a script without it refuses them when it builds the aisle)
+            if (h > 'm') frontLaneCheck.bands?.(v, num('levels', 8), (q, m) => err(`${p}.shuttle${q}`, m));
+            closed(v, ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])], `${p}.${h}`);
             for (const k of ['speed', 'accel', 'handlingTime']) positive(v, k, `${p}.${h}`);
           }
         }
