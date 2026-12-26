@@ -258,6 +258,22 @@ describe('lift groups: a lift and an aisle lane', () => {
     plain.run(60);
     expect(Object.keys(aisle.limits()).sort()).toEqual(Object.keys((pb.aisles[0] as StorageAisle).limits()).sort());
   });
+
+  it('lane F1\'s in end is the aisle itself too: a track that feeds the aisle feeds the member', async () => {
+    const s = mixed({ liftGroups: [{ id: 'down', members: ['aisle.F1.in', 'lift-a.L2.in'] }] });
+    const nodes = s.nodes as Record<string, unknown>[];
+    const aisle = nodes.find((n) => n.id === 'aisle')!;
+    aisle.front = [{ height: 4.8, role: 'in' }, { height: 0.8, role: 'out', output: 'aisle-low' }];
+    nodes.find((n) => n.id === 'to-aisle')!.exits = ['aisle'];
+    expect(validateScenario(s)).toEqual([]);
+    const { sim } = await runScenarioYielding(s, { duration: 900 });
+    const m = sim.metrics;
+    expect(m.count('down.assigned.aisle.F1.in')).toBeGreaterThan(20);
+    expect(m.count('down.assigned.lift-a.L2.in')).toBeGreaterThan(20);
+    expect(m.count('aisle.passThrough')).toBeGreaterThan(20);
+    expect(m.count('aisle.stored')).toBeGreaterThan(0);
+    expect(conservation(sim).ok).toBe(true);
+  });
 });
 
 describe('lift groups: checks', () => {

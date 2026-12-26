@@ -113,8 +113,9 @@ interface Member {
   isLift: boolean;
   /** Ids of the owner and its in ends: a load bound for one of them is not the group's. */
   own: Set<string>;
-  /** Lane F1 of an aisle: tracks feeding the aisle itself, which is F1's in end too. */
+  /** Lane F1 of an aisle: tracks feeding the aisle itself, which is F1's in end too; and the routes they were found for. */
   direct: Track[] | null;
+  probe?: Map<FlowNode, number>;
   active: number;
 }
 
@@ -247,16 +248,15 @@ function install(sim: Simulation, S: NonNullable<ReturnType<typeof state.get>>):
     return d;
   };
   const reach1 = (x: FlowNode, n: FlowNode) => (x === n ? 0 : (D(n.id).get(x) ?? Infinity));
-  /** Lane F1's in end is the aisle itself too: the tracks that feed it. */
-  let graph: Map<FlowNode, number> | null = null;
+  /** Lane F1's in end is the aisle itself too: the tracks that feed it (looked for again when the routes change). */
   const feeders = (M: Member): Track[] => {
     if (M.isLift || M.owner.front?.[0]?.port !== M.node) return [];
     const probe = D(M.node.id);
-    if (graph !== probe || !M.direct) {
-      graph = probe;
+    if (M.probe !== probe) {
+      M.probe = probe;
       M.direct = [...sim.nodes].filter((t): t is Track => t instanceof Track && t.exits.includes(M.owner));
     }
-    return M.direct;
+    return M.direct!;
   };
   /** The exit of `track` the usual rule takes toward `dest` (fewest hops, ties: the earlier), ignoring room. */
   const todayExit = (exits: readonly FlowNode[], dd: Map<FlowNode, number>): FlowNode | null => {
