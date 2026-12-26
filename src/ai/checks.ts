@@ -266,7 +266,7 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       ? {
           name: 'arrivals turned away',
           status: 'warn',
-          detail: `${blocked.map(([k, v]) => `${k.slice(0, -8)}: ${v}`).join(', ')} arrivals found no room and were dropped, so throughput is below demand. Add a buffer or capacity after the source.${shared.length ? ` At the end of ${shared.join(', ')} a load waits for its station and holds up those behind, even while another station is free: give each station its own short spur.` : ''}${divertsHeld(sim, shared)[1]}`,
+          detail: `${blocked.map(([k, v]) => `${k.slice(0, -8)}: ${v}`).join(', ')} arrivals found no room and were dropped, so throughput is below demand. A source keeps one arrival waiting while its output has no room and drops those that come meanwhile. If only a few, random arrivals came closer together than a load takes to clear the first belt's start ((length + spacing) / speed): make that belt faster or its spacing smaller, or put a station with capacity and processTime 0 before it as a queue. If many, add capacity after the source.${shared.length ? ` At the end of ${shared.join(', ')} a load waits for its station and holds up those behind, even while another station is free: give each station its own short spur.` : ''}${divertsHeld(sim, shared)[1]}`,
           values: Object.fromEntries([...blocked, ...divertsHeld(sim, shared)[0]]),
         }
       : { name: 'arrivals turned away', status: 'pass', detail: 'No source dropped an arrival.' },
