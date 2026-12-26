@@ -80,6 +80,12 @@ export function validateKpis(sim: Simulation, built: BuiltScenario): ScenarioIss
     for (const c of rec?.counters ?? []) knownCounters.push(`${id}.${c}`);
     for (const s of rec?.stats ?? []) knownStats.push(`${id}.${s}`);
   }
+  // A lift group's counters and its wait (since 1.4).
+  for (const g of built.spec.liftGroups ?? []) {
+    ids.add(g.id);
+    knownCounters.push(`${g.id}.assigned`, `${g.id}.reassigned`, ...g.members.map((m) => `${g.id}.assigned.${m}`));
+    knownStats.push(`${g.id}.wait`);
+  }
   const cset = new Set(knownCounters);
   const sset = new Set(knownStats);
 

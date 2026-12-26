@@ -109,6 +109,23 @@ describe.skipIf(!built)('openflow3d CLI', () => {
     expect(text.out).toMatch(/aisle aisle limited by .+; storages \+ retrievals \/h per level/);
   }, 60_000);
 
+  it('run --limits: each lift group, added to --json as "liftGroups" and nothing else changed', async () => {
+    const f = new URL('../docs/cookbook/lift-groups.json', import.meta.url).pathname;
+    const plain = (await cli('run', f, '--duration', '600', '--json')).out;
+    const r = await cli('run', f, '--duration', '600', '--json', '--limits');
+    expect(r.code).toBe(0);
+    const { liftGroups, aisles, ...rest } = JSON.parse(r.out);
+    expect(JSON.stringify(rest, null, 2)).toBe(plain.trim());
+    expect(aisles).toEqual({});
+    expect(liftGroups).toHaveLength(1);
+    expect(liftGroups[0]).toMatchObject({ group: 'down', rule: 'shortestQueue', reassigned: 0 });
+    expect(liftGroups[0].members.map((m: { id: string }) => m.id)).toEqual(['lift-a.L2.in', 'lift-b.L2.in']);
+    expect(liftGroups[0].assigned).toBe(rest.counters['down.assigned']);
+    const text = await cli('run', f, '--duration', '600', '--limits');
+    expect(text.out).toMatch(/lift group down \(shortestQueue\): \d+ loads given, 0 chosen again, wait for the carriage [\d.]+ s; lift-a\.L2\.in \d+ given, \d+ waiting, \d+% busy; lift-b\.L2\.in \d+ given/);
+    expect(text.out).not.toMatch(/no storage aisles/);
+  }, 60_000);
+
   it('compare: one seed by default, paired replications with --seeds', async () => {
     const b = file('b.json', goodsToPersonSpec({ stations: 4 }));
     const one = await cli('compare', good, b, '--duration', '600');

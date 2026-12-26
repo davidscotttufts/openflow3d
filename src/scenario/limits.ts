@@ -98,3 +98,13 @@ export const BANDS: Record<string, string> = {
   'changeLift.transferTime': 'Seconds for a shuttle to get on or off it. Default: changeTime.',
   'changeLift.position': '"front-end": by the aisle\'s lifts, where shuttles hand over (default); "far-end": beyond the rack\'s far end.',
 };
+
+/**
+ * @internal The scenario's `liftGroups` (v1.4), set by src/core/lift-groups.ts when it is loaded: their schema (for
+ * the described one; the compact schema leaves it out), check and build. Without it a scenario with groups is refused.
+ */
+export const LIFT_GROUPS: {
+  shape?: object;
+  check?: (groups: unknown, ids: ReadonlyMap<string, string>, err: (path: string, message: string) => void, suggest: (word: string, known: string[]) => string) => void;
+  build?: (sim: import('../core/simulation.js').Simulation, groups: readonly { id: string; members: string[]; rule?: string }[], node: (id: string) => import('../core/load.js').FlowNode | undefined) => void;
+} = {};

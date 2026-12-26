@@ -14,6 +14,7 @@ import {
   dxfToLayout,
   layoutToScenario,
   historyCSV,
+  liftGroupsOf,
   pairedComparison,
   recordStates,
   stateSummaryCSV,
@@ -79,7 +80,8 @@ Usage:
                                .json holds segments and summary, .csv the segments (summary beside it in <name>.summary.csv)
                                --limits: what limits each storage aisle (each shuttle's, lift's and front place's time busy, blocked,
                                starved, waiting and down; limitedBy; storages and retrievals per hour per level and per shuttle),
-                               as "aisles" in --json; without it the output is unchanged
+                               as "aisles" in --json; and each lift group's loads given, chosen again and waiting per member
+                               and its lift's busy share, as "liftGroups"; without it the output is unchanged
                                the last line says whether loads are conserved (created = left + in the system);
                                --strict exits 1 when they are not, or when a KPI reads a counter nothing records
   openflow3d import-operations <scenario.json> --operations ops.json [--trucks trucks.csv] [--orders orders.csv] -o <new-ops.json> [--start 2026-03-02] [--docks "D1=door-1,D2=door-2"] [--area id] [--json] [--strict]
@@ -1032,7 +1034,9 @@ switch (cmd) {
     }
     // --limits: what limits each storage aisle (docs/equipment.md); without it the output is as before, byte for byte.
     const aisles = flags.limits ? Object.fromEntries(sim.nodes.filter((n) => n instanceof StorageAisle).map((a) => [a.id, a.limits()])) : undefined;
-    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved, ...(aisles && { aisles }) }, null, 2));
+    // And how each lift group shared its loads (only when the scenario has groups).
+    const groups = flags.limits && liftGroupsOf(sim).length ? liftGroupsOf(sim).map((g) => g.report()) : undefined;
+    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved, ...(aisles && { aisles }), ...(groups && { liftGroups: groups }) }, null, 2));
     else {
       console.log(`${spec.name ?? basename(files[0])}: ${Number(sim.time.toFixed(6))} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
@@ -1041,8 +1045,10 @@ switch (cmd) {
       if (flags.history) console.log(`Load history → ${flags.history}`);
       if (flags.states) console.log(`Resource states → ${flags.states}${statesSummary ? ` (summary → ${statesSummary})` : ''}`);
       if (flags.activities) console.log(`Tasks → ${flags.activities}`);
-      if (aisles && !Object.keys(aisles).length) console.log('--limits: no storage aisles in this scenario');
+      if (aisles && !Object.keys(aisles).length && !groups) console.log('--limits: no storage aisles in this scenario');
       for (const [id, l] of Object.entries(aisles ?? {})) console.log(`  aisle ${id} limited by ${l.text}; storages + retrievals /h per level ${fmt(l.perLevel.storagesPerHour.mean)} + ${fmt(l.perLevel.retrievalsPerHour.mean)}, per shuttle ${fmt(l.perShuttle.storagesPerHour.mean)} + ${fmt(l.perShuttle.retrievalsPerHour.mean)}${l.levelChanges ? ` (${l.perShuttle.shuttles} shuttles); ${l.levelChanges.count} level changes, lift time moving shuttles ${Math.round(l.levelChanges.liftShare * 100)}% of the run` : ''}${l.shuttleLift ? `, shuttle lift busy ${Math.round(l.shuttleLift.utilisation.max * 100)}%` : ''}`);
+      for (const g of groups ?? [])
+        console.log(`  lift group ${g.group} (${g.rule}): ${g.assigned} loads given, ${g.reassigned} chosen again, wait for the carriage ${fmt(g.wait.mean)} s; ${g.members.map((m) => `${m.id} ${m.assigned} given, ${m.waiting} waiting, ${Math.round(m.busy * 100)}% busy`).join('; ')}`);
       for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
       if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
       (conserved.ok ? console.log : console.error)(`${conserved.ok ? MARK.pass : MARK.fail} ${conservationLine(conserved)}`);
