@@ -466,6 +466,13 @@
     "DOCK_HEIGHT": [
       "1.2"
     ],
+    "DockPose": [
+      "doorOpen: number",
+      "kind: \"dock\"",
+      "leveller: boolean",
+      "phase: \"empty\" | \"arriving\" | \"docked\" | \"leaving\"",
+      "truck: number"
+    ],
     "DockSpec": [
       "capacity?: number",
       "firstAt?: number",
@@ -530,6 +537,12 @@
     ],
     "dxfToLayout": [
       "(text: string, opts?: DxfOptions) => Layout"
+    ],
+    "equipmentPose": [
+      "(sim: Simulation, id: string) => EquipmentPose | null"
+    ],
+    "EquipmentPose": [
+      "VehiclePose | FleetPose | DockPose | SorterPose | StoragePose | StackerPose | WorkstationPose"
     ],
     "EquipmentUse": [
       "digest: string",
@@ -685,6 +698,10 @@
       "dropoff?: (obs: { fleet: Fleet; vehicle: Vehicle; load: Load; dropoffs: string[]; }, ctx: DecisionContext) => string | undefined",
       "outranks?: (obs: { fleet: Fleet; a: Vehicle; b: Vehicle; }, ctx: DecisionContext) => boolean | undefined",
       "park?: (obs: { fleet: Fleet; vehicle: Vehicle; homes: string[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "FleetPose": [
+      "kind: \"fleet\"",
+      "vehicles: VehiclePose[]"
     ],
     "fleetRandom": [
       "FleetPolicy"
@@ -918,6 +935,12 @@
       "onLog: (e: HistoryEntry) => void",
       "s: number",
       "width: number"
+    ],
+    "LoadHandlerPose": [
+      "estimate: boolean",
+      "extension: number",
+      "load: number",
+      "reach: number"
     ],
     "LoadInit": [
       "color?: number",
@@ -1307,7 +1330,7 @@
       "(b: Obb, x: number, y: number, z: number) => boolean"
     ],
     "PolicyKind": [
-      "\"fleet\" | \"crew\" | \"release\" | \"storage\" | \"sorter\""
+      "\"fleet\" | \"sorter\" | \"storage\" | \"crew\" | \"release\""
     ],
     "policyNames": [
       "(kind?: PolicyKind) => { name: string; kind: PolicyKind; description: string; }[]"
@@ -1566,6 +1589,11 @@
       "level: number",
       "retrieveQueue: readonly Load[]"
     ],
+    "ShuttlePose": [
+      "handler: LoadHandlerPose",
+      "level: number",
+      "x: number"
+    ],
     "SimEvents": [
       "activity: Activity",
       "availability: { target: string; down: boolean; }",
@@ -1702,6 +1730,12 @@
     "SorterPolicy": [
       "chute?: (obs: { sorter: LoopSorter; load: Load; chutes: string[]; }, ctx: DecisionContext) => string | null | undefined"
     ],
+    "SorterPose": [
+      "discharge: number[]",
+      "kind: \"sorter\"",
+      "style: \"tilt-tray\" | \"cross-belt\"",
+      "tilt: number[]"
+    ],
     "sorterRandom": [
       "SorterPolicy"
     ],
@@ -1751,6 +1785,12 @@
       "max: number",
       "mean: number",
       "min: number"
+    ],
+    "StackerPose": [
+      "handler: LoadHandlerPose",
+      "kind: \"stacker\"",
+      "x: number",
+      "y: number"
     ],
     "Stat": [
       "new () => Stat",
@@ -2006,6 +2046,11 @@
       "retrieve?: (obs: { aisle: StorageAisle; candidates: RetrieveOption[]; }, ctx: DecisionContext) => number | null | undefined",
       "shuttle?: (obs: ShuttleDecision, ctx: DecisionContext) => \"store\" | number | null | undefined",
       "store?: (obs: { aisle: StorageAisle; load: Load; options: StoreOption[]; }, ctx: DecisionContext) => number | null | undefined"
+    ],
+    "StoragePose": [
+      "kind: \"storage\"",
+      "lifts: { y: number; }[]",
+      "shuttles: ShuttlePose[]"
     ],
     "StoreOption": [
       "address: SlotAddress",
@@ -2307,6 +2352,16 @@
     "VehicleKind": [
       "\"amr\" | \"agv\" | \"forklift\""
     ],
+    "VehiclePose": [
+      "estimate: boolean",
+      "fleet: string",
+      "forkHeight: number",
+      "forkPhase: \"still\" | \"toLevel\" | \"atLevel\" | \"back\"",
+      "index: number",
+      "kind: VehicleKind",
+      "progress: number",
+      "state: VehicleState"
+    ],
     "VehicleReport": [
       "battery?: number",
       "driving?: boolean",
@@ -2428,6 +2483,15 @@
       "role: \"source\" | \"order\"",
       "station: Workstation",
       "take: (load: Load) => void"
+    ],
+    "WorkstationPose": [
+      "estimate: boolean",
+      "kind: \"workstation\"",
+      "operator: \"human\" | \"robot\"",
+      "phase: \"lift\" | \"idle\" | \"reach\" | \"grip\" | \"place\"",
+      "progress: number",
+      "unit: number",
+      "units: number"
     ],
     "WorkstationSpec": [
       "holdSource?: boolean",
@@ -6822,7 +6886,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"conveyor\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\""
+      "\"lift\" | \"shuttle\" | \"dock\" | \"sorter\" | \"workstation\" | \"station\" | \"conveyor\" | \"palletizer\" | \"person\" | \"vehicle\" | \"other\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
@@ -8729,7 +8793,7 @@
       "(site: BuiltOperations, opts?: { ahead?: number; }) => DoorState[]"
     ],
     "DoorStatus": [
-      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
+      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"arriving\" | \"leaving\" | \"closed\" | \"ready\" | \"free\" | \"booked\""
     ],
     "DoorWait": [
       "after: { runs: number; mean: number; }",
@@ -9827,7 +9891,7 @@
       "\"fast\" | \"slow\""
     ],
     "TimingPlace": [
-      "\"fleet\" | \"crew\" | \"workstation\" | \"dock\" | \"staging\" | \"pickArea\" | \"drivers\""
+      "\"fleet\" | \"dock\" | \"workstation\" | \"crew\" | \"staging\" | \"pickArea\" | \"drivers\""
     ],
     "timingPreset": [
       "<S, O = undefined>(scenario: S, operations: O, end: TimingEnd) => { scenario: S; operations: O; }"
@@ -9873,7 +9937,7 @@
       "loaded: number",
       "orders: string[]",
       "status: \"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\"",
-      "steps: InspectedStep<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\">[]",
+      "steps: InspectedStep<\"docked\" | \"left\" | \"arrived\" | \"called\" | \"emptied\">[]",
       "unloaded: number"
     ],
     "TruckForecast": [
@@ -10025,7 +10089,7 @@
       "workers: 10000"
     ],
     "WmsCodeList": [
-      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\" | \"place\""
+      "\"source\" | \"order\" | \"task\" | \"place\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\""
     ],
     "WmsEvent": [
       "at?: string",
@@ -10352,7 +10416,7 @@
       "tasks: string",
       "truck: string",
       "truckStatus: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\", string>",
-      "truckSteps: Record<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\", string>",
+      "truckSteps: Record<\"docked\" | \"left\" | \"arrived\" | \"called\" | \"emptied\", string>",
       "vehicle: string",
       "workerStatus: Record<VehicleState | \"walking\" | \"working\" | \"break\" | \"off\" | \"down\" | \"away\" | \"charging\", string>"
     ],
@@ -10832,7 +10896,7 @@
       "line: XZ[]",
       "outline: XZ[]",
       "points: XZ[]",
-      "type: \"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\"",
+      "type: \"source\" | \"fleet\" | \"dock\" | \"sorter\" | \"workstation\" | \"crew\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"palletizer\" | \"depalletizer\"",
       "width: number"
     ],
     "Junction": [
@@ -10901,7 +10965,7 @@
       "readonly [\"track\", \"source\", \"sink\", \"station\", \"aisle\", \"workstation\", \"sorter\", \"palletizer\", \"depalletizer\", \"dock\", \"fleet\", \"crew\"]"
     ],
     "PaletteKind": [
-      "\"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\""
+      "\"source\" | \"fleet\" | \"dock\" | \"sorter\" | \"workstation\" | \"crew\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"palletizer\" | \"depalletizer\""
     ],
     "paletteKinds": [
       "() => string[]"
@@ -15487,6 +15551,232 @@
       "(json: unknown) => ProjectIssue[]"
     ]
   },
+  "./rig": {
+    "assertRig": [
+      "(json: unknown) => Rig"
+    ],
+    "axisAngle": [
+      "(axis: RigVec3, degrees: number) => RigQuat"
+    ],
+    "checkRig": [
+      "(rig: Pick<Rig, \"joints\">, partNames: readonly PartName[]) => RigPartIssue[]"
+    ],
+    "clampedJoints": [
+      "(pose: Pick<RigPose, \"joints\">) => RigClamp[]"
+    ],
+    "composeTransforms": [
+      "(a: RigTransform, b: RigTransform) => RigTransform"
+    ],
+    "driverValue": [
+      "(driver: RigDriver, t: number, signals?: RigSignals) => { value: number | undefined; missing?: string; }"
+    ],
+    "equipmentSignals": [
+      "(node: unknown, time: number) => Record<string, number>"
+    ],
+    "evaluateRig": [
+      "(rig: Pick<Rig, \"joints\">, options?: EvaluateRigOptions) => RigPose"
+    ],
+    "EvaluateRigOptions": [
+      "signals?: any",
+      "t?: number",
+      "values?: any"
+    ],
+    "jointValues": [
+      "(pose: Pick<RigPose, \"joints\">) => Record<string, number>"
+    ],
+    "keysValue": [
+      "(driver: Pick<RigKeysDriver, \"keys\" | \"curve\" | \"loop\">, t: number) => number"
+    ],
+    "mulQuat": [
+      "(a: RigQuat, b: RigQuat) => RigQuat"
+    ],
+    "partLabel": [
+      "(part: RigJoint[\"part\"]) => string"
+    ],
+    "PartName": [
+      "string | readonly string[]"
+    ],
+    "partPath": [
+      "(part: RigJoint[\"part\"]) => string[]"
+    ],
+    "pathLength": [
+      "(points: readonly RigVec3[]) => number"
+    ],
+    "pathPoint": [
+      "(points: readonly RigVec3[], distance: number) => RigVec3"
+    ],
+    "resolvePart": [
+      "(part: RigJoint[\"part\"], names: readonly PartName[]) => number[]"
+    ],
+    "Rig": [
+      "$schema?: string",
+      "joints: RigJoint[]",
+      "model?: string",
+      "note?: string",
+      "rig: 1",
+      "title?: string"
+    ],
+    "RIG_DRIVER_TYPES": [
+      "readonly [\"constant\", \"keys\", \"signal\", \"path\"]"
+    ],
+    "RIG_EQUIPMENT_SIGNALS": [
+      "Readonly<Record<string, Readonly<Record<string, string>>>>"
+    ],
+    "RIG_FIELDS": [
+      "readonly [\"$schema\", \"rig\", \"title\", \"model\", \"note\", \"joints\"]"
+    ],
+    "RIG_JOINT_FIELDS": [
+      "readonly [\"id\", \"part\", \"parent\", \"type\", \"axis\", \"origin\", \"limits\", \"rest\", \"driver\", \"note\"]"
+    ],
+    "RIG_JOINT_TYPES": [
+      "readonly [\"prismatic\", \"revolute\", \"continuous\", \"fixed\"]"
+    ],
+    "RIG_LIMITS": [
+      "maxJoints: 1000",
+      "maxKeys: 10000",
+      "maxName: 200",
+      "maxPartPath: 32",
+      "maxPathPoints: 10000",
+      "maxText: 10000"
+    ],
+    "RigClamp": [
+      "id: string",
+      "limit: \"min\" | \"max\"",
+      "value: number",
+      "wanted: number"
+    ],
+    "RigConstantDriver": [
+      "type: \"constant\"",
+      "value: number"
+    ],
+    "RigDriver": [
+      "RigConstantDriver | RigKeysDriver | RigSignalDriver | RigPathDriver"
+    ],
+    "RigError": [
+      "new (issues: RigIssue[]) => RigError",
+      "issues: RigIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "RigIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "RigJoint": [
+      "axis?: RigVec3",
+      "driver?: RigDriver",
+      "id: string",
+      "limits?: RigLimits",
+      "note?: string",
+      "origin?: RigVec3",
+      "parent?: string",
+      "part: string | string[]",
+      "rest?: number",
+      "type: \"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\""
+    ],
+    "RigJointPose": [
+      "id: string",
+      "parent?: string",
+      "part: string[]",
+      "quaternion: RigQuat",
+      "total: RigTransform",
+      "translation: RigVec3",
+      "type: \"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\"",
+      "value: number",
+      "wanted: number"
+    ],
+    "RigJointType": [
+      "\"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\""
+    ],
+    "rigJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/rig-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Which named parts of a model move, and what drives them. Metres and degrees. See docs/rig.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 10000; }; readonly rig: { readonly const: 1; readonly description: \"The rig format version.\"; }; readonly title: { readonly type: \"string\"; readonly maxLength: 200; }; readonly model: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"The model file this rig is for. A note: nothing opens it.\"; }; readonly note: { type: string; maxLength: 10000; }; readonly joints: { readonly type: \"array\"; readonly maxItems: 1000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"part\", \"type\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly pattern: \"^[A-Za-z0-9_-]+$\"; readonly description: \"Unique in the file.\"; readonly type: string; readonly minLength: number; readonly maxLength: 200; }; readonly part: { readonly oneOf: readonly [{ type: string; minLength: number; maxLength: 200; }, { readonly type: \"array\"; readonly minItems: 1; readonly maxItems: 32; readonly items: { type: string; minLength: number; maxLength: 200; }; }]; readonly description: \"The node's name in the model, or, where a name repeats, names from an ancestor down to the part. One joint to a part.\"; }; readonly parent: { readonly description: \"The id of the joint this part rides on.\"; readonly type: string; readonly minLength: number; readonly maxLength: 200; }; readonly type: { readonly enum: readonly [\"prismatic\", \"revolute\", \"continuous\", \"fixed\"]; readonly description: \"prismatic slides along the axis (metres); revolute turns about it between limits (degrees); continuous turns without limits (degrees); fixed does not move.\"; }; readonly axis: { readonly description: \"The direction to slide along or turn about (right-handed), in the coordinates of the part's parent node. Any length but zero.\"; readonly type: string; readonly items: { type: string; }; readonly minItems: number; readonly maxItems: number; }; readonly origin: { readonly description: \"A point the axis of a revolute or continuous joint passes through. Default [0, 0, 0].\"; readonly type: string; readonly items: { type: string; }; readonly minItems: number; readonly maxItems: number; }; readonly limits: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly min: { type: string; }; readonly max: { type: string; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"The fastest the joint should move, metres or degrees a second. Not enforced: rigWarnings reports keys that are faster.\"; }; }; }; readonly rest: { readonly description: \"The value the joint has in the model as it was made. Default 0.\"; readonly type: string; }; readonly driver: { readonly oneOf: readonly [{ type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; value: { description: string; type: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; keys: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; curve: { enum: string[]; description: string; }; loop: { type: string; exclusiveMinimum: number; description: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; signal: { description: string; type: string; minLength: number; maxLength: 200; }; scale: { description: string; type: string; }; offset: { description: string; type: string; }; min: { description: string; type: string; }; max: { description: string; type: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; from: { oneOf: ({ type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; value: { description: string; type: string; }; }; } | { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; keys: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; curve: { enum: string[]; description: string; }; loop: { type: string; exclusiveMinimum: number; description: string; }; }; } | { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; signal: { description: string; type: string; minLength: number; maxLength: 200; }; scale: { description: string; type: string; }; offset: { description: string; type: string; }; min: { description: string; type: string; }; max: { description: string; type: string; }; }; })[]; description: string; }; }; }]; readonly description: \"What gives the joint its value. Without one the joint stays at rest unless the caller gives a value.\"; }; readonly note: { type: string; maxLength: 10000; }; }; }; }; }",
+      "required: readonly [\"rig\", \"joints\"]",
+      "title: \"openflow3d rig\"",
+      "type: \"object\""
+    ],
+    "RigKeysDriver": [
+      "curve?: \"linear\" | \"step\"",
+      "keys: [number, number][]",
+      "loop?: number",
+      "type: \"keys\""
+    ],
+    "RigLimits": [
+      "max?: number",
+      "min?: number",
+      "speed?: number"
+    ],
+    "RigPartIssue": [
+      "joint: string",
+      "message: string",
+      "path: string",
+      "suggestion?: string"
+    ],
+    "RigPathDriver": [
+      "from: RigConstantDriver | RigKeysDriver | RigSignalDriver",
+      "points: RigVec3[]",
+      "type: \"path\""
+    ],
+    "RigPose": [
+      "joints: RigJointPose[]",
+      "missing: string[]",
+      "t: number"
+    ],
+    "RigQuat": [
+      "[number, number, number, number]"
+    ],
+    "RigSignalDriver": [
+      "max?: number",
+      "min?: number",
+      "offset?: number",
+      "scale?: number",
+      "signal: string",
+      "type: \"signal\""
+    ],
+    "RigSignals": [
+      "any"
+    ],
+    "RigTransform": [
+      "quaternion: RigQuat",
+      "translation: RigVec3"
+    ],
+    "RigVec3": [
+      "[number, number, number]"
+    ],
+    "rigWarnings": [
+      "(rig: Pick<Rig, \"joints\">) => RigIssue[]"
+    ],
+    "rotate": [
+      "(q: RigQuat, v: RigVec3) => RigVec3"
+    ],
+    "sanitizePartName": [
+      "(name: string) => string"
+    ],
+    "signalValue": [
+      "(signals: RigSignals | undefined, name: string) => number | undefined"
+    ],
+    "simulationSignals": [
+      "(sim: { readonly time: number; readonly nodes: Iterable<{ readonly id: string; }>; }) => Record<string, number>"
+    ],
+    "validateRig": [
+      "(json: unknown) => RigIssue[]"
+    ]
+  },
+  "./rig/three": {
+    "applyRig": [
+      "(root: Object3D, pose: Pick<RigPose, \"joints\">) => string[]"
+    ],
+    "partPaths": [
+      "(root: Object3D) => string[][]"
+    ],
+    "restoreRig": [
+      "(root: Object3D) => void"
+    ]
+  },
   "./compose": {
     "COMPOSE_LIMITS": [
       "maxDepth: 16",
@@ -15686,7 +15976,7 @@
       "heading: number",
       "id: string",
       "key: string",
-      "kind: \"mount\" | \"flow-in\" | \"flow-out\" | \"signal\"",
+      "kind: \"mount\" | \"signal\" | \"flow-in\" | \"flow-out\"",
       "port?: string",
       "position: Point",
       "title?: string",
@@ -15867,7 +16157,7 @@
       "readonly [\"flow-in\", \"flow-out\", \"mount\", \"signal\"]"
     ],
     "PortKind": [
-      "\"mount\" | \"flow-in\" | \"flow-out\" | \"signal\""
+      "\"mount\" | \"signal\" | \"flow-in\" | \"flow-out\""
     ],
     "PortPair": [
       "portA: string",
@@ -16176,7 +16466,7 @@
       "lastSeen: number",
       "name?: string",
       "speed: number",
-      "status: \"stale\" | \"moving\" | \"still\"",
+      "status: \"still\" | \"stale\" | \"moving\"",
       "stillFor: number",
       "tag: string",
       "team?: string",
