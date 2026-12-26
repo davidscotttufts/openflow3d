@@ -55,6 +55,7 @@ export {
 export { Palletizer, Depalletizer, palletPattern, type PalletStack, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
 export { DOCK_HEIGHT, TruckDock, type TruckDockOptions } from './equipment/dock.js';
 export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/lift.js';
+export { liftGroup, liftGroupsOf, registerLiftGroupRule, liftGroupRules, type LiftGroup, type LiftGroupOptions, type LiftGroupRule, type LiftGroupChoice, type LiftGroupCandidate, type LiftGroupReport } from './lift-groups.js';
 export { Crew, type CrewOptions, type CrewTask, type CrewMember, type CrewPolicy, type WaitingTask } from './equipment/crew.js';
 export { Buffer, type BufferOptions } from './equipment/buffer.js';
 

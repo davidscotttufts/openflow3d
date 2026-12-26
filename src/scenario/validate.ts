@@ -4,7 +4,7 @@ import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
-import { BAND_KEYS, SCENARIO_LIMITS } from './limits.js';
+import { BAND_KEYS, LIFT_GROUPS, SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
@@ -43,7 +43,7 @@ const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'lift'];
 
 const KNOWN: Record<string, string[]> = {
-  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
+  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema', 'liftGroups'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'mergeSweep', 'transferTime', 'transferAccel', 'handoverTime'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
@@ -796,6 +796,13 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           else dist(f.mttr, `${p}.mttr`);
         }
       });
+  }
+
+  // Lifts that share traffic (src/core/lift-groups.ts checks them when it is loaded).
+  if (s.liftGroups !== undefined) {
+    const f = LIFT_GROUPS.check;
+    if (f) f(s.liftGroups, ids, err, suggest);
+    else err('$.liftGroups', 'lift groups are not in this script; run the scenario with the npm package (or the CLI)');
   }
 
   // Equipment records the node values were taken from (see applyEquipment): a note the build does not read.

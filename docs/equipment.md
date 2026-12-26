@@ -626,6 +626,46 @@ feed.connect(lift.inlet(0));
 - **Failures:** the lift's id is a failure target: inlets take nothing and the carriage stops after delivering what it carries.
 - Figures: counter `<id>.moved`, `lift.tripCount`, `lift.utilisation()`.
 
+### Lifts that share traffic
+
+Several lifts (or an aisle's front lanes) that lead to the same floor share the loads that could take any of them, by a rule (since 1.4). Without a group every load takes the way with the fewest hops, so one lift does all the work and the other stands idle. The choice is made at a divert, before a load reaches any lift, so it is not an option of a lift: a group stands beside the nodes, in the scenario's `liftGroups`.
+
+```json
+"liftGroups": [ { "id": "down", "members": ["lift-a.L2.in", "lift-b.L2.in"], "rule": "shortestQueue" } ]
+```
+
+- **Members:** two or more in ends that are ways to the same places: a lift's level (`"<lift>.L<k>.in"`) or an aisle's front lane (`"<aisle>.F<k>.in"`), mixed freely. A member belongs to one group. Which of an aisle's own lifts serves a lane stays the lane's `lift`.
+- **Which loads:** those whose way by the usual rule goes through a member. All others are left alone, among them loads bound for a member's own lift or aisle (a load whose `dest` is the aisle is going to be stored there).
+- **When:** once, at the first track with several exits from which two or more members can be reached and lead on to the load's `dest`. The load keeps its member and goes there first, then on to its `dest`. It is chosen again only if its member goes down before it has entered it (at a divert that still reaches another). If the chosen way is full, the load waits.
+- **Who can be chosen:** members that are up, can be reached from there and lead to the load's `dest`.
+
+| `rule` | Chooses |
+|---|---|
+| `"nearest"` | the fewest hops: the run is the one without the group |
+| `"shortestQueue"` (default) | the fewest loads given and not yet off the lift (on the way, waiting, riding); ties: fewer hops, then list order |
+| `"roundRobin"` | in turn, in list order, leaving out members that cannot be chosen |
+
+- **A rule of your own:** `registerLiftGroupRule("liftGroup.<name>", make)` registers one by name, and `"rule": "<name>"` picks it (as `"nearest"` is short for `"liftGroup.nearest"`). `make` is called once per group and returns a function of `{ group, load, members: [{ id, assigned, hops }], all, today }` (the members that can be chosen, the group's whole list, the member the usual rule takes) and a `DecisionContext`; it answers a member's id, or null for `today`. An answer that is not one of `members` throws, naming the group and the load. `liftGroupRules()` lists them.
+- **Figures:** counters `down.assigned` (loads given to the group) and `down.assigned.<member>` (to each; a load chosen again counts for the member it was given last, so `down.assigned` is their sum), `down.reassigned`, and the stat `down.wait` (seconds from entering the member to being on the carriage). `openflow3d run --limits` prints each group's members with loads given, loads waiting and the lift's busy share (`"liftGroups"` in `--json`); `liftGroupsOf(sim)` gives the groups, and `group.report()` the same figures. `aisle.limits()` is unchanged: a load that passes through an aisle's lift is in its `passThrough` already.
+- **Checks**, each with its path: a member in two groups (`liftGroups[1].members[0]: "lift-b.L2.in" is already in liftGroups[0]; a member belongs to one group`), one that is not a lift level's or a front lane's in end, a group of fewer than two, a group id that is a node id, an unknown rule.
+- **Where it runs:** the npm package, the CLI and `openflow3d.js`; elsewhere (the worker scripts and built pages) a scenario with groups is refused when it is built, saying so.
+- Example: [docs/cookbook/lift-groups.json](cookbook/lift-groups.json): two lifts, 360 loads an hour down to one sink. Without the group lift a is 100% busy, lift b unused, 222 loads shipped and 115 arrivals turned away; with `shortestQueue`, 347 shipped and 2 turned away, lift a 90% busy and lift b 65%.
+
+In code, members are in ends: a lift's `inlet(level)` or an aisle lane's `port`, optionally named for the counters.
+
+<!-- ts-prelude
+declare const liftA: VerticalLift;
+declare const liftB: VerticalLift;
+-->
+
+```ts
+import { liftGroup, liftGroupsOf } from 'openflow3d';
+
+liftGroup(sim, { id: 'down', members: [{ id: 'lift-a.L2.in', node: liftA.inlet(1) }, liftB.inlet(1)], rule: 'shortestQueue' });
+sim.run(3600);
+console.log(liftGroupsOf(sim)[0]!.report()); // { group, rule, assigned, reassigned, wait, members: [{ id, assigned, waiting, busy }] }
+```
+
 ## Rates
 
 Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them (it counts the half-open window (now − window, now], so an event exactly at the window's start belongs to the window before; events after `now` don't count; times marked out of order are counted where they belong; `metrics.inc` and `mark` throw on a count that isn't a finite number). `toCSV` writes numbers to 15 significant digits, so 1e303 and 1e-7 come out as they are. A `KpiRecorder` whose `every` is under the step size records one row per step and warns. These counters are:

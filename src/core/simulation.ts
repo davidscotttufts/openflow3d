@@ -168,6 +168,8 @@ export class Simulation {
   readonly routeThroughStations: boolean;
   /** Default for `TrackOptions.curveSpacing` (`SimulationOptions.curveSpacing`). */
   readonly curveSpacing: boolean;
+  /** @internal Set by `liftGroup` (src/core/lift-groups.ts): the exit toward a load's lift-group member, or undefined for the usual rule. */
+  groupRoute: ((track: Track, load: Load) => FlowNode | undefined) | undefined;
 
   constructor(opts: SimulationOptions = {}) {
     if (!opts || typeof opts !== 'object') throw new TypeError(`Simulation: options must be an object such as { seed: 1 }, got ${String(opts)}`);
@@ -727,6 +729,9 @@ export class Simulation {
       for (const e of exits) if (!e.down) return e;
       return exits[0] as FlowNode;
     }
+    // A lift group's member (src/core/lift-groups.ts): set only when the simulation has a group.
+    const g = this.groupRoute?.(track, load);
+    if (g) return g;
 
     const dist = this.distancesTo(load.dest);
     let best: FlowNode | null = null;

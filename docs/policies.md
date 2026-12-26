@@ -19,6 +19,7 @@ answers. It never moves anything itself.
 | `PickRelease` (goods-to-person orders) | `policy: ReleasePolicy` | `station` (where the next order line goes), `aisles` (which aisles to try for its tote) |
 | `StorageAisle` | `policy: StoragePolicy` | `store` (level and slot for an inbound load), `retrieve` (which matching load to fetch), `lift` (which way an idle lift goes next: `'in'` or `'out'`), `shuttle` (what an idle shuttle does next: `'store'` or a retrieval index) |
 | `LoopSorter` | `policy: SorterPolicy` | `chute` |
+| Lift group (`liftGroup`, a scenario's `liftGroups`) | `rule: LiftGroupRule`, or a name registered with `registerLiftGroupRule` (`"liftGroup.<name>"`) | which member a load is given ([equipment.md](equipment.md), "Lifts that share traffic") |
 
 Every part is optional. Leave a decision out, or return `undefined` from it, and
 the built-in rule makes that decision. A run with no policy is exactly what it

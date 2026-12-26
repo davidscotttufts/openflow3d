@@ -30,6 +30,7 @@ import type { KpiSpec, LiftSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec
 import { ScenarioError } from './error.js';
 import { buildPath } from './build-path.js';
 import { nodeKind } from './kinds.js';
+import { LIFT_GROUPS } from './limits.js';
 
 /** What building a scenario gives back. */
 export interface BuiltScenario {
@@ -347,6 +348,13 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
     at(`failures[${i}]`, () => {
       if (x.at !== undefined) f.schedule(x.target, x.at, x.duration);
       else f.random(x.target, { mtbf: x.mtbf!, mttr: x.mttr! });
+    });
+
+  // Lifts that share traffic (src/core/lift-groups.ts, when loaded).
+  if (spec.liftGroups)
+    at('liftGroups', () => {
+      if (!LIFT_GROUPS.build) throw new Error('lift groups are not in this script');
+      LIFT_GROUPS.build(sim, spec.liftGroups!, (id) => nodes.get(id));
     });
 
   out.kpis = (spec.kpis ?? []).map((k) => kpiDef(k, nodes));

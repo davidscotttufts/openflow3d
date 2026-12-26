@@ -464,4 +464,20 @@ export interface ScenarioSpec {
   kpis?: KpiSpec[];
   /** The equipment records node values were taken from. A note: the build does not read it. */
   equipment?: EquipmentUse[];
+  /** Lifts that share traffic (since 1.4): see `LiftGroupSpec`. */
+  liftGroups?: LiftGroupSpec[];
+}
+
+/**
+ * Lifts that share traffic (since 1.4; docs/equipment.md): in ends that lead to the same places share the loads that
+ * would go through any of them. A load is given a member once, at the first divert from which two or more can be
+ * reached and lead on to its dest, and goes there; it is chosen again only if that member goes down before it enters.
+ */
+export interface LiftGroupSpec {
+  /** Names the counters "<id>.assigned", "<id>.assigned.<member>", "<id>.reassigned" and the stat "<id>.wait". */
+  id: string;
+  /** Two or more in ends: "<lift>.L<k>.in" or "<aisle>.F<k>.in", mixed freely; each in one group. */
+  members: string[];
+  /** "shortestQueue" (default), "nearest" (the fewest hops: as without the group), "roundRobin", or a registered "liftGroup.<name>". */
+  rule?: string;
 }

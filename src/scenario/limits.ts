@@ -88,3 +88,13 @@ export const BANDS: Record<string, string> = {
   perBand: 'Shuttles in each band, at most the levels of the smallest band; never two on one level (each locks its level, a climbing one every level it passes). Default 1.',
   deepTime: 'Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.',
 };
+
+/**
+ * @internal The scenario's `liftGroups` (v1.4), set by src/core/lift-groups.ts when it is loaded: their schema (for
+ * the described one; the compact schema leaves it out), check and build. Without it a scenario with groups is refused.
+ */
+export const LIFT_GROUPS: {
+  shape?: object;
+  check?: (groups: unknown, ids: ReadonlyMap<string, string>, err: (path: string, message: string) => void, suggest: (word: string, known: string[]) => string) => void;
+  build?: (sim: import('../core/simulation.js').Simulation, groups: readonly { id: string; members: string[]; rule?: string }[], node: (id: string) => import('../core/load.js').FlowNode | undefined) => void;
+} = {};

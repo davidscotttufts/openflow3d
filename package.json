@@ -270,6 +270,7 @@
     "./dist/core/equipment/storage-front.js",
     "./dist/core/equipment/storage-bands.js",
     "./dist/core/equipment/storage-deep.js",
+    "./dist/core/lift-groups.js",
     "./dist/operations/worker.js",
     "./dist/network/worker.js",
     "./dist/network/worker-extra.js",

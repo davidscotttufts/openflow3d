@@ -28,6 +28,7 @@ all). Each has a short page saying when to use it and what to change.
 | [Dock](dock.md) | [dock.json](dock.json) | Inbound trucks unloaded onto a conveyor that loads outbound trucks |
 | [Crew and stations](crew-stations.md) | [crew-stations.json](crew-stations.json) | Fewer people than stations: one operator walking between two |
 | [Stations along a line](stations-along-line.md) | [stations-along-line.json](stations-along-line.json) | Several stations along one conveyor, each on its own spur |
+| [Lifts that share traffic](lift-groups.md) | [lift-groups.json](lift-groups.json) | Two lifts down to the same floor, loads spread between them by a rule instead of all taking the nearest |
 
 Stacker cranes, cube-grid storage and tugger trains (`openflow3d/equipment-extra`, experimental) have their examples in [examples/equipment-extra/](../../examples/equipment-extra/), described in [equipment-extra.md](../equipment-extra.md).
 
