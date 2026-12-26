@@ -11,7 +11,7 @@
       "Lift out busy": 0.8962276773076645
     },
     "events": 5124,
-    "eventsDigest": "bb2d114977b565553ac3f8ad9d38ab03b928330073f2fde441b6a977657c27bf",
+    "eventsDigest": "0465183afb5316d9041c670d4282fc48808ed60fa462743224818437701336c6",
     "fingerprint": "af18c6f8fb98d9d6e281e087c738f9115f9359276b4071d033a58e5191409016"
   },
   "examples/scenarios/goods-to-person-5-stations.json": {
@@ -28,7 +28,7 @@
       "Lift out busy": 0.9332019864487606
     },
     "events": 6073,
-    "eventsDigest": "370eb3f55516318466d0463c16c2c6a8f9dd3b8ecc62de9876466b1464e0a59f",
+    "eventsDigest": "1d6f116493f64165df538c7f3bfafe354d784a7b5075d6c8ee5a1ceb7e25bb95",
     "fingerprint": "24cc0f9598b2f2b66d8422630f94c87fa3c6baa64474ca95e9a2e36c11bc12cb"
   },
   "examples/scenarios/goods-to-person-failures.json": {
@@ -43,7 +43,7 @@
       "Lift out busy": 0.5914426671275701
     },
     "events": 3577,
-    "eventsDigest": "ccca9d2f2ee53ba99d4028e028c9f58f26c18284308fbc8f64cb6ca102bb1182",
+    "eventsDigest": "b52468c861a798f15101705d0f7ba2397a7681434cce2350f08ef1a6d3b1e6ea",
     "fingerprint": "3c32497b356e1e1e9422ef656ebdb916dfd11d589ed8ac7c38dd2d3d359cdc15"
   },
   "examples/scenarios/distribution-centre.json": {
@@ -58,7 +58,7 @@
       "Depalletizer busy": 0.666666666666667
     },
     "events": 2103,
-    "eventsDigest": "425fa84ffbdc01d56f2c817d4f7bcf0172178c7dde0559734d31190fadeb7408",
+    "eventsDigest": "e3c0d728f2468487ffbe405994425c6b88cac3d624d69a7cc03a89ea48c35ecb",
     "fingerprint": "78fb3a92988de1298ba043ae07e33210a688a89693fbebf40ecad2622b2448ea"
   },
   "examples/scenarios/distribution-centre-failures.json": {
@@ -73,7 +73,7 @@
       "Depalletizer busy": 0.666666666666667
     },
     "events": 2103,
-    "eventsDigest": "425fa84ffbdc01d56f2c817d4f7bcf0172178c7dde0559734d31190fadeb7408",
+    "eventsDigest": "e3c0d728f2468487ffbe405994425c6b88cac3d624d69a7cc03a89ea48c35ecb",
     "fingerprint": "afba06e79045b7c7d2acc7e7c49e53983bde6864a02a39b4d8274319ca454de3"
   },
   "examples/scenarios/fulfilment-centre.json": {
@@ -104,7 +104,7 @@
       "Forklifts busy": 0.36181481481481487
     },
     "events": 48859,
-    "eventsDigest": "2830d7c16bf127fa1c9ce6bb56442cc22a0dbae1f366c214ced6373268475565",
+    "eventsDigest": "29368cf28af1d8757953a127c127240f6c164254a09040d21eb6e85b43d6e368",
     "fingerprint": "19c47fa1325e6e3519401eea9bce5448237d6d9be899e12fd3c9326a07b81b89"
   },
   "examples/live/parcel-hub.json": {
@@ -113,7 +113,7 @@
       "Packed / h": 204
     },
     "events": 1215,
-    "eventsDigest": "eac6702a055f30679c92da04723ec4050e0600c0d3f03ed9eda331e812231c26",
+    "eventsDigest": "eacf9440834be94e875329fece1caf555e9c00bb5673cc93abebac3038dc759e",
     "fingerprint": "fa6c1ea0ba0ee5123b42b5a0d18ed9bf468e8b70a6974591e9c67bb4129878f7"
   },
   "examples/live/parcel-hub-palletizer.json": {
@@ -122,7 +122,7 @@
       "Packed / h": 204
     },
     "events": 1335,
-    "eventsDigest": "d6c89fcf4c7c1c77531021e66a69dcc1d2cfacb5f7c5ef1c46edd9e3097b9552",
+    "eventsDigest": "9763bf5852fb180eaadf31935364cde0ed10a6f7ace560baf9fbce5b2e11e58e",
     "fingerprint": "0e03afaa72f0bcfd06d443a9bbeff91379f9a29b0044e387c72e3e2246ba3d2d"
   },
   "examples/operations/person-to-goods.json": {
@@ -142,7 +142,7 @@
       "Pallets in the truck": 14
     },
     "events": 2825,
-    "eventsDigest": "8030b42a1f298d75b69f3f20d36dde88a4dce942b903985aa18e53081bab35a3",
+    "eventsDigest": "9e192f0b1ecac605e94ca042a4a98182e4c627fb140f7d61f116d52869e9739b",
     "fingerprint": "aca537caa361b512040a03e98cc34407966aa71686c7a0544b0052447e41f18d"
   },
   "examples/equipment-extra/stacker-crane.json": {
@@ -154,7 +154,7 @@
       "Crane utilisation": 0.377918129186923
     },
     "events": 570,
-    "eventsDigest": "00bf6880bdf221e7b23f83379916118bff9b8a7d08c68e594161b6fb68e219be",
+    "eventsDigest": "2f2ee607d61f29a42de2d0752bd387ecdea2945de026720828ef68ac3700fa3f",
     "fingerprint": "adbee7d4b4ba26ffaf99ce53973f16571c8fc34c1c20c0453018a7e15576525b"
   },
   "examples/equipment-extra/cube-grid.json": {
@@ -166,7 +166,7 @@
       "Robots busy": 0.381591974546572
     },
     "events": 949,
-    "eventsDigest": "192b9e794a975a898be12274c7df0a86d23b5aa2263e1b871dd853ee5c06e81d",
+    "eventsDigest": "dd20fb3008fe6df27e56bea6fa73b07eeec2fbfea9cb4854a959b0b65d0702ba",
     "fingerprint": "88c0296d4eee805b974175883a0382b1f9358b7524d7bb74cdcc79c7e9b4e862"
   },
   "examples/equipment-extra/tugger-milk-run.json": {
@@ -179,7 +179,7 @@
       "Train away": 0.2481481481481482
     },
     "events": 100,
-    "eventsDigest": "ee6fb23b7898570b47adcacd432c70f63f03e8b1e643be11fd0332197d8c3786",
+    "eventsDigest": "b82fd2d3834b760596836a8e3cd469ec573047435e4384449317c9287a607268",
     "fingerprint": "2a6e69af5a2fd9d6aefdecbe5d31f606653f16a7f4aa9bbe65ed03ccac862eda"
   }
 }

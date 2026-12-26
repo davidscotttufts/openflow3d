@@ -38,7 +38,9 @@ async function outcome(file: string) {
   const events: string[] = [];
   const log = Load.prototype.log;
   Load.prototype.log = function (this: Load, t: number, at: string, event: string) {
-    events.push(`${this.id}|${t}|${at}|${event}`);
+    // Times to the microsecond: full doubles can differ in the last bit between machines (the
+    // fixture was written on one, CI runs on another); a real change in timing is far larger.
+    events.push(`${this.id}|${t.toFixed(6)}|${at}|${event}`);
     return log.call(this, t, at, event);
   };
   try {
