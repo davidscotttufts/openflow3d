@@ -15182,6 +15182,292 @@
       "(input: unknown) => InteropIssue[]"
     ]
   },
+  "./fit": {
+    "buildSurfaceIndex": [
+      "(mesh: FitMesh, opts?: SurfaceIndexOptions) => SurfaceIndex"
+    ],
+    "centreAlong": [
+      "(index: SurfaceIndex, points: readonly FitVec3[], opts?: CentreAlongOptions) => CentreSample[]"
+    ],
+    "CentreAlongOptions": [
+      "heights?: [number, number]",
+      "rays?: number",
+      "reach?: number",
+      "span?: number",
+      "step?: number"
+    ],
+    "CentreOptions": [
+      "heights?: [number, number]",
+      "rays?: number",
+      "reach?: number",
+      "span?: number"
+    ],
+    "CentreResult": [
+      "left: number",
+      "move: FitVec3",
+      "offset: number",
+      "right: number",
+      "width: number"
+    ],
+    "CentreSample": [
+      "centre: FitVec3",
+      "left: number",
+      "move: FitVec3",
+      "offset: number",
+      "point: FitVec3",
+      "right: number",
+      "s: number",
+      "width: number"
+    ],
+    "ConveyorLikeOptions": [
+      "cell?: number",
+      "clear?: number",
+      "floor?: number",
+      "heights?: [number, number]",
+      "minLength?: number",
+      "rise?: number",
+      "widths?: [number, number]"
+    ],
+    "ConveyorLikeResult": [
+      "surfaces: ConveyorLikeSurface[]",
+      "truncated: boolean"
+    ],
+    "ConveyorLikeSurface": [
+      "area: number",
+      "bent: boolean",
+      "centre: FitVec3",
+      "confidence: number",
+      "direction: [number, number]",
+      "heights: [number, number]",
+      "length: number",
+      "reasons: string[]",
+      "width: number"
+    ],
+    "conveyorLikeSurfaces": [
+      "(index: SurfaceIndex, known?: readonly (readonly FitVec3[])[], opts?: ConveyorLikeOptions) => ConveyorLikeResult"
+    ],
+    "FIT_ITEM_KINDS": [
+      "readonly [\"track\", \"station\", \"storage\"]"
+    ],
+    "FIT_LIMITS": [
+      "maxCells: 16000000",
+      "maxFindings: 100000",
+      "maxId: 200",
+      "maxItems: 100000",
+      "maxPoints: 100000",
+      "maxSamples: 1000000",
+      "maxTriangles: 20000000"
+    ],
+    "FitBounds": [
+      "max: FitVec3",
+      "min: FitVec3"
+    ],
+    "FitGap": [
+      "at: FitVec3",
+      "direction: \"down\" | \"up\" | \"left\" | \"right\"",
+      "distance: number",
+      "from: number",
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "suggestion: FitSuggestion",
+      "to: number",
+      "vector: FitVec3"
+    ],
+    "fitHeights": [
+      "(index: SurfaceIndex, points: readonly FitVec3[], opts?: FitHeightsOptions) => FitHeightsResult"
+    ],
+    "FitHeightsOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "lift?: number",
+      "near?: number | \"any\" | \"path\"",
+      "quantile?: number",
+      "span?: number",
+      "step?: number",
+      "tolerance?: number"
+    ],
+    "FitHeightsResult": [
+      "found: number",
+      "maxChange: number",
+      "maxError: number",
+      "points: FittedPoint[]",
+      "samples: number"
+    ],
+    "FitItem": [
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "points: FitVec3[]"
+    ],
+    "FitItemKind": [
+      "\"storage\" | \"station\" | \"track\""
+    ],
+    "FitItemSummary": [
+      "found: number",
+      "guided: number",
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "lateral: number",
+      "length: number",
+      "samples: number",
+      "vertical: number"
+    ],
+    "fitMesh": [
+      "(positions: ArrayLike<number>, indices?: ArrayLike<number>) => FitMesh"
+    ],
+    "FitMesh": [
+      "indices: Uint32Array<ArrayBuffer>",
+      "positions: Float32Array<ArrayBuffer>"
+    ],
+    "FitPart": [
+      "count: number",
+      "first: number",
+      "name: string"
+    ],
+    "FitPlacement": [
+      "offset?: FitVec3",
+      "rotateY?: number",
+      "rotation?: FitVec3",
+      "scale?: number | FitVec3",
+      "up?: \"y\" | \"z\""
+    ],
+    "FitSuggestion": [
+      "{ change: \"move\"; id: string; by: FitVec3; } | { change: \"heights\"; id: string; points: FittedPoint[]; } | { change: \"shift\"; id: string; right: number; from: number; to: number; }"
+    ],
+    "FittedPoint": [
+      "point: FitVec3",
+      "s: number",
+      "y: number"
+    ],
+    "FitUncovered": [
+      "at: FitVec3",
+      "from: number",
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "length: number",
+      "to: number"
+    ],
+    "FitVec3": [
+      "[number, number, number]"
+    ],
+    "gapReport": [
+      "(index: SurfaceIndex, items: readonly FitItem[], opts?: GapReportOptions) => GapReport"
+    ],
+    "GapReport": [
+      "gaps: FitGap[]",
+      "items: FitItemSummary[]",
+      "surfaces: ConveyorLikeSurface[]",
+      "tolerance: number",
+      "truncated: boolean",
+      "uncovered: FitUncovered[]"
+    ],
+    "GapReportOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "centre?: CentreOptions",
+      "guides?: boolean",
+      "lift?: number",
+      "minUncovered?: number",
+      "quantile?: number",
+      "span?: number",
+      "step?: number",
+      "surfaces?: boolean | ConveyorLikeOptions",
+      "tolerance?: number"
+    ],
+    "GlbTriangles": [
+      "mesh: FitMesh",
+      "parts: FitPart[]",
+      "skipped: string[]"
+    ],
+    "guideCentre": [
+      "(index: SurfaceIndex, point: FitVec3, direction: [number, number], opts?: CentreOptions) => CentreResult"
+    ],
+    "heightAt": [
+      "(points: readonly HeightPoint[], s: number) => number"
+    ],
+    "HeightPoint": [
+      "s: number",
+      "y: number"
+    ],
+    "joinMeshes": [
+      "(meshes: readonly FitMesh[]) => FitMesh"
+    ],
+    "meshBounds": [
+      "(mesh: FitMesh) => FitBounds | null"
+    ],
+    "meshFromGlb": [
+      "(data: Uint8Array, placement?: FitPlacement) => GlbTriangles"
+    ],
+    "meshFromParts": [
+      "(parts: readonly GlbMesh[], placement?: FitPlacement) => FitMesh"
+    ],
+    "placeMesh": [
+      "(mesh: FitMesh, placement: FitPlacement) => FitMesh"
+    ],
+    "RayHit": [
+      "distance: number",
+      "point: FitVec3",
+      "triangle: number"
+    ],
+    "restAlong": [
+      "(index: SurfaceIndex, points: readonly FitVec3[], opts?: RestAlongOptions) => RestSample[]"
+    ],
+    "RestAlongOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "near?: number | \"any\" | \"path\"",
+      "quantile?: number",
+      "span?: number",
+      "step?: number"
+    ],
+    "restHeight": [
+      "(index: SurfaceIndex, x: number, z: number, opts?: RestOptions) => RestResult"
+    ],
+    "RestOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "direction?: [number, number]",
+      "near?: number",
+      "quantile?: number",
+      "span?: number"
+    ],
+    "RestResult": [
+      "coverage: number",
+      "spread: number",
+      "y: number"
+    ],
+    "RestSample": [
+      "coverage: number",
+      "point: FitVec3",
+      "s: number",
+      "spread: number",
+      "tangent: [number, number]",
+      "y: number"
+    ],
+    "scenarioItems": [
+      "(scenario: unknown) => FitItem[]"
+    ],
+    "simplifyHeights": [
+      "(samples: readonly HeightPoint[], tolerance: number) => HeightPoint[]"
+    ],
+    "SurfaceIndex": [
+      "new (mesh: FitMesh, bounds: FitBounds, cell: number, nx: number, nz: number, start: Uint32Array, items: Uint32Array) => SurfaceIndex",
+      "bounds: FitBounds",
+      "cell: number",
+      "down: (x: number, z: number, below?: number, above?: number) => number | null",
+      "mesh: FitMesh",
+      "nx: number",
+      "nz: number",
+      "ray: (origin: FitVec3, direction: FitVec3, maxDistance?: number) => RayHit | null",
+      "triangles: number"
+    ],
+    "SurfaceIndexOptions": [
+      "cell?: number"
+    ]
+  },
   "./compose": {
     "COMPOSE_LIMITS": [
       "maxDepth: 16",
