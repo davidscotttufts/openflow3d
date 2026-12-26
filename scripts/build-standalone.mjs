@@ -136,7 +136,6 @@ const NO_XR = `class WebXRManager extends EventDispatcher {
 // standard, physical, line and points materials. openflow3d.js keeps them, for pages with
 // renderers of their own.
 const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
-// Camera labels are sprites, so the scripts that show cameras keep the sprite shaders.
 const CAMERA_PAGES = new Set(['scene-cameras.js', 'scene-extra-site.js']);
 const dropShaders = (src, keepSprite) => {
   const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
