@@ -29,7 +29,13 @@ const states = new WeakMap<Object3D, State>();
 /**
  * The named nodes under `root`, each as the names from the top down to it
  * (nodes without a name are passed over; the root's own name is left out).
- * This is the list `checkRig` takes.
+ * This is the list `checkRig` takes, and the one `applyRig` looks parts up in.
+ *
+ * A node's name is the one the model file gave it when the loader kept it:
+ * GLTFLoader renames nodes (spaces to "_", the characters [ ] . : / dropped,
+ * "_1", "_2" added to a repeated name) and keeps the file's own name in
+ * `userData.name`. That one is used when it is there, so a repeated name is
+ * still the same name on each node and a path of names tells them apart.
  */
 export function partPaths(root: Object3D): string[][] {
   return list(root).paths;
@@ -40,8 +46,10 @@ function list(root: Object3D): { objects: Object3D[]; paths: string[][] } {
   const paths: string[][] = [];
   const walk = (o: Object3D, above: string[]) => {
     for (const c of o.children) {
-      const path = c.name ? [...above, c.name] : above;
-      if (c.name) {
+      const given: unknown = c.userData?.name;
+      const name = typeof given === 'string' && given ? given : c.name;
+      const path = name ? [...above, name] : above;
+      if (name) {
         objects.push(c);
         paths.push(path);
       }

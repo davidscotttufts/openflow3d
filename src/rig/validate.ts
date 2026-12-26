@@ -73,6 +73,8 @@ export function validateRig(json: unknown): RigIssue[] {
     return issues;
   }
 
+  /** The length of each valid path driver, by where it is in the file. */
+  const pathLengths = new Map<string, number>();
   const driver = (d: unknown, at: string, type: unknown, inPath: boolean) => {
     if (!isObj(d)) return err(at, `must be a driver { type, … }, got ${what(d)}`);
     const kinds = inPath ? RIG_DRIVER_TYPES.filter((k) => k !== 'path') : RIG_DRIVER_TYPES;
@@ -103,8 +105,11 @@ export function validateRig(json: unknown): RigIssue[] {
       if (type !== 'prismatic') err(`${at}.type`, 'a path drives a prismatic joint only');
       if (!Array.isArray(d.points) || d.points.length < 2) err(`${at}.points`, `must be a list of at least two [x, y, z] points, got ${what(d.points)}`);
       else if (d.points.length > L.maxPathPoints) err(`${at}.points`, `has ${d.points.length} points: the most is ${L.maxPathPoints}`);
-      else if (d.points.every((p: unknown, i: number) => (isVec3(p) ? true : (err(`${at}.points[${i}]`, `must be [x, y, z], three finite numbers, got ${what(p)}`), false))) && !(pathLength(d.points as RigVec3[]) > 0)) {
-        err(`${at}.points`, 'the path has no length: every point is the same');
+      else if (d.points.every((p: unknown, i: number) => (isVec3(p) ? true : (err(`${at}.points[${i}]`, `must be [x, y, z], three finite numbers, got ${what(p)}`), false)))) {
+        const length = pathLength(d.points as RigVec3[]);
+        if (!(length > 0)) err(`${at}.points`, 'the path has no length: every point is the same');
+        else if (!Number.isFinite(length)) err(`${at}.points`, 'the path is too long to measure: its points are too far apart');
+        else pathLengths.set(at, length);
       }
       if (d.from === undefined) err(`${at}.from`, 'is missing: the driver that gives the distance along the path');
       else driver(d.from, `${at}.from`, type, true);
@@ -181,6 +186,9 @@ export function validateRig(json: unknown): RigIssue[] {
       if (fixed) err(`${at}.driver`, 'a fixed joint does not move: leave the driver out');
       else driver(j.driver, `${at}.driver`, type, false);
     }
+    // On a path, the value is a distance along it: a rest beyond its ends would be cut quietly.
+    const along = pathLengths.get(`${at}.driver`);
+    if (onPath && along !== undefined && isNum(j.rest) && (j.rest < 0 || j.rest > along)) err(`${at}.rest`, `${j.rest} is not on the path, which is ${+along.toPrecision(6)} m long: give a distance from 0 to that`);
   });
 
   // Parents: each a joint of the file, and no joint above itself.

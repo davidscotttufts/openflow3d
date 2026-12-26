@@ -15366,6 +15366,9 @@
     "rotate": [
       "(q: RigQuat, v: RigVec3) => RigVec3"
     ],
+    "sanitizePartName": [
+      "(name: string) => string"
+    ],
     "signalValue": [
       "(signals: RigSignals | undefined, name: string) => number | undefined"
     ],

@@ -2501,6 +2501,7 @@
     "RigVec3": "type",
     "rigWarnings": "function",
     "rotate": "function",
+    "sanitizePartName": "function",
     "signalValue": "function",
     "simulationSignals": "function",
     "validateRig": "function"

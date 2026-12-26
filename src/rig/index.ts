@@ -5,7 +5,7 @@
 export { RIG_DRIVER_TYPES, RIG_FIELDS, RIG_JOINT_FIELDS, RIG_JOINT_TYPES, RIG_LIMITS } from './spec.js';
 export type { Rig, RigConstantDriver, RigDriver, RigIssue, RigJoint, RigJointType, RigKeysDriver, RigLimits, RigPathDriver, RigQuat, RigSignalDriver, RigVec3 } from './spec.js';
 export { RigError, assertRig, rigWarnings, validateRig } from './validate.js';
-export { checkRig, partLabel, partPath, resolvePart } from './parts.js';
+export { checkRig, partLabel, partPath, resolvePart, sanitizePartName } from './parts.js';
 export type { PartName, RigPartIssue } from './parts.js';
 export { driverValue, keysValue, pathLength, pathPoint, signalValue } from './driver.js';
 export type { RigSignals } from './driver.js';

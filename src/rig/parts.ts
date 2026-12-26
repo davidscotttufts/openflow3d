@@ -14,25 +14,51 @@ export const partPath = (part: RigJoint['part']): string[] => (typeof part === '
 export const partLabel = (part: RigJoint['part']): string => partPath(part).join(' > ');
 
 /**
+ * A node name as three.js keeps it: white space becomes "_", and the
+ * characters [ ] . : / are dropped. three.js renames every node this way when
+ * it loads a model, because those characters have a meaning in its animation
+ * paths ("Door.001" loads as "Door001", "Lift Carriage" as "Lift_Carriage").
+ * The same rule as `PropertyBinding.sanitizeNodeName`, written here so this
+ * file needs no three.js; a test holds the two together.
+ */
+export function sanitizePartName(name: string): string {
+  return name.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
+}
+
+function matches(want: readonly string[], names: readonly PartName[], same: (a: string, b: string) => boolean): number[] {
+  const last = want[want.length - 1]!;
+  const out: number[] = [];
+  names.forEach((n, i) => {
+    const path = typeof n === 'string' ? [n] : n;
+    if (!path.length || !same(path[path.length - 1]!, last)) return;
+    let k = 0;
+    for (let j = 0; j < path.length - 1 && k < want.length - 1; j++) if (same(path[j]!, want[k]!)) k++;
+    if (k === want.length - 1) out.push(i);
+  });
+  return out;
+}
+
+const exactly = (a: string, b: string) => a === b;
+const sanitised = (a: string, b: string) => a === b || sanitizePartName(a) === sanitizePartName(b);
+
+/**
  * The nodes a part names, as indices into `names`. A part given as one name
  * matches every node with that name. A part given as a list matches a node
  * with the last name whose ancestors hold the earlier names in that order
  * (other nodes may lie between). One index means the part is found; none
  * means it is missing; more means the name repeats and the part needs a
  * longer path.
+ *
+ * Names are compared exactly first. Only when nothing matches exactly are
+ * they compared as three.js keeps them (`sanitizePartName`), so a rig that
+ * says "Door.001" finds a node listed as "Door001", and the other way round.
+ * Two nodes that are the same only after that ("Door.001" and "Door001" in
+ * one model, asked for as "Door 001") both come back: the part is ambiguous.
  */
 export function resolvePart(part: RigJoint['part'], names: readonly PartName[]): number[] {
   const want = partPath(part);
-  const last = want[want.length - 1];
-  const out: number[] = [];
-  names.forEach((n, i) => {
-    const path = typeof n === 'string' ? [n] : n;
-    if (!path.length || path[path.length - 1] !== last) return;
-    let k = 0;
-    for (let j = 0; j < path.length - 1 && k < want.length - 1; j++) if (path[j] === want[k]) k++;
-    if (k === want.length - 1) out.push(i);
-  });
-  return out;
+  const exact = matches(want, names, exactly);
+  return exact.length ? exact : matches(want, names, sanitised);
 }
 
 /** A problem `checkRig` found: a joint whose part the model does not have, or has more than once. */
@@ -65,10 +91,13 @@ export function checkRig(rig: Pick<Rig, 'joints'>, partNames: readonly PartName[
     const want = partPath(j.part);
     const last = want[want.length - 1]!;
     if (found.length > 1) {
-      out.push({ path, joint: j.id, message: `"${partLabel(j.part)}" is the name of ${found.length} nodes in the model: give a path of names, from an ancestor down to the part` });
+      const names = new Set(found.map((k) => (typeof partNames[k] === 'string' ? partNames[k] : (partNames[k] as readonly string[]).at(-1))));
+      // Nodes with different names that are one name as three.js keeps them: a longer path may not tell them apart.
+      const how = names.size > 1 ? `matches ${found.length} nodes in the model whose names differ only in spaces or the characters [ ] . : / (three.js drops those): write the name exactly as the model has it, or give a path of names` : `is the name of ${found.length} nodes in the model: give a path of names, from an ancestor down to the part`;
+      out.push({ path, joint: j.id, message: `"${partLabel(j.part)}" ${how}` });
       return;
     }
-    if (lasts.includes(last)) {
+    if (lasts.some((n) => sanitised(n, last))) {
       out.push({ path, joint: j.id, message: `the model has a node "${last}", but not under "${want.slice(0, -1).join(' > ')}"` });
       return;
     }

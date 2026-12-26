@@ -31,7 +31,9 @@ export function keysValue(driver: Pick<RigKeysDriver, 'keys' | 'curve' | 'loop'>
   const a = keys[lo]!;
   const b = keys[hi]!;
   if (driver.curve === 'step' || !(b[0] > a[0])) return a[1];
-  return a[1] + ((b[1] - a[1]) * (at - a[0])) / (b[0] - a[0]);
+  // As a weighted mean, not a[1] + (b[1] − a[1]) × f: the difference of two very large values is not a finite number.
+  const f = (at - a[0]) / (b[0] - a[0]);
+  return a[1] * (1 - f) + b[1] * f;
 }
 
 /** The length of the polyline through `points`, in metres. */
@@ -58,18 +60,24 @@ export function pathPoint(points: readonly RigVec3[], distance: number): RigVec3
 /**
  * What a driver gives at time `t` with these signals, before the joint's
  * limits. `undefined` when it reads a signal that is not there (`missing`
- * then names it): the joint keeps its rest value.
+ * then names it): the joint keeps its rest value. A signal whose scaled
+ * value is not a finite number (a scale of 1e308, say) counts as not there.
+ * The value given is always a finite number.
  */
 export function driverValue(driver: RigDriver, t: number, signals?: RigSignals): { value: number | undefined; missing?: string } {
   switch (driver.type) {
     case 'constant':
       return { value: driver.value };
-    case 'keys':
-      return { value: keysValue(driver, t) };
+    case 'keys': {
+      const v = keysValue(driver, t);
+      // Keys are finite numbers in a valid rig; a time that is not gives none.
+      return { value: Number.isFinite(v) ? v : undefined };
+    }
     case 'signal': {
       const s = signalValue(signals, driver.signal);
       if (s === undefined) return { value: undefined, missing: driver.signal };
       let v = s * (driver.scale ?? 1) + (driver.offset ?? 0);
+      if (!Number.isFinite(v)) return { value: undefined, missing: driver.signal };
       if (driver.min !== undefined && v < driver.min) v = driver.min;
       if (driver.max !== undefined && v > driver.max) v = driver.max;
       return { value: v };

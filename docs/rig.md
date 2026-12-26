@@ -95,7 +95,9 @@ reports keys that ask for more.
 | `{ "type": "path", "points": [[0, 0, 0], [0, 2, 0], [3, 2, 0]], "from": { … } }` | For a prismatic joint: the part moves along the polyline instead of along an axis. `from` is a constant, keys or a signal that gives the distance along it in metres. |
 
 A joint with no driver stays at rest. So does a joint whose signal was not
-given; the pose's `missing` names the signal.
+given; the pose's `missing` names the signal. A signal whose scaled value is
+not a finite number (a `scale` of 1e308, say) counts as not given. A driver
+never gives infinity.
 
 ## Checking a rig
 
@@ -106,6 +108,7 @@ list means the rig is valid. It refuses, among other things:
 - a `parent` that is not a joint of the file, with the nearest id;
 - joints that ride on each other in a ring (`a → b → a`);
 - a `rest` outside the limits, a `min` over a `max`;
+- a `rest` that is not on the joint's path (under 0, or over the path's length);
 - an axis, limits or a driver on a fixed joint.
 
 `rigWarnings(rig)` is apart from that. It lists what works but is probably not
@@ -138,6 +141,33 @@ if (issues.length !== 1 || issues[0]!.suggestion !== 'Cariage') throw new Error(
 Give each name as a list, the names from the root down to the node, where the
 rig uses part paths. `partPaths(object3d)` in `openflow3d/rig/three` makes that
 list from a three.js object.
+
+### Names after loading
+
+three.js renames nodes when it loads a model. White space becomes `_`, the
+characters `[ ] . : /` are dropped, and a repeated name gets `_1`, `_2`. So
+`Door.001` in the file is `Door001` on the loaded object, `Lift Carriage` is
+`Lift_Carriage`, and the second `Wheel` is `Wheel_1`.
+
+A rig can use the names as the model file has them. This is how they are
+matched:
+
+- GLTFLoader keeps the file's own name in `userData.name`. `partPaths` and
+  `applyRig` use that name when it is there, and the object's `name`
+  otherwise. So both wheels are still `Wheel`, and a path of names tells them
+  apart: `["Front Axle", "Wheel"]` and `["Rear Axle", "Wheel"]`. `Wheel_1` is
+  the loader's own invention and is not a name to write in a rig.
+- Names are compared exactly first. Only when nothing matches exactly are they
+  compared as three.js keeps them (`sanitizePartName`, the same rule as
+  three's `PropertyBinding.sanitizeNodeName`). So `Door001` in a rig finds
+  `Door.001` in the model, and the other way round.
+- An exact match wins. When two nodes are the same only after that rule
+  (`Door.001` and `Door:001`, asked for as `Door/001`), the part is ambiguous:
+  `checkRig` reports it and `applyRig` skips the joint. Neither picks one.
+
+`checkRig` and `applyRig` use the same look-up, so they agree on the same
+model. A loader other than GLTFLoader may not keep the file's names; then
+write the names as the loaded objects have them.
 
 ### Limits
 
