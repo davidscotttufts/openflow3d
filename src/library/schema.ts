@@ -2,7 +2,7 @@
 // `validateLibrary` and `validateBrick` check more than a schema can (a `${name}`
 // that names no parameter, a pointer that leads nowhere, a port off its track's
 // end, the same brick twice); keep them in step.
-import { BRICK_FUNCTIONS, LIBRARY_FORMAT, LIBRARY_LIMITS, PARAM_TYPES, PORT_KINDS } from './spec.js';
+import { BRICK_FUNCTIONS, LIBRARY_FORMAT, LIBRARY_LIMITS, BRICK_PARAM_TYPES, PORT_KINDS } from './spec.js';
 
 const L = LIBRARY_LIMITS;
 const id = { type: 'string', minLength: 1, maxLength: L.maxId, pattern: '^[a-z0-9][a-z0-9-]*$' };
@@ -28,10 +28,11 @@ const param = {
   required: ['type'],
   additionalProperties: false,
   properties: {
-    type: { enum: [...PARAM_TYPES] },
+    type: { enum: [...BRICK_PARAM_TYPES] },
     title: { ...title, description: 'A short name to show beside the input.' },
     description: longText,
-    default: { ...scalar, description: 'The value when none is given. A parameter without one must be in "required".' },
+    default: { ...scalar, description: 'The value when none is given. A parameter without one must be in "required" or be optional. A node parameter has none.' },
+    optional: { type: 'boolean', description: 'true: the parameter may be left out, and what would hold its value (a field, an entry of a list) is then left out of the brick. It has no default and is not in "required".' },
     minimum: { type: 'number', description: 'The least a number or integer may be.' },
     maximum: { type: 'number', description: 'The most a number or integer may be.' },
     enum: { type: 'array', minItems: 1, maxItems: L.maxEnum, items: { type: ['number', 'string'], maxLength: L.maxString }, description: 'The values a number, an integer or a text may take.' },
@@ -104,8 +105,18 @@ const brick = {
         required: ['pointer'],
         additionalProperties: false,
         oneOf: [{ required: ['param'] }, { required: ['expr'] }],
+        not: { required: ['node', 'port'] },
         properties: {
-          pointer: { type: 'string', minLength: 1, maxLength: L.maxPointer, pattern: '^/(fragment|ports)/', description: 'An RFC 6901 JSON pointer into the brick, to a value that is there: "/fragment/nodes/0/speed", "/ports/1/position/0", "/ports/1/heading".' },
+          pointer: {
+            type: 'string',
+            minLength: 1,
+            maxLength: L.maxPointer,
+            pattern: '^/',
+            description:
+              'An RFC 6901 JSON pointer into the brick: "/fragment/nodes/0/speed", "/ports/1/position/0", "/ports/1/heading". With "node" or "port" it starts inside that node or port: "/speed", "/position/0".',
+          },
+          node: { type: 'string', minLength: 1, maxLength: L.maxTitle, description: 'The id of a node of the fragment that "pointer" starts at. A pointer that starts with "/fragment" must lead into that node.' },
+          port: { type: 'string', minLength: 1, maxLength: L.maxId, description: 'The id of a port of the brick that "pointer" starts at. A pointer that starts with "/ports" must lead into that port.' },
           param: { type: 'string', maxLength: L.maxId, description: 'The parameter whose value goes there.' },
           expr: { type: 'string', minLength: 1, maxLength: L.maxExpr, description: `Arithmetic over number parameters whose result goes there: numbers, names, + - * / ^, brackets, ${BRICK_FUNCTIONS.join(', ')}.` },
         },

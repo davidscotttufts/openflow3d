@@ -16059,13 +16059,21 @@
     "BRICK_PARAM_FIELDS": [
       "readonly [\"type\", \"title\", \"description\", \"default\", \"minimum\", \"maximum\", \"enum\", \"maxLength\"]"
     ],
+    "BRICK_PARAM_KEYS": [
+      "readonly [\"type\", \"title\", \"description\", \"default\", \"minimum\", \"maximum\", \"enum\", \"maxLength\", \"optional\"]"
+    ],
+    "BRICK_PARAM_TYPES": [
+      "readonly [\"number\", \"integer\", \"boolean\", \"string\", \"node\"]"
+    ],
     "BRICK_PORT_FIELDS": [
       "readonly [\"id\", \"kind\", \"key\", \"title\", \"position\", \"heading\", \"tolerance\", \"port\", \"track\"]"
     ],
     "BrickBinding": [
       "expr?: string",
+      "node?: string",
       "param?: string",
-      "pointer: string"
+      "pointer: string",
+      "port?: string"
     ],
     "brickDigest": [
       "(brick: Brick) => string"
@@ -16081,6 +16089,11 @@
       "title?: string",
       "url?: string"
     ],
+    "BrickNodeRef": [
+      "node: string",
+      "param: string",
+      "path: string"
+    ],
     "BrickParam": [
       "default?: string | number | boolean",
       "description?: string",
@@ -16088,6 +16101,7 @@
       "maxLength?: number",
       "maximum?: number",
       "minimum?: number",
+      "optional?: boolean",
       "title?: string",
       "type: \"string\" | \"number\" | \"boolean\" | \"integer\""
     ],
@@ -16096,6 +16110,9 @@
       "properties: Record<string, BrickParam>",
       "required?: string[]",
       "type: \"object\""
+    ],
+    "BrickParamType": [
+      "\"string\" | \"number\" | \"boolean\" | \"node\" | \"integer\""
     ],
     "BrickPort": [
       "heading: number",
@@ -16132,6 +16149,9 @@
     "compatiblePorts": [
       "(a: InstantiatedBrick, b: InstantiatedBrick) => PortPair[]"
     ],
+    "composeBricks": [
+      "(site: SiteSpec, bricks: Iterable<InstantiatedBrick>, options?: ComposeOptions) => ScenarioSpec"
+    ],
     "findBrick": [
       "(library: Library | LoadedLibrary, id: string, version?: string) => Brick | undefined"
     ],
@@ -16143,6 +16163,7 @@
       "fragmentName: string",
       "id: string",
       "models: BrickModel[]",
+      "nodeRefs: BrickNodeRef[]",
       "ports: BrickPort[]",
       "title: string",
       "values: BrickValues",
@@ -16239,6 +16260,12 @@
     "nearestSnap": [
       "(placed: readonly PlacedBrick[], candidate: InstantiatedBrick, placement: BrickTransform, maxDistance: number, options?: { maxAngle?: number; }) => Snap | null"
     ],
+    "nodeParam": [
+      "(options?: { title?: string; description?: string; optional?: boolean; }) => BrickParam"
+    ],
+    "nodeRefIssues": [
+      "(site: SiteSpec, bricks: Iterable<InstantiatedBrick>) => LibraryIssue[]"
+    ],
     "OpenedLibrary": [
       "library: LoadedLibrary",
       "meta: BundleMeta",
@@ -16254,7 +16281,8 @@
       "\"string\" | \"number\" | \"boolean\" | \"integer\""
     ],
     "place": [
-      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string) => Placement"
+      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string) => Placement",
+      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string, options: { meeting?: boolean | readonly PlacedBrick[]; }) => Placement"
     ],
     "placeAt": [
       "(b: BrickInstance, transform: BrickTransform) => Placement"
@@ -16271,6 +16299,7 @@
     ],
     "Placement": [
       "edits: PlacementEdits",
+      "joined?: { a: string; portA: string; portB: string; }[]",
       "transform: BrickTransform"
     ],
     "PlacementEdits": [

@@ -88,6 +88,30 @@ A fragment names only its own nodes. It reaches the rest of the site only
 through its ports, so a track exit or an output naming a node it doesn't have
 is an error that names the fragment and the field.
 
+There is one exception, for where a load is going rather than which track it
+runs onto. In a destination (`load.dest`, also an entry of a `dest` list) and
+in an order release (`release.from`, `release.to` of `demand`), an id that
+starts with `/` names a node of the whole site by its composed id:
+
+```json
+{ "type": "source", "id": "arrivals", "output": "belt", "rate": 120, "load": { "dest": "/pack:bench" } }
+```
+
+- After the `/` comes the id as the composed scenario has it: the ids of the
+  placed fragments joined by `:`, then the node's id (`/pack:bench`,
+  `/cell:line:bench`, `/bench` for one of the site's own nodes). `/`, `//x`
+  and `/a/b` are errors.
+- It is not renamed when the fragment is placed, and the `/` is taken off in
+  the scenario.
+- Once the site is composed, each one is looked up. A node that is not there
+  is an error with the fragment's own field:
+  `fragments.infeed.nodes[0].load.dest: "/pack:bnch" names a node the composed site does not have (did you mean "/pack:bench"?)`.
+- It is read nowhere else. In an exit, an output, a chute, a crew, a failure,
+  a KPI or an equipment record it is an error: tracks join only through
+  ports.
+
+A brick's `node` parameter
+([library.md](library.md#naming-a-node-of-the-site)) is written this way.
 
 ### An aisle's front lane as a port
 
@@ -188,6 +212,8 @@ its path, for example:
 | Fragments in a loop | `fragments.b.use[0].fragment: fragments use each other in a loop: a → b → a` |
 | Limits (`COMPOSE_LIMITS`) | nested more than 16 deep; more than 10,000 fragments placed in all; more than 100,000 nodes; more than 1,000 fragments in `fragments` |
 | A fragment naming a node it doesn't have | `fragments.belt.nodes[0].exits[0]: unknown node "nowhere" in fragment "belt"; a fragment names only its own nodes, and reaches others through its ports` |
+| A `/id` that names no node of the composed site | `fragments.infeed.nodes[0].load.dest: "/pack:bnch" names a node the composed site does not have (did you mean "/pack:bench"?)` |
+| A `/id` where it is not read | `fragments.belt.nodes[0].exits[0]: "/pack:in" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports` |
 
 `validateComposeFile(file)` checks the shape of one site or fragment file on its
 own, without composing.

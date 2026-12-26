@@ -12,14 +12,16 @@ import { libraryPath, libraryUrl } from './ref.js';
 import {
   BRICK_FIELDS,
   BRICK_MODEL_FIELDS,
-  BRICK_PARAM_FIELDS,
+  BRICK_PARAM_KEYS,
   BRICK_PORT_FIELDS,
   LIBRARY_LIMITS,
-  PARAM_TYPES,
+  BRICK_PARAM_TYPES,
   PORT_KINDS,
   type Brick,
   type BrickModel,
+  type BrickNodeRef,
   type BrickParam,
+  type BrickParamType,
   type BrickPort,
   type BrickValues,
   type InstantiatedBrick,
@@ -110,8 +112,22 @@ function reference(o: Obj, at: string, err: Err): void {
 }
 
 /** Is `v` a sound value for the parameter? The reason it is not, or null. */
+/** A `node` parameter. (`BrickParam.type` says `ParamType` until 2.0; a library may also give `node`.) */
+const isNodeParam = (p: BrickParam | undefined): boolean => (p?.type as BrickParamType | undefined) === 'node';
+
 function valueProblem(p: BrickParam, v: unknown): string | null {
   if (p.type === 'boolean') return typeof v === 'boolean' ? null : `must be true or false, got ${show(v)}`;
+  if (isNodeParam(p)) {
+    if (typeof v !== 'string' || !v) return `must be the id of a node of the site, like "pack:bench", got ${show(v)}`;
+    if (v.length > L.maxTitle) return `is ${v.length} characters long: the most is ${L.maxTitle}`;
+    // eslint-disable-next-line no-control-regex
+    const parts = v.split(':');
+    const node = parts.pop()!;
+    if (v.includes('/') || !node || v !== v.trim() || /[\u0000-\u001f\u007f]/.test(v) || !parts.every((part) => NAME.test(part))) {
+      return `must be a node's id as it is in the composed site, like "pack:bench": the ids of the placed bricks joined by ":", then the node's id, with no "/" in front or inside, no space at either end and no control character, got ${show(v)}`;
+    }
+    return null;
+  }
   if (p.type === 'string') {
     if (typeof v !== 'string') return `must be text, got ${show(v)}`;
     const most = Math.min(isNum(p.maxLength) ? p.maxLength : L.maxString, L.maxString);
@@ -171,12 +187,15 @@ function checkParams(params: unknown, at: string, err: Err): Map<string, BrickPa
       ok = false;
       err(path, message);
     };
-    unknownFields(p, BRICK_PARAM_FIELDS, pa, e);
-    if (typeof p.type !== 'string' || !(PARAM_TYPES as readonly string[]).includes(p.type)) {
-      e(`${pa}.type`, `must be one of ${PARAM_TYPES.join(', ')}, got ${show(p.type)}`);
+    unknownFields(p, BRICK_PARAM_KEYS, pa, e);
+    if (typeof p.type !== 'string' || !(BRICK_PARAM_TYPES as readonly string[]).includes(p.type)) {
+      e(`${pa}.type`, `must be one of ${BRICK_PARAM_TYPES.join(', ')}, got ${show(p.type)}`);
       continue;
     }
     const numeric = p.type === 'number' || p.type === 'integer';
+    const node = p.type === 'node';
+    if (p.optional !== undefined && typeof p.optional !== 'boolean') e(`${pa}.optional`, `must be true or false, got ${show(p.optional)}`);
+    const optional = p.optional === true;
     text(p.title, `${pa}.title`, L.maxTitle, e);
     text(p.description, `${pa}.description`, L.maxText, e);
     for (const k of ['minimum', 'maximum'] as const) {
@@ -190,7 +209,8 @@ function checkParams(params: unknown, at: string, err: Err): Map<string, BrickPa
       else if (!(Number.isInteger(p.maxLength) && (p.maxLength as number) >= 0 && (p.maxLength as number) <= L.maxString)) e(`${pa}.maxLength`, `must be a whole number from 0 to ${L.maxString}, got ${show(p.maxLength)}`);
     }
     if (p.enum !== undefined) {
-      if (p.type === 'boolean') e(`${pa}.enum`, 'is for numbers and text: a boolean is already true or false');
+      if (node) e(`${pa}.enum`, 'is for numbers and text: a library cannot know the ids of a site');
+      else if (p.type === 'boolean') e(`${pa}.enum`, 'is for numbers and text: a boolean is already true or false');
       else if (!Array.isArray(p.enum) || !p.enum.length) e(`${pa}.enum`, 'must be a list of at least one value');
       else if (p.enum.length > L.maxEnum) e(`${pa}.enum`, `has ${p.enum.length} entries: the most is ${L.maxEnum}`);
       else
@@ -200,9 +220,12 @@ function checkParams(params: unknown, at: string, err: Err): Map<string, BrickPa
           else if ((p.enum as unknown[]).indexOf(v) !== i) e(`${pa}.enum[${i}]`, `${show(v)} is listed twice`);
         });
     }
+    if (optional && required.includes(name)) e(`${pa}.optional`, 'is true, and the parameter is in "required": it is one or the other');
     if (p.default === undefined) {
-      if (!required.includes(name)) e(pa, 'needs a "default", or to be in "required"');
-    } else if (ok) {
+      if (!required.includes(name) && !optional) e(pa, node ? 'a node parameter has no default: put it in "required", or give it "optional": true' : 'needs a "default", or to be in "required", or "optional": true');
+    } else if (node) e(`${pa}.default`, 'a node parameter has no default: a library cannot know the ids of a site');
+    else if (optional) e(`${pa}.default`, 'an optional parameter has no default: with one it would never be left out');
+    else if (ok) {
       const problem = valueProblem(p as unknown as BrickParam, p.default);
       if (problem) e(`${pa}.default`, problem);
     }
@@ -226,6 +249,7 @@ function checkFragmentValues(fragment: Obj, at: string, params: Map<string, Bric
     } else if (typeof v === 'string') {
       if (params && v.includes('${')) {
         const found = textParams(v);
+        for (const name of new Set(found.names)) if (isNodeParam(params.get(name))) err(path, `\${${name}} is a node parameter: it goes in through a "bind" entry, whole, not inside a text`);
         for (const name of new Set(found.names)) if (!params.has(name)) err(path, `\${${name.length > 40 ? `${name.slice(0, 40)}…` : name}} names no parameter of the brick${near(name, params.keys())} (write "$\${" for a plain "\${")`);
         if (found.unclosed >= 0) err(path, `has a "\${" at character ${found.unclosed + 1} with no "}" after a name (write "$\${" for a plain "\${")`);
       }
@@ -307,6 +331,55 @@ function checkPorts(ports: unknown, fragment: unknown, at: string, err: Err): vo
   });
 }
 
+/** Where a `node` parameter may go, as compose reads a reference to a node of the whole site. */
+const NODE_REF_AT = /^fragment\/.*(\/dest(\/(0|[1-9][0-9]*))?|\/release\/(from|to)\/(0|[1-9][0-9]*))$/;
+
+/**
+ * The whole pointer of a `bind` entry that names its node or port by id.
+ * `parts` starts inside that node or port, or is the whole pointer already
+ * (it starts with "fragment" for a node, "ports" for a port) and must then
+ * lead into the one with that id. Throws an Error that says what is wrong.
+ */
+function withinById(brick: Obj, kind: 'node' | 'port', id: unknown, parts: string[]): string[] {
+  const list: unknown = kind === 'node' ? (isObj(brick.fragment) ? brick.fragment.nodes : undefined) : brick.ports;
+  const items = Array.isArray(list) ? list : [];
+  const where = kind === 'node' ? 'the fragment' : 'the brick';
+  if (typeof id !== 'string' || !id) throw new Error(`"${kind}" must be the id of a ${kind} of ${where}, got ${show(id)}`);
+  const found: number[] = [];
+  items.forEach((x, i) => isObj(x) && x.id === id && found.push(i));
+  if (!found.length) throw new Error(`${where} has no ${kind} ${show(id)}${near(id, items.flatMap((x) => (isObj(x) && typeof x.id === 'string' ? [x.id] : [])))}`);
+  if (found.length > 1) throw new Error(`${where} has ${found.length} ${kind}s with the id ${show(id)}`);
+  const index = found[0]!;
+  const prefix = kind === 'node' ? ['fragment', 'nodes'] : ['ports'];
+  if (parts[0] !== prefix[0]) return [...prefix, String(index), ...parts];
+  // A whole pointer and an id: the two must name the same thing.
+  const given = parts[prefix.length];
+  if (!prefix.every((part, i) => parts[i] === part) || given === undefined || !/^(0|[1-9][0-9]*)$/.test(given)) throw new Error(`starts with "/${prefix[0]}", so it must be a whole pointer into "/${prefix.join('/')}/<index>" to go with "${kind}": ${show(id)}; or start it inside the ${kind}`);
+  if (Number(given) !== index) {
+    const other = items[Number(given)];
+    throw new Error(`leads into ${prefix[prefix.length - 1]}[${given}]${isObj(other) && typeof other.id === 'string' ? `, ${show(other.id)}` : ''}, but "${kind}" says ${show(id)}, which is ${prefix[prefix.length - 1]}[${index}]`);
+  }
+  return parts;
+}
+
+/** Stands where a value was left out, until `sweep` takes it away. */
+const GONE = { gone: true };
+
+/** Take out every field and list entry marked `GONE`. */
+function sweep(v: unknown): void {
+  if (Array.isArray(v)) {
+    for (let i = v.length - 1; i >= 0; i--) {
+      if (v[i] === GONE) v.splice(i, 1);
+      else sweep(v[i]);
+    }
+  } else if (v && typeof v === 'object') {
+    for (const k of Object.keys(v)) {
+      if ((v as Obj)[k] === GONE) delete (v as Obj)[k];
+      else sweep((v as Obj)[k]);
+    }
+  }
+}
+
 /** One sound entry of `bind`: where it goes and what goes there. */
 interface Binding {
   index: number;
@@ -330,12 +403,15 @@ function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err:
       ok = false;
       err(path, message);
     };
-    unknownFields(b, ['pointer', 'param', 'expr'], ba, e);
+    unknownFields(b, ['pointer', 'node', 'port', 'param', 'expr'], ba, e);
     let parts: string[] = [];
     let numeric = false;
-    if (text(b.pointer, `${ba}.pointer`, L.maxPointer, e, true)) {
+    if (b.node !== undefined && b.port !== undefined) e(ba, 'has both "node" and "port": give one');
+    else if (text(b.pointer, `${ba}.pointer`, L.maxPointer, e, true)) {
       try {
         parts = parsePointer(b.pointer);
+        if (b.node !== undefined) parts = withinById(brick, 'node', b.node, parts);
+        else if (b.port !== undefined) parts = withinById(brick, 'port', b.port, parts);
         if (parts[0] !== 'fragment' && parts[0] !== 'ports') throw new Error('must lead into "/fragment" or "/ports"');
         if (parts[0] === 'fragment' && parts.length === 2 && (parts[1] === 'compose' || parts[1] === 'kind')) throw new Error(`may not replace the fragment's "${parts[1]}"`);
         if (parts[0] === 'ports') {
@@ -359,8 +435,10 @@ function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err:
     else if (b.param !== undefined) {
       if (typeof b.param !== 'string' || !params.has(b.param)) e(`${ba}.param`, `${show(b.param)} is not a parameter of the brick${typeof b.param === 'string' ? near(b.param, params.keys()) : ''}`);
       else {
-        const t = params.get(b.param)!.type;
+        const t = params.get(b.param)!.type as BrickParamType;
         if (numeric && t !== 'number' && t !== 'integer') e(`${ba}.param`, `a port's position and heading are numbers; "${b.param}" is a ${t}`);
+        else if (numeric && params.get(b.param)!.optional) e(`${ba}.param`, `"${b.param}" is optional, and a port's position and heading can't be left out`);
+        else if (t === 'node' && parts.length && !NODE_REF_AT.test(parts.join('/'))) e(`${ba}.pointer`, `"${b.param}" is a node parameter: it goes only where a load is sent ("…/dest", "…/dest/0") or orders are released ("…/release/to/0", "…/release/from/0")`);
         one.param = b.param;
       }
     } else if (text(b.expr, `${ba}.expr`, L.maxExpr, e, true)) {
@@ -370,6 +448,7 @@ function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err:
           const p = params.get(name);
           if (!p) throw new Error(`"${name}" is not a parameter of the brick${near(name, params.keys())}`);
           if (p.type !== 'number' && p.type !== 'integer') throw new Error(`"${name}" is a ${p.type}: an expression takes numbers`);
+          if (numeric && p.optional) throw new Error(`"${name}" is optional, and a port's position and heading can't be left out`);
         }
       } catch (x) {
         e(`${ba}.expr`, reason(x));
@@ -469,6 +548,7 @@ function resolveValues(params: Map<string, BrickParam>, required: readonly strin
   for (const [name, p] of params) {
     const v = Object.hasOwn(given, name) ? given[name] : undefined;
     if (v === undefined) {
+      if (p.optional === true) continue;
       if (required.includes(name) || p.default === undefined) err(`${base}.${name}`, 'is required: the brick needs a value for it');
       else out[name] = p.default;
       continue;
@@ -485,6 +565,8 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** Fill every text of a fragment in place. */
 function fillFragment(v: unknown, path: string, values: BrickValues, err: Err): unknown {
   if (typeof v === 'string') {
+    // A text that needs an optional parameter left out goes with it.
+    if (v.includes('${') && textParams(v).names.some((n) => !Object.hasOwn(values, n))) return GONE;
     const s = fillText(v, values);
     // Only a text its parameters made longer: "$${" alone makes one shorter.
     if (s.length > v.length && s.length > L.maxText) err(path, `is ${s.length} characters long once its parameters are filled in: the most is ${L.maxText}`);
@@ -507,9 +589,16 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
   const before = issues.length;
   const filled = { fragment: clone(brick.fragment) as unknown as Obj, ports: clone(brick.ports) };
   fillFragment(filled.fragment, at('fragment'), values, err);
+  const nodeRefs: BrickNodeRef[] = [];
   for (const b of checked.bind) {
     const ba = at(`bind[${b.index}]`);
     let v: number | boolean | string;
+    // An optional parameter left out: what it would fill is left out too.
+    if ((b.expr ? b.expr.names : [b.param!]).some((n) => !Object.hasOwn(values, n))) {
+      const { parent, key } = followPointer(filled, b.parts);
+      (parent as Obj)[key as string] = GONE;
+      continue;
+    }
     if (b.expr) {
       v = evalBrickExpr(b.expr.node, values);
       if (!Number.isFinite(v)) {
@@ -517,9 +606,15 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
         continue;
       }
     } else v = values[b.param!]!;
+    if (!b.expr && isNodeParam(checked.params.get(b.param!))) {
+      // Compose reads "/id" there as a node of the whole site.
+      nodeRefs.push({ param: b.param!, node: v as string, path: b.parts.slice(1).reduce((path, part) => (/^(0|[1-9][0-9]*)$/.test(part) ? `${path}[${part}]` : path ? `${path}.${part}` : part), '') });
+      v = `/${v as string}`;
+    }
     const { parent, key } = followPointer(filled, b.parts);
     (parent as Obj)[key as string] = v;
   }
+  sweep(filled.fragment);
   if (issues.length > before) return null;
 
   // The fragment must still be one compose reads, and the ports still sound.
@@ -576,7 +671,8 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
   if (Object.keys(fragPorts).length) fragment.ports = fragPorts;
   const fragmentName = fragmentNameOf(brick.id, brick.version, values);
   // Placed alone in a site it must compose: that runs the scenario's own checks over its nodes.
-  if (nodes.size) {
+  // Not when it names a node of the site: there is no such node until the site is composed (`composeBricks` checks it then).
+  if (nodes.size && !nodeRefs.length) {
     try {
       composeScenario({ compose: 1, kind: 'site', fragments: { [fragmentName]: fragment }, use: [{ id: 'brick', fragment: fragmentName }] });
     } catch (e) {
@@ -589,7 +685,7 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
       return null;
     }
   }
-  return { id: brick.id, version: brick.version, title: brick.title, values, fragment: fragment as unknown as FragmentSpec, fragmentName, ports, models };
+  return { id: brick.id, version: brick.version, title: brick.title, values, fragment: fragment as unknown as FragmentSpec, fragmentName, ports, models, nodeRefs };
 }
 
 const requiredOf = (brick: Brick): readonly string[] => brick.params.required ?? [];
@@ -601,7 +697,7 @@ export function brickIssues(json: unknown, base: string): LibraryIssue[] {
   if (!checked) return issues;
   // Filled in with its defaults, when every parameter has one: what only shows then (a port off its track's end).
   const brick = json as Brick;
-  if ([...checked.params.values()].every((p) => p.default !== undefined) && !requiredOf(brick).length) {
+  if ([...checked.params.values()].every((p) => p.default !== undefined || p.optional === true) && !requiredOf(brick).length) {
     const values = resolveValues(checked.params, [], undefined, join(base, 'values'), () => undefined);
     build(brick, checked, values, base, issues);
   }
