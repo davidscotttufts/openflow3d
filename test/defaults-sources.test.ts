@@ -70,6 +70,7 @@ const LITERALS: Record<string, [file: string, name: string]> = {
   'storageShuttle.accel': ['src/core/equipment/storage.ts', 'shuttle\\?\\.accel'],
   'storageShuttle.handlingTime': ['src/core/equipment/storage.ts', 'shuttle\\?\\.handlingTime'],
   'storageShuttle.changeTime': ['src/core/equipment/storage-bands.ts', 'changeTime'],
+  'storageShuttle.deepTime': ['src/core/equipment/storage-deep.ts', 'deepTime'],
   'storageLift.speed': ['src/core/equipment/storage.ts', 'lift\\?\\.speed'],
   'storageLift.accel': ['src/core/equipment/storage.ts', 'lift\\?\\.accel'],
   'storageLift.handlingTime': ['src/core/equipment/storage.ts', 'lift\\?\\.handlingTime'],

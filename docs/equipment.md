@@ -264,7 +264,7 @@ unloaded and loaded again, see [operations](operations.md).
 ```
 
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
-- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
+- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side; up to 8 in Node, see "Racks more than one load deep"), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
 - **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
 - **Checked options:** `yaw` must be finite and `output` a node; `shuttle` and `lift` must be objects, `onStored` and `onRetrieved` functions; `levels`, `bays` and the capacities are bounded (see the checks at the top). `aisle.fits(size)` throws for a size that isn't one. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
 - **Feed side and place** (in the scenario format since 1.4): `inSide` (1 or −1, default −1) is the side of the aisle, on its local z, that the in-feed, in-buffers and in-lift are on; the out ones are on the other side. `feedX` (metres along the front from the aisle's start, default −0.8) is where the feeds' first place is (later places queue towards the start); given, the lift(s) stand there too and the feeds hand over to them sideways. `frontCrosswise` (default false): a load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it. Left out, the aisle is built exactly as before.
@@ -385,6 +385,66 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
 
 See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
 and a shuttle per two.
+
+### Racks more than one load deep
+
+`depth` up to 8, `placement`, `rehandleTo` and `shuttle.deepTime` (since 1.4; core options and scenario fields). Left
+out, the aisle is built and runs exactly as before: a double-deep aisle with none of the other three keeps the rules
+above (**Double-deep**).
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 6, "bays": 12, "output": "out",
+  "depth": 3, "rehandleTo": "nearest", "shuttle": { "deepTime": 1.5 } }
+```
+
+- **Lanes.** Each bay side is a lane of `depth` positions, 0 next to the aisle (`SlotAddress.deep`, which a `store`
+  policy also gets in `StoreOption.address.deep`). The shuttle reaches position d only past empty positions 0 to
+  d − 1, so a new load goes as deep into a lane as it can reach, and never in front of a load on its way in or (when
+  storing) one asked for.
+- **Retrieving.** To take out the load at position d, the shuttle first moves the loads in front of it, front first,
+  one trip each, to free places on the same level: each costs the travel there and back to the lane, two transfers,
+  and `deepTime` × its position at each end (picked from position j, set down at position k: `handlingTime + j ×
+  deepTime`, then `handlingTime + k × deepTime`). A load in front that was asked for too comes out first. Each move is
+  a `relocate` task (the Gantt shows it, and energy counts a shuttle `perLoad` for it). A hand-worked case,
+  three deep with two loads in front, is in test/storage-deep.test.ts.
+- **`rehandleTo`.** `"first"` (the default, the double-deep rule): the first free place on the level from the front of
+  the aisle (bays from the front, then tiers, then sides), as deep as it reaches. `"nearest"`: the free place nearest
+  along the aisle to the lane being emptied (shortest travel), ties to the lower slot. Deeper than two, a load moved
+  aside may be set in front of one asked for when there is no other place (it is moved again when that one's turn
+  comes); otherwise two requests, each with only the other's lane as room, would wait for ever.
+- **`shuttle.deepTime`.** Extra seconds per position deeper, at each end of a move to or from a slot (the telescope
+  reaching in). Default 0, the timing double-deep racks have always had; [EK16] works out about 3.2 s per position
+  (a 4 s transfer single-deep, 16.8 s five-deep), listed in docs/defaults.md as the proposed value for 2.0.
+- **`placement`.** `"front-first"` (default): the first lane from the front with room. `"by-class"`: by the load's
+  `data.class`: `"A"` (fast movers) goes to the front-most position on offer, nearest the lift; `"C"` (slow movers) to
+  the deepest, furthest from it; `"B"` and loads with none as front-first. `"same-sku"`: a lane whose loads all have
+  the load's `data.sku`, else an empty lane, else front-first; one SKU per lane means any load of it can come from the
+  front (`retrieveWhere` already prefers front positions). A lane with a load still on its way in takes nothing in
+  front of it, so a SKU arriving faster than its loads are stored spreads over more lanes. A `store` policy still
+  overrides placement.
+- **No deadlock.** New loads never take a level's last `depth − 1` free places (double-deep: the last one), so the
+  loads in front of the deepest load always have somewhere to go; the aisle so takes `depth − 1` loads per level fewer
+  from its infeed than it has places. An idle shuttle whose level has no reachable free place, or (deeper than two) a
+  request it cannot dig out, pushes a load back into empty positions behind it in its own lane (`<id>.compactions`),
+  so the free places are where the shuttle can reach them; a load asked for is pushed back too when nothing else can
+  be. A request whose loads in front have nowhere to go waits (`<id>.relocationBlocked`, and `waiting` in
+  `limits()`) while the shuttle serves others. test/storage-deep.test.ts runs full aisles, 3 to 8 deep, over several
+  seeds, asking for random loads (deep ones too) while new ones come in, and checks every request is served.
+- **Results.** `<id>.relocations` (every load moved aside or pushed back) as before; with any of these fields also
+  `<id>.rehandleTime`, the shuttle seconds spent on loads in front of a retrieval (from reaching the first of them to
+  being back at the lane), and the statistic `<id>.rehandlesPerRetrieval` (one sample per retrieval, its mean the loads
+  moved per retrieval).
+- **Checks.** The validator reports, with paths, a `depth` that isn't a whole number from 1 to 8, an unknown
+  `placement` or `rehandleTo`, and a `shuttle.deepTime` that isn't 0 to 3600 s; the aisle throws the same.
+- **Where it runs.** Node only (the CLI and the npm package), as banded shuttles: `openflow3d.js`, the worker scripts
+  and the page scripts refuse an aisle with these fields when they build it ("racks more than two deep, placement,
+  rehandleTo and shuttle.deepTime are not in this script"); their validator keeps `depth` to 1 or 2. `openflow3d
+  build` refuses them too. In TypeScript, `StorageAisleOptions.depth` stays `1 | 2` within 1.x (widening it would
+  change the released type), so cast a deeper one: `depth: 3 as number as 2`.
+
+[EK16] Eder, M., Kartnig, G. (2016). *FME Transactions* 44, 174ff. https://doi.org/10.5937/fmet1602174E
+
+See [docs/cookbook/storage-aisle-deep.md](cookbook/storage-aisle-deep.md): the pick-station aisle three loads deep.
 
 ### What limits an aisle
 

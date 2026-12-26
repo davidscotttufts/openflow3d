@@ -830,11 +830,10 @@
                 "description": "Bays along the aisle, per side: 1 to 5000. Default 20."
               },
               "depth": {
-                "enum": [
-                  1,
-                  2
-                ],
-                "description": "Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1."
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8 (racks more than two deep run in Node: the CLI and the npm package). Default 1."
               },
               "lifts": {
                 "enum": [
@@ -932,6 +931,12 @@
                     "minimum": 0,
                     "maximum": 3600,
                     "description": "Seconds to get on or off the lift. Default 5."
+                  },
+                  "deepTime": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0."
                   }
                 },
                 "description": "Shuttle motion and handling, and the levels each shuttle serves (levels or bands; one each by default)."
@@ -1130,6 +1135,21 @@
                   }
                 },
                 "description": "Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at transferHeight (no lane is needed there). Tracks feed lane k through the node \"<aisle id>.F<k>.in\"; the aisle's own lifts reach every lane. Default: one lane F1 at transferHeight, both ways."
+              },
+              "placement": {
+                "enum": [
+                  "front-first",
+                  "by-class",
+                  "same-sku"
+                ],
+                "description": "Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: \"front-first\" (the first lane from the front with room), \"by-class\" (by the load's data.class: A in front positions near the lift, C in rear positions, B as front-first) or \"same-sku\" (a lane holding the load's data.sku only, else an empty one). Default \"front-first\"."
+              },
+              "rehandleTo": {
+                "enum": [
+                  "first",
+                  "nearest"
+                ],
+                "description": "Where a load in front of a deeper one being retrieved is moved: \"first\" (the first free place on the level from the front) or \"nearest\" (the nearest free place). Default \"first\"."
               }
             },
             "description": "An automated storage aisle: racks on both sides, a shuttle per level and a lift at the front."

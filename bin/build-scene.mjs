@@ -264,6 +264,9 @@ export function buildScenePage(o) {
   // Nor for shuttles that serve several levels (docs/equipment.md, "Shuttles that serve several levels"), which run in Node only.
   const banded = o.scenario.nodes.filter((n) => n.type === 'aisle' && ['levels', 'bands', 'change', 'changeTime'].some((k) => n.shuttle?.[k] !== undefined)).map((n) => n.id);
   if (banded.length) throw new Error(`${banded.join(', ')}: an aisle whose shuttles serve several levels can't be shown in a built page (the standalone scripts have no room for them); run it with the CLI`);
+  // Nor for racks more than two deep, placement, rehandleTo or shuttle.deepTime (docs/equipment.md, "Racks more than one load deep").
+  const deep = o.scenario.nodes.filter((n) => n.type === 'aisle' && (n.depth > 2 || n.placement !== undefined || n.rehandleTo !== undefined || n.shuttle?.deepTime !== undefined)).map((n) => n.id);
+  if (deep.length) throw new Error(`${deep.join(', ')}: an aisle with racks more than two deep, placement, rehandleTo or shuttle.deepTime can't be shown in a built page (the standalone scripts have no room for them); run it with the CLI`);
   const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}), ...(cameras?.list.length ? { cameras } : {}) };
   // A page with an operations file takes the runtime that runs both (with the evidence panel and the equipment card too), and the one with
   // the film if it has a cinema script.

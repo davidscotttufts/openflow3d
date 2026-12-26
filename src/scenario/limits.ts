@@ -57,5 +57,8 @@ export const SCENARIO_LIMITS = {
   maxSkus: 10_000_000,
 } as const;
 
-/** @internal An aisle shuttle's fields for shuttles that serve several levels (src/core/equipment/storage-bands.ts). */
-export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime'] as const;
+/**
+ * @internal An aisle shuttle's fields that run in Node only: for shuttles that serve several levels
+ * (src/core/equipment/storage-bands.ts) and the telescope's time per position deeper (storage-deep.ts).
+ */
+export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'deepTime'] as const;

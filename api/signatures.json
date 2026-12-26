@@ -95,9 +95,11 @@
       "liftLoads?: number",
       "lifts?: 2 | 1",
       "output?: string",
+      "placement?: \"front-first\" | \"by-class\" | \"same-sku\"",
       "policy?: string | PolicyRef",
       "position: Point",
       "queueCapacity?: number",
+      "rehandleTo?: \"first\" | \"nearest\"",
       "shuttle?: HandlerSpec",
       "slotDepth?: number",
       "transferHeight?: number",
@@ -846,6 +848,7 @@
       "bands?: [number, number][]",
       "change?: \"lift\" | \"climb\"",
       "changeTime?: number",
+      "deepTime?: number",
       "handlingTime: number",
       "levels?: number",
       "speed: number"
@@ -2132,9 +2135,11 @@
       "onRetrieved?: (load: Load, sim: Simulation) => void",
       "onStored?: (load: Load, sim: Simulation) => void",
       "output?: FlowNode",
+      "placement?: \"front-first\" | \"by-class\" | \"same-sku\"",
       "policy?: StoragePolicy",
       "position: Vec3",
       "queueCapacity?: number",
+      "rehandleTo?: \"first\" | \"nearest\"",
       "shuttle?: Partial<HandlerSpec>",
       "slotDepth?: number",
       "slotOffset?: number",
@@ -16356,7 +16361,7 @@
     ],
     "SdCrewDrive": [
       "crew: string | Crew",
-      "round?: \"down\" | \"up\" | \"nearest\"",
+      "round?: \"nearest\" | \"down\" | \"up\"",
       "variable: string"
     ],
     "sdCsv": [

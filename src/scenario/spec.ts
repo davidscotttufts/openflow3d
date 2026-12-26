@@ -136,6 +136,8 @@ export interface HandlerSpec {
   change?: 'lift' | 'climb';
   /** An aisle's `shuttle` only (since 1.4): seconds to get on or off the lift. Default 5. */
   changeTime?: number;
+  /** An aisle's `shuttle` only (since 1.4): extra seconds per position deeper at each end of a move to or from a slot. Default 0. */
+  deepTime?: number;
 }
 
 export interface AisleSpec {
@@ -145,7 +147,12 @@ export interface AisleSpec {
   yaw?: number;
   levels?: number;
   bays?: number;
+  /** Loads per bay per side. Default 1. In a scenario file (since 1.4) a whole number up to 8, run in Node; the type stays `1 | 2` within 1.x. */
   depth?: 1 | 2;
+  /** Where a new load goes (since 1.4): "front-first", "by-class" (by `data.class`, A/B/C) or "same-sku". Default "front-first". */
+  placement?: 'front-first' | 'by-class' | 'same-sku';
+  /** Where a load in front of one being retrieved is moved to (since 1.4): "first" or "nearest". Default "first". */
+  rehandleTo?: 'first' | 'nearest';
   lifts?: 1 | 2;
   /** Loads per lift trip (load-handling devices × loads each). Default 1. */
   liftLoads?: number;

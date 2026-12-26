@@ -10,7 +10,8 @@ published range, the source of that range, and how the default compares:
 - **assumption**: no open, citable source was found, so the figure stays an
   assumption to replace with your own;
 - **outside published range, proposed new value X**: the default lies outside
-  every range found and has not been changed yet (none at present).
+  every range found and has not been changed yet (only `storageShuttle.deepTime`,
+  which stays 0 within 1.x so no result moves).
 
 The defaults are generic and rounded and describe no real product. Ranges come
 from peer-reviewed papers, government agencies, standards described in open
@@ -235,6 +236,7 @@ time or speed out. The low and high columns are the ends `timingPreset` uses:
 | `storageShuttle.accel` | 2 | 1–3 | — | — | m/s² | within range | 1 to 3 m/s² ([L16] Table 2) |
 | `storageShuttle.handlingTime` | 3 | 3–3.4 | — | — | s | adjusted (was 2) | Load transfer 3.4 s ([L16]), 3 s ([EK23]) |
 | `storageShuttle.changeTime` | 5 | — | — | — | s | assumption | Getting on or off the aisle's lift, for shuttles that serve several levels (`shuttle.changeTime`). No open source found; set your own |
+| `storageShuttle.deepTime` | 0 | 3.2 | — | — | s per position | outside published range, proposed new value 3.2 | Extra transfer time per position deeper in racks more than one load deep (`shuttle.deepTime`). [EK16] use a 4 s transfer single-deep and 16.8 s five-deep, about 3.2 s per position. 0 keeps the timing double-deep racks have always had; a new default waits for 2.0 |
 | `storageLift.speed` | 3 | 1.5–3 | — | — | m/s | within range | 1.5 to 3 m/s ([L16] Table 2); 2 m/s ([EK23]) |
 | `storageLift.accel` | 2 | 1.5–2.25 | — | — | m/s² | adjusted (was 3) | 1.5 to 2.25 m/s² ([L16] Table 2) |
 | `storageLift.handlingTime` | 1.5 | 1.5–3 | — | — | s | within range | 1.5 s ([L16]), 3 s ([EK23]) |
@@ -271,7 +273,8 @@ change takes 5 to 15 minutes with equipment and 45 or more by hand ([GEW08]),
 [DOE16] US Department of Energy, Fuel Cell Technologies Office (2016). *Early markets: fuel cells for material handling equipment* (fact sheet). https://www.energy.gov/sites/prod/files/2016/12/f34/fcto_early_markets_mhe_fact_sheet.pdf<br>
 [BRM25] Bischoff, J., Rinciog, A., Meyer, A. (2025). Reinforcement learning for AMR charging decisions: the impact of reward and action space design. arXiv:2505.11136. https://arxiv.org/abs/2505.11136<br>
 [DFT10] UK Department for Transport (2010). *Longer semi-trailer feasibility study and impact assessment: final summary report*. https://www.gov.uk/government/uploads/system/uploads/attachment_data/file/3820/report.pdf<br>
-[L16] Lerher, T. (2016). Multi-tier shuttle-based storage and retrieval systems. *FME Transactions* 44, 285–290. https://doi.org/10.5937/fmet1603285L
+[L16] Lerher, T. (2016). Multi-tier shuttle-based storage and retrieval systems. *FME Transactions* 44, 285–290. https://doi.org/10.5937/fmet1603285L<br>
+[EK16] Eder, M., Kartnig, G. (2016). *FME Transactions* 44, 174ff (title not checked; DOI only). https://doi.org/10.5937/fmet1602174E
 
 ## The delayed-truck example site
 

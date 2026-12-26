@@ -59,6 +59,13 @@ const BAND_SHAPES = {
   bands: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'integer', minimum: 0 } } },
   change: { enum: ['lift', 'climb'] },
   changeTime: { type: 'number', minimum: 0, maximum: 3600 },
+  deepTime: { type: 'number', minimum: 0, maximum: 3600 },
+};
+/** The shapes of an aisle's deep-rack fields (v1.4), which the compact schema leaves out (its `depth` stays 1 or 2). */
+const DEEP_SHAPES = {
+  depth: { type: 'integer', minimum: 1, maximum: 8 },
+  placement: { enum: ['front-first', 'by-class', 'same-sku'] },
+  rehandleTo: { enum: ['first', 'nearest'] },
 };
 /** An aisle shuttle's bands (v1.4): docs/equipment.md, "Shuttles that serve several levels". */
 const BANDS: Record<string, string> = {
@@ -66,6 +73,7 @@ const BANDS: Record<string, string> = {
   bands: 'Or the bands as inclusive level ranges, e.g. [[0, 3], [4, 7]], covering every level once.',
   change: '"lift": a shuttle changes level by riding the aisle\'s lift, which loads also use ("climb" is not built yet). Default "lift".',
   changeTime: 'Seconds to get on or off the lift. Default 5.',
+  deepTime: 'Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.',
 };
 
 /** The forms of a distribution (`dist`). */
@@ -126,7 +134,9 @@ const NODES: Record<string, Record<string, string>> = {
     yaw: YAW,
     levels: 'Storage levels: 1 to 200. Default 8. Each has its own shuttle, unless shuttle.levels or shuttle.bands give a shuttle several.',
     bays: 'Bays along the aisle, per side: 1 to 5000. Default 20.',
-    depth: 'Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1.',
+    depth: 'Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8 (racks more than two deep run in Node: the CLI and the npm package). Default 1.',
+    placement: 'Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: "front-first" (the first lane from the front with room), "by-class" (by the load\'s data.class: A in front positions near the lift, C in rear positions, B as front-first) or "same-sku" (a lane holding the load\'s data.sku only, else an empty one). Default "front-first".',
+    rehandleTo: 'Where a load in front of a deeper one being retrieved is moved: "first" (the first free place on the level from the front) or "nearest" (the nearest free place). Default "first".',
     lifts: '1 lift serving both directions, or 2 (one inbound, one outbound). Default 1.',
     bayPitch: 'Bay length along the aisle in metres. Default 0.75.',
     levelHeight: 'Vertical distance between levels in metres. Default 0.5.',
@@ -391,6 +401,8 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
     // `type` describes the node itself; the property is its own const.
     const { type: what, ...props } = NODES[type] ?? {};
     if (what) describe(node, what);
+    // An aisle's deep-rack fields (v1.4), like the shuttle's band fields below, are left out of the compact schema.
+    if (type === 'aisle') Object.assign(node.properties!, DEEP_SHAPES);
     describeAll(node, props);
     describeParts(node);
     if (type === 'aisle') {
