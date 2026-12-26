@@ -4,7 +4,7 @@ import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
-import { SCENARIO_LIMITS } from './limits.js';
+import { BAND_KEYS, SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
@@ -24,6 +24,21 @@ const FAR = `(SCENARIO_LIMITS.maxExtent); a typo, or a drawing in mm?`;
 const pointMsg = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every(isNum) ? `must be within ±${L_EXTENT} m ${FAR}` : 'must be [x, y, z]');
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
+/**
+ * @internal The checks of an aisle's `front` lanes, set by the front-lane module (src/core/equipment/storage-front.ts)
+ * when it is loaded; without it a scenario with front lanes is reported as not runnable in this script.
+ */
+export const frontLaneCheck: {
+  fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number }, err: (at: string, m: string) => void) => void;
+  /** The checks of banded shuttles' fields (`shuttle.levels`, `bands`, `change`, `changeTime`), set by src/core/equipment/storage-bands.ts. */
+  bands?: (shuttle: Record<string, unknown>, levels: number, err: (at: string, m: string) => void) => void;
+  /**
+   * The checks of deep racks' fields (`depth` above 2, `placement`, `rehandleTo`, `shuttle.deepTime`), set by
+   * src/core/equipment/storage-deep.ts; without it `depth` must be 1 or 2 and the others are refused when the aisle is built.
+   */
+  deep?: (aisle: Record<string, unknown>, err: (at: string, m: string) => void) => void;
+} = {};
+
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'lift'];
 
@@ -38,7 +53,7 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'output', 'fill', 'policy'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
   lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -250,6 +265,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its level ${k} inlet) is already an id`);
         ids.set(pid, 'port');
       }
+    // An aisle's in and both lanes are fed through "<aisle>.F<k>.in" (k from 1).
+    if (n.type === 'aisle' && Array.isArray(n.front))
+      n.front.slice(0, L.maxLevels).forEach((f, k) => {
+        if (!isObj(f) || f.role === 'out') return;
+        const pid = `${n.id}.F${k + 1}.in`;
+        if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its lane F${k + 1}'s in end) is already an id`);
+        ids.set(pid, 'port');
+      });
     if (n.type === 'workstation') {
       for (const port of ['source', 'order']) {
         const pid = `${n.id}.${port}`;
@@ -420,7 +443,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         placed(n, p);
         positive(n, 'levels', p, { int: true, min: 1, max: L.maxLevels });
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
-        if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
+        const deep = frontLaneCheck.deep;
+        if (deep) deep(n, (q, m) => err(p + q, m));
+        else if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2 in this script (up to 8 in Node)');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
         positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
@@ -439,11 +464,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           if (v === undefined) continue;
           if (!isObj(v)) err(`${p}.${h}`, 'must be { speed?, accel?, handlingTime? }');
           else {
-            closed(v, ['speed', 'accel', 'handlingTime'], `${p}.${h}`);
+            // (banded shuttles: checked by their module; a script without it refuses them when it builds the aisle)
+            if (h > 'm') frontLaneCheck.bands?.(v, num('levels', 8), (q, m) => err(`${p}.shuttle${q}`, m));
+            closed(v, ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])], `${p}.${h}`);
             for (const k of ['speed', 'accel', 'handlingTime']) positive(v, k, `${p}.${h}`);
           }
         }
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
+        if (n.front !== undefined) {
+          const check = frontLaneCheck.fn;
+          if (!check) err(`${p}.front`, 'front lanes are not in this script; use openflow3d or worker.js');
+          else check(n.front, { levels: num('levels', 8), levelHeight: num('levelHeight', 0.5), firstLevel: num('firstLevel', 0.6), lifts: n.lifts === 2 ? 2 : 1, inSide: n.inSide === 1 ? 1 : -1 }, (q, m) => err(`${p}.front${q}`, m));
+          if (Array.isArray(n.front)) n.front.forEach((x, j) => isObj(x) && x.role !== 'in' && out(x, 'output', `${p}.front[${j}]`));
+        }
         if (n.fill !== undefined) {
           if (!isObj(n.fill)) err(`${p}.fill`, 'must be { count | share, skus?, load? }');
           else {

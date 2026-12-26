@@ -5,7 +5,7 @@ import type { FlowNode } from '../core/load.js';
 import { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
 import { buildScenario } from './build.js';
-import type { LiftSpec, LoadSpec, ScenarioSpec } from './spec.js';
+import type { AisleSpec, LiftSpec, LoadSpec, ScenarioSpec } from './spec.js';
 import { assertScenario } from './validate.js';
 
 /** One finding of `staticChecks`, in the shape of `sanityChecks` (openflow3d/ai). */
@@ -44,7 +44,9 @@ const r3 = (x: number) => (x > 0 && x < 5e-4 ? +x.toPrecision(2) : Math.round(x 
  *   `exits`, a track with no `exits` that something leads into, and order
  *   streams asking for more SKUs than their aisles stock; since 1.4, a lift
  *   whose levels are out of height order, a lift level nothing feeds and with
- *   no output, and a lift with no output at all.
+ *   no output, and a lift with no output at all; an aisle's front lane nothing
+ *   feeds (in) or with no output (out), and a lift that brings loads to an aisle
+ *   from the height of one of its in lanes (the lifting may be counted twice).
  *
  * Throws a ScenarioError for an invalid scenario.
  */
@@ -63,6 +65,7 @@ function layoutWarnings(spec: ScenarioSpec): string[] {
     if (n.type === 'station' && n.output === n.id) warnings.push(`${n.id}: the station's output is itself, so every load comes back to it.`);
     if (n.type === 'track' && n.exits?.includes(n.id)) warnings.push(`${n.id}: the track lists itself among its exits, so loads can go round it for ever.`);
     if ((n as { type: string }).type === 'lift') liftWarnings(n as unknown as LiftSpec, spec, warnings);
+    if (n.type === 'aisle' && n.front) laneWarnings(n, spec, warnings);
   }
   // A track with no exits that something leads into (another node names it: a source's output, a track's exits): its loads stay at its end.
   // An aisle sends loads out only when an order stream releases from it, so an aisle nothing draws from feeds nothing.
@@ -117,6 +120,45 @@ function liftWarnings(n: LiftSpec, spec: ScenarioSpec, warnings: string[]): void
   const many = loose.length > 1;
   if (loose.length) warnings.push(`${n.id}: level${many ? 's' : ''} ${loose.join(', ')} ${many ? 'are' : 'is'} not connected: nothing feeds ${loose.map((l) => `"${n.id}.${l}.in"`).join(', ')} and ${many ? 'they have' : 'it has'} no output.`);
   if (!n.levels.some((l) => l.output)) warnings.push(`${n.id}: no level has an output, so loads that board the lift can never leave it.`);
+}
+
+/** An aisle's front lanes: an in lane nothing feeds, an out lane with no output, and a lift node doing the aisle lift's work. */
+function laneWarnings(n: AisleSpec, spec: ScenarioSpec, warnings: string[]): void {
+  const lanes = n.front!;
+  const fed = new Set<string>();
+  const into = new Map<string, string[]>(); // node id -> the ids it sends loads to
+  for (const m of spec.nodes) {
+    const o = m as unknown as Record<string, unknown>;
+    const to: string[] = [];
+    for (const k of ['output', 'sourceOutput', 'orderOutput', 'palletOutput']) if (typeof o[k] === 'string') to.push(o[k] as string);
+    if (m.type === 'track') to.push(...(m.exits ?? []));
+    if (m.type === 'sorter') to.push(...m.chutes.map((c) => c.to));
+    if (m.type === 'fleet') to.push(...m.dropoffs.map((d) => d.output));
+    into.set(m.id, to);
+    for (const t of to) fed.add(t);
+  }
+  const end = (k: number) => `${n.id}.F${k + 1}.in`;
+  lanes.forEach((l, k) => {
+    if (l.role !== 'out' && !fed.has(end(k)) && !(k === 0 && fed.has(n.id))) warnings.push(`${n.id}: lane F${k + 1} is an ${l.role} lane, but nothing feeds "${end(k)}"; loads can't enter there.`);
+    if (l.role !== 'in' && !l.output && !n.output) warnings.push(`${n.id}: lane F${k + 1} is an ${l.role} lane with no output (and the aisle has none), so loads set down there stay on it.`);
+  });
+  // A lift node bringing loads to a lane from a height where the aisle has an in lane of its own: the aisle's lift
+  // already reaches that height, so the lifting may be counted twice.
+  const y0 = n.position[1];
+  const entry = (id: string) => id === n.id || lanes.some((_, k) => id === end(k));
+  for (const m of spec.nodes) {
+    if ((m as { type: string }).type !== 'lift') continue;
+    const lift = m as unknown as LiftSpec;
+    const levels = lift.levels;
+    const feedsAisle = levels.findIndex((v) => v.output !== undefined && (entry(v.output) || (into.get(v.output) ?? []).some(entry)));
+    if (feedsAisle < 0) continue;
+    levels.forEach((v, j) => {
+      if (j === feedsAisle) return;
+      const k = lanes.findIndex((l) => l.role !== 'out' && Math.abs(y0 + l.height - v.height) < 0.05);
+      if (k >= 0)
+        warnings.push(`${lift.id}: L${j + 1} (${v.height} m) is at ${n.id}'s lane F${k + 1}, and the lift takes loads on to ${n.id}: the lifting may be counted twice, as the aisle's own lift already reaches this height. Feed F${k + 1} directly.`);
+    });
+  }
 }
 
 /** The `reachable` check, with loads that something beside the scenario sends in. `spec` has to be valid. */

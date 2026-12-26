@@ -23,6 +23,16 @@
     "AISLE_WORK_THRESHOLD": [
       "0.5"
     ],
+    "AisleFrontLane": [
+      "height: number",
+      "lift?: number",
+      "name: string",
+      "output: FlowNode",
+      "passedTo: Readonly<Record<string, number>>",
+      "port: FlowNode",
+      "role: \"in\" | \"out\" | \"both\"",
+      "waiting: { in: number; out: number; }"
+    ],
     "AisleGroup": [
       "\"shuttles\" | \"lifts\" | \"front\""
     ],
@@ -36,11 +46,14 @@
       "aisle: string",
       "elapsed: number",
       "groups: Record<AisleGroup, AisleGroupLimits>",
+      "levelChanges?: { count: number; liftShare: number; }",
       "limitedBy: string[]",
       "margin: number",
+      "passThrough?: Record<string, number>",
       "perLevel: AisleRates",
       "perShuttle: AisleRates & { shuttles: number; }",
       "retrievalsPerHour: number",
+      "shuttleLift?: AisleGroupLimits",
       "storagesPerHour: number",
       "text: string"
     ],
@@ -50,6 +63,7 @@
       "busy: number",
       "down: number",
       "id: string",
+      "movingShuttles?: number",
       "starved: number",
       "utilisation: number",
       "waiting: number"
@@ -57,6 +71,11 @@
     "AisleRates": [
       "retrievalsPerHour: { mean: number; min: number; max: number; }",
       "storagesPerHour: { mean: number; min: number; max: number; }"
+    ],
+    "AisleShuttleBand": [
+      "band: readonly [number, number]",
+      "changes: number",
+      "level: number"
     ],
     "AisleSpec": [
       "bayPitch?: number",
@@ -66,6 +85,7 @@
       "feedX?: number",
       "fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec; }",
       "firstLevel?: number",
+      "front?: FrontLaneSpec[]",
       "frontCrosswise?: boolean",
       "frontLength?: number",
       "id: string",
@@ -76,9 +96,11 @@
       "liftLoads?: number",
       "lifts?: 2 | 1",
       "output?: string",
+      "placement?: \"front-first\" | \"by-class\" | \"same-sku\"",
       "policy?: string | PolicyRef",
       "position: Point",
       "queueCapacity?: number",
+      "rehandleTo?: \"first\" | \"nearest\"",
       "shuttle?: HandlerSpec",
       "slotDepth?: number",
       "transferHeight?: number",
@@ -788,6 +810,24 @@
       "origin: Vec3",
       "yaw: number"
     ],
+    "FrontLaneOptions": [
+      "distance?: number",
+      "height: number",
+      "inSide?: 1 | -1",
+      "lift?: number",
+      "output?: FlowNode",
+      "queueCapacity?: number",
+      "role: \"in\" | \"out\" | \"both\""
+    ],
+    "FrontLaneSpec": [
+      "distance?: number",
+      "height: number",
+      "inSide?: 1 | -1",
+      "lift?: number",
+      "output?: string",
+      "queueCapacity?: number",
+      "role: \"in\" | \"out\" | \"both\""
+    ],
     "GraphScenarioOptions": [
       "name?: string",
       "rate?: number",
@@ -806,7 +846,16 @@
     ],
     "HandlerSpec": [
       "accel: number",
+      "bands?: [number, number][]",
+      "change?: \"lift\" | \"climb\"",
+      "changeLift?: { speed?: number; accel?: number; transferTime?: number; position?: \"front-end\" | \"far-end\"; }",
+      "changeTime?: number",
+      "climbAccel?: number",
+      "climbSpeed?: number",
+      "deepTime?: number",
       "handlingTime: number",
+      "levels?: number",
+      "perBand?: number",
       "speed: number"
     ],
     "hasPolicy": [
@@ -2007,6 +2056,7 @@
       "bufferX: number",
       "canAccept: (_load: LoadSize) => boolean",
       "cancelRetrieve: (load: Load) => boolean",
+      "climbedTo?: (level: number) => number",
       "depth: 2 | 1",
       "down: boolean",
       "fill: (count: number, make?: (i: number) => Parameters<Simulation[\"createLoad\"]>[0]) => Load[]",
@@ -2014,6 +2064,7 @@
       "fits: (load: LoadSize) => boolean",
       "frame: Frame",
       "freePlaces: number",
+      "front?: readonly AisleFrontLane[]",
       "frontLength: number",
       "handoverX: number",
       "heldFor: (load: Load) => string | undefined",
@@ -2021,6 +2072,7 @@
       "id: string",
       "isLiftDown: (i: number) => boolean",
       "isShuttleDown: (level: number) => boolean",
+      "laneOf: (_load: Load) => string | null",
       "levelHeight: number",
       "levelOf: (load: Load) => number",
       "levelY: (level: number) => number",
@@ -2046,6 +2098,7 @@
       "retrieveWhere: (match: (load: Load) => boolean, dest?: string | null) => Load | null",
       "setLiftDown: (i: number, down: boolean) => void",
       "setShuttleDown: (level: number, down: boolean) => void",
+      "shuttleBands?: readonly AisleShuttleBand[]",
       "shuttleBusyTime: (level: number) => number",
       "shuttlePositions: () => number[]",
       "shuttleSpec: HandlerSpec",
@@ -2075,6 +2128,7 @@
       "depth?: 2 | 1",
       "feedX?: number",
       "firstLevel?: number",
+      "front?: FrontLaneOptions[]",
       "frontCrosswise?: boolean",
       "frontLength?: number",
       "id: string",
@@ -2087,9 +2141,11 @@
       "onRetrieved?: (load: Load, sim: Simulation) => void",
       "onStored?: (load: Load, sim: Simulation) => void",
       "output?: FlowNode",
+      "placement?: \"front-first\" | \"by-class\" | \"same-sku\"",
       "policy?: StoragePolicy",
       "position: Vec3",
       "queueCapacity?: number",
+      "rehandleTo?: \"first\" | \"nearest\"",
       "shuttle?: Partial<HandlerSpec>",
       "slotDepth?: number",
       "slotOffset?: number",
@@ -2110,6 +2166,7 @@
     ],
     "StoragePolicy": [
       "lift?: (obs: LiftDecision, ctx: DecisionContext) => \"in\" | \"out\" | null | undefined",
+      "passThrough?: (obs: { aisle: StorageAisle; load: Load; from: string; to: string; }, ctx: DecisionContext) => boolean | undefined",
       "retrieve?: (obs: { aisle: StorageAisle; candidates: RetrieveOption[]; }, ctx: DecisionContext) => number | null | undefined",
       "shuttle?: (obs: ShuttleDecision, ctx: DecisionContext) => \"store\" | number | null | undefined",
       "store?: (obs: { aisle: StorageAisle; load: Load; options: StoreOption[]; }, ctx: DecisionContext) => number | null | undefined"
@@ -7088,6 +7145,7 @@
       "perLift?: number",
       "perLoad?: number",
       "perMetre?: number",
+      "perMetreUp?: number",
       "standby?: number",
       "travel?: number"
     ],
@@ -16390,7 +16448,7 @@
     ],
     "SdCrewDrive": [
       "crew: string | Crew",
-      "round?: \"down\" | \"up\" | \"nearest\"",
+      "round?: \"nearest\" | \"down\" | \"up\"",
       "variable: string"
     ],
     "sdCsv": [

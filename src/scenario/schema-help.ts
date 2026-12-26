@@ -5,6 +5,9 @@
 // `scenarioJsonSchema` stays as released and the no-bundler tools script
 // (which carries the bare schema for the editor) stays small.
 
+import { BANDS, BAND_SHAPES } from './limits.js';
+import { fullSchema } from './schema.js';
+
 const SECONDS_DIST = 'a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …)';
 
 /** Top-level properties. */
@@ -50,6 +53,13 @@ const HANDLER = (speed: number, accel: number, handling: number): Record<string,
   accel: `Acceleration and deceleration in m/s². Default ${accel}.`,
   handlingTime: `Seconds to take or set down a load. Default ${handling}.`,
 });
+
+/** The shapes of an aisle's deep-rack fields (v1.4), which the compact schema leaves out (its `depth` stays 1 or 2). */
+const DEEP_SHAPES = {
+  depth: { type: 'integer', minimum: 1, maximum: 8 },
+  placement: { enum: ['front-first', 'by-class', 'same-sku'] },
+  rehandleTo: { enum: ['first', 'nearest'] },
+};
 
 /** The forms of a distribution (`dist`). */
 const DIST: Record<string, string> = {
@@ -107,9 +117,11 @@ const NODES: Record<string, Record<string, string>> = {
     id: ID,
     position: '[x, y, z] in metres: the front centre of the aisle at floor level. The aisle runs along its local +x (turned by yaw).',
     yaw: YAW,
-    levels: 'Storage levels, each with its own shuttle: 1 to 200. Default 8.',
+    levels: 'Storage levels: 1 to 200. Default 8. Each has its own shuttle, unless shuttle.levels or shuttle.bands give a shuttle several.',
     bays: 'Bays along the aisle, per side: 1 to 5000. Default 20.',
-    depth: 'Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1.',
+    depth: 'Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8 (racks more than two deep run in Node: the CLI and the npm package). Default 1.',
+    placement: 'Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: "front-first" (the first lane from the front with room), "by-class" (by the load\'s data.class: A in front positions near the lift, C in rear positions, B as front-first) or "same-sku" (a lane holding the load\'s data.sku only, else an empty one). Default "front-first".',
+    rehandleTo: 'Where a load in front of a deeper one being retrieved is moved: "first" (the first free place on the level from the front) or "nearest" (the nearest free place). Default "first".',
     lifts: '1 lift serving both directions, or 2 (one inbound, one outbound). Default 1.',
     bayPitch: 'Bay length along the aisle in metres. Default 0.75.',
     levelHeight: 'Vertical distance between levels in metres. Default 0.5.',
@@ -118,7 +130,15 @@ const NODES: Record<string, Record<string, string>> = {
     inSide: 'Side (1 or -1, local z) of the in-feed, in-buffers and in-lift; the out ones are opposite. Default -1.',
     feedX: "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8.",
     frontCrosswise: 'true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false.',
-    shuttle: 'Shuttle motion and handling, per level.',
+    front: 'Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at transferHeight (no lane is needed there). Tracks feed lane k through the node "<aisle id>.F<k>.in"; the aisle\'s own lifts reach every lane. Default: one lane F1 at transferHeight, both ways.',
+    'front[].height': 'Height of the lane in metres, as transferHeight (the aisle\'s own y): from 0 to the top of the rack.',
+    'front[].role': '"in": loads enter here; "out": they leave here; "both": either.',
+    'front[].lift': 'The aisle lift that serves it, from 0 (with lifts 2, 0 is the in lift and 1 the out lift). Default: by role.',
+    'front[].inSide': 'Side (1 or -1, local z) of the lane; for "both", of its in-feed (its out-feed is opposite). Default: the side of its lift.',
+    'front[].distance': 'Metres along the aisle from the lift to the lane\'s first place. Default: as feedX gives (0.8 without it).',
+    'front[].queueCapacity': 'Queue places on the lane, each way. Default: the aisle\'s queueCapacity.',
+    'front[].output': 'Id of the node loads leaving at this lane go to. Default: the aisle\'s output.',
+    shuttle: 'Shuttle motion and handling, and the levels each shuttle serves (levels or bands; one each by default).',
     lift: 'Lift motion and handling.',
     output: 'Id of the node retrieved loads go to (usually a track).',
     fill: 'Stock at the start: count loads, or a share of the storage positions, spread over skus SKUs.',
@@ -358,7 +378,7 @@ function describeParts(s: Schema): void {
  * are kept.
  */
 export function describeScenarioSchema<T extends object>(schema: T): T {
-  const s = JSON.parse(JSON.stringify(schema)) as Schema;
+  const s = fullSchema(schema) as Schema;
   describeAll(s, TOP);
   for (const node of s.properties?.nodes?.items?.oneOf ?? []) {
     const type = node.properties?.type?.const;
@@ -366,10 +386,16 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
     // `type` describes the node itself; the property is its own const.
     const { type: what, ...props } = NODES[type] ?? {};
     if (what) describe(node, what);
+    // An aisle's deep-rack fields (v1.4), like the shuttle's band fields below, are left out of the compact schema.
+    if (type === 'aisle') Object.assign(node.properties!, DEEP_SHAPES);
     describeAll(node, props);
     describeParts(node);
     if (type === 'aisle') {
-      describeAll(node.properties?.shuttle, HANDLER(2, 2, 3));
+      // The shuttle's band fields (v1.4) are left out of the compact schema (schema.ts, the scenario_schema answer
+      // when the described one is too long, and openflow3d-tools.js's, whose scripts can't run them): they come here,
+      // so schema/scenario-v1.json and scenario_schema with type "aisle" have them.
+      Object.assign(node.properties!.shuttle!.properties!, BAND_SHAPES);
+      describeAll(node.properties?.shuttle, { ...HANDLER(2, 2, 3), ...BANDS });
       describeAll(node.properties?.lift, HANDLER(3, 2, 1.5));
     }
   }
@@ -383,4 +409,16 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
   describeAll(s.properties?.kpis?.items, KPI);
   describeAll(s.properties?.equipment?.items, EQUIPMENT);
   return s as T;
+}
+
+/**
+ * @internal One node type's part of a described scenario schema (`scenario_schema` with `type`): every field with
+ * its detail and description, as schema/scenario-v1.json has it. Throws naming the types for one it doesn't have.
+ */
+export function nodeTypeSchema(described: object, type: unknown): object {
+  const list = ((described as Schema).properties?.nodes?.items?.oneOf ?? []) as Schema[];
+  const types = list.map((n) => n.properties?.type?.const).filter((t): t is string => typeof t === 'string');
+  const node = list.find((n) => n.properties?.type?.const === type);
+  if (!node) throw new Error(`type must be a node type: ${types.join(', ')} (got ${JSON.stringify(type)})`);
+  return node;
 }

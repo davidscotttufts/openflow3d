@@ -383,6 +383,15 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     expect((composeScenario(nested) as Loose).nodes[0].load.dest).toBe('far:inner:done');
   });
 
+  it('names a lift level end of the site as "/<id>.L<k>.in"', () => {
+    const s = site();
+    s.nodes = [...(s.nodes ?? []), { type: 'lift', id: 'up', position: [8, 0, 0], levels: [{ height: 0.8 }, { height: 3.8, output: 'top' }] }, { type: 'sink', id: 'top' }];
+    s.fragments.feed.nodes[0].load.dest = '/up.L1.in';
+    expect((composeScenario(s) as Loose).nodes.find((n: Loose) => n.load)?.load.dest).toBe('up.L1.in');
+    s.fragments.feed.nodes[0].load.dest = '/up.L3.in';
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.dest: "/up.L3.in" names a node the composed site does not have (did you mean "/up.L1.in"?)']);
+  });
+
   it('refuses a node the site does not have, with the fragment field it came from', () => {
     const s = site();
     s.fragments.feed.nodes[0].load.dest = '/end:don';

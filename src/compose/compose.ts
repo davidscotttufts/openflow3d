@@ -6,7 +6,7 @@ import { validateScenario } from '../scenario/validate.js';
 import { ComposeError, type ComposeIssue } from './error.js';
 import { COMPOSE_LIMITS, DEFAULT_TOLERANCE } from './limits.js';
 import type { FragmentSpec, SiteSpec } from './spec.js';
-import { angleBetween, composedIds, isObj, liftEnd, nodeRefs, ownIds, pathEnds, placeNode, portIds, renameOwn, type Placement } from './transform.js';
+import { angleBetween, composedIds, endOf, isObj, liftEnd, nodeRefs, ownIds, pathEnds, placeNode, portIds, renameOwn, type Placement } from './transform.js';
 
 type Obj = Record<string, unknown>;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -48,8 +48,8 @@ export interface ComposeOptions {
   load?: (ref: string, name: string) => unknown;
 }
 
-/** " (did you mean "x"?)" for a close match, else "". */
-function suggest(word: string, options: Iterable<string>): string {
+/** " (did you mean "x"?)" for a close match, else "" (`prefix` goes before the match, as "/" for a site-wide id). */
+function suggest(word: string, options: Iterable<string>, prefix = ''): string {
   let best = '';
   let bestD = Infinity;
   for (const o of options) {
@@ -59,7 +59,7 @@ function suggest(word: string, options: Iterable<string>): string {
       best = o;
     }
   }
-  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${best}"?)` : '';
+  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${prefix}${best}"?)` : '';
 }
 
 /**
@@ -312,13 +312,11 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const def = Object.hasOwn(ports, port) ? ports[port] : undefined;
       if (!def) return err(path, `"${inst}" (fragment "${pl.name}") has no port "${port}"${suggest(port, Object.keys(ports))}; its ports: ${Object.keys(ports).join(', ') || 'none'}`), null;
       if (def.direction !== want) return err(path, `"${ref}" is an ${def.direction} port; ${want === 'out' ? '"from" must be an out port' : '"to" must be an in port'}`), null;
-      // A lift's end ("<lift>.L<k>.in" or ".out"): only its height can be matched.
+      // A lift's end ("<lift>.L<k>.in" or ".out") or an aisle lane's ("<aisle>.F<k>.in" or ".out"): only its height can be matched.
       const le = liftEnd(def.track);
-      const lift = le && byId.get(`${inst}${SEPARATOR}${le.lift}`);
-      if (le && lift?.type === 'lift') {
-        const level = (lift.levels as Obj[])[le.level - 1];
-        return level ? { lift, level, id: `${lift.id as string}.L${le.level}.in`, height: level.height as number, ref } : null;
-      }
+      const host = le && byId.get(`${inst}${SEPARATOR}${le.lift}`);
+      const end = le && host ? endOf(host, le) : undefined;
+      if (end) return 'problem' in end ? null : { level: end.level, id: end.id, height: end.height, ref };
       const track = byId.get(`${inst}${SEPARATOR}${def.track}`);
       if (!track) return null; // reported when the fragment was expanded
       return { track, id: track.id as string, ref };
@@ -329,7 +327,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const b = portOf(c.to, `${p}.to`, 'in');
       if (!a || !b) return;
       if (!a.track || !b.track) {
-        // A lift end: the heights must meet (the track runs up to the carriage from the side).
+        // A lift or lane end: the heights must meet (the track runs up to the carriage or lane from the side).
         let ya = a.height, yb = b.height;
         try {
           if (a.track) ya = pathEnds(a.track.path as PathSpec).end[1];
@@ -375,14 +373,14 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       for (const [pn, port] of Object.entries(frag.ports ?? {})) {
         const p = pre(`ports.${pn}.track`);
         const le = liftEnd(port.track);
-        const lift = le && byId.get(le.lift);
-        if (le && lift?.type === 'lift') {
-          const levels = Array.isArray(lift.levels) ? (lift.levels as Obj[]) : [];
-          const level = levels[le.level - 1];
-          if (!level) err(p, `lift "${le.lift}" has levels L1 to L${levels.length}, not L${le.level}`);
-          else if (le.direction !== port.direction) err(pre(`ports.${pn}.direction`), `"${port.track}" is the lift's ${le.direction} end at L${le.level}; the port's direction must be "${le.direction}"`);
-          else if (port.position !== undefined && Math.abs(port.position[1] - (level.height as number)) > tolerance.gap)
-            err(pre(`ports.${pn}.position`), `port mismatch: L${le.level} of lift "${le.lift}" is at height ${level.height as number} m, not ${port.position[1]} m (tolerance ${tolerance.gap} m)`);
+        const host = le && byId.get(le.lift);
+        const end = le && host ? endOf(host, le) : undefined;
+        if (le && end) {
+          const what = le.lane ? 'aisle' : 'lift';
+          if ('problem' in end) err(p, end.problem);
+          else if (le.direction !== port.direction) err(pre(`ports.${pn}.direction`), `"${port.track}" is the ${what}'s ${le.direction} end at ${end.name}; the port's direction must be "${le.direction}"`);
+          else if (port.position !== undefined && Math.abs(port.position[1] - end.height) > tolerance.gap)
+            err(pre(`ports.${pn}.position`), `port mismatch: ${end.name} of ${what} "${le.lift}" is at height ${end.height} m, not ${port.position[1]} m (tolerance ${tolerance.gap} m)`);
           continue;
         }
         const t = byId.get(port.track);
@@ -452,7 +450,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   const composed = composedIds(top.nodes);
   const missing = new Map<string, ComposeIssue>();
   for (const { ref, path } of siteRefs) {
-    if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed).replace('"', '"/')}` });
+    if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed, '/')}` });
   }
   if (missing.size) throw new ComposeError([...missing.values()]);
   const whole = (v: string, path: string) => (v.startsWith('/') && SITE_REF_AT.test(path) && isComposedId(v.slice(1)) ? v.slice(1) : v);

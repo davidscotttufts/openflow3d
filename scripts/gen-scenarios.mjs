@@ -13,6 +13,7 @@ await build({
                export { fulfilmentCentreSpec } from './examples/scenarios/fulfilment-centre.ts';
                export { scenarioJsonSchema } from './src/scenario/schema.ts';
                export { describeScenarioSchema } from './src/scenario/schema-help.ts';
+               import './src/core/equipment/storage-bands.ts'; // adds shuttle.changeLift to the described schema (Node only)
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
                export { operationsJsonSchema } from './src/operations/schema.ts';
                export { capacityCurveJsonSchema } from './src/network/schema.ts';
