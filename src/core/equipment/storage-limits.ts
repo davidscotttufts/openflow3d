@@ -23,7 +23,10 @@ export interface AisleTimeSplit {
 
 /** One shuttle, lift or front place. */
 export interface AisleMemberLimits extends AisleTimeSplit {
-  /** `shuttle/<level>`, `lift/<i>`, `infeed` or `outfeed` (with front lanes, `F<k>.in` and `F<k>.out`). */
+  /**
+   * `shuttle/<level>`, `lift/<i>`, `infeed` or `outfeed` (with front lanes, `F<k>.in` and `F<k>.out`); `shuttle-lift`
+   * for the lift for shuttles only (`shuttle.changeLift`, in `AisleLimits.shuttleLift`).
+   */
   id: string;
   /** Busy share of the time, 0 to 1. */
   utilisation: number;
@@ -93,6 +96,13 @@ export interface AisleLimits {
    * member's `movingShuttles`.
    */
   levelChanges?: { count: number; liftShare: number };
+  /**
+   * With a lift for shuttles only (`shuttle.changeLift`, since 1.4): its own group, one member `shuttle-lift` (busy
+   * fetching, carrying and setting down shuttles; waiting at a level for a shuttle still driving to it; starved idle).
+   * It is ranked with the other groups, so `limitedBy` can name it as "shuttle-lift"; the `lifts` group is then the
+   * load lifts only (their `movingShuttles` stays 0).
+   */
+  shuttleLift?: AisleGroupLimits;
 }
 
 /** `limitedBy` is `['work']` when every group's score is below this share (0.5: busy or blocked less than half the time). */

@@ -358,6 +358,20 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   (`changeTime`) and carries on. The lift carries no loads on that trip, so loads and shuttles share the lift's time.
   A level change by hand: travel to the front, `changeTime`, the lift's trapezoid between the two levels,
   `changeTime`, then the work on the new level (test/storage-bands.test.ts).
+- **A lift for shuttles only.** `changeLift: { speed?, accel?, transferTime?, position? }` (since 1.4, with
+  `change: "lift"`): a dedicated lift at one end of the aisle that carries shuttles changing level and never loads.
+  Shuttles book it instead of the aisle's lifts, bookings in the order they were made, and the aisle's lifts then
+  carry loads only. `speed` and `accel` default to the aisle's `lift`, `transferTime` (getting on or off it) to
+  `changeTime`; `position: "front-end"` (the default) stands it by the load lifts, so a shuttle drives to its handover as
+  above, `"far-end"` beyond the rack's far end, so a shuttle drives to the end of its level (`frontLength + rackLength`
+  along the aisle) and starts its next work from there. It starts at the lowest level and goes to a shuttle's level
+  while the shuttle drives to it. By hand (test/storage-change-lift.test.ts): a store at bay 0, then a retrieval on the
+  other level: back 10 m (6 s), on (2 s), the shuttle lift's trapezoid over 6 m at 1.5 m/s and 1 m/s² (5.5 s), off
+  (2 s), then the retrieval; the load lift spends nothing on it. In the test's aisle (8 levels, a shuttle per two,
+  `changeTime` 15 s, a retrieval every 5 s) the load lift goes from limiting the aisle at 334 retrievals an hour,
+  shared, to 504 with a shuttle lift, where the shuttles limit. It is refused with `change: "climb"` (a climbing
+  shuttle needs no lift) and without `levels` or `bands`; with one level per shuttle nothing changes level and the
+  aisle is today's. It can't be failed, and the 3D view does not draw it yet.
 - **Climbing the rack.** `change: "climb"` (since 1.4): the shuttle climbs the rack where it stands, empty, with no
   trip to the front and no lift. The climb is a rest-to-rest trapezoid at `climbSpeed` (default 1 m/s) and
   `climbAccel` (default 1 m/s²) over the height between the levels; then it latches onto the new level
@@ -394,15 +408,23 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   gets about half its shuttle's cycles, so `perShuttle` is about twice `perLevel`. A per-level figure set against a
   published per-shuttle rate makes a banded aisle look k times slower (or, the other way round, a one-shuttle-per-level
   model k times faster); count the same thing on both sides. `openflow3d run --limits` prints both, with the level
-  changes.
+  changes. With `changeLift`, the shuttle lift is its own group, `limits().shuttleLift`, with one member
+  `shuttle-lift` (busy fetching, carrying and setting down shuttles; waiting at a level for a shuttle still on its
+  way; starved idle). It is ranked with the other three, so `limitedBy` names `"shuttle-lift"` when it holds the
+  aisle back (ties keep the order shuttles, lifts, front, shuttle-lift); the `lifts` group is the load lifts only,
+  their `movingShuttles` 0, and `levelChanges.liftShare` 0. `openflow3d run --limits` adds the shuttle lift's busy
+  share.
 - **Checks.** The validator reports, with paths, bands that overlap ("overlaps band 0 at level 2"), leave a level
   unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
   `change` other than `"lift"` or `"climb"`; a `changeTime` that isn't 0 to 3600 s; `climbSpeed` (above 0, at most
   20 m/s) or `climbAccel` (above 0, at most 50 m/s²) without `change: "climb"` or out of range; `perBand` above the
-  smallest band's levels. The aisle throws the same, naming the field.
+  smallest band's levels; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
+  unknown field, or with `speed` (above 0, at most 20 m/s), `accel` (above 0, at most 50 m/s²), `transferTime` (0 to
+  3600 s) or `position` (`"front-end"` or `"far-end"`) out of range. The aisle throws the same, naming the field.
 - **Where it runs.** Node only (the CLI and the npm package): `openflow3d.js` has no room for it, and the worker
   scripts and page scripts don't load it either; they refuse an aisle with these fields when they build it ("shuttles
-  that serve several levels are not in this script"). Energy and the 3D view still count and draw a shuttle per level.
+  that serve several levels are not in this script"); their validator does not know `changeLift` and refuses it as
+  an unknown field. Energy and the 3D view still count and draw a shuttle per level.
 
 See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
 and a shuttle per two. [docs/cookbook/storage-aisle-climb.md](cookbook/storage-aisle-climb.md): the same aisle with

@@ -13,15 +13,17 @@
 //   gets off (`changeTime`);
 // - `change: "climb"`: it climbs the rack where it stands (a trapezoid at `climbSpeed`, `climbAccel`), then latches
 //   onto the new level (`changeTime`).
+// With `changeLift` (and `change: "lift"`), a shuttle books a lift of its own at one end of the aisle instead, which
+// carries shuttles only (bookings in the order they were made), and the aisle's lifts carry loads only.
 // No two shuttles are ever on one level: each holds a lock on the level it is on and the one it is going to, and a
 // climbing shuttle on every level it passes; a shuttle only picks a level whose locks are free.
 import type { Load } from '../load.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { BANDS, BAND_KEYS, BAND_SHAPES, SCENARIO_LIMITS } from '../../scenario/limits.js';
 import { frontLaneCheck } from '../../scenario/validate.js';
-import { type AisleLimits, TimeSplit, aisleLimits } from './storage-limits.js';
+import { AISLE_WORK_THRESHOLD, type AisleGroupLimits, type AisleLimits, type AisleTimeSplit, TimeSplit, aisleLimits } from './storage-limits.js';
 import { type AisleShuttleBand, type HandlerSpec, StorageAisle, aisleExtensions } from './storage.js';
 
 interface Lift { readonly mover: Mover; readonly busy: BusyTracker; readonly split: TimeSplit; active: boolean; down: boolean }
@@ -60,6 +62,9 @@ interface Inner {
   retrievedBy: number[];
   shuttleBands?: readonly AisleShuttleBand[];
   climbedTo?: (level: number) => number;
+  frontLength: number;
+  rackLength: number;
+  liftSpec: HandlerSpec;
   levelY(level: number): number;
   walledIn(load: Load, level: number): boolean;
   dispatchShuttle(sh: Shuttle, level: number): void;
@@ -80,6 +85,8 @@ function bandsOf(s: Partial<HandlerSpec>, n: number): number[][] {
   const r = s.bands?.map(([f, t]) => [f, t] as const).sort((p, q) => p[0] - q[0]) ?? Array.from({ length: Math.ceil(n / k) }, (_, i) => [i * k, Math.min(n, (i + 1) * k) - 1] as const);
   return r.map(([f, t]) => Array.from({ length: t - f + 1 }, (_, i) => f + i));
 }
+
+const CHANGE_LIFT_KEYS = ['speed', 'accel', 'transferTime', 'position'];
 
 /**
  * @internal The checks of an aisle shuttle's band fields, shared by the aisle and the scenario validator: `err` gets
@@ -114,6 +121,23 @@ export function checkBands(s: Record<string, unknown>, levels: number, err: (at:
     if (v === undefined) continue;
     if (change !== 'climb') err(`.${key}`, 'only applies with change "climb"');
     else if (!(typeof v === 'number' && v > 0 && v <= max)) err(`.${key}`, `must be above 0 and at most ${max} ${unit}`);
+  }
+  const cl = s.changeLift;
+  if (cl !== undefined) {
+    if (change === 'climb') err('.changeLift', 'is a lift for shuttles that change level by lift; a climbing shuttle (change "climb") uses none: leave one of them out');
+    else if (k === undefined && bands === undefined) err('.changeLift', 'only applies with levels or bands (shuttles that change level)');
+    if (!(cl !== null && typeof cl === 'object' && !Array.isArray(cl))) err('.changeLift', 'must be { speed?, accel?, transferTime?, position? }');
+    else {
+      const c = cl as Record<string, unknown>;
+      for (const key of Object.keys(c)) if (!CHANGE_LIFT_KEYS.includes(key)) err(`.changeLift.${key}`, `is not a changeLift field (${CHANGE_LIFT_KEYS.join(', ')})`);
+      for (const [key, max, unit] of [['speed', 20, 'm/s'], ['accel', 50, 'm/s²']] as const) {
+        const v = c[key];
+        if (v !== undefined && !(typeof v === 'number' && v > 0 && v <= max)) err(`.changeLift.${key}`, `must be above 0 and at most ${max} ${unit}`);
+      }
+      const tt = c.transferTime;
+      if (tt !== undefined && !(typeof tt === 'number' && tt >= 0 && tt <= 3600)) err('.changeLift.transferTime', 'must be seconds to get on or off the shuttle lift, 0 to 3600');
+      if (c.position !== undefined && c.position !== 'front-end' && c.position !== 'far-end') err('.changeLift.position', 'must be "front-end" (by the aisle\'s lifts) or "far-end" (beyond the rack\'s far end)');
+    }
   }
   if (perBand !== undefined && (k === undefined || kOk) && whole) {
     // the smallest band: shuttles in a band can't outnumber its levels (one shuttle on a level at a time)
@@ -201,6 +225,12 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
   /** True when u may go to level w: nobody else holds its lock (climbing: nor any level on the way). */
   const open = (u: Unit, w: number) => (climbing ? span(u.level, w) : [w]).every((x) => !lock[x] || lock[x] === u);
   const queue: Booking[] = [];
+  // The lift for shuttles only (`changeLift`): at one end of the aisle, starting at the lowest level; the aisle's lift
+  // speed and accel and `changeTime` unless given. A shuttle drives to the front (its handover) or to the rack's far end.
+  const cs = climbing ? undefined : s.changeLift;
+  const cl: Lift | undefined = cs && { mover: new Mover(y(0), { speed: cs.speed ?? A.liftSpec.speed, accel: cs.accel ?? A.liftSpec.accel }), busy: new BusyTracker(t0), split: new TimeSplit(t0), active: false, down: false };
+  const clTime = cs?.transferTime ?? ct, clX = cs?.position === 'far-end' ? A.frontLength + A.rackLength : A.handoverX;
+  const clQueue: Booking[] = [];
   const liftSeconds = A.liftList.map(() => 0), since = A.liftList.map(() => NaN);
   const climbed: number[] = [];
   let changes = 0;
@@ -222,14 +252,27 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
   const board = (b: Booking): boolean => {
     if (!b.ready || !b.at) return false;
     const { u, lift } = b;
+    const own = lift === cl, on = own ? clTime : ct;
+    if (own) {
+      cl!.busy.set(sim.time, true);
+      cl!.split.set(sim.time, 'busy');
+    }
     u.busy.set(sim.time, true);
     levelBusy?.[b.to]!.set(sim.time, true);
     u.split.set(sim.time, 'busy');
     // it leaves its level as it gets on
     if (lock[u.level] === u) lock[u.level] = undefined;
-    A.after(ct, () =>
+    A.after(on, () =>
       A.moveThen(lift!.mover, y(b.to), () =>
-        A.after(ct, () => {
+        A.after(on, () => {
+          if (own) {
+            cl!.active = false;
+            cl!.busy.set(sim.time, false);
+            cl!.split.set(sim.time, 'starved');
+            arrive(u, b.to);
+            toShuttleLift();
+            return A.dispatch();
+          }
           const i = A.liftList.indexOf(lift!);
           liftSeconds[i]! += sim.time - since[i]!;
           since[i] = NaN;
@@ -254,6 +297,25 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     A.moveThen(lift.mover, y(b.u.level), () => {
       b.at = true;
       board(b);
+    });
+  };
+
+  /** The lift for shuttles only takes the oldest booking, if it is idle: to the shuttle's level, then (once the shuttle is there) on, across, off. */
+  const toShuttleLift = () => {
+    if (!cl || cl.active) return;
+    const b = clQueue.shift();
+    if (!b) return;
+    b.lift = cl;
+    cl.active = true;
+    cl.busy.set(sim.time, true);
+    cl.split.set(sim.time, 'busy');
+    A.moveThen(cl.mover, y(b.u.level), () => {
+      b.at = true;
+      if (!board(b)) {
+        // there before the shuttle: waiting for it
+        cl.busy.set(sim.time, false);
+        cl.split.set(sim.time, 'waiting');
+      }
     });
   };
 
@@ -295,8 +357,8 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     u.busy.set(sim.time, true);
     levelBusy?.[v]!.set(sim.time, true);
     u.split.set(sim.time, 'busy');
-    queue.push(b);
-    A.moveThen(u.mover, A.handoverX, () => {
+    (cl ? clQueue : queue).push(b);
+    A.moveThen(u.mover, cl ? clX : A.handoverX, () => {
       b.ready = true;
       levelBusy?.[v]!.set(sim.time, false);
       if (!board(b)) {
@@ -304,6 +366,7 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
         u.split.set(sim.time, 'waiting');
       }
     });
+    if (cl) return toShuttleLift();
     for (const l of A.liftList) if (queue.length && !l.active && !l.down) A.dispatchLift(l);
   };
 
@@ -325,13 +388,55 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
   A.limits = (opts = {}) => {
     const r = limits.call(A, opts), t = sim.time;
     const front = r.groups.front.members.map(({ id, busy, blocked, starved, waiting, down }) => ({ id, split: { busy, blocked, starved, waiting, down } }));
-    return aisleLimits({
+    const l = aisleLimits({
       aisle: id, elapsed: r.elapsed, margin: r.margin, shuttles: units.map((u) => u.split.read(t)), lifts: A.liftList.map((l) => l.split.read(t)),
       infeed: front[0]!.split, outfeed: front[0]!.split, front, passThrough: r.passThrough, stored: A.storedBy.slice(), retrieved: A.retrievedBy.slice(),
       bands: { levels: units.map((u) => u.levels), liftSeconds: liftSeconds.map((s, i) => s + (since[i]! >= 0 ? t - since[i]! : 0)), changes, ...(perBand > 1 && { byShuttle: [units.map((u) => u.stored), units.map((u) => u.retrieved)] as [number[], number[]] }) },
     });
+    return cl ? withShuttleLift(l, cl.split.read(t)) : l;
   };
+}
+
+const pct = (x: number): string => `${Math.round(x * 100)}%`;
+
+/**
+ * `l` with the lift for shuttles only as its own group (`shuttleLift`, member `shuttle-lift`), ranked with the others
+ * by the rule of `aisleLimits` (ties keep the order shuttles, lifts, front, shuttle-lift).
+ */
+function withShuttleLift(l: AisleLimits, s: AisleTimeSplit): AisleLimits {
+  const e = l.elapsed, share = (x: number) => (e > 0 ? x / e : 0);
+  const m = { id: 'shuttle-lift', ...s, utilisation: share(s.busy), active: share(s.busy + s.blocked) };
+  const g: AisleGroupLimits = { members: [m], utilisation: { mean: m.utilisation, max: m.utilisation }, score: m.active, starved: share(s.starved) };
+  const groups: [string, AisleGroupLimits][] = [...(['shuttles', 'lifts', 'front'] as const).map((k): [string, AisleGroupLimits] => [k, l.groups[k]]), ['shuttle-lift', g]];
+  const order = groups.slice().sort((a, b) => b[1].score - a[1].score);
+  const first = order[0]![0], top = order[0]![1].score;
+  let limitedBy: string[], text: string;
+  if (top < AISLE_WORK_THRESHOLD) {
+    limitedBy = ['work'];
+    text = `work: no part is busy half the time (most: ${first} ${pct(top)})`;
+  } else {
+    const close = order.filter(([, x]) => top - x.score <= l.margin + 1e-12);
+    limitedBy = close.map(([k]) => k);
+    const rest = order.filter((x) => !close.includes(x)).map(([k, x]) => `${k} ${pct(x.score)}`);
+    text = close.length > 1 ? `${limitedBy.slice(0, -1).join(', ')} and ${limitedBy.at(-1)}, ${close.map(([, x]) => pct(x.score)).join(' vs ')}` : `${first}, ${pct(top)}${rest.length ? ` (${rest.join(', ')})` : ''}`;
+  }
+  return { ...l, limitedBy, text, shuttleLift: g };
 }
 
 aisleExtensions.bands = installBands;
 frontLaneCheck.bands = checkBands;
+// `shuttle.changeLift` is known only where this module is loaded (Node): the scripts without it refuse the field as
+// unknown, and their bundles stay as they were.
+(BAND_KEYS as unknown as string[]).push('changeLift');
+BAND_SHAPES.changeLift = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { speed: { type: 'number', exclusiveMinimum: 0, maximum: 20 }, accel: { type: 'number', exclusiveMinimum: 0, maximum: 50 }, transferTime: { type: 'number', minimum: 0, maximum: 3600 }, position: { enum: ['front-end', 'far-end'] } },
+};
+Object.assign(BANDS, {
+  changeLift: 'With change "lift": a lift at one end of the aisle for shuttles changing level only (never loads), booked in place of the aisle\'s lifts. Left out, shuttles ride the aisle\'s lifts.',
+  'changeLift.speed': 'Top speed in m/s. Default: the aisle\'s lift speed.',
+  'changeLift.accel': 'Acceleration and deceleration in m/s². Default: the aisle\'s lift accel.',
+  'changeLift.transferTime': 'Seconds for a shuttle to get on or off it. Default: changeTime.',
+  'changeLift.position': '"front-end": by the aisle\'s lifts, where shuttles hand over (default); "far-end": beyond the rack\'s far end.',
+});

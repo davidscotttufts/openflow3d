@@ -53,6 +53,7 @@
       "perLevel: AisleRates",
       "perShuttle: AisleRates & { shuttles: number; }",
       "retrievalsPerHour: number",
+      "shuttleLift?: AisleGroupLimits",
       "storagesPerHour: number",
       "text: string"
     ],
@@ -847,6 +848,7 @@
       "accel: number",
       "bands?: [number, number][]",
       "change?: \"lift\" | \"climb\"",
+      "changeLift?: { speed?: number; accel?: number; transferTime?: number; position?: \"front-end\" | \"far-end\"; }",
       "changeTime?: number",
       "climbAccel?: number",
       "climbSpeed?: number",

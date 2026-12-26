@@ -142,6 +142,11 @@ export interface HandlerSpec {
   climbAccel?: number;
   /** An aisle's `shuttle` only (since 1.4): shuttles in each band, at most its levels; never two on one level. Default 1. */
   perBand?: number;
+  /**
+   * An aisle's `shuttle` only, with change "lift" (since 1.4): a lift at one end of the aisle for shuttles changing
+   * level only, booked in place of the aisle's lifts. Defaults: the aisle's lift speed and accel, `changeTime`, "front-end".
+   */
+  changeLift?: { speed?: number; accel?: number; transferTime?: number; position?: 'front-end' | 'far-end' };
   /** An aisle's `shuttle` only (since 1.4): extra seconds per position deeper at each end of a move to or from a slot. Default 0. */
   deepTime?: number;
 }
