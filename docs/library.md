@@ -99,9 +99,10 @@ the brick's origin where it joins the rest, at its in port for example.
 
 | In a parameter | Meaning |
 |---|---|
-| `type` | `"number"`, `"integer"`, `"boolean"` or `"string"`. |
+| `type` | `"number"`, `"integer"`, `"boolean"`, `"string"` or `"node"`. A `node` is the id of a node of the site: see [Naming a node of the site](#naming-a-node-of-the-site). |
 | `title`, `description` | For the input a host draws. |
-| `default` | The value when none is given. A parameter without one must be in `required`. |
+| `default` | The value when none is given. A parameter without one must be in `required`, or be `optional`. |
+| `optional` | `true`: the parameter may be left out, and what it would fill is then left out of the brick: see [Leaving a field out](#leaving-a-field-out). It has no default and is not in `required`. |
 | `minimum`, `maximum` | The range of a number or an integer, both ends included. |
 | `enum` | The values a number, an integer or a text may take. |
 | `maxLength` | The longest a text may be: 1000 characters at most, which is also the default. |
@@ -127,7 +128,9 @@ number gets into the fragment: the track's length above.
 
 | In a `bind` entry | Meaning |
 |---|---|
-| `pointer` | Where the value goes, from the brick's root: under `/fragment` (anything but its `compose` and `kind`) or a port's `position` or `heading` (`/ports/1/position/0`, `/ports/1/heading`). |
+| `pointer` | Where the value goes, from the brick's root: under `/fragment` (anything but its `compose` and `kind`) or a port's `position` or `heading` (`/ports/1/position/0`, `/ports/1/heading`). With `node` or `port`, from that node or port instead: `/speed`, `/position/0`. |
+| `node` | Optional. The id of a node of the fragment that the pointer starts at. |
+| `port` | Optional. The id of a port of the brick that the pointer starts at. |
 | `param` | The parameter whose value goes there. Give this or `expr`. |
 | `expr` | Arithmetic over number parameters whose result goes there. Give this or `param`. |
 
@@ -143,6 +146,59 @@ other functions. It is read by the same parser as the
 [system-dynamics](system-dynamics.md) models, and is never run as code. Its
 result must be a finite number with the values given: `length / n` with `n`
 at 0 is an error.
+
+### By id rather than by index
+
+`/fragment/nodes/3/speed` breaks when a node is added above the fourth. An
+entry can name its node or port by id, and the pointer then starts inside it:
+
+```json
+"bind": [
+  { "node": "belt", "pointer": "/path/segments/0/straight", "param": "length" },
+  { "node": "belt", "pointer": "/speed", "param": "speed" },
+  { "port": "out", "pointer": "/position/0", "param": "length" }
+]
+```
+
+These are the straight's three entries again, and they keep working wherever
+`belt` and `out` stand in their lists. Pointers by index work as before, and
+a brick may mix the two.
+
+A pointer that starts with `/fragment` (with `node`) or `/ports` (with
+`port`) is still read as the whole pointer. It must then lead into the node
+or port with that id. If the id and the index disagree, that is an error
+which names both: `leads into nodes[0], "arrivals", but "node" says "belt",
+which is nodes[1]`. An id the fragment does not have, or has twice, is an
+error too, and so is an entry with both `node` and `port`.
+
+### Leaving a field out
+
+A parameter with `"optional": true` may be given no value. Then everything
+that needs its value is left out of the instantiated brick:
+
+- the field a `bind` entry would fill with it, or with an expression that
+  uses it;
+- a field whose text holds its `${name}`;
+- when either of those is an entry of a list, that entry, and the entries
+  after it move up.
+
+```json
+"params": { "type": "object", "properties": { "gap": { "type": "number", "optional": true, "minimum": 0, "maximum": 1 } } },
+"fragment": { "compose": 1, "kind": "fragment", "nodes": [{ "type": "track", "id": "lane", "spacing": 0.05, "path": { "segments": [{ "straight": 4 }] } }] },
+"bind": [{ "node": "lane", "pointer": "/spacing", "param": "gap" }]
+```
+
+With `gap` at 0.2 the lane has `"spacing": 0.2`. With no `gap` it has no
+`spacing` at all, and the engine's own default applies. The brick as written
+still holds a value there (0.05): it says where the field is, and is never
+used.
+
+An optional parameter has no default (it would then never be left out) and is
+not in `required`. `values` of the result lists only the parameters that have
+a value. A port's position and heading cannot depend on an optional
+parameter: a port is always somewhere. What is left must still be a sound
+fragment: `validateBrick` fills the brick in with every optional parameter
+left out and runs the scenario's checks over the result.
 
 ## Instantiating a brick
 
@@ -213,7 +269,10 @@ with its path:
 | Something the scenario's own checks refuse in the filled-in nodes | `fragment` |
 
 The last one comes from composing the fragment alone, which runs the scenario
-validator over its nodes. So a brick that instantiates also composes.
+validator over its nodes. So a brick that instantiates also composes. The
+one exception is a brick with a value for a `node` parameter: the node it
+names is in the site, not in the brick, so that check waits until the site is
+composed ([Naming a node of the site](#naming-a-node-of-the-site)).
 
 ## Ports
 
@@ -222,7 +281,7 @@ validator over its nodes. So a brick that instantiates also composes.
 | `id` | The port's name in the brick: letters, digits, `_` and `-`. |
 | `kind` | `"flow-in"`, `"flow-out"`, `"mount"` or `"signal"`. |
 | `key` | What fits what, like `"belt-600"`. You choose the keys of your library. |
-| `position` | Where the port is, `[x, y, z]` in metres in the brick's own frame, y up. |
+| `position` | Where the port is, `[x, y, z]` in metres in the brick's own frame, y up. `y` is the height above the brick's own ground, the plane y = 0 of its frame: see [Heights](#heights). |
 | `heading` | Degrees from +x toward +z, as everywhere in a scenario. For a flow port, the direction of travel. For a mount or signal port, pointing out of the brick. |
 | `tolerance` | `{ distance, angle }`, in metres and degrees: how far the port may be from its track's end, and from a port it meets. |
 | `track` or `port` | A flow port only: what it stands for in the fragment. `track` is a track of the fragment: its start for a flow-in port, its end for a flow-out port. `port` is a port of the fragment's own `ports`. Give one of the two. |
@@ -255,7 +314,7 @@ arguments.
 |---|---|
 | `compatiblePorts(a, b)` | Every pair of ports of two bricks that fit. |
 | `portsFit(p, q)` | Whether two ports fit. |
-| `place(a, portA, b, portB)` | Where brick `b` goes so its port meets a port of the placed brick `a`, and the edits of the site. |
+| `place(a, portA, b, portB, options?)` | Where brick `b` goes so its port meets a port of the placed brick `a`, and the edits of the site. With `options.meeting`, every other pair of ports that then meets is joined too. |
 | `placeAt(b, transform)` | A brick placed on its own, joined to nothing: the first brick of a site. |
 | `nearestSnap(placed, candidate, placement, maxDistance)` | The nearest place a dragged brick would click into. |
 | `meetingPorts(placed, candidate)` | The ports of a placed brick that already meet another's, within tolerance. |
@@ -263,6 +322,8 @@ arguments.
 | `applyPlacement(site, placement)` | A new site with the placement added. |
 | `removeInstance(site, instance)` | A new site without a placed brick. |
 | `placedBricks(site, bricks)` | The bricks placed in a site, with where they are and the ports already joined. |
+| `nodeRefIssues(site, bricks)` | Every node a placed brick names through a `node` parameter that the site does not have. |
+| `composeBricks(site, bricks)` | The scenario of the site, after that check. |
 
 `place` returns `{ transform, edits }`. The transform is `{ at, rotate }`: where
 the brick's origin goes, and a turn about the vertical axis in degrees, as a
@@ -352,9 +413,79 @@ meet, or `null` when nothing is in reach.
   Apart from that it allocates only its result. A test runs it against 600
   placed bricks and compares every answer with a search of every pair.
 
-When a dragged brick lands on two ports at once (a straight dropped into a
-gap), `place` joins the pair it was given. `meetingPorts` lists the others,
-and `joinPorts` gives their `connect` entries to add to the placement.
+### More than one pair of ports
+
+Two bricks can meet at several ports at once: two stations with two lines
+each, two storage aisles face to face. And a brick can land on two others (a
+straight dropped into a gap). `place` joins only the pair it was given unless
+you ask for more:
+
+<!-- ts-prelude
+import { place, placedBricks, type BrickInstance, type InstantiatedBrick, type PlacedBrick } from 'openflow3d/library';
+import type { SiteSpec } from 'openflow3d/compose';
+declare const a: PlacedBrick;
+declare const b: BrickInstance;
+declare const site: SiteSpec;
+declare const bricks: InstantiatedBrick[];
+-->
+
+```ts
+const one = place(a, 'left-out', b, 'left-in'); // one connect entry
+const both = place(a, 'left-out', b, 'left-in', { meeting: true }); // a's other ports too
+const all = place(a, 'left-out', b, 'left-in', { meeting: placedBricks(site, bricks) }); // every placed brick's
+console.log(both.joined); // [ { a: 'a', portA: 'left-out', portB: 'left-in' }, { a: 'a', portA: 'right-out', portB: 'right-in' } ]
+```
+
+The transform is the same in all three. With `meeting`, every other pair that
+fits and stands together within both ports' tolerances, once `b` is there,
+gets its `connect` entry in the edits, and `joined` lists every pair, the one
+asked for first. `true` looks at the other ports of `a`; a list of placed
+bricks looks at theirs as well, `a` first and then in the list's order. A
+port of `b` is joined once, and the ports a placed brick lists in `taken` are
+left alone. `meetingPorts` and `joinPorts` are the two steps of it, for a
+host that wants to choose.
+
+### Heights
+
+A port's `position[1]` is measured from the brick's own ground: the plane
+y = 0 of the brick's frame, which is the same plane the fragment's nodes
+count their heights from. For a floor-standing brick that plane is the floor
+it stands on, so a belt 0.8 m up has ports at y = 0.8.
+
+Placing a brick moves that plane. `transform.at[1]` is how far the brick's
+ground is above the site's, and a port's height in the site is
+`at[1] + position[1]`. `place` makes two ports meet in all three
+directions, so a brick snapped to a higher port is lifted whole. Its
+fragment does not change: nothing is stretched, and no leg grows.
+
+```ts run
+// A straight on a mezzanine: its ground is 2.2 m up, its belt 3 m.
+const up: PlacedBrick = { instance: 'up', brick: instantiateBrick(straight), at: [0, 2.2, 0], rotate: 0 };
+
+// The same floor-standing brick snapped to its out port is lifted to match.
+const lifted = place(up, 'out', { instance: 'next', brick: instantiateBrick(straight) }, 'in');
+console.log(lifted.transform); // { at: [ 4, 2.2, 0 ], rotate: 0 }: its ground is 2.2 m above the floor
+
+// A brick that should stand on the floor and reach up needs its height as a parameter.
+const tall: Brick = {
+  ...straight,
+  id: 'straight-tall',
+  params: { type: 'object', properties: { height: { type: 'number', title: 'Belt height (m)', default: 0.8, minimum: 0.3, maximum: 6 } } },
+  bind: [
+    { node: 'belt', pointer: '/path/start/1', param: 'height' },
+    { port: 'in', pointer: '/position/1', param: 'height' },
+    { port: 'out', pointer: '/position/1', param: 'height' },
+  ],
+};
+const standing = place(up, 'out', { instance: 'next', brick: instantiateBrick(tall, { height: 3 }) }, 'in');
+console.log(standing.transform); // { at: [ 4, 0, 0 ], rotate: 0 }: on the floor, with its belt at 3 m
+```
+
+So a host that draws supports has two honest choices for a lifted brick: draw
+them from `at[1]` down to the floor, or offer a brick with a height
+parameter and set it from the port it is snapped to (the port's height in the
+site, less the height the site's floor is at). `nearestSnap` measures in
+three dimensions, so a port 2 m overhead is 2 m away.
 
 ### Editing the site
 
@@ -367,6 +498,89 @@ it.
 
 Both throw a `LibraryError` for what cannot be done: an id already placed, an
 id that is also one of the site's own nodes, a brick that is not there.
+
+## Naming a node of the site
+
+A fragment names only its own nodes. That is not enough for a brick whose
+loads are bound for a station elsewhere, or whose orders are released to one:
+an infeed that sends its totes to a chosen packing bench, a storage aisle
+that delivers to a chosen station. A parameter of type `node` is for that. In TypeScript, write it with `nodeParam()`: `BrickParam.type` keeps its 1.0 list until 2.0.
+Its value is the id of a node as it is in the composed site:
+`"<the brick's id in the site>:<node>"` for a node of another brick
+(`"pack:bench"`), or the plain id of one of the site's own nodes.
+
+```ts run
+import { composeBricks, nodeParam, nodeRefIssues } from 'openflow3d/library';
+
+const belt = { type: 'track' as const, id: 'belt', path: { start: [0, 0.8, 0] as [number, number, number], segments: [{ straight: 2 }] } };
+const feed: Brick = {
+  id: 'feed',
+  version: '1.0.0',
+  title: 'Infeed with a destination',
+  params: { type: 'object', properties: { dest: nodeParam({ title: 'Send loads to', optional: true }) } },
+  fragment: { compose: 1, kind: 'fragment', nodes: [{ type: 'source', id: 'arrivals', output: 'belt', rate: 120, load: { dest: 'anywhere' } }, belt] },
+  bind: [{ node: 'arrivals', pointer: '/load/dest', param: 'dest' }],
+  ports: [{ id: 'out', kind: 'flow-out', key: 'belt-600', position: [2, 0.8, 0], heading: 0, tolerance, track: 'belt' }],
+  models: [],
+};
+const bench: Brick = {
+  id: 'bench',
+  version: '1.0.0',
+  title: 'Bench',
+  params: { type: 'object', properties: {} },
+  fragment: { compose: 1, kind: 'fragment', nodes: [{ ...belt, exits: ['done'] }, { type: 'sink', id: 'done' }] },
+  ports: [{ id: 'in', kind: 'flow-in', key: 'belt-600', position: [0, 0.8, 0], heading: 0, tolerance, track: 'belt' }],
+  models: [],
+};
+
+const toBench = instantiateBrick(feed, { dest: 'pack:done' });
+console.log(toBench.nodeRefs); // [ { param: 'dest', node: 'pack:done', path: 'nodes[0].load.dest' } ]
+
+const feedAt: PlacedBrick = { instance: 'feed', brick: toBench, at: [0, 0, 0], rotate: 0 };
+let twoBricks: SiteSpec = applyPlacement({ compose: 1, kind: 'site' }, placeAt(feedAt, feedAt));
+const end = instantiateBrick(bench);
+console.log(nodeRefIssues(twoBricks, [toBench, end]).map((i) => `${i.path}: ${i.message}`));
+// use[0]: brick "feed", placed as "feed": parameter "dest" names the node "pack:done", which the site does not have
+
+twoBricks = applyPlacement(twoBricks, place(feedAt, 'out', { instance: 'pack', brick: end }, 'in'));
+const composed = composeBricks(twoBricks, [toBench, end]);
+console.log((composed.nodes[0] as { load: unknown }).load); // { dest: 'pack:done' }
+```
+
+The rules:
+
+- A `node` parameter goes in through a `bind` entry with `param`, never
+  inside a text or an expression, and only where a load is sent (a `dest`,
+  or one entry of a `dest` list) or where orders are released
+  (`release.to`, `release.from` of the fragment's `demand`). Tracks still
+  join only through ports.
+- It has no default and no `enum`: a library cannot know the ids of a site.
+  It is in `required`, or `optional`.
+- `instantiateBrick` checks the value's form only. A brick that names a node
+  is **not** composed alone, because the node is not there until the site
+  is: the rest of its checks (the fragment as compose reads it, every port
+  against its track) still run. `nodeRefs` of the result lists what it
+  names.
+- The check comes when the site is composed. `nodeRefIssues(site, bricks)`
+  lists every node a placed brick names that the site does not have, and
+  `composeBricks(site, bricks)` throws a `LibraryError` with them when the
+  site does not compose. Each message names the brick, its id in the site, the parameter
+  and the id. These are errors, never warnings.
+- A value that is a placed brick's id rather than a node's (`"pack"`) is
+  refused as well, with that brick's nodes listed: it does not say which node
+  is meant.
+- A host shows the nodes of the site to choose from; removing or renaming the
+  brick a value points at makes the value wrong, and the next compose says
+  so.
+
+In the fragment the value is written `"/pack:done"`. The leading `/` is how
+[compose](compose.md#a-fragment) reads a node of the whole site, so the site
+stays a plain compose site: `composeScenario`, the `compose` command and the
+MCP tool compose it too. They report a missing node with the fragment's field
+(`fragments.feed-1-0-0-….nodes[0].load.dest: "/pack:done" names a node the
+composed site does not have`); `composeBricks` is the one that knows the
+brick and the parameter. Compose reads the form only in destinations and
+order releases, and so a `node` parameter goes only there.
 
 ## Libraries
 

@@ -6,7 +6,7 @@ import { validateScenario } from '../scenario/validate.js';
 import { ComposeError, type ComposeIssue } from './error.js';
 import { COMPOSE_LIMITS, DEFAULT_TOLERANCE } from './limits.js';
 import type { FragmentSpec, SiteSpec } from './spec.js';
-import { angleBetween, endOf, isObj, liftEnd, nodeRefs, ownIds, pathEnds, placeNode, portIds, renameOwn, type Placement } from './transform.js';
+import { angleBetween, composedIds, endOf, isObj, liftEnd, nodeRefs, ownIds, pathEnds, placeNode, portIds, renameOwn, type Placement } from './transform.js';
 
 type Obj = Record<string, unknown>;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -16,6 +16,21 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x
 const NAME = /^[A-Za-z0-9_-]+$/;
 /** What separates an instance's prefix from the ids inside it ("cell:belt"). Node ids may not contain "/", so not that. */
 export const SEPARATOR = ':';
+
+/**
+ * A reference to a node of the whole site: "/" and the node's composed id
+ * ("/pack:bench", "/cell:line:bench", "/bench" for one of the site's own).
+ * Read only where a load is sent (`dest`, an entry of a `dest` list) and
+ * where orders are released (`release.from`, `release.to`): tracks still
+ * join only through ports.
+ */
+const SITE_REF_AT = /(\.dest(\[\d+\])?|(^|\.)release\.(from|to)\[\d+\])$/;
+/** What follows the "/": placed fragments' ids joined by ":", then a node's id, which holds no "/" and no ":". */
+const isComposedId = (v: string): boolean => {
+  const parts = v.split(SEPARATOR);
+  const node = parts.pop()!;
+  return node !== '' && node === node.trim() && !node.includes('/') && parts.every((part) => NAME.test(part));
+};
 
 const PART_KEYS = ['nodes', 'demand', 'failures', 'kpis', 'equipment', 'use', 'connect'];
 const KEYS = {
@@ -33,8 +48,8 @@ export interface ComposeOptions {
   load?: (ref: string, name: string) => unknown;
 }
 
-/** " (did you mean "x"?)" for a close match, else "". */
-function suggest(word: string, options: Iterable<string>): string {
+/** " (did you mean "x"?)" for a close match, else "" (`prefix` goes before the match, as "/" for a site-wide id). */
+function suggest(word: string, options: Iterable<string>, prefix = ''): string {
   let best = '';
   let bestD = Infinity;
   for (const o of options) {
@@ -44,7 +59,7 @@ function suggest(word: string, options: Iterable<string>): string {
       best = o;
     }
   }
-  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${best}"?)` : '';
+  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${prefix}${best}"?)` : '';
 }
 
 /**
@@ -210,6 +225,8 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   let stop = false;
 
   /** Expand `part` (at file path `at`), reached through the fragments in `chain`. */
+  /** Each "/id" a fragment holds, with the field it is in: checked against the composed site. */
+  const siteRefs: { ref: string; path: string }[] = [];
   const expand = (part: FragmentSpec | SiteSpec, at: string, chain: string[]): Expanded | null => {
     const pre = (p: string) => (at ? `${at}.${p}` : p);
     const out: Expanded = { nodes: [], from: [], demand: [], failures: [], kpis: [], equipment: [] };
@@ -395,6 +412,13 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
         }
       }
       const local = (v: string, path: string) => {
+        if (v.startsWith('/')) {
+          // "/id" where a load is sent or an order released: a node of the whole site, checked once it is composed.
+          if (!SITE_REF_AT.test(path)) err(path, `"${v}" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports`);
+          else if (!isComposedId(v.slice(1))) err(path, `"${v}" must be "/" and a node's id in the composed site, like "/pack:bench": the ids of the placed fragments joined by ":", then the node's id`);
+          else siteRefs.push({ ref: v, path });
+          return v;
+        }
         if (!ids.has(v)) err(path, `unknown node "${v}" in fragment "${name}"${suggest(v, ids.keys())}; a fragment names only its own nodes, and reaches others through its ports`);
         return v;
       };
@@ -420,6 +444,21 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   for (const k of ['name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams'] as const) if (s[k] !== undefined) scenario[k] = s[k];
   scenario.nodes = top.nodes;
   for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) if (top[k].length || s[k] !== undefined) scenario[k] = top[k];
+
+  // "/id" in a destination or a release names a node of the whole site: now there is one, it is a plain id.
+  // A fragment's "/id" that names nothing is reported first, with the fragment's own field.
+  const composed = composedIds(top.nodes);
+  const missing = new Map<string, ComposeIssue>();
+  for (const { ref, path } of siteRefs) {
+    if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed, '/')}` });
+  }
+  if (missing.size) throw new ComposeError([...missing.values()]);
+  const whole = (v: string, path: string) => (v.startsWith('/') && SITE_REF_AT.test(path) && isComposedId(v.slice(1)) ? v.slice(1) : v);
+  for (const n of top.nodes) nodeRefs(n, '', whole);
+  for (const d of top.demand) {
+    const r = d.release;
+    if (isObj(r)) for (const k of ['from', 'to']) if (Array.isArray(r[k])) r[k] = (r[k] as unknown[]).map((v, j) => (typeof v === 'string' ? whole(v, `release.${k}[${j}]`) : v));
+  }
 
   const found = validateScenario(scenario);
   if (found.length) {

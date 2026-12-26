@@ -141,12 +141,23 @@ export function joinPorts(a: BrickInstance, portA: string, b: BrickInstance, por
  * `fragments`, the `use` entry, and for flow ports the `connect` entry from
  * the out port to the in port; `applyPlacement` adds them.
  *
+ * Two bricks can meet at more than one pair of ports at once: two stations
+ * with two lines each, two aisles face to face. `options.meeting` joins
+ * those too: `true` looks at `a`'s other ports, and a list of placed bricks
+ * (`placedBricks(site, bricks)`) at theirs as well. Every pair that fits and
+ * stands together within both ports' tolerances gets its `connect` entry,
+ * and `joined` lists them all, the pair asked for first. Ports a placed
+ * brick lists in `taken` are left alone. Without the option only the pair
+ * asked for is joined.
+ *
  * Throws a `LibraryError` when a port is not there, the two do not fit
  * (different keys, or kinds that do not pair up), the two ids are the same,
  * or the ports are signal ports: a signal joins no geometry, so it places
  * nothing.
  */
-export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string): Placement {
+export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string): Placement;
+export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string, options: { meeting?: boolean | readonly PlacedBrick[] }): Placement;
+export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string, options: { meeting?: boolean | readonly PlacedBrick[] } = {}): Placement {
   checkInstance(a, 'a');
   checkTransform(a, 'a');
   const connect = joinPorts(a, portA, b, portB);
@@ -155,7 +166,20 @@ export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: st
   if (p.kind === 'signal') fail('portA', 'signal ports place nothing: a signal joins no geometry. Place the brick by a flow or mount port, or with placeAt');
   const w = portsInSite(a);
   const transform = meet(w[index * 4]!, w[index * 4 + 1]!, w[index * 4 + 2]!, w[index * 4 + 3]!, p.kind === 'mount', q);
-  return { transform, edits: { fragment: { name: b.brick.fragmentName, fragment: b.brick.fragment }, use: { id: b.instance, fragment: b.brick.fragmentName, at: transform.at, rotate: transform.rotate }, connect } };
+  const out: Placement = { transform, edits: { fragment: { name: b.brick.fragmentName, fragment: b.brick.fragment }, use: { id: b.instance, fragment: b.brick.fragmentName, at: transform.at, rotate: transform.rotate }, connect } };
+  const meeting = options.meeting;
+  if (meeting === undefined || meeting === false) return out;
+  if (meeting !== true && !Array.isArray(meeting)) fail('options.meeting', 'must be true, or the list of placed bricks to look at');
+  // Every other pair of ports that stands together once `b` is there: joined too.
+  const others = meeting === true ? [a] : [a, ...(meeting as readonly PlacedBrick[]).filter((x) => x !== a && x.instance !== a.instance)];
+  const here: PlacedBrick = { ...b, ...transform, taken: [portB] };
+  out.joined = [{ a: a.instance, portA, portB }];
+  for (const m of meetingPorts(others, here)) {
+    if (m.a.instance === a.instance && m.portA === portA) continue;
+    out.joined.push({ a: m.a.instance, portA: m.portA, portB: m.portB });
+    for (const c of joinPorts(m.a, m.portA, b, m.portB)) if (!connect.some((x) => x.from === c.from && x.to === c.to)) connect.push(c);
+  }
+  return out;
 }
 
 /** A brick placed on its own, joined to nothing: the first brick of a site, or one dropped where nothing is near. */

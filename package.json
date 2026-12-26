@@ -282,6 +282,7 @@
     "./src/core/equipment/storage-front.ts",
     "./src/core/equipment/storage-bands.ts",
     "./src/core/equipment/storage-deep.ts",
+    "./src/standalone/aisle-stages.ts",
     "./src/operations/worker.ts",
     "./src/network/worker.ts",
     "./src/network/worker-extra.ts",

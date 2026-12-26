@@ -58,14 +58,14 @@ export const SCENARIO_LIMITS = {
 } as const;
 
 /**
- * @internal An aisle shuttle's fields that run in Node only: for shuttles that serve several levels
+ * @internal An aisle shuttle's fields kept in their own modules: for shuttles that serve several levels
  * (src/core/equipment/storage-bands.ts) and the telescope's time per position deeper (storage-deep.ts).
  */
-export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'climbSpeed', 'climbAccel', 'perBand', 'deepTime'] as const;
+export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'climbSpeed', 'climbAccel', 'perBand', 'deepTime', 'changeLift'] as const;
 /**
  * @internal The shapes of an aisle shuttle's band fields (v1.4), which the compact schema leaves out; schema-help.ts
- * adds them to the described schema. Here, not there, so the banded-shuttle module (Node only) can add `changeLift`
- * without importing the full schema (a tool that openflow3d.js stubs).
+ * and schema.ts carry them as field detail (not enumerable), so `fullSchema` and `scenario_schema` with `type` "aisle"
+ * have them; here so the validator and the aisle share them without importing the schema (a tool openflow3d.js stubs).
  */
 export const BAND_SHAPES: Record<string, unknown> = {
   levels: { type: 'integer', minimum: 1, maximum: 200 },
@@ -76,8 +76,13 @@ export const BAND_SHAPES: Record<string, unknown> = {
   climbAccel: { type: 'number', exclusiveMinimum: 0, maximum: 50 },
   perBand: { type: 'integer', minimum: 1, maximum: 200 },
   deepTime: { type: 'number', minimum: 0, maximum: 3600 },
+  changeLift: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { speed: { type: 'number', exclusiveMinimum: 0, maximum: 20 }, accel: { type: 'number', exclusiveMinimum: 0, maximum: 50 }, transferTime: { type: 'number', minimum: 0, maximum: 3600 }, position: { enum: ['front-end', 'far-end'] } },
+  },
 };
-/** @internal The descriptions of an aisle shuttle's band fields (v1.4; docs/equipment.md, "Shuttles that serve several levels"); the banded-shuttle module adds `changeLift`'s. */
+/** @internal The descriptions of an aisle shuttle's band fields (v1.4; docs/equipment.md, "Shuttles that serve several levels"). */
 export const BANDS: Record<string, string> = {
   levels: 'Levels each shuttle serves, adjacent, from the bottom (the top band may be shorter). Default 1: a shuttle per level.',
   bands: 'Or the bands as inclusive level ranges, e.g. [[0, 3], [4, 7]], covering every level once.',
@@ -87,4 +92,9 @@ export const BANDS: Record<string, string> = {
   climbAccel: 'With change "climb": climbing acceleration and deceleration in m/s². Default 1.',
   perBand: 'Shuttles in each band, at most the levels of the smallest band; never two on one level (each locks its level, a climbing one every level it passes). Default 1.',
   deepTime: 'Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.',
+  changeLift: 'With change "lift": a lift at one end of the aisle for shuttles changing level only (never loads), booked in place of the aisle\'s lifts. Left out, shuttles ride the aisle\'s lifts.',
+  'changeLift.speed': 'Top speed in m/s. Default: the aisle\'s lift speed.',
+  'changeLift.accel': 'Acceleration and deceleration in m/s². Default: the aisle\'s lift accel.',
+  'changeLift.transferTime': 'Seconds for a shuttle to get on or off it. Default: changeTime.',
+  'changeLift.position': '"front-end": by the aisle\'s lifts, where shuttles hand over (default); "far-end": beyond the rack\'s far end.',
 };
