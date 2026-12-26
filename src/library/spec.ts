@@ -2,6 +2,7 @@
 // a compose fragment with parameters, typed ports and model references; a
 // library is a list of bricks. Types, names and limits only: no checks here.
 import type { ConnectionSpec, FragmentSpec, InstanceSpec } from '../compose/spec.js';
+import type { EquipmentConfidence } from '../scenario/equipment.js';
 import type { Point } from '../scenario/spec.js';
 
 /** The `format` of a library file. */
@@ -38,7 +39,7 @@ export const BRICK_FUNCTIONS = ['min', 'max', 'abs', 'sqrt', 'floor', 'ceil'] as
 /** The fields a library may have. */
 export const LIBRARY_FIELDS = ['$schema', 'format', 'version', 'id', 'title', 'description', 'bricks'] as const;
 
-/** The fields a brick may have. */
+/** The fields a brick may have (1.0). `BRICK_KEYS` has every field, those added since included. */
 export const BRICK_FIELDS = ['$schema', 'id', 'version', 'title', 'description', 'category', 'tags', 'keywords', 'fragment', 'params', 'bind', 'ports', 'models', 'thumbnail', 'signature'] as const;
 
 /** The fields one port may have. */
@@ -47,8 +48,30 @@ export const BRICK_PORT_FIELDS = ['id', 'kind', 'key', 'title', 'position', 'hea
 /** The fields one parameter may have (1.0). `BRICK_PARAM_KEYS` has every field, those added since included. */
 export const BRICK_PARAM_FIELDS = ['type', 'title', 'description', 'default', 'minimum', 'maximum', 'enum', 'maxLength'] as const;
 
-/** Every field one parameter may have: `BRICK_PARAM_FIELDS` and, since 1.4, `optional`. */
-export const BRICK_PARAM_KEYS = [...BRICK_PARAM_FIELDS, 'optional'] as const;
+/** Every field one parameter may have: `BRICK_PARAM_FIELDS` and, since 1.4, `optional` and `basis` (`BRICK_BASIS_FIELDS`). */
+export const BRICK_PARAM_KEYS = [...BRICK_PARAM_FIELDS, 'optional', 'basis'] as const;
+
+/** Every field a brick may have: `BRICK_FIELDS` and, since 1.4, `figures` (`BRICK_FIGURE_FIELDS`). */
+export const BRICK_KEYS = [...BRICK_FIELDS, 'figures'] as const;
+
+/** The fields a basis (where a figure comes from) may have. */
+export const BRICK_BASIS_FIELDS = ['confidence', 'source', 'date', 'url', 'note'] as const;
+
+/** The fields one of a brick's `figures` may have. */
+export const BRICK_FIGURE_FIELDS = ['id', 'title', 'value', 'unit', 'basis'] as const;
+
+/**
+ * How good a figure is: an equipment record's `basis.confidence` words
+ * (measured on site, from a data sheet, an estimate) and "model", read from
+ * the 3D model, which is kept apart from "measured".
+ */
+export type BrickConfidence = EquipmentConfidence | 'model';
+
+// Every word of BrickConfidence, and only those: a word added to EquipmentConfidence fails to compile here until it is listed.
+const CONFIDENCE: { [K in BrickConfidence]: 0 } = { measured: 0, datasheet: 0, estimate: 0, model: 0 };
+
+/** The words a basis's `confidence` may be. */
+export const BRICK_CONFIDENCE = Object.keys(CONFIDENCE) as readonly BrickConfidence[];
 
 /** The fields one model reference may have. */
 export const BRICK_MODEL_FIELDS = ['path', 'url', 'slot', 'node', 'title'] as const;
@@ -111,6 +134,55 @@ export function nodeParam(options: { title?: string; description?: string; optio
   return { ...options, type: 'node' as BrickParamType as ParamType };
 }
 
+/** The most a brick's `figures` and a basis may hold. */
+export const BRICK_BASIS_LIMITS = {
+  /** Figures of a brick. */
+  maxFigures: 64,
+  /** Characters of a basis's `source`, and of its `note`. */
+  maxSource: 200,
+  /** Characters of a basis's `url`. */
+  maxUrl: 500,
+} as const;
+
+/**
+ * Where a figure comes from: how good it is, and what says so. `source` may
+ * be left out only of an estimate. `url` is https and is never fetched.
+ */
+export interface BrickBasis {
+  confidence: BrickConfidence;
+  /** What the figure is taken from, like "data sheet DS-12, table 3". At most 200 characters; needed unless `confidence` is "estimate". */
+  source?: string;
+  /** When, `YYYY-MM-DD`. */
+  date?: string;
+  /** Where to read the source: an https URL, at most 500 characters, never fetched. */
+  url?: string;
+  /** Wording that must stay with the figure, like "a maximum". At most 200 characters. */
+  note?: string;
+}
+
+/** A named figure of a brick (a speed, a cycle time, a capacity) with where it comes from. */
+export interface BrickFigure {
+  /** Letters, digits, `_` and `-`; different for each figure of the brick. */
+  id: string;
+  title: string;
+  value: number | string;
+  /** Like "m/s" or "totes/h". */
+  unit?: string;
+  basis: BrickBasis;
+}
+
+/** Where a brick's figures come from, as `brickProvenance` gives it. */
+export interface BrickProvenance {
+  id: string;
+  version: string;
+  /** The brick's named figures ([] for none). */
+  figures: BrickFigure[];
+  /** The basis of each parameter that has one, by name. */
+  params: Record<string, BrickBasis>;
+  /** The parameters without a basis. */
+  unsourced: string[];
+}
+
 /** One parameter of a brick: a JSON Schema property, of the few kinds a brick may use. */
 export interface BrickParam {
   /**
@@ -140,6 +212,8 @@ export interface BrickParam {
   enum?: (number | string)[];
   /** The longest a text value may be (at most `LIBRARY_LIMITS.maxString`, which is also the default). */
   maxLength?: number;
+  /** Where the parameter's numbers come from: its default, minimum, maximum and enum. */
+  basis?: BrickBasis;
 }
 
 /** A brick's parameters: a JSON Schema of an object, in the subset docs/library.md lists. */
@@ -255,6 +329,8 @@ export interface Brick {
   models: BrickModel[];
   thumbnail?: BrickThumbnail;
   signature?: BrickSignature;
+  /** Named figures with where each comes from (at most 64). */
+  figures?: BrickFigure[];
 }
 
 /** A library file: bricks, each written out or named by its file. */
@@ -311,6 +387,10 @@ export interface InstantiatedBrick {
   models: BrickModel[];
   /** The nodes of the site it names through `node` parameters ([] for none). `nodeRefIssues` and `composeBricks` check them against a site. */
   nodeRefs: BrickNodeRef[];
+  /** The brick's named figures, when it has any. */
+  figures?: BrickFigure[];
+  /** The basis of each parameter that has one, by name; absent when none has. */
+  basis?: Record<string, BrickBasis>;
 }
 
 /** An instantiated brick with the id it has, or will have, in a site. */

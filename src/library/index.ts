@@ -5,7 +5,12 @@
 // DOM, no three.js; in no page bundle. It opens no file and no URL: the
 // caller gives `loadLibrary` a `read` function.
 export {
+  BRICK_BASIS_FIELDS,
+  BRICK_BASIS_LIMITS,
+  BRICK_CONFIDENCE,
   BRICK_FIELDS,
+  BRICK_FIGURE_FIELDS,
+  BRICK_KEYS,
   BRICK_FUNCTIONS,
   BRICK_MODEL_FIELDS,
   BRICK_PARAM_FIELDS,
@@ -22,6 +27,10 @@ export {
 } from './spec.js';
 export type {
   Brick,
+  BrickBasis,
+  BrickConfidence,
+  BrickFigure,
+  BrickProvenance,
   BrickBinding,
   BrickInstance,
   BrickModel,
@@ -48,8 +57,8 @@ export type {
   Snap,
 } from './spec.js';
 export { libraryPath, libraryUrl } from './ref.js';
-export { LibraryError, brickWarnings, instantiateBrick, validateBrick } from './brick.js';
-export { findBrick, libraryWarnings, loadLibrary, validateLibrary, type LibraryRead } from './library.js';
+export { LibraryError, brickProvenance, brickWarnings, instantiateBrick, validateBrick } from './brick.js';
+export { findBrick, libraryProvenance, libraryWarnings, loadLibrary, validateLibrary, type LibraryRead } from './library.js';
 export { applyPlacement, compatiblePorts, joinPorts, meetingPorts, nearestSnap, place, placeAt, placedBricks, portsFit, removeInstance } from './solver.js';
 export { composeBricks, nodeRefIssues } from './site.js';
 export { LIBRARY_BUNDLE_FILE, brickDigest, bundleLibrary, openLibraryBundle, type OpenedLibrary } from './bundle.js';
