@@ -1,7 +1,7 @@
 // openflow3d/library: `node` parameters (a brick names a node of the site),
 // optional parameters, `bind` pointers by node or port id, and `place` joining
-// every pair of ports that meets. And what they stand on in openflow3d/compose:
-// "/id" where a load is sent or orders are released.
+// every pair of ports that meets. What they stand on in openflow3d/compose
+// ("/id" where a load is sent or orders are released) is in compose.test.ts.
 import { describe, expect, it } from 'vitest';
 import { ComposeError, composeScenario, type SiteSpec } from '../src/compose/index.js';
 import { Simulation, buildScenario, validateScenario } from '../src/core/index.js';
@@ -112,46 +112,6 @@ function run(scenario: Loose, seed = 4, duration = 1200) {
   return JSON.stringify({ kpis: built.kpis.map((k) => [k.name, k.value(sim)]), metrics: sim.metrics.snapshot() });
 }
 
-describe('compose: a node of the whole site', () => {
-  const fragments = {
-    feed: { compose: 1, kind: 'fragment', ports: { out: { direction: 'out', track: 'belt' } }, nodes: [{ type: 'source', id: 'in', output: 'belt', rate: 60, load: { dest: '/end:done' } }, belt('belt', 0, 2)] },
-    end: { compose: 1, kind: 'fragment', ports: { in: { direction: 'in', track: 'belt' } }, nodes: [belt('belt', 2, 4, 0, { exits: ['done'] }), { type: 'sink', id: 'done' }] },
-  };
-  const site = (): Loose => ({ compose: 1, kind: 'site', fragments: copy(fragments), use: [{ id: 'feed', fragment: 'feed' }, { id: 'end', fragment: 'end' }], connect: [{ from: 'feed.out', to: 'end.in' }] });
-
-  it('"/id" in a destination becomes the plain id of the composed scenario', () => {
-    const scenario = composeScenario(site()) as Loose;
-    expect(scenario.nodes.find((n: Loose) => n.id === 'feed:in').load.dest).toBe('end:done');
-    expect(validateScenario(scenario)).toEqual([]);
-  });
-
-  it('works in a list of destinations and in an order release', () => {
-    const s = site();
-    s.fragments.feed.nodes[0].load.dest = ['/end:done', '/end:belt'];
-    expect((composeScenario(s) as Loose).nodes[0].load.dest).toEqual(['end:done', 'end:belt']);
-    const store = {
-      compose: 1,
-      kind: 'fragment',
-      nodes: [{ type: 'aisle', id: 'aisle', position: [0, 0, 0], levels: 2, bays: 4, fill: { share: 0.5, skus: 4 } }],
-      demand: [{ type: 'orders', rate: 30, lines: 1, skus: { count: 4 }, release: { from: ['aisle'], to: ['/bench'] } }],
-    };
-    const withStore: Loose = { compose: 1, kind: 'site', fragments: { store }, use: [{ id: 's', fragment: 'store' }], nodes: [{ type: 'station', id: 'bench', position: [-6, 0.8, 0], processTime: 5 }] };
-    expect((composeScenario(withStore) as Loose).demand[0].release).toEqual({ from: ['s:aisle'], to: ['bench'] });
-  });
-
-  it('refuses a node the site does not have, naming the fragment it came from', () => {
-    const s = site();
-    s.fragments.feed.nodes[0].load.dest = '/end:nowhere';
-    expect(messages(() => composeScenario(s))).toEqual(['composed scenario: nodes[0].load.dest: unknown node "end:nowhere" (from fragments.feed.nodes[0])']);
-  });
-
-  it('still joins tracks only through ports: "/id" as an exit is refused', () => {
-    const s = site();
-    s.fragments.feed.nodes[1].exits = ['/end:belt'];
-    expect(messages(() => composeScenario(s))[0]).toContain('unknown node "/end:belt" in fragment "feed"');
-  });
-});
-
 describe('a node parameter', () => {
   it('is a parameter type, in the schema too', () => {
     expect(PARAM_TYPES).toContain('node');
@@ -173,7 +133,7 @@ describe('a node parameter', () => {
   it('is exempt from the check of the brick alone: the node is not there yet', () => {
     // Composing the fragment alone would refuse "pack:bench"; instantiating does not.
     const made = instantiateBrick(source(), { dest: 'pack:bench' });
-    expect(messages(() => composeScenario(applyPlacement(SITE, placeAt({ instance: 'a', brick: made }, { at: [0, 0, 0], rotate: 0 }))))[0]).toContain('unknown node "pack:bench"');
+    expect(messages(() => composeScenario(applyPlacement(SITE, placeAt({ instance: 'a', brick: made }, { at: [0, 0, 0], rotate: 0 }))))[0]).toContain('"/pack:bench" names a node the composed site does not have');
     // The rest of the brick is still checked: a port off its track's end.
     const off = source();
     off.ports[0]!.position = [3, 0.8, 0];
@@ -198,9 +158,12 @@ describe('a node parameter', () => {
     for (const [value, part] of [
       [7, 'must be the id of a node of the site, like "pack:bench", got 7'],
       ['', 'must be the id of a node of the site'],
-      ['/pack:bench', 'must be a node\'s id as it is in the composed site, with no "/" in front'],
+      ['/pack:bench', 'must be a node\'s id as it is in the composed site, like "pack:bench"'],
       [' pack:bench', 'must be a node\'s id as it is in the composed site'],
       ['x'.repeat(201), 'is 201 characters long: the most is 200'],
+      ['pack/bench', 'must be a node\'s id as it is in the composed site'],
+      ['pack::bench', 'must be a node\'s id as it is in the composed site'],
+      ['a b:bench', 'must be a node\'s id as it is in the composed site'],
     ] as const) {
       expect(messages(() => instantiateBrick(source(), { dest: value as never }))[0]).toContain(`values.dest: ${part}`);
     }
@@ -248,7 +211,7 @@ describe('nodeRefIssues and composeBricks', () => {
     expect(messages(() => composeBricks(site, bricks))).toEqual([want]);
     expect(() => composeBricks(site, bricks)).toThrow(LibraryError);
     // Without the bricks the site still does not compose; the message then names the fragment.
-    expect(messages(() => composeScenario(site))[0]).toContain('unknown node "aside:ends"');
+    expect(messages(() => composeScenario(site))[0]).toMatch(/^fragments\.source-[^:]+\.nodes\[0\]\.load\.dest: "\/aside:ends" names a node the composed site does not have \(did you mean "\/aside:end"\?\)$/);
   });
 
   it('refuse a placed brick where a node is meant: it does not say which node', () => {

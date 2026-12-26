@@ -2,6 +2,7 @@
 // Plain JSON in, plain JSON out: the nodes are copies the caller owns.
 import { vec3 } from '../core/math.js';
 import { Path } from '../core/path.js';
+import { nodeKind } from '../scenario/kinds.js';
 import type { PathSpec } from '../scenario/spec.js';
 
 type Obj = Record<string, unknown>;
@@ -175,6 +176,27 @@ export function ownIds(n: Obj, at: string): { id: string; path: string }[] {
   if (n.type === 'fleet') {
     sub(n.pickups, 'pickups');
     sub(n.dropoffs, 'dropoffs');
+  }
+  return out;
+}
+
+/**
+ * Every id a reference may name among these nodes, as the scenario's checks
+ * count them: the nodes, their inducts, pickups and drop-offs, a
+ * workstation's two ports, and the ids a registered kind of node brings.
+ */
+export function composedIds(nodes: readonly Obj[]): Set<string> {
+  const out = new Set<string>();
+  for (const n of nodes) {
+    if (!isObj(n)) continue;
+    for (const { id } of ownIds(n, '')) out.add(id);
+    if (typeof n.id !== 'string') continue;
+    if (n.type === 'workstation') for (const port of ['source', 'order']) out.add(`${n.id}.${port}`);
+    try {
+      for (const [id] of nodeKind(n.type)?.ids?.(n) ?? []) out.add(id);
+    } catch {
+      // a node its kind cannot read: the scenario's checks say what is wrong with it
+    }
   }
   return out;
 }

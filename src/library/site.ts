@@ -4,8 +4,7 @@ import { closest } from '../assets/slots.js';
 import { SEPARATOR, composeScenario, type ComposeOptions } from '../compose/compose.js';
 import type { SiteSpec } from '../compose/spec.js';
 import { ComposeError } from '../compose/error.js';
-import { ownIds } from '../compose/transform.js';
-import { nodeKind } from '../scenario/kinds.js';
+import { composedIds } from '../compose/transform.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { LibraryError, show } from './brick.js';
 import type { InstantiatedBrick, LibraryIssue } from './spec.js';
@@ -15,19 +14,7 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.i
 
 /** Every id a part's own nodes bring, and those of the fragments it places, as composing names them. */
 function idsOf(part: Obj, fragments: Obj, prefix: string, out: Set<string>, depth: number): void {
-  for (const n of Array.isArray(part.nodes) ? part.nodes : []) {
-    if (!isObj(n)) continue;
-    for (const { id } of ownIds(n, '')) out.add(prefix + id);
-    if (n.type === 'workstation' && typeof n.id === 'string') for (const port of ['source', 'order']) out.add(`${prefix}${n.id}.${port}`);
-    // The ids a registered kind of node brings (openflow3d/equipment-extra), as the scenario's checks know them.
-    if (typeof n.type === 'string' && typeof n.id === 'string') {
-      try {
-        for (const [id] of nodeKind(n.type)?.ids?.(n as never) ?? []) out.add(prefix + id);
-      } catch {
-        // a node its kind cannot read: the scenario's checks say what is wrong with it
-      }
-    }
-  }
+  for (const id of composedIds((Array.isArray(part.nodes) ? part.nodes : []) as Obj[])) out.add(prefix + id);
   if (depth > 16) return; // composing refuses a site nested this deep
   for (const u of Array.isArray(part.use) ? part.use : []) {
     if (!isObj(u) || typeof u.id !== 'string' || typeof u.fragment !== 'string') continue;

@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "name": "Packing line, composed",
+  "description": "An infeed, a pack cell and a dispatch belt, each its own fragment file, joined by their ports. The dispatch belt is turned a quarter turn to follow the cell's out belt.",
+  "seed": 7,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in:arrivals",
+      "output": "in:belt",
+      "rate": 240,
+      "load": {
+        "kind": "carton",
+        "length": 0.6,
+        "width": 0.4,
+        "height": 0.3
+      }
+    },
+    {
+      "type": "track",
+      "id": "in:belt",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "straight": 8
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "cell:in-belt"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "cell:in-belt",
+      "path": {
+        "start": [
+          8,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "straight": 3
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "cell:pack"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "cell:pack",
+      "position": [
+        11.6,
+        0.8,
+        0
+      ],
+      "processTime": {
+        "uniform": [
+          10,
+          14
+        ]
+      },
+      "output": "cell:out-belt"
+    },
+    {
+      "type": "track",
+      "id": "cell:out-belt",
+      "path": {
+        "start": [
+          12.2,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "straight": 0.8
+          },
+          {
+            "arc": [
+              2,
+              90
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "out:belt"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "out:belt",
+      "path": {
+        "start": [
+          15,
+          0.8,
+          2
+        ],
+        "segments": [
+          {
+            "straight": 6
+          }
+        ],
+        "heading": 90
+      },
+      "speed": 1,
+      "exits": [
+        "out:ship"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "out:ship",
+      "position": [
+        15,
+        0.8,
+        8.6
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "cell: Pack busy",
+      "utilisation": "cell:pack"
+    },
+    {
+      "name": "out: Shipped / h",
+      "rate": "out:ship.consumed"
+    }
+  ]
+}

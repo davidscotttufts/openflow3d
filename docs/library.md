@@ -576,9 +576,11 @@ The rules:
 In the fragment the value is written `"/pack:done"`. The leading `/` is how
 [compose](compose.md#a-fragment) reads a node of the whole site, so the site
 stays a plain compose site: `composeScenario`, the `compose` command and the
-MCP tool compose it too. They report a missing node as an unknown node of the
-scenario, with the fragment it came from; `composeBricks` is the one that
-knows the brick and the parameter.
+MCP tool compose it too. They report a missing node with the fragment's field
+(`fragments.feed-1-0-0-….nodes[0].load.dest: "/pack:done" names a node the
+composed site does not have`); `composeBricks` is the one that knows the
+brick and the parameter. Compose reads the form only in destinations and
+order releases, and so a `node` parameter goes only there.
 
 ## Libraries
 

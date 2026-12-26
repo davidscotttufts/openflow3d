@@ -55,6 +55,21 @@ describe.skipIf(!built)('openflow3d compose', () => {
   }, 60_000);
 });
 
+describe.skipIf(!built)('openflow3d compose, a site of bricks', () => {
+  it('composes a site whose brick names a node of another brick, and names the field when the node is missing', async () => {
+    const { bricksSite } = await import('./helpers/bricks-site.js');
+    const r = await cli('compose', write('bricks.json', bricksSite('end:done')), '-o', at('bricks-scenario.json'));
+    expect(r.err).toContain('4 nodes');
+    expect(r.code).toBe(0);
+    const scenario = JSON.parse(readFileSync(at('bricks-scenario.json'), 'utf8'));
+    expect(scenario.nodes[0].load.dest).toBe('end:done');
+    expect((await cli('check', at('bricks-scenario.json'))).code).toBe(0);
+    const bad = await cli('compose', write('bricks-bad.json', bricksSite('end:don')));
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatch(/fragments\.feed-[^:]+\.nodes\[0\]\.load\.dest: "\/end:don" names a node the composed site does not have \(did you mean "\/end:done"\?\)/);
+  }, 60_000);
+});
+
 describe.skipIf(!built)('openflow3d merge', () => {
   const base = { version: 1, nodes: [{ type: 'source', id: 's', output: 't', rate: 60 }, { type: 'track', id: 't', path: { start: [0, 0.8, 0], segments: [{ straight: 4 }] }, speed: 1, exits: ['k'] }, { type: 'sink', id: 'k' }] };
   const change = (f: (s: any) => void) => { // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -117,7 +117,11 @@ function valueProblem(p: BrickParam, v: unknown): string | null {
     if (typeof v !== 'string' || !v) return `must be the id of a node of the site, like "pack:bench", got ${show(v)}`;
     if (v.length > L.maxTitle) return `is ${v.length} characters long: the most is ${L.maxTitle}`;
     // eslint-disable-next-line no-control-regex
-    if (v.startsWith('/') || v !== v.trim() || /[\u0000-\u001f\u007f]/.test(v)) return `must be a node's id as it is in the composed site, with no "/" in front, no space at either end and no control character, got ${show(v)}`;
+    const parts = v.split(':');
+    const node = parts.pop()!;
+    if (v.includes('/') || !node || v !== v.trim() || /[\u0000-\u001f\u007f]/.test(v) || !parts.every((part) => NAME.test(part))) {
+      return `must be a node's id as it is in the composed site, like "pack:bench": the ids of the placed bricks joined by ":", then the node's id, with no "/" in front or inside, no space at either end and no control character, got ${show(v)}`;
+    }
     return null;
   }
   if (p.type === 'string') {

@@ -344,3 +344,94 @@ describe('composeScenario errors', () => {
     expect(problems({ compose: 1, kind: 'fragment' })).toEqual([{ path: '$.kind', message: 'must be "site" to compose: a fragment is placed in a site' }]);
   });
 });
+
+describe('a node of the whole site, named from a fragment as "/id"', () => {
+  const belt = (id: string, x0: number, x1: number, extra: Loose = {}) => ({ type: 'track', id, path: { start: [x0, 0.8, 0], segments: [{ to: [x1, 0.8, 0] }] }, speed: 1, ...extra });
+  const site = (): Loose => ({
+    compose: 1,
+    kind: 'site',
+    fragments: {
+      feed: { compose: 1, kind: 'fragment', ports: { out: { direction: 'out', track: 'belt' } }, nodes: [{ type: 'source', id: 'in', output: 'belt', rate: 60, load: { dest: '/end:done' } }, belt('belt', 0, 2)] },
+      end: { compose: 1, kind: 'fragment', ports: { in: { direction: 'in', track: 'belt' } }, nodes: [belt('belt', 2, 4, { exits: ['done'] }), { type: 'sink', id: 'done' }] },
+    },
+    use: [{ id: 'feed', fragment: 'feed' }, { id: 'end', fragment: 'end' }],
+    connect: [{ from: 'feed.out', to: 'end.in' }],
+  });
+  const messages = (s: Loose) => problems(s).map((i) => `${i.path}: ${i.message}`);
+
+  it('becomes the plain id in a destination, a list of destinations and an order release', () => {
+    const scenario = composeScenario(site()) as Loose;
+    expect(scenario.nodes.find((n: Loose) => n.id === 'feed:in').load.dest).toBe('end:done');
+    expect(validateScenario(scenario)).toEqual([]);
+    const list = site();
+    list.fragments.feed.nodes[0].load.dest = ['/end:done', '/end:belt', 'belt'];
+    expect((composeScenario(list) as Loose).nodes[0].load.dest).toEqual(['end:done', 'end:belt', 'feed:belt']);
+    const store = {
+      compose: 1,
+      kind: 'fragment',
+      nodes: [{ type: 'aisle', id: 'aisle', position: [0, 0, 0], levels: 2, bays: 4, fill: { share: 0.5, skus: 4 } }],
+      demand: [{ type: 'orders', rate: 30, lines: 1, skus: { count: 4 }, release: { from: ['aisle'], to: ['/bench'] } }],
+    };
+    const withStore: Loose = { compose: 1, kind: 'site', fragments: { store }, use: [{ id: 's', fragment: 'store' }], nodes: [{ type: 'station', id: 'bench', position: [-6, 0.8, 0], processTime: 5 }] };
+    expect((composeScenario(withStore) as Loose).demand[0].release).toEqual({ from: ['s:aisle'], to: ['bench'] });
+    // Through a fragment that places another: the id is the whole chain.
+    const nested = site();
+    nested.fragments.outer = { compose: 1, kind: 'fragment', use: [{ id: 'inner', fragment: 'end' }], ports: { in: { direction: 'in', track: 'inner:belt' } } };
+    nested.use[1] = { id: 'far', fragment: 'outer' };
+    nested.connect = [{ from: 'feed.out', to: 'far.in' }];
+    nested.fragments.feed.nodes[0].load.dest = '/far:inner:done';
+    expect((composeScenario(nested) as Loose).nodes[0].load.dest).toBe('far:inner:done');
+  });
+
+  it('refuses a node the site does not have, with the fragment field it came from', () => {
+    const s = site();
+    s.fragments.feed.nodes[0].load.dest = '/end:don';
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.dest: "/end:don" names a node the composed site does not have (did you mean "/end:done"?)']);
+    const d = site();
+    d.fragments.end.demand = [{ type: 'orders', rate: 30, lines: 1, skus: { count: 4 }, release: { from: ['/store:aisle'], to: ['/nowhere'] } }];
+    expect(messages(d)).toEqual([
+      'fragments.end.demand[0].release.from[0]: "/store:aisle" names a node the composed site does not have',
+      'fragments.end.demand[0].release.to[0]: "/nowhere" names a node the composed site does not have',
+    ]);
+    // A fragment by itself in a site still names only what the site has.
+    const lone = { compose: 1, kind: 'site', fragments: { feed: site().fragments.feed }, use: [{ id: 'feed', fragment: 'feed' }] };
+    expect(messages(lone)).toEqual(['fragments.feed.nodes[0].load.dest: "/end:done" names a node the composed site does not have']);
+  });
+
+  it('refuses what is not "/" and a composed id', () => {
+    for (const bad of ['/', '//end:done', '/end/done', '/end::done', '/:done', '/end:', '/ end:done', '/a b:done']) {
+      const s = site();
+      s.fragments.feed.nodes[0].load.dest = bad;
+      expect(messages(s), bad).toEqual([`fragments.feed.nodes[0].load.dest: "${bad}" must be "/" and a node's id in the composed site, like "/pack:bench": the ids of the placed fragments joined by ":", then the node's id`]);
+    }
+  });
+
+  it('is read nowhere else: exits, outputs, failures, KPIs and equipment name the fragment\'s own nodes', () => {
+    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports';
+    const exit = site();
+    exit.fragments.feed.nodes[1].exits = ['/end:belt'];
+    expect(messages(exit)).toEqual([`fragments.feed.nodes[1].exits[0]: "/end:belt" ${where}`]);
+    const output = site();
+    output.fragments.feed.nodes[0].output = '/end:belt';
+    expect(messages(output)).toEqual([`fragments.feed.nodes[0].output: "/end:belt" ${where}`]);
+    const station = site();
+    station.fragments.end.nodes.push({ type: 'station', id: 'st', position: [9, 0.8, 0], processTime: 1, output: '/feed:belt', crew: '/feed:in' });
+    expect(messages(station)).toEqual([`fragments.end.nodes[2].output: "/feed:belt" ${where}`, `fragments.end.nodes[2].crew: "/feed:in" ${where}`]);
+    const chute = site();
+    chute.fragments.end.nodes.push({ type: 'sorter', id: 'so', path: { start: [0, 0.8, 9], segments: [{ straight: 6 }] }, chutes: [{ at: 2, to: '/end:done' }] });
+    expect(messages(chute)).toEqual([`fragments.end.nodes[2].chutes[0].to: "/end:done" ${where}`]);
+    const rest = site();
+    rest.fragments.feed.failures = [{ target: '/end:belt', mtbf: 100, mttr: 10 }];
+    rest.fragments.feed.kpis = [{ name: 'Busy', utilisation: '/end:done' }];
+    rest.fragments.feed.equipment = [{ node: '/end:belt', id: 'x', version: '1', digest: 'y' }];
+    const found = messages(rest);
+    expect(found).toHaveLength(3);
+    expect(found.map((m) => m.split(':')[0])).toEqual(['fragments.feed.failures[0].target', 'fragments.feed.kpis[0].utilisation', 'fragments.feed.equipment[0].node']);
+  });
+
+  it('leaves the example site and the fragments without it exactly as they were', () => {
+    // Written by the build before "/id" was read (the same call, the same files).
+    const before = readFileSync(new URL('./fixtures/compose/site-composed.json', import.meta.url), 'utf8');
+    expect(`${JSON.stringify(composeScenario(exampleSite(), { load }), null, 2)}\n`).toBe(before);
+  });
+});
