@@ -55,6 +55,28 @@ export const load = {
   },
 };
 const handler = { type: 'object', additionalProperties: false, properties: { speed: { type: 'number' }, accel: { type: 'number' }, handlingTime: { type: 'number' } } };
+/** The aisle's feed fields (v1.4); their descriptions are in schema-help.ts. */
+const aisleFeed = { inSide: { enum: [1, -1] }, feedX: { type: 'number' }, frontCrosswise: { type: 'boolean' } };
+const num = { type: 'number' };
+/** A vertical lift between conveyor levels (v1.4). */
+const liftNode = {
+  type: 'object',
+  required: ['type', 'id', 'position', 'levels'],
+  additionalProperties: false,
+  properties: {
+    type: { const: 'lift' },
+    id: filled,
+    position: point,
+    yaw: num,
+    levels: { type: 'array', minItems: 1, items: { type: 'object', required: ['height'], additionalProperties: false, properties: { height: num, output: { type: 'string' }, to: { type: 'string' } } } },
+    carriage: { type: 'object', additionalProperties: false, properties: { loads: { enum: [1, 2, 3] }, pitch: num } },
+    speed: num,
+    accel: num,
+    transferTime: num,
+    queueCapacity: { type: 'integer' },
+    boardingWait: num,
+  },
+};
 const segment = {
   oneOf: [
     { type: 'object', required: ['straight'], properties: { straight: { type: 'number', exclusiveMinimum: 0 } }, additionalProperties: false },
@@ -187,6 +209,8 @@ export const scenarioJsonSchema = {
               output: { type: 'string' },
               fill: { type: 'object', additionalProperties: false, properties: { count: { type: 'integer', minimum: 0 }, share: { type: 'number', minimum: 0, maximum: 1 }, skus: { type: 'integer', minimum: 1 }, load } },
               policy,
+              // Since v1.4, last: kept out of the exported type (it stays as released).
+              ...(aisleFeed as {}),
             },
           },
           {
@@ -294,6 +318,8 @@ export const scenarioJsonSchema = {
               unloadTo: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
             },
           },
+          // Since v1.4; typed as nothing, so the exported type of the schema stays as released.
+          ...([liftNode] as unknown as []),
         ],
       },
     },

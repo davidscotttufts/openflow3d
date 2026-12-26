@@ -25,7 +25,7 @@ const pointMsg = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every(
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
-const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
+const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'lift'];
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
@@ -38,7 +38,8 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'output', 'fill', 'policy'],
+  lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
   orders: ['type', 'id', 'rate', 'lines', 'skus', 'release'],
@@ -242,6 +243,13 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       partsOf.set(n.id, ['vehicle', isNum(n.vehicles) ? n.vehicles : 0]);
     }
     if (n.type === 'crew') crewSize.set(n.id, isNum(n.size) ? n.size : 1);
+    // Each level of a lift is fed through "<lift>.L<k>.in" (k from 1).
+    if (n.type === 'lift' && Array.isArray(n.levels))
+      for (let k = 1; k <= Math.min(n.levels.length, L.maxLevels); k++) {
+        const pid = `${n.id}.L${k}.in`;
+        if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its level ${k} inlet) is already an id`);
+        ids.set(pid, 'port');
+      }
     if (n.type === 'workstation') {
       for (const port of ['source', 'order']) {
         const pid = `${n.id}.${port}`;
@@ -263,7 +271,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (typeof v !== 'string') return err(path, 'must be a node id');
     const t = ids.get(v);
     if (!t) return err(path, `unknown node "${v}"${suggest(v, [...ids.keys()])}`);
-    if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}`);
+    if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}${t === 'lift' ? ` (a lift is fed at a level: "${v}.L1.in")` : ''}`);
   };
   const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock', ...nodeKinds().flatMap((k) => k.targets ?? [])];
   const out = (o: Obj, key: string, path: string) => {
@@ -423,6 +431,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         for (const k of ['slotDepth', 'transferHeight', 'frontLength']) long(num(k, 0), `${p}.${k}`);
         positive(n, 'bufferCapacity', p, cap);
         positive(n, 'queueCapacity', p, cap);
+        if (n.inSide !== undefined && n.inSide !== 1 && n.inSide !== -1) err(`${p}.inSide`, 'must be 1 or -1 (the side of the aisle, on its local z, the in-feed is on)');
+        if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
+        if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
           if (v === undefined) continue;
@@ -443,6 +454,42 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             load(n.fill.load, `${p}.fill.load`);
           }
         }
+        break;
+      }
+      case 'lift': {
+        unknownKeys(n, 'lift', p);
+        placed(n, p);
+        for (const k of ['speed', 'accel']) positive(n, k, p);
+        positive(n, 'transferTime', p, { min: 0 });
+        positive(n, 'queueCapacity', p, cap);
+        positive(n, 'boardingWait', p, { min: 0, max: 86400 });
+        if (n.carriage !== undefined) {
+          if (!isObj(n.carriage)) err(`${p}.carriage`, 'must be { loads?, pitch? }');
+          else {
+            closed(n.carriage, ['loads', 'pitch'], `${p}.carriage`);
+            positive(n.carriage, 'loads', `${p}.carriage`, { int: true, min: 1, max: 3 });
+            positive(n.carriage, 'pitch', `${p}.carriage`);
+          }
+        }
+        const lv = list(n.levels, `${p}.levels`, 'levels { height, output?, to? }');
+        if (Array.isArray(n.levels) && n.levels.length > L.maxLevels) err(`${p}.levels`, `has ${n.levels.length} levels; at most ${L.maxLevels}`);
+        const heights = new Map<number, number>();
+        lv.forEach((x) => {
+          const j = (n.levels as unknown[]).indexOf(x);
+          const at = `${p}.levels[${j}]`;
+          closed(x, ['height', 'output', 'to'], at);
+          if (!(isNum(x.height) && Math.abs(x.height) <= L.maxExtent)) err(`${at}.height`, x.height === undefined ? 'is required (metres, world y)' : `must be a height in metres within ±${L.maxExtent} m`);
+          else if (heights.has(x.height)) err(`${at}.height`, `is ${x.height} m, as levels[${heights.get(x.height)}] is; each level needs its own height`);
+          else heights.set(x.height, j);
+          out(x, 'output', at);
+          if (x.to !== undefined) {
+            const m = typeof x.to === 'string' ? /^L([1-9]\d*)$/.exec(x.to) : null;
+            const t = m ? (n.levels as unknown[])[+m[1]! - 1] : undefined;
+            if (!m) err(`${at}.to`, `must name a level of this lift, "L1" to "L${(n.levels as unknown[]).length}"`);
+            else if (!t) err(`${at}.to`, `"${x.to}" is not a level of "${n.id}": it has L1 to L${(n.levels as unknown[]).length}`);
+            else if (!isObj(t) || t.output === undefined) err(`${at}.to`, `${x.to} has no output, so loads sent there could never leave`);
+          }
+        });
         break;
       }
       case 'source':
@@ -749,7 +796,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           const at = `${p}.utilisation`;
           const [id = '', part, idx, ...rest] = str(k.utilisation).split('/');
           const before = issues.length;
-          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew', ...nodeKinds().map((k) => k.type)]);
+          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew', 'lift', ...nodeKinds().map((k) => k.type)]);
           if (part !== undefined && issues.length === before) {
             // Only aisles, fleets and crews have parts; one that doesn't exist would read 0.
             const t = ids.get(id);

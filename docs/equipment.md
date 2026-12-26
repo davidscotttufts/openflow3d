@@ -14,7 +14,7 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | `dock` | `TruckDock` | Inbound or outbound truck door |
 | `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
 | (code only) | `Buffer` | A waiting area with no travel time |
-| (code only) | `VerticalLift` | A vertical conveyor between levels |
+| `lift` | `VerticalLift` | A vertical conveyor lift between conveyor levels (in the scenario format since 1.4) |
 | `stacker` | `StackerCrane` | Unit-load stacker crane, one per aisle, from `openflow3d/equipment-extra` (experimental; [equipment-extra.md](equipment-extra.md)) |
 | `cubegrid` | `CubeGrid` | Cube-grid storage: stacked bins, robots on top, ports at the edge, from `openflow3d/equipment-extra` (experimental) |
 | `tugger` | `TuggerTrain` | Tugger (milk-run) trains on a fixed route, on a timetable or when full, from `openflow3d/equipment-extra` (experimental) |
@@ -267,6 +267,7 @@ unloaded and loaded again, see [operations](operations.md).
 - **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
 - **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
 - **Checked options:** `yaw` must be finite and `output` a node; `shuttle` and `lift` must be objects, `onStored` and `onRetrieved` functions; `levels`, `bays` and the capacities are bounded (see the checks at the top). `aisle.fits(size)` throws for a size that isn't one. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
+- **Feed side and place** (in the scenario format since 1.4): `inSide` (1 or −1, default −1) is the side of the aisle, on its local z, that the in-feed, in-buffers and in-lift are on; the out ones are on the other side. `feedX` (metres along the front from the aisle's start, default −0.8) is where the feeds' first place is (later places queue towards the start); given, the lift(s) stand there too and the feeds hand over to them sideways. `frontCrosswise` (default false): a load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it. Left out, the aisle is built exactly as before.
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3). The queues are drawn 0.7 m apart from x = −0.8 in the aisle's frame, so end the feeding track, and start the output track, at x = −(1.2 + 0.7 × (`queueCapacity` − 1)) or further out: −2.6 for 3 places, −4.7 for 6. A track that reaches further in is drawn under the queue; results are the same.
 - **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load. That happens when the level was full to start with (`place`, `fill`), and also in ordinary running when the level's free slots are all held for loads already on their way in from the infeed; the deep load is then served once one of those loads is stored or another slot frees up. New loads never take the last free slot on a level of a double-deep aisle, and they never go in front of a requested deep load, so this wait does not turn into a deadlock. A double-deep aisle so takes one load per level fewer from its infeed than it has slots; `freePlaces` still counts every empty slot.
@@ -328,7 +329,29 @@ const pool = new Buffer(sim, { id: 'pool', output: station, capacity: 50, positi
 
 ## Vertical lift
 
-A carriage running up and down a mast between transfer levels. Code only.
+A carriage running up and down a mast between transfer levels. In a scenario it is the node type `lift` (since 1.4); in code, the class `VerticalLift`.
+
+```json
+{ "type": "lift", "id": "vl", "position": [0, 0, 0], "yaw": 0,
+  "levels": [
+    { "height": 0.8, "output": "out-l1" },
+    { "height": 3.8, "output": "out-l2", "to": "L3" },
+    { "height": 6.8, "output": "out-l3" }
+  ],
+  "carriage": { "loads": 1, "pitch": 0.7 }, "speed": 2, "accel": 2, "transferTime": 1.5, "queueCapacity": 2 }
+```
+
+- **Levels** are named `L1`, `L2`, … in list order, each at its own `height` (metres, world y; any order, but the static checks warn when they are not lowest first). `output` is where loads that leave at the level go; a level without one only takes loads on.
+- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
+- **Where a load leaves**, at any of N levels: toward its `dest` (the level whose output is the dest, or the one fewest hops from it); a load without a dest leaves at its level's `to` (`"L3"`, which must have an output) if it has one, else at the first other level with an output.
+- **Options** as the class's: `carriage` (`loads` 1–3, `pitch`), `speed`, `accel`, `transferTime`, `queueCapacity` (each level's inlet), `boardingWait`. Each is checked with its path (`nodes[4].levels[1].height: is 0.8 m, as levels[0] is; each level needs its own height`).
+- **Figures:** `{ "utilisation": "vl" }` is the carriage's busy share, as for other equipment; counter `vl.moved`; the lift's id is a failure target.
+- **Time for one load**, the carriage waiting at its level: `transferTime` on, the move, `transferTime` off. A move of d metres takes d / `speed` + `speed` / `accel` when d ≥ `speed`² / `accel`, else 2√(d / `accel`). With the defaults, 0.8 m → 6.8 m takes 1.5 + 4 + 1.5 = 7 s; one fetched from another level first adds that move (`test/scenario-lift.test.ts` checks six such trips between four levels).
+- **Static checks** (`openflow3d check`): levels out of height order, a level nothing feeds that has no output, and a lift with no output at all.
+- **Drawn** by the 3D view and the pages like a lift built in code. The layout editor shows its fields; it has no palette entry for it yet. A live view in a worker (`WorkerTimeline`) of a scenario with a lift needs `worker-extra.js` (`workerScriptFor(scenario, 'live')` says so): `live-worker.js` has no room for it, and its carriage does not move in a worker-driven view yet.
+- Example: [examples/scenarios/lift-three-levels.json](../examples/scenarios/lift-three-levels.json), three conveyor levels joined by one lift.
+
+In code:
 
 ```ts
 const lift = new VerticalLift(sim, { id: 'vl', position: vec3(5, 0, 0), levels: [0.8, 4.3, 7.8],

@@ -1,6 +1,6 @@
 // The equipment the editor can place, and a starting node of each kind: values
 // that pass the validator, which a person then changes in the properties panel.
-import type { NodeSpec, ScenarioSpec } from '../scenario/spec.js';
+import type { LiftSpec, NodeSpec, ScenarioSpec } from '../scenario/spec.js';
 import { type XZ, tidy } from './geometry.js';
 
 /** Every node type of the scenario format, in the order the palette shows them. */
@@ -45,6 +45,12 @@ export const paletteKinds = (): string[] => [...PALETTE_KINDS, ...extraKinds.key
 /** A registered kind, if `type` is one. */
 export const extraPaletteKind = (type: string): ExtraPaletteKind | undefined => extraKinds.get(type);
 
+/** A lift's level ends, "<id>.L<k>.in" (internal; a lift is not in the NodeSpec union). */
+export function liftEnds(n: unknown): string[] {
+  const l = n as Partial<LiftSpec> | null;
+  return l?.type === 'lift' && Array.isArray(l.levels) ? l.levels.map((_, k) => `${l.id}.L${k + 1}.in`) : [];
+}
+
 /** Every id in use: nodes, sorter inducts, fleet pickups and drop-offs, and workstation ports. */
 export function usedIds(spec: ScenarioSpec): Set<string> {
   const ids = new Set<string>();
@@ -54,6 +60,7 @@ export function usedIds(spec: ScenarioSpec): Set<string> {
     if (n.type === 'sorter') for (const x of n.inducts ?? []) ids.add(x.id);
     if (n.type === 'fleet') for (const x of [...(n.pickups ?? []), ...(n.dropoffs ?? [])]) ids.add(x.id);
     if (n.type === 'workstation') ids.add(`${n.id}.source`), ids.add(`${n.id}.order`);
+    for (const sid of liftEnds(n)) ids.add(sid);
   }
   return ids;
 }

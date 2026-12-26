@@ -1,10 +1,10 @@
 // Edits to a scenario's layout, as data, and how each one changes the scenario.
 // `applyEdit` never changes its input: it returns a new scenario that shares
 // every node the edit did not touch. No DOM and no three.js.
-import type { LoadSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
+import type { LiftSpec, LoadSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
 import { nodeKind } from '../scenario/kinds.js';
 import { type XZ, anchorOf, arcThrough, dir, mapNode, normDeg, pathStateAfter, rotateXZ, tidy } from './geometry.js';
-import { usedIds } from './palette.js';
+import { liftEnds, usedIds } from './palette.js';
 
 /**
  * One change to a scenario. Every edit names nodes by id.
@@ -162,6 +162,13 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
         break;
       }
       default: {
+        // A lift (not in the NodeSpec union, which stays as released): a level whose output goes loses it.
+        const lf = n as unknown as LiftSpec;
+        if (lf.type === 'lift' && Array.isArray(lf.levels)) {
+          const levels = lf.levels.map((l) => one(l, 'output'));
+          if (levels.some((l, i) => l !== lf.levels[i])) n = { ...lf, levels } as unknown as NodeSpec;
+          break;
+        }
         // A node type registered from outside the core (openflow3d/equipment-extra) rewrites its own references.
         const kind = nodeKind((n as { type?: unknown }).type);
         if (kind?.refs) {
@@ -255,6 +262,7 @@ function remove(spec: ScenarioSpec, id: string): ScenarioSpec {
   if (node.type === 'sorter') for (const x of node.inducts ?? []) gone.add(x.id);
   if (node.type === 'fleet') for (const x of [...(node.pickups ?? []), ...(node.dropoffs ?? [])]) gone.add(x.id);
   if (node.type === 'workstation') gone.add(`${id}.source`).add(`${id}.order`);
+  for (const sid of liftEnds(node)) gone.add(sid);
   for (const [sid] of nodeKind((node as { type?: unknown }).type)?.ids?.(node as unknown as Record<string, unknown>) ?? []) gone.add(sid);
   let out: ScenarioSpec = { ...spec, nodes: spec.nodes.filter((_, j) => j !== i) };
   // A removed node takes the sources feeding it, and those take nothing more (a source is never a target).
@@ -274,6 +282,7 @@ function rename(spec: ScenarioSpec, id: string, to: unknown): ScenarioSpec {
   if (usedIds(spec).has(to)) throw new Error(`set id: "${to}" is already used in the scenario`);
   const pairs = new Map([[id, to]]);
   if (node.type === 'workstation') pairs.set(`${id}.source`, `${to}.source`).set(`${id}.order`, `${to}.order`);
+  liftEnds(node).forEach((sid, k) => pairs.set(sid, `${to}.L${k + 1}.in`));
   const out = mapRefs(replaceNode(spec, i, { ...node, id: to }), (r) => pairs.get(r) ?? r, new Set());
   return out;
 }
