@@ -48,8 +48,8 @@ export interface ComposeOptions {
   load?: (ref: string, name: string) => unknown;
 }
 
-/** " (did you mean "x"?)" for a close match, else "". */
-function suggest(word: string, options: Iterable<string>): string {
+/** " (did you mean "x"?)" for a close match, else "" (`prefix` goes before the match, as "/" for a site-wide id). */
+function suggest(word: string, options: Iterable<string>, prefix = ''): string {
   let best = '';
   let bestD = Infinity;
   for (const o of options) {
@@ -59,7 +59,7 @@ function suggest(word: string, options: Iterable<string>): string {
       best = o;
     }
   }
-  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${best}"?)` : '';
+  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${prefix}${best}"?)` : '';
 }
 
 /**
@@ -452,7 +452,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   const composed = composedIds(top.nodes);
   const missing = new Map<string, ComposeIssue>();
   for (const { ref, path } of siteRefs) {
-    if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed).replace('"', '"/')}` });
+    if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed, '/')}` });
   }
   if (missing.size) throw new ComposeError([...missing.values()]);
   const whole = (v: string, path: string) => (v.startsWith('/') && SITE_REF_AT.test(path) && isComposedId(v.slice(1)) ? v.slice(1) : v);
