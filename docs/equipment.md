@@ -328,9 +328,10 @@ built exactly as before.
   too close on one side. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
   node that brings loads to an in lane at that lane's height (the lifting may be counted twice: the aisle's own lift
   already reaches that height).
-- **Where it runs.** Node (`openflow3d`), `openflow3d.js` and `worker.js` run aisles with front lanes. `live-worker.js`,
-  `worker-extra.js` and the page scripts (`openflow3d build`, `view.js`) have no room for them yet and say so; drawing
-  the lanes at their heights in the 3D view is follow-up work.
+- **Where it runs.** Everywhere: Node (`openflow3d`), `openflow3d.js`, every worker script (`worker.js`,
+  `live-worker.js`, `worker-extra.js`) and the page scripts (`openflow3d build`, `view.js`), with the same results
+  for a seed. The 3D view draws each lane's places at its height, on its in side and (out and both lanes) its out
+  side, in place of the one infeed and outfeed.
 
 See [docs/cookbook/storage-aisle-lanes.md](cookbook/storage-aisle-lanes.md): two lifts, three lanes a side, a
 crossdock flow passing through.
@@ -371,7 +372,8 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   `changeTime` 15 s, a retrieval every 5 s) the load lift goes from limiting the aisle at 334 retrievals an hour,
   shared, to 504 with a shuttle lift, where the shuttles limit. It is refused with `change: "climb"` (a climbing
   shuttle needs no lift) and without `levels` or `bands`; with one level per shuttle nothing changes level and the
-  aisle is today's. It can't be failed, and the 3D view does not draw it yet.
+  aisle is today's. It can't be failed. The 3D view draws it as two pairs of masts by the rack's inner faces and a
+  carriage under the shuttle it carries (`aisle.shuttleLiftState()`).
 - **Climbing the rack.** `change: "climb"` (since 1.4): the shuttle climbs the rack where it stands, empty, with no
   trip to the front and no lift. The climb is a rest-to-rest trapezoid at `climbSpeed` (default 1 m/s) and
   `climbAccel` (default 1 m/s²) over the height between the levels; then it latches onto the new level
@@ -421,10 +423,11 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   smallest band's levels; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
   unknown field, or with `speed` (above 0, at most 20 m/s), `accel` (above 0, at most 50 m/s²), `transferTime` (0 to
   3600 s) or `position` (`"front-end"` or `"far-end"`) out of range. The aisle throws the same, naming the field.
-- **Where it runs.** Node only (the CLI and the npm package): `openflow3d.js` has no room for it, and the worker
-  scripts and page scripts don't load it either; they refuse an aisle with these fields when they build it ("shuttles
-  that serve several levels are not in this script"); their validator does not know `changeLift` and refuses it as
-  an unknown field. Energy and the 3D view still count and draw a shuttle per level.
+- **Where it runs.** Everywhere, `changeLift` included: Node (the CLI and the npm package), `openflow3d.js`, every
+  worker script and the page scripts (`openflow3d build`, `view.js`), with the same results for a seed; their
+  validators and `openflow3d-tools.js`'s schema know every field. Energy still counts a shuttle per level. The 3D
+  view draws each shuttle where it is (`aisle.shuttleStates()`, one per shuttle, from the bottom band): on its level,
+  on the rack between levels while it climbs, in the lift while it rides one; a `WorkerTimeline` carries them.
 
 See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
 and a shuttle per two. [docs/cookbook/storage-aisle-climb.md](cookbook/storage-aisle-climb.md): the same aisle with
@@ -480,11 +483,12 @@ above (**Double-deep**).
   moved per retrieval).
 - **Checks.** The validator reports, with paths, a `depth` that isn't a whole number from 1 to 8, an unknown
   `placement` or `rehandleTo`, and a `shuttle.deepTime` that isn't 0 to 3600 s; the aisle throws the same.
-- **Where it runs.** Node only (the CLI and the npm package), as banded shuttles: `openflow3d.js`, the worker scripts
-  and the page scripts refuse an aisle with these fields when they build it ("racks more than two deep, placement,
-  rehandleTo and shuttle.deepTime are not in this script"); their validator keeps `depth` to 1 or 2. `openflow3d
-  build` refuses them too. In TypeScript, `StorageAisleOptions.depth` stays `1 | 2` within 1.x (widening it would
-  change the released type), so cast a deeper one: `depth: 3 as number as 2`.
+- **Where it runs.** Everywhere, as banded shuttles: Node (the CLI and the npm package), `openflow3d.js`, every
+  worker script and the page scripts (`openflow3d build`, `view.js`), with the same results for a seed. The 3D view
+  draws the racks at their full depth, every slot inside them. In TypeScript, `StorageAisleOptions.depth` stays
+  `1 | 2` within 1.x (widening it would change the released type), so cast a deeper one: `depth: 3 as number as 2`;
+  the compact scenario schema keeps `depth` to 1 or 2 likewise, and its full form (`scenario_schema` with type
+  "aisle", schema/scenario-v1.json) allows up to 8.
 
 [EK16] Eder, M., Kartnig, G. (2016). *FME Transactions* 44, 174ff. https://doi.org/10.5937/fmet1602174E
 

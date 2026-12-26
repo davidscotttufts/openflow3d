@@ -21,5 +21,5 @@ ship      ← F6 (4.8 m)   F3 (4.8 m) ← crossdock   (F3 → F6: passes through
   `aisle.passThrough.F3-F6`).
 - Change the heights to your plant's conveyor levels; keep two lanes on one side
   at least 0.3 m apart. See docs/equipment.md, "Front lanes at several heights".
-- Run it with the CLI (`openflow3d run`, `openflow3d check`); built pages don't
-  show aisles with front lanes yet.
+- Run it with the CLI (`openflow3d run`, `openflow3d check`), or make a page of it
+  (`openflow3d build`): the lanes are drawn at their heights.

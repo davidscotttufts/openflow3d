@@ -195,9 +195,9 @@ const noLift = {
     }));
   },
 };
-// The worker scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's own objects,
-// which no worker message makes): there the report is one that refuses, and its bookkeeping (TimeSplit), which only
-// that report reads, keeps nothing.
+// The worker scripts and the page scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's
+// own objects, which no worker message makes and the pages, with no API, can't): there the report is one that refuses,
+// and its bookkeeping (TimeSplit), which only that report reads, keeps nothing. openflow3d.js keeps the real one.
 const noAisleLimits = {
   name: 'no-aisle-limits',
   setup(b) {
@@ -207,16 +207,6 @@ const noAisleLimits = {
       if (cut < 0 || !src.includes('\nexport class TimeSplit {')) throw new Error('no-aisle-limits: storage-limits.ts changed; update the plugin');
       return { contents: `${src.slice(0, cut)}\nexport class TimeSplit { set() {} }\nexport function aisleLimits(x) { throw new Error(\`"\${x.aisle}": limits() is not in the worker scripts\`); }\n`, loader: 'ts' };
     });
-  },
-};
-// Shuttles that serve several levels (src/core/equipment/storage-bands.ts) and racks more than two deep
-// (storage-deep.ts) run in Node (the CLI and the npm package) only: openflow3d.js has no room for them (the bands
-// alone would take about 1.7 KiB gzipped of its last 1.8), so there an aisle with them is refused when it is built, as
-// in the worker scripts and pages, which never import the modules.
-const noBands = {
-  name: 'no-bands',
-  setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-(bands|deep)\.ts$/ }, () => ({ contents: 'export {};', loader: 'js' }));
   },
 };
 const workers = new Set(['worker.js', 'live-worker.js', 'worker-extra.js']);
@@ -237,7 +227,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco, noBands] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) ? [noWebGPU, noAisleLimits] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions, noAisleLimits] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) ? [noWebGPU, noAisleLimits] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

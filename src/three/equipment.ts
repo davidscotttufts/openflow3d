@@ -17,7 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { Station } from '../core/equipment/station.js';
-import { StorageAisle } from '../core/equipment/storage.js';
+import { type AisleFrontLane, StorageAisle } from '../core/equipment/storage.js';
 import { VerticalLift } from '../core/equipment/lift.js';
 import type { FlowNode } from '../core/load.js';
 import { type Pose, toWorld } from '../core/math.js';
@@ -204,6 +204,9 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
 
 // ---------------------------------------------------------------- storage aisle
 
+/** A front lane as storage-front.ts keeps it: its first place's x, the z of its in and out places, and its places. */
+type LaneGeometry = AisleFrontLane & { readonly x: number; readonly inZ: number; readonly outZ: number; readonly cap: number };
+
 export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   if (!(node instanceof StorageAisle)) return null;
   const a = node;
@@ -256,8 +259,17 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
     const y = a.levelY(l);
     for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(a.bufferX - 0.35, y - 0.06, z - 0.28, bufEnd, y, z + 0.28));
   }
-  const qLen = 0.8 + (a.queueCapacity - 1) * 0.7 + 0.35;
-  for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(-qLen, a.transferHeight - 0.06, z - 0.28, -0.45, a.transferHeight, z + 0.28));
+  if (a.front) {
+    // Front lanes (since 1.4) in place of the one infeed and outfeed: each lane's places at its height, on its in side
+    // and (out and both lanes) its out side, from its first place (by the lift) back, 0.7 m apart (storage-front.ts).
+    for (const L of a.front as readonly LaneGeometry[]) {
+      const lo = L.x - (L.cap - 1) * 0.7 - 0.35;
+      for (const z of new Set([...(L.role !== 'out' ? [L.inZ] : []), ...(L.role !== 'in' ? [L.outZ] : [])])) buffers.push(boxMatrix(lo, L.height - 0.06, z - 0.28, L.x + 0.35, L.height, z + 0.28));
+    }
+  } else {
+    const qLen = 0.8 + (a.queueCapacity - 1) * 0.7 + 0.35;
+    for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(-qLen, a.transferHeight - 0.06, z - 0.28, -0.45, a.transferHeight, z + 0.28));
+  }
   root.add(instanced(buffers, ctx.material(t.belt, { roughness: 0.8 })));
 
   // Lift masts.
@@ -269,20 +281,23 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
       masts.push(boxMatrix(dx - 0.04, 0, l.z - 0.3, dx + 0.04, top + 0.3, l.z - 0.24));
     }
   }
+  // The lift for shuttles only (shuttle.changeLift, since 1.4): masts by the rack's inner faces, either side of where it stands.
+  const sl = a.shuttleLiftState();
+  if (sl) for (const k of [-1, 1]) for (const z of [inner - 0.07, 0.07 - inner]) masts.push(boxMatrix(sl.x + k * 0.5 - 0.04, 0, z - 0.03, sl.x + k * 0.5 + 0.04, top + 0.3, z + 0.03));
   root.add(instanced(masts, ctx.material(t.lift, { metalness: 0.5 })));
 
-  // Moving parts: one shuttle per level and one carriage per lift.
-  const shuttles = new PartSet(ctx.models?.get('aisle.shuttle'), ctx.material(t.shuttle, { metalness: 0.3, roughness: 0.4 }), a.levels, `aisle:${a.id}:shuttles`);
-  const carriages = new PartSet(ctx.models?.get('aisle.lift'), ctx.material(t.lift, { metalness: 0.4 }), lifts.length, `aisle:${a.id}:lifts`);
+  // Moving parts: each shuttle (one per level, or per shuttle in its band), one carriage per lift and the shuttle lift's.
+  const count = a.shuttleStates().length;
+  const shuttles = new PartSet(ctx.models?.get('aisle.shuttle'), ctx.material(t.shuttle, { metalness: 0.3, roughness: 0.4 }), count, `aisle:${a.id}:shuttles`);
+  const carriages = new PartSet(ctx.models?.get('aisle.lift'), ctx.material(t.lift, { metalness: 0.4 }), lifts.length + (sl ? 1 : 0), `aisle:${a.id}:lifts`);
   root.add(shuttles.group, carriages.group);
 
   const update = (n: FlowNode) => {
     const aisle = n as StorageAisle;
-    const xs = aisle.shuttlePositions();
-    for (let l = 0; l < xs.length; l++) {
-      const x = xs[l]!;
-      const y = aisle.levelY(l);
-      shuttles.set(l, boxMatrix(x - 0.42, y - 0.14, -0.38, x + 0.42, y - 0.01, 0.38));
+    const ss = aisle.shuttleStates();
+    for (let i = 0; i < ss.length; i++) {
+      const { x, y, z } = ss[i]!;
+      shuttles.set(i, boxMatrix(x - 0.42, y - 0.14, z - 0.38, x + 0.42, y - 0.01, z + 0.38));
     }
     shuttles.done();
     const ls = aisle.liftStates();
@@ -290,24 +305,28 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
       const s = ls[i]!;
       carriages.set(i, boxMatrix(aisle.liftX - aisle.liftHalf, s.y - 0.1, s.z - 0.33, aisle.liftX + aisle.liftHalf, s.y - 0.01, s.z + 0.33));
     }
+    const c = aisle.shuttleLiftState();
+    // its deck just under a shuttle riding it
+    if (c) carriages.set(ls.length, boxMatrix(c.x - 0.46, c.y - 0.2, -0.46, c.x + 0.46, c.y - 0.15, 0.46));
     carriages.done();
   };
   update(a);
   // Ride a shuttle (facing the way it last moved) or a lift carriage (facing the conveyors).
-  const lastX: number[] = a.shuttlePositions().slice();
+  const lastX: number[] = a.shuttleStates().map((s) => s.x);
   const facing: number[] = lastX.map(() => 0);
   const riders: Rider[] = [];
-  for (let l = 0; l < a.levels; l++) {
+  for (let l = 0; l < count; l++) {
     riders.push({
       id: `${a.id}/shuttle/${l}`,
       label: (ctx.strings ?? defaultStrings).rider('shuttle', a.id, l + 1),
       eye: (n, out) => {
         const aisle = n as StorageAisle;
-        const x = aisle.shuttlePositions()[l];
-        if (x === undefined) return null;
+        const s = aisle.shuttleStates()[l];
+        if (s === undefined) return null;
+        const x = s.x;
         if (Math.abs(x - lastX[l]!) > 1e-4) facing[l] = x < lastX[l]! ? Math.PI : 0;
         lastX[l] = x;
-        toWorld(aisle.frame, x + (facing[l] ? -0.3 : 0.3), aisle.levelY(l) + 0.22, 0, out, facing[l]);
+        toWorld(aisle.frame, x + (facing[l] ? -0.3 : 0.3), s.y + 0.22, s.z, out, facing[l]);
         out.pitch = -0.08;
         return out;
       },

@@ -5,23 +5,36 @@
 // DOM, no three.js; in no page bundle. It opens no file and no URL: the
 // caller gives `loadLibrary` a `read` function.
 export {
+  BRICK_BASIS_FIELDS,
+  BRICK_BASIS_LIMITS,
+  BRICK_CONFIDENCE,
   BRICK_FIELDS,
+  BRICK_FIGURE_FIELDS,
+  BRICK_KEYS,
   BRICK_FUNCTIONS,
   BRICK_MODEL_FIELDS,
   BRICK_PARAM_FIELDS,
+  BRICK_PARAM_KEYS,
+  BRICK_PARAM_TYPES,
   BRICK_PORT_FIELDS,
   LIBRARY_FIELDS,
   LIBRARY_FORMAT,
   LIBRARY_LIMITS,
   LIBRARY_VERSION,
   PARAM_TYPES,
+  nodeParam,
   PORT_KINDS,
 } from './spec.js';
 export type {
   Brick,
+  BrickBasis,
+  BrickConfidence,
+  BrickFigure,
+  BrickProvenance,
   BrickBinding,
   BrickInstance,
   BrickModel,
+  BrickNodeRef,
   BrickParam,
   BrickParams,
   BrickPort,
@@ -34,6 +47,7 @@ export type {
   LibraryIssue,
   LoadedLibrary,
   ParamType,
+  BrickParamType,
   PlacedBrick,
   Placement,
   PlacementEdits,
@@ -43,8 +57,9 @@ export type {
   Snap,
 } from './spec.js';
 export { libraryPath, libraryUrl } from './ref.js';
-export { LibraryError, brickWarnings, instantiateBrick, validateBrick } from './brick.js';
-export { findBrick, libraryWarnings, loadLibrary, validateLibrary, type LibraryRead } from './library.js';
+export { LibraryError, brickProvenance, brickWarnings, instantiateBrick, validateBrick } from './brick.js';
+export { findBrick, libraryProvenance, libraryWarnings, loadLibrary, validateLibrary, type LibraryRead } from './library.js';
 export { applyPlacement, compatiblePorts, joinPorts, meetingPorts, nearestSnap, place, placeAt, placedBricks, portsFit, removeInstance } from './solver.js';
+export { composeBricks, nodeRefIssues } from './site.js';
 export { LIBRARY_BUNDLE_FILE, brickDigest, bundleLibrary, openLibraryBundle, type OpenedLibrary } from './bundle.js';
 export { libraryJsonSchema } from './schema.js';

@@ -77,6 +77,12 @@
       "changes: number",
       "level: number"
     ],
+    "AisleShuttleState": [
+      "level: number",
+      "x: number",
+      "y: number",
+      "z: number"
+    ],
     "AisleSpec": [
       "bayPitch?: number",
       "bays?: number",
@@ -2153,8 +2159,10 @@
       "setShuttleDown: (level: number, down: boolean) => void",
       "shuttleBands?: readonly AisleShuttleBand[]",
       "shuttleBusyTime: (level: number) => number",
+      "shuttleLiftState: () => { x: number; y: number; } | null",
       "shuttlePositions: () => number[]",
       "shuttleSpec: HandlerSpec",
+      "shuttleStates: () => AisleShuttleState[]",
       "shuttleUtilisation: (level: number) => number",
       "sim: Simulation",
       "slotAddress: (slot: number) => SlotAddress",
@@ -16088,6 +16096,7 @@
       "bind?: BrickBinding[]",
       "category?: string",
       "description?: string",
+      "figures?: BrickFigure[]",
       "fragment: FragmentSpec",
       "id: string",
       "keywords?: string[]",
@@ -16100,11 +16109,28 @@
       "title: string",
       "version: string"
     ],
+    "BRICK_BASIS_FIELDS": [
+      "readonly [\"confidence\", \"source\", \"date\", \"url\", \"note\"]"
+    ],
+    "BRICK_BASIS_LIMITS": [
+      "maxFigures: 64",
+      "maxSource: 200",
+      "maxUrl: 500"
+    ],
+    "BRICK_CONFIDENCE": [
+      "readonly BrickConfidence[]"
+    ],
     "BRICK_FIELDS": [
       "readonly [\"$schema\", \"id\", \"version\", \"title\", \"description\", \"category\", \"tags\", \"keywords\", \"fragment\", \"params\", \"bind\", \"ports\", \"models\", \"thumbnail\", \"signature\"]"
     ],
+    "BRICK_FIGURE_FIELDS": [
+      "readonly [\"id\", \"title\", \"value\", \"unit\", \"basis\"]"
+    ],
     "BRICK_FUNCTIONS": [
       "readonly [\"min\", \"max\", \"abs\", \"sqrt\", \"floor\", \"ceil\"]"
+    ],
+    "BRICK_KEYS": [
+      "readonly [\"$schema\", \"id\", \"version\", \"title\", \"description\", \"category\", \"tags\", \"keywords\", \"fragment\", \"params\", \"bind\", \"ports\", \"models\", \"thumbnail\", \"signature\", \"figures\"]"
     ],
     "BRICK_MODEL_FIELDS": [
       "readonly [\"path\", \"url\", \"slot\", \"node\", \"title\"]"
@@ -16112,16 +16138,41 @@
     "BRICK_PARAM_FIELDS": [
       "readonly [\"type\", \"title\", \"description\", \"default\", \"minimum\", \"maximum\", \"enum\", \"maxLength\"]"
     ],
+    "BRICK_PARAM_KEYS": [
+      "readonly [\"type\", \"title\", \"description\", \"default\", \"minimum\", \"maximum\", \"enum\", \"maxLength\", \"optional\", \"basis\"]"
+    ],
+    "BRICK_PARAM_TYPES": [
+      "readonly [\"number\", \"integer\", \"boolean\", \"string\", \"node\"]"
+    ],
     "BRICK_PORT_FIELDS": [
       "readonly [\"id\", \"kind\", \"key\", \"title\", \"position\", \"heading\", \"tolerance\", \"port\", \"track\"]"
     ],
+    "BrickBasis": [
+      "confidence: BrickConfidence",
+      "date?: string",
+      "note?: string",
+      "source?: string",
+      "url?: string"
+    ],
     "BrickBinding": [
       "expr?: string",
+      "node?: string",
       "param?: string",
-      "pointer: string"
+      "pointer: string",
+      "port?: string"
+    ],
+    "BrickConfidence": [
+      "EquipmentConfidence | \"model\""
     ],
     "brickDigest": [
       "(brick: Brick) => string"
+    ],
+    "BrickFigure": [
+      "basis: BrickBasis",
+      "id: string",
+      "title: string",
+      "unit?: string",
+      "value: string | number"
     ],
     "BrickInstance": [
       "brick: InstantiatedBrick",
@@ -16134,13 +16185,20 @@
       "title?: string",
       "url?: string"
     ],
+    "BrickNodeRef": [
+      "node: string",
+      "param: string",
+      "path: string"
+    ],
     "BrickParam": [
+      "basis?: BrickBasis",
       "default?: string | number | boolean",
       "description?: string",
       "enum?: (string | number)[]",
       "maxLength?: number",
       "maximum?: number",
       "minimum?: number",
+      "optional?: boolean",
       "title?: string",
       "type: \"string\" | \"number\" | \"boolean\" | \"integer\""
     ],
@@ -16149,6 +16207,9 @@
       "properties: Record<string, BrickParam>",
       "required?: string[]",
       "type: \"object\""
+    ],
+    "BrickParamType": [
+      "\"string\" | \"number\" | \"boolean\" | \"node\" | \"integer\""
     ],
     "BrickPort": [
       "heading: number",
@@ -16160,6 +16221,16 @@
       "title?: string",
       "tolerance: PortTolerance",
       "track?: string"
+    ],
+    "brickProvenance": [
+      "(brick: Brick) => BrickProvenance | null"
+    ],
+    "BrickProvenance": [
+      "figures: BrickFigure[]",
+      "id: string",
+      "params: Record<string, BrickBasis>",
+      "unsourced: string[]",
+      "version: string"
     ],
     "BrickSignature": [
       "keyId: string",
@@ -16185,6 +16256,9 @@
     "compatiblePorts": [
       "(a: InstantiatedBrick, b: InstantiatedBrick) => PortPair[]"
     ],
+    "composeBricks": [
+      "(site: SiteSpec, bricks: Iterable<InstantiatedBrick>, options?: ComposeOptions) => ScenarioSpec"
+    ],
     "findBrick": [
       "(library: Library | LoadedLibrary, id: string, version?: string) => Brick | undefined"
     ],
@@ -16192,10 +16266,13 @@
       "(brick: Brick, values?: BrickValues) => InstantiatedBrick"
     ],
     "InstantiatedBrick": [
+      "basis?: Record<string, BrickBasis>",
+      "figures?: BrickFigure[]",
       "fragment: FragmentSpec",
       "fragmentName: string",
       "id: string",
       "models: BrickModel[]",
+      "nodeRefs: BrickNodeRef[]",
       "ports: BrickPort[]",
       "title: string",
       "values: BrickValues",
@@ -16265,6 +16342,9 @@
     "libraryPath": [
       "(path: unknown) => string"
     ],
+    "libraryProvenance": [
+      "(library: Library | LoadedLibrary, id: string, version?: string) => BrickProvenance | null"
+    ],
     "LibraryRead": [
       "(path: string) => unknown | Promise<unknown>"
     ],
@@ -16292,6 +16372,12 @@
     "nearestSnap": [
       "(placed: readonly PlacedBrick[], candidate: InstantiatedBrick, placement: BrickTransform, maxDistance: number, options?: { maxAngle?: number; }) => Snap | null"
     ],
+    "nodeParam": [
+      "(options?: { title?: string; description?: string; optional?: boolean; }) => BrickParam"
+    ],
+    "nodeRefIssues": [
+      "(site: SiteSpec, bricks: Iterable<InstantiatedBrick>) => LibraryIssue[]"
+    ],
     "OpenedLibrary": [
       "library: LoadedLibrary",
       "meta: BundleMeta",
@@ -16307,7 +16393,8 @@
       "\"string\" | \"number\" | \"boolean\" | \"integer\""
     ],
     "place": [
-      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string) => Placement"
+      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string) => Placement",
+      "(a: PlacedBrick, portA: string, b: BrickInstance, portB: string, options: { meeting?: boolean | readonly PlacedBrick[]; }) => Placement"
     ],
     "placeAt": [
       "(b: BrickInstance, transform: BrickTransform) => Placement"
@@ -16324,6 +16411,7 @@
     ],
     "Placement": [
       "edits: PlacementEdits",
+      "joined?: { a: string; portA: string; portB: string; }[]",
       "transform: BrickTransform"
     ],
     "PlacementEdits": [

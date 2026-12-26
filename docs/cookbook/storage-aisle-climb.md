@@ -23,5 +23,5 @@ taking 200 orders an hour) with two bands of four levels and two shuttles in eac
   climb (`"climbSpeed": 0.5`). With `recordEnergy` (or `openflow3d energy`) each metre
   climbed upwards costs `energy.shuttle.perMetreUp`, 1,200 J by default. See
   docs/equipment.md, "Shuttles that serve several levels".
-- Run it with the CLI (`openflow3d run`, `openflow3d check`); the standalone scripts and
-  built pages don't run banded shuttles.
+- Run it with the CLI (`openflow3d run`, `openflow3d check`), or make a page of it
+  (`openflow3d build`): each shuttle is drawn, climbing the rack between levels.

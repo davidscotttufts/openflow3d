@@ -192,7 +192,7 @@ describe('validateBrick', () => {
     expect(p({ type: 'boolean', default: false })).toEqual([]);
     expect(p({ type: 'string', default: 'a', enum: ['a', 'b'], maxLength: 4 })).toEqual([]);
     expect(p({ type: 'number' }, ['extra'])).toEqual([]);
-    expect(p({ type: 'number' })).toEqual([{ path: 'params.properties.extra', message: 'needs a "default", or to be in "required"' }]);
+    expect(p({ type: 'number' })).toEqual([{ path: 'params.properties.extra', message: 'needs a "default", or to be in "required", or "optional": true' }]);
     expect(p({ type: 'float', default: 1 }).map((i) => i.path)).toEqual(['params.properties.extra.type']);
     expect(p({ type: 'number', default: '1' })).toEqual([{ path: 'params.properties.extra.default', message: 'must be a number, got "1"' }]);
     expect(p({ type: 'integer', default: 1.5 })).toEqual([{ path: 'params.properties.extra.default', message: 'must be a whole number, got 1.5' }]);

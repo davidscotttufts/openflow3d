@@ -1,9 +1,9 @@
 // A library's checks, reading one through the caller's `read`, and finding a
 // brick in it. Nothing here opens a file or a URL.
 import { closest } from '../assets/slots.js';
-import { ID, LibraryError, brickIssues, brickWarnings, show } from './brick.js';
+import { ID, LibraryError, brickIssues, brickProvenance, brickWarnings, show } from './brick.js';
 import { libraryPath } from './ref.js';
-import { LIBRARY_FIELDS, LIBRARY_FORMAT, LIBRARY_LIMITS, LIBRARY_VERSION, type Brick, type BrickPort, type Library, type LibraryIssue, type LoadedLibrary } from './spec.js';
+import { LIBRARY_FIELDS, LIBRARY_FORMAT, LIBRARY_LIMITS, LIBRARY_VERSION, type Brick, type BrickPort, type BrickProvenance, type Library, type LibraryIssue, type LoadedLibrary } from './spec.js';
 
 type Obj = Record<string, unknown>;
 const L = LIBRARY_LIMITS;
@@ -221,9 +221,22 @@ export function findBrick(library: Library | LoadedLibrary, id: string, version?
 }
 
 /**
+ * Where the figures of a brick of the library come from (see
+ * `brickProvenance`): the brick with that id, at `version` or the highest.
+ * Null when the library has no such brick written in it, or it is not valid.
+ */
+export function libraryProvenance(library: Library | LoadedLibrary, id: string, version?: string): BrickProvenance | null {
+  const brick = findBrick(library, id, version);
+  return brick ? brickProvenance(brick) : null;
+}
+
+/**
  * What is odd about a valid library but allowed, each with its path: what
- * `brickWarnings` says of each brick written in it, and a flow or mount port
- * that no port of any brick in the library fits. Gives nothing for a
+ * `brickWarnings` says of each brick written in it, a flow or mount port
+ * that no port of any brick in the library fits, and one line for a brick
+ * that gives a basis or figures but leaves some parameters without a basis
+ * (a brick that gives none gets no line, so a library from before basis
+ * warns as it did). Gives nothing for a
  * library `validateLibrary` refuses, and does not look at bricks named by
  * file: give a library from `loadLibrary` to cover them.
  */
@@ -237,6 +250,11 @@ export function libraryWarnings(json: unknown): LibraryIssue[] {
   bricks.forEach((b, i) => {
     if (typeof b === 'string') return;
     out.push(...brickWarnings(b, `bricks[${i}]`));
+    // A brick that says where some of its figures come from, and not others: one line for the brick.
+    const names = Object.keys(b.params.properties);
+    const bare = names.filter((n) => !b.params.properties[n]!.basis);
+    if (bare.length && (bare.length < names.length || b.figures?.length))
+      out.push({ path: `bricks[${i}].params`, message: `${bare.length} of the ${names.length} parameters have no basis (${bare.slice(0, 8).join(', ')}${bare.length > 8 ? ', …' : ''}): say where their figures come from` });
     b.ports.forEach((p, j) => {
       if (p.kind === 'signal') return;
       // A mount port needs another mount port: its own brick's other ports count, itself does not.
