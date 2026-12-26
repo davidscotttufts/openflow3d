@@ -28,7 +28,7 @@ import {
 import { OPCUA_CONNECT_FLAGS } from './opcua-cli.mjs';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
-import { validateCinema } from '../dist/cinema/script.js';
+import { cinemaWarnings, validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importArrivals } from '../dist/operations/arrivals.js';
@@ -1471,6 +1471,7 @@ switch (cmd) {
     if (flags.cinema) {
       cinema = read(flags.cinema);
       const issues = validateCinema(cinema, { scenario });
+      for (const w of cinemaWarnings(cinema)) console.warn(`openflow3d: ${flags.cinema}: ${w.path || '(root)'}: ${w.message}`);
       if (issues.length) fail(`${flags.cinema}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
     }
     if (flags['include-sensitive-cameras'] && !flags.cameras) fail('--include-sensitive-cameras needs --cameras <cameras.json>');
