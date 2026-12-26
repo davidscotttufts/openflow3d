@@ -169,7 +169,7 @@ export class Simulation {
   /** Default for `TrackOptions.curveSpacing` (`SimulationOptions.curveSpacing`). */
   readonly curveSpacing: boolean;
   /** @internal Set by `liftGroup` (src/core/lift-groups.ts): the exit toward a load's lift-group member, or undefined for the usual rule. */
-  groupRoute: ((track: Track, load: Load) => FlowNode | undefined) | undefined;
+  declare groupRoute?: (track: Track, load: Load) => FlowNode | undefined;
 
   constructor(opts: SimulationOptions = {}) {
     if (!opts || typeof opts !== 'object') throw new TypeError(`Simulation: options must be an object such as { seed: 1 }, got ${String(opts)}`);
