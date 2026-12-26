@@ -9,10 +9,12 @@ import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
 import { buildPath } from './build-path.js';
+import { frontLaneCheck } from './aisle-checks.js';
 
 export { ScenarioError, type ScenarioIssue };
 
 export { SCENARIO_LIMITS } from './limits.js';
+export { frontLaneCheck };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -23,21 +25,6 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x
 const FAR = `(SCENARIO_LIMITS.maxExtent); a typo, or a drawing in mm?`;
 const pointMsg = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every(isNum) ? `must be within ±${L_EXTENT} m ${FAR}` : 'must be [x, y, z]');
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
-
-/**
- * @internal The checks of an aisle's `front` lanes, set by the front-lane module (src/core/equipment/storage-front.ts)
- * when it is loaded; without it a scenario with front lanes is reported as not runnable in this script.
- */
-export const frontLaneCheck: {
-  fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number }, err: (at: string, m: string) => void) => void;
-  /** The checks of banded shuttles' fields (`shuttle.levels`, `bands`, `change`, `changeTime`), set by src/core/equipment/storage-bands.ts. */
-  bands?: (shuttle: Record<string, unknown>, levels: number, err: (at: string, m: string) => void) => void;
-  /**
-   * The checks of deep racks' fields (`depth` above 2, `placement`, `rehandleTo`, `shuttle.deepTime`), set by
-   * src/core/equipment/storage-deep.ts; without it `depth` must be 1 or 2 and the others are refused when the aisle is built.
-   */
-  deep?: (aisle: Record<string, unknown>, err: (at: string, m: string) => void) => void;
-} = {};
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'lift'];

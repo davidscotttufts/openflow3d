@@ -10,7 +10,7 @@ import type { Mover } from '../motion.js';
 import type { Activity, ActivityWork, Simulation } from '../simulation.js';
 import { assertNode } from './check.js';
 import { SCENARIO_LIMITS } from '../../scenario/limits.js';
-import { frontLaneCheck } from '../../scenario/validate.js';
+import { frontLaneCheck } from '../../scenario/aisle-checks.js';
 import { type AisleLimits, TimeSplit, aisleLimits } from './storage-limits.js';
 import { type AisleFrontLane, type AisleSpot, type FrontLaneOptions, type HandlerSpec, type StoragePolicy, StorageAisle, aisleExtensions } from './storage.js';
 

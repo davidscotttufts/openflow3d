@@ -22,7 +22,7 @@ import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
 import { SCENARIO_LIMITS } from '../../scenario/limits.js';
-import { frontLaneCheck } from '../../scenario/validate.js';
+import { frontLaneCheck } from '../../scenario/aisle-checks.js';
 import { AISLE_WORK_THRESHOLD, type AisleGroupLimits, type AisleLimits, type AisleTimeSplit, TimeSplit, aisleLimits } from './storage-limits.js';
 import { type AisleShuttleBand, type AisleShuttleState, type HandlerSpec, StorageAisle, aisleExtensions } from './storage.js';
 
