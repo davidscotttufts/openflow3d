@@ -169,11 +169,13 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           inSide: n.inSide,
           feedX: n.feedX,
           frontCrosswise: n.frontCrosswise,
+          front: n.front?.map(({ output: _o, ...f }) => f),
           shuttle: n.shuttle,
           lift: n.lift,
           policy: pol('storage', n.id, n.policy),
         });
         nodes.set(n.id, a);
+        for (const l of a.front ?? []) if (l.port) nodes.set(l.port.id, l.port);
         out.aisles.push(a);
         break;
       }
@@ -309,6 +311,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
     if (n.type === 'aisle') {
       const a = nodes.get(n.id) as StorageAisle;
       if (n.output) a.output = nodes.get(n.output);
+      n.front?.forEach((f, k) => f.output && (a.front![k]!.output = nodes.get(f.output)));
       if (n.fill) {
         const count = n.fill.count ?? Math.floor((n.fill.share ?? 0) * a.slotCount);
         const skus = n.fill.skus ?? Math.max(1, count);

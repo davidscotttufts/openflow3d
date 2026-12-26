@@ -209,6 +209,7 @@ const noLift = {
     }));
   },
 };
+const workers = new Set(['worker.js', 'live-worker.js', 'worker-extra.js']);
 const pages = new Set(['scene.js', 'scene-extra.js', 'scene-extra-site.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
@@ -226,7 +227,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : file === 'worker.js' || file === 'worker-extra.js' ? [noWebGPU, noAisleLimits] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) ? [noWebGPU, noAisleLimits] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

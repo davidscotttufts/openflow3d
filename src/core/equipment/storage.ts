@@ -51,6 +51,47 @@ export interface StoragePolicy {
    * null to wait. Built-in: alternate store and retrieve, requests in order.
    */
   shuttle?(obs: ShuttleDecision, ctx: DecisionContext): 'store' | number | null | undefined;
+  /**
+   * With front lanes (`front`): whether a load that entered at lane `from` and whose `dest` is reached from lane `to`
+   * passes through without being stored. Return false to store it instead (to buffer it); asked once, when the load
+   * enters. Built-in: it passes through.
+   */
+  passThrough?(obs: { aisle: StorageAisle; load: Load; from: string; to: string }, ctx: DecisionContext): boolean | undefined;
+}
+
+/** One front lane of an aisle (`StorageAisleOptions.front`): a conveyor at the front at its own height. */
+export interface FrontLaneOptions {
+  /** Height of the lane in metres, in the aisle's frame (as `transferHeight`): 0 up to the top of the rack. */
+  height: number;
+  /** "in": loads enter the aisle here; "out": they leave here; "both": either (an in-feed and, opposite, an out-feed). */
+  role: 'in' | 'out' | 'both';
+  /** The aisle lift that serves this lane (an index, from 0; with `lifts: 2`, 0 is the in lift and 1 the out lift). Default: every lift whose role fits. */
+  lift?: number;
+  /** The side (+1 or −1 on the aisle's local z) the lane is on; for "both", its in-feed (the out-feed is opposite). Default: the side of its lift (`inSide` for in, the other side for out). */
+  inSide?: 1 | -1;
+  /** Metres along the aisle from the lift to the lane's first place. Default: as `feedX` gives (0.8 without it). */
+  distance?: number;
+  /** Queue places on the lane, each way. Default `queueCapacity`. */
+  queueCapacity?: number;
+  /** Where loads leaving at this lane go. Default: the aisle's `output`. Can be set later (`aisle.front[k].output`). */
+  output?: FlowNode;
+}
+
+/** A front lane of a built aisle (`aisle.front`). */
+export interface AisleFrontLane {
+  /** "F1", "F2", … */
+  readonly name: string;
+  readonly height: number;
+  readonly role: 'in' | 'out' | 'both';
+  readonly lift?: number;
+  /** Where tracks hand loads in at this lane, id "<aisle>.F<k>.in" (null for an "out" lane). */
+  readonly port: FlowNode | null;
+  /** Where loads leaving at this lane go (undefined: the aisle's `output`). */
+  output: FlowNode | undefined;
+  /** Loads waiting on the lane's in-feed and out-feed now. */
+  readonly waiting: { in: number; out: number };
+  /** Loads that entered at this lane and left at another without being stored, by that lane's name. */
+  readonly passedTo: Readonly<Record<string, number>>;
 }
 
 /** What a lift sequencing policy sees. */
@@ -150,6 +191,12 @@ export interface StorageAisleOptions {
   queueCapacity?: number;
   /** Where retrieved loads are sent. */
   output?: FlowNode;
+  /**
+   * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (docs/equipment.md,
+   * "Front lanes at several heights"). The aisle's own lifts reach every lane. Needs the front-lane module, which
+   * `openflow3d` (and the worker.js and worker-extra.js scripts) load; without it an aisle with `front` throws.
+   */
+  front?: FrontLaneOptions[];
   onStored?: (load: Load, sim: Simulation) => void;
   onRetrieved?: (load: Load, sim: Simulation) => void;
   /** Decisions to replace (docs/policies.md). */
@@ -217,6 +264,9 @@ const LIFT_PITCH = 0.65;
 /** How fast a load waiting in a feed or buffer moves up when the place in front of it frees, m/s. */
 const QUEUE_SPEED = 0.5;
 
+/** @internal Set by storage-front.ts when it is loaded, so scripts that never need front lanes leave them out. */
+export const aisleExtensions: { front?: (aisle: StorageAisle, lanes: readonly FrontLaneOptions[]) => void } = {};
+
 /**
  * An automated storage aisle: a rack on both sides, one shuttle per level, one or
  * two lifts at the front, in-rack buffers between lifts and shuttles, and infeed
@@ -258,6 +308,8 @@ export class StorageAisle implements FlowNode {
   readonly liftLoads: number;
   /** Where retrieved loads are sent. Can be set after construction. */
   output: FlowNode | undefined;
+  /** The front lanes, when given (`StorageAisleOptions.front`). */
+  declare readonly front?: readonly AisleFrontLane[];
   private downFlag = false;
   /**
    * True while the whole aisle is failed. Routing avoids it. Setting it directly works like
@@ -334,7 +386,7 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy']);
     for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime']);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
@@ -362,7 +414,7 @@ export class StorageAisle implements FlowNode {
       assertPositive(id, `${h}.accel`, opts[h]?.accel);
       assertNonNegative(id, `${h}.handlingTime`, opts[h]?.handlingTime);
     }
-    this.policy = checkPolicy((m) => sim.warn(m), `StorageAisle "${id}"`, id, opts.policy, ['store', 'retrieve', 'lift', 'shuttle']);
+    this.policy = checkPolicy((m) => sim.warn(m), `StorageAisle "${id}"`, id, opts.policy, ['store', 'retrieve', 'lift', 'shuttle', 'passThrough']);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = opts.levels ?? 8;
     this.bays = opts.bays ?? 20;
@@ -431,6 +483,11 @@ export class StorageAisle implements FlowNode {
       down: false,
     }));
     sim.add(this);
+    if (opts.front !== undefined) {
+      const f = aisleExtensions.front;
+      if (!f) throw new Error(`"${id}": front lanes are not in this script; use openflow3d or worker.js`);
+      f(this, opts.front);
+    }
   }
 
   // ------------------------------------------------------------ geometry
@@ -594,7 +651,15 @@ export class StorageAisle implements FlowNode {
     });
   }
 
-  /** Where a load is inside this aisle (or null if it is not here). */
+  /**
+   * With front lanes (since 1.4): the name of the lane ("F2") whose in- or out-feed `load` is on, where `locate` says
+   * `infeed` or `outfeed`; else null.
+   */
+  laneOf(_load: Load): string | null {
+    return null;
+  }
+
+  /** Where a load is inside this aisle (or null if it is not here). With front lanes, `index` is the place on its lane (`laneOf`). */
   locate(load: Load): AisleSpot | null {
     const s = this.spot.get(load);
     if (!s) return null;

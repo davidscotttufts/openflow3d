@@ -5,6 +5,8 @@
 // `scenarioJsonSchema` stays as released and the no-bundler tools script
 // (which carries the bare schema for the editor) stays small.
 
+import { fullSchema } from './schema.js';
+
 const SECONDS_DIST = 'a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …)';
 
 /** Top-level properties. */
@@ -118,6 +120,14 @@ const NODES: Record<string, Record<string, string>> = {
     inSide: 'Side (1 or -1, local z) of the in-feed, in-buffers and in-lift; the out ones are opposite. Default -1.',
     feedX: "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8.",
     frontCrosswise: 'true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false.',
+    front: 'Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at transferHeight (no lane is needed there). Tracks feed lane k through the node "<aisle id>.F<k>.in"; the aisle\'s own lifts reach every lane. Default: one lane F1 at transferHeight, both ways.',
+    'front[].height': 'Height of the lane in metres, as transferHeight (the aisle\'s own y): from 0 to the top of the rack.',
+    'front[].role': '"in": loads enter here; "out": they leave here; "both": either.',
+    'front[].lift': 'The aisle lift that serves it, from 0 (with lifts 2, 0 is the in lift and 1 the out lift). Default: by role.',
+    'front[].inSide': 'Side (1 or -1, local z) of the lane; for "both", of its in-feed (its out-feed is opposite). Default: the side of its lift.',
+    'front[].distance': 'Metres along the aisle from the lift to the lane\'s first place. Default: as feedX gives (0.8 without it).',
+    'front[].queueCapacity': 'Queue places on the lane, each way. Default: the aisle\'s queueCapacity.',
+    'front[].output': 'Id of the node loads leaving at this lane go to. Default: the aisle\'s output.',
     shuttle: 'Shuttle motion and handling, per level.',
     lift: 'Lift motion and handling.',
     output: 'Id of the node retrieved loads go to (usually a track).',
@@ -358,7 +368,7 @@ function describeParts(s: Schema): void {
  * are kept.
  */
 export function describeScenarioSchema<T extends object>(schema: T): T {
-  const s = JSON.parse(JSON.stringify(schema)) as Schema;
+  const s = fullSchema(schema) as Schema;
   describeAll(s, TOP);
   for (const node of s.properties?.nodes?.items?.oneOf ?? []) {
     const type = node.properties?.type?.const;
@@ -383,4 +393,16 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
   describeAll(s.properties?.kpis?.items, KPI);
   describeAll(s.properties?.equipment?.items, EQUIPMENT);
   return s as T;
+}
+
+/**
+ * @internal One node type's part of a described scenario schema (`scenario_schema` with `type`): every field with
+ * its detail and description, as schema/scenario-v1.json has it. Throws naming the types for one it doesn't have.
+ */
+export function nodeTypeSchema(described: object, type: unknown): object {
+  const list = ((described as Schema).properties?.nodes?.items?.oneOf ?? []) as Schema[];
+  const types = list.map((n) => n.properties?.type?.const).filter((t): t is string => typeof t === 'string');
+  const node = list.find((n) => n.properties?.type?.const === type);
+  if (!node) throw new Error(`type must be a node type: ${types.join(', ')} (got ${JSON.stringify(type)})`);
+  return node;
 }

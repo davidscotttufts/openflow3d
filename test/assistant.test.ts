@@ -322,7 +322,7 @@ describe('Assistant: limits', () => {
     // The default 40,000 characters: the schema as exported, whole.
     expect(await schema()).toEqual(JSON.parse(JSON.stringify(scenarioJsonSchema)));
     // Room for it: the described one, as the MCP server gives it.
-    expect(await schema(65_000)).toEqual(describeScenarioSchema(scenarioJsonSchema));
+    expect(await schema(80_000)).toEqual(describeScenarioSchema(scenarioJsonSchema));
   });
 });
 

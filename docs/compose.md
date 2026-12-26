@@ -88,6 +88,15 @@ A fragment names only its own nodes. It reaches the rest of the site only
 through its ports, so a track exit or an output naming a node it doesn't have
 is an error that names the fragment and the field.
 
+
+### An aisle's front lane as a port
+
+Since 1.4 a port can also be one end of a storage aisle's front lane
+(docs/equipment.md, "Front lanes at several heights"): `"<aisle>.F<k>.in"`
+(an in or both lane; an in port) or `"<aisle>.F<k>.out"` (an out or both lane;
+an out port, whose joined track becomes the lane's `output`). As at a lift end,
+only heights are matched: the aisle's height plus the lane's.
+
 ## A site
 
 ```json

@@ -88,7 +88,7 @@ export const composeJsonSchema: Record<string, unknown> = {
             additionalProperties: false,
             properties: {
               direction: { enum: ['in', 'out'], description: '"in": loads enter at the start of the track; "out": they leave at its end.' },
-              track: { type: 'string', minLength: 1, description: 'A track of the fragment ("<instance>:<id>" for one in a fragment it places), or a lift level\'s end, "<lift>.L<k>.in" or "<lift>.L<k>.out" (only heights are matched there).' },
+              track: { type: 'string', minLength: 1, description: 'A track of the fragment ("<instance>:<id>" for one in a fragment it places), or a lift level\'s end, "<lift>.L<k>.in" or "<lift>.L<k>.out", or an aisle front lane\'s, "<aisle>.F<k>.in" or "<aisle>.F<k>.out" (only heights are matched there).' },
               position: { ...point, description: 'Where the track end is, in the fragment\'s frame. Optional; checked against the track.' },
               heading: { type: 'number', description: 'Direction of travel there, degrees. Optional; checked against the track.' },
             },

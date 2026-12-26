@@ -159,6 +159,11 @@ export interface AisleSpec {
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too. Default false. */
   frontCrosswise?: boolean;
+  /**
+   * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (since 1.4).
+   * Tracks feed lane k through "<aisle>.F<k>.in" (the aisle's own id is F1's); the aisle's own lifts reach every lane.
+   */
+  front?: FrontLaneSpec[];
   shuttle?: HandlerSpec;
   lift?: HandlerSpec;
   output?: string;
@@ -166,6 +171,24 @@ export interface AisleSpec {
   fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec };
   /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
   policy?: string | PolicyRef;
+}
+
+/** One front lane of an aisle (`AisleSpec.front`), named "F<k>" from 1. */
+export interface FrontLaneSpec {
+  /** Height in metres, as `transferHeight` (the aisle's own y): 0 up to the top of the rack. */
+  height: number;
+  /** "in": loads enter here; "out": they leave here; "both": either. */
+  role: 'in' | 'out' | 'both';
+  /** The aisle lift that serves it, from 0 (with `lifts: 2`, 0 is the in lift, 1 the out lift). Default: by role. */
+  lift?: number;
+  /** Side (+1 or −1 on the aisle's local z); for "both", of its in-feed. Default: its lift's side. */
+  inSide?: 1 | -1;
+  /** Metres along the aisle from the lift to the lane's first place. Default: as `feedX` gives (0.8 without it). */
+  distance?: number;
+  /** Queue places on the lane, each way. Default: the aisle's `queueCapacity`. */
+  queueCapacity?: number;
+  /** Id of the node loads leaving at this lane go to. Default: the aisle's `output`. */
+  output?: string;
 }
 
 /** One level of a lift: its height, and where loads leave there. Level k (from 1) is named "L<k>"; tracks feed it through "<lift>.L<k>.in". */
