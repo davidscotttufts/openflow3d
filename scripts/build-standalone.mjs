@@ -137,6 +137,20 @@ const NO_XR = `class WebXRManager extends EventDispatcher {
 // renderers of their own.
 const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
 // Camera labels are sprites, so the scripts that show cameras keep the sprite shaders.
+// The worker scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's own objects,
+// which no worker message makes): there the report is one that refuses, and its bookkeeping (TimeSplit) stays.
+const noAisleLimits = {
+  name: 'no-aisle-limits',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-limits\.ts$/ }, (a) => {
+      const src = readFileSync(a.path, 'utf8');
+      const cut = src.indexOf('\nconst share = ');
+      if (cut < 0) throw new Error('no-aisle-limits: storage-limits.ts changed; update the plugin');
+      return { contents: `${src.slice(0, cut)}\nexport function aisleLimits(x) { throw new Error(\`"\${x.aisle}": limits() is not in the worker scripts\`); }\n`, loader: 'ts' };
+    });
+  },
+};
+
 const CAMERA_PAGES = new Set(['scene-cameras.js', 'scene-extra-site.js']);
 const dropShaders = (src, keepSprite) => {
   const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
@@ -193,19 +207,6 @@ const noLift = {
       contents: 'export class VerticalLift { constructor(_s, o) { throw new Error(`lift "${o && o.id}": live-worker.js has no lifts; use worker-extra.js (workerScriptFor(scenario, "live") says so)`); } }',
       loader: 'js',
     }));
-  },
-};
-// The worker scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's own objects,
-// which no worker message makes): there the report is one that refuses, and its bookkeeping (TimeSplit) stays.
-const noAisleLimits = {
-  name: 'no-aisle-limits',
-  setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-limits\.ts$/ }, (a) => {
-      const src = readFileSync(a.path, 'utf8');
-      const cut = src.indexOf('\nconst share = ');
-      if (cut < 0) throw new Error('no-aisle-limits: storage-limits.ts changed; update the plugin');
-      return { contents: `${src.slice(0, cut)}\nexport function aisleLimits(x) { throw new Error(\`"\${x.aisle}": limits() is not in the worker scripts\`); }\n`, loader: 'ts' };
-    });
   },
 };
 const workers = new Set(['worker.js', 'live-worker.js', 'worker-extra.js']);
