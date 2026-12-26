@@ -6,7 +6,7 @@ import { validateScenario } from '../scenario/validate.js';
 import { ComposeError, type ComposeIssue } from './error.js';
 import { COMPOSE_LIMITS, DEFAULT_TOLERANCE } from './limits.js';
 import type { FragmentSpec, SiteSpec } from './spec.js';
-import { angleBetween, isObj, nodeRefs, ownIds, pathEnds, placeNode, renameOwn, type Placement } from './transform.js';
+import { angleBetween, isObj, liftEnd, nodeRefs, ownIds, pathEnds, placeNode, portIds, renameOwn, type Placement } from './transform.js';
 
 type Obj = Record<string, unknown>;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -223,7 +223,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
         if (ids.has(id)) err(pre(path), `duplicate id "${id}" (also ${ids.get(id)})`);
         ids.set(id, path);
       }
-      if (node.type === 'workstation' && typeof node.id === 'string') for (const port of ['source', 'order']) ids.set(`${node.id}.${port}`, `nodes[${i}].id`);
+      for (const pid of portIds(node)) ids.set(pid, `nodes[${i}].id`);
       out.nodes.push(node);
       out.from.push(pre(`nodes[${i}]`));
     });
@@ -275,7 +275,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       }
       place(inner, u.id, { at: u.at ?? [0, 0, 0], rotate: u.rotate ?? 0 });
       for (const n of inner.nodes) for (const { id } of ownIds(n, '')) ids.set(id, p);
-      for (const n of inner.nodes) if (n.type === 'workstation' && typeof n.id === 'string') for (const port of ['source', 'order']) ids.set(`${n.id}.${port}`, p);
+      for (const n of inner.nodes) for (const pid of portIds(n)) ids.set(pid, p);
       out.nodes.push(...inner.nodes);
       out.from.push(...inner.from);
       for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) out[k].push(...inner[k]);
@@ -295,15 +295,43 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const def = Object.hasOwn(ports, port) ? ports[port] : undefined;
       if (!def) return err(path, `"${inst}" (fragment "${pl.name}") has no port "${port}"${suggest(port, Object.keys(ports))}; its ports: ${Object.keys(ports).join(', ') || 'none'}`), null;
       if (def.direction !== want) return err(path, `"${ref}" is an ${def.direction} port; ${want === 'out' ? '"from" must be an out port' : '"to" must be an in port'}`), null;
+      // A lift's end ("<lift>.L<k>.in" or ".out"): only its height can be matched.
+      const le = liftEnd(def.track);
+      const lift = le && byId.get(`${inst}${SEPARATOR}${le.lift}`);
+      if (le && lift?.type === 'lift') {
+        const level = (lift.levels as Obj[])[le.level - 1];
+        return level ? { lift, level, id: `${lift.id as string}.L${le.level}.in`, height: level.height as number, ref } : null;
+      }
       const track = byId.get(`${inst}${SEPARATOR}${def.track}`);
       if (!track) return null; // reported when the fragment was expanded
-      return { track, ref };
+      return { track, id: track.id as string, ref };
     };
     (part.connect ?? []).forEach((c, i) => {
       const p = pre(`connect[${i}]`);
       const a = portOf(c.from, `${p}.from`, 'out');
       const b = portOf(c.to, `${p}.to`, 'in');
       if (!a || !b) return;
+      if (!a.track || !b.track) {
+        // A lift end: the heights must meet (the track runs up to the carriage from the side).
+        let ya = a.height, yb = b.height;
+        try {
+          if (a.track) ya = pathEnds(a.track.path as PathSpec).end[1];
+          if (b.track) yb = pathEnds(b.track.path as PathSpec).start[1];
+        } catch (e) {
+          return err(p, `a joined track's path can't be followed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        const dy = Math.abs(ya! - yb!);
+        if (dy > tolerance.gap) return err(p, `port mismatch: "${c.from}" is at height ${+ya!.toFixed(3)} m, "${c.to}" at ${+yb!.toFixed(3)} m: ${+dy.toFixed(3)} m apart (tolerance ${tolerance.gap} m)`);
+        if (a.track) {
+          const exits = Array.isArray(a.track.exits) ? (a.track.exits as string[]) : [];
+          if (exits.includes(b.id)) return err(p, `"${c.from}" already leads to "${b.id}"`);
+          a.track.exits = [...exits, b.id];
+        } else {
+          if (a.level!.output !== undefined) return err(p, `"${c.from}" already leads to "${a.level!.output as string}"`);
+          a.level!.output = b.id;
+        }
+        return;
+      }
       let ea, eb;
       try {
         ea = pathEnds(a.track.path as PathSpec);
@@ -329,6 +357,17 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const frag = part as FragmentSpec;
       for (const [pn, port] of Object.entries(frag.ports ?? {})) {
         const p = pre(`ports.${pn}.track`);
+        const le = liftEnd(port.track);
+        const lift = le && byId.get(le.lift);
+        if (le && lift?.type === 'lift') {
+          const levels = Array.isArray(lift.levels) ? (lift.levels as Obj[]) : [];
+          const level = levels[le.level - 1];
+          if (!level) err(p, `lift "${le.lift}" has levels L1 to L${levels.length}, not L${le.level}`);
+          else if (le.direction !== port.direction) err(pre(`ports.${pn}.direction`), `"${port.track}" is the lift's ${le.direction} end at L${le.level}; the port's direction must be "${le.direction}"`);
+          else if (port.position !== undefined && Math.abs(port.position[1] - (level.height as number)) > tolerance.gap)
+            err(pre(`ports.${pn}.position`), `port mismatch: L${le.level} of lift "${le.lift}" is at height ${level.height as number} m, not ${port.position[1]} m (tolerance ${tolerance.gap} m)`);
+          continue;
+        }
         const t = byId.get(port.track);
         if (!t) {
           err(p, `fragment "${name}" has no node "${port.track}"${suggest(port.track, byId.keys())}`);
@@ -407,7 +446,7 @@ function place(x: Expanded, prefix: string, at: Placement): void {
   const ids = new Set<string>();
   for (const n of x.nodes) {
     for (const { id } of ownIds(n, '')) ids.add(id);
-    if (n.type === 'workstation' && typeof n.id === 'string') for (const port of ['source', 'order']) ids.add(`${n.id}.${port}`);
+    for (const pid of portIds(n)) ids.add(pid);
   }
   const ren = (v: string) => (ids.has(v) ? `${prefix}${SEPARATOR}${v}` : v);
   for (const n of x.nodes) {

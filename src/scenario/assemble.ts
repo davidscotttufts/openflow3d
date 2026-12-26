@@ -17,6 +17,7 @@ import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { TruckDock, type TruckDockOptions } from '../core/equipment/dock.js';
+import { VerticalLift } from '../core/equipment/lift.js';
 import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
@@ -25,7 +26,7 @@ import type { Rng } from '../core/rng.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
-import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
+import type { KpiSpec, LiftSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError } from './error.js';
 import { buildPath } from './build-path.js';
 import { nodeKind } from './kinds.js';
@@ -164,6 +165,9 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           frontLength: n.frontLength,
           bufferCapacity: n.bufferCapacity,
           queueCapacity: n.queueCapacity,
+          inSide: n.inSide,
+          feedX: n.feedX,
+          frontCrosswise: n.frontCrosswise,
           shuttle: n.shuttle,
           lift: n.lift,
           policy: pol('storage', n.id, n.policy),
@@ -266,6 +270,27 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
         break;
       }
       default: {
+        if ((n as { type: string }).type === 'lift') {
+          // Not in the NodeSpec union, which stays as released. Level k (from 0) is "L<k + 1>"; `to` sends loads without a dest to a set level.
+          const l = n as unknown as LiftSpec;
+          const to = l.levels.map((v) => (v.to === undefined ? null : Number(v.to.slice(1)) - 1));
+          const lf = new VerticalLift(sim, {
+            id: l.id,
+            ...pos(l),
+            levels: l.levels.map((v) => v.height),
+            carriage: l.carriage,
+            speed: l.speed,
+            accel: l.accel,
+            transferTime: l.transferTime,
+            queueCapacity: l.queueCapacity,
+            boardingWait: l.boardingWait,
+            ...(to.some((k) => k !== null) && { route: (load, from) => (load.dest ? null : to[from]!) }),
+          });
+          nodes.set(l.id, lf);
+          lf.inlets.forEach((inl, k) => nodes.set(`${l.id}.L${k + 1}.in`, inl));
+          later.push(wherever(() => l.levels.forEach((v, k) => v.output && lf.setOutput(k, node(v.output)))));
+          break;
+        }
         // A type registered from outside the core (openflow3d/equipment-extra).
         const raw = n as unknown as Record<string, unknown>;
         const k = nodeKind(raw.type);

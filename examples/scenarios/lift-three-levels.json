@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Three conveyor levels joined by a lift",
+  "description": "Cartons come in on the ground floor (L1) for the two upper floors, and empties come down from the top floor (L3) to the ground floor. One lift carriage serves all three levels; each load's dest picks the level it leaves at. Invented example.",
+  "seed": 3,
+  "duration": 3600,
+  "nodes": [
+    { "type": "source", "id": "ground-in", "output": "in-l1", "interval": { "exp": 40 }, "load": { "kind": "carton", "dest": ["floor-2", "floor-3"] } },
+    { "type": "source", "id": "empties", "output": "in-l3", "interval": { "exp": 90 }, "load": { "kind": "tote", "color": "#4a7bd0", "dest": "ground" } },
+    { "type": "track", "id": "in-l1", "path": { "start": [-8, 0.8, 0], "segments": [{ "to": [-0.9, 0.8, 0] }] }, "speed": 0.8, "exits": ["vl.L1.in"] },
+    { "type": "track", "id": "in-l3", "path": { "start": [-8, 6.8, 0], "segments": [{ "to": [-0.9, 6.8, 0] }] }, "speed": 0.8, "exits": ["vl.L3.in"] },
+    {
+      "type": "lift",
+      "id": "vl",
+      "position": [0, 0, 0],
+      "levels": [
+        { "height": 0.8, "output": "out-l1" },
+        { "height": 3.8, "output": "out-l2" },
+        { "height": 6.8, "output": "out-l3" }
+      ],
+      "speed": 2,
+      "accel": 2,
+      "transferTime": 1.5,
+      "queueCapacity": 3
+    },
+    { "type": "track", "id": "out-l1", "path": { "start": [0.9, 0.8, 0], "segments": [{ "to": [8, 0.8, 0] }] }, "speed": 0.8, "exits": ["ground"] },
+    { "type": "track", "id": "out-l2", "path": { "start": [0.9, 3.8, 0], "segments": [{ "to": [8, 3.8, 0] }] }, "speed": 0.8, "exits": ["floor-2"] },
+    { "type": "track", "id": "out-l3", "path": { "start": [0.9, 6.8, 0], "segments": [{ "to": [8, 6.8, 0] }] }, "speed": 0.8, "exits": ["floor-3"] },
+    { "type": "sink", "id": "ground", "position": [8.5, 0.8, 0] },
+    { "type": "sink", "id": "floor-2", "position": [8.5, 3.8, 0] },
+    { "type": "sink", "id": "floor-3", "position": [8.5, 6.8, 0] }
+  ],
+  "kpis": [
+    { "name": "To floor 2 / h", "rate": "floor-2.consumed" },
+    { "name": "To floor 3 / h", "rate": "floor-3.consumed" },
+    { "name": "Empties down / h", "rate": "ground.consumed" },
+    { "name": "Lift busy", "utilisation": "vl" }
+  ]
+}

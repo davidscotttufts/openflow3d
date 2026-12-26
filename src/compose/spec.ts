@@ -8,7 +8,12 @@ import type { DemandSpec, EquipmentUse, FailureSpec, KpiSpec, NodeSpec, Point } 
 export interface PortSpec {
   /** "in": loads enter at the start of `track`; "out": loads leave at the end of `track`. */
   direction: 'in' | 'out';
-  /** The id of a track in the fragment (a nested fragment's track as "<instance>:<id>"). */
+  /**
+   * The id of a track in the fragment (a nested fragment's track as "<instance>:<id>"),
+   * or, since 1.4, a level's end of a lift in the fragment: "<lift>.L<k>.in" (an in port: loads
+   * board at level k) or "<lift>.L<k>.out" (an out port: loads leave at level k). At a lift end
+   * only heights are matched, not the place on the floor or the heading.
+   */
   track: string;
   /**
    * Where the port is, [x, y, z] in the fragment's own frame. Optional: it is

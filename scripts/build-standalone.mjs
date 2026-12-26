@@ -183,6 +183,18 @@ const threeTrim = (page, keepSprite = false) => ({
     });
   },
 });
+// live-worker.js has no room for the vertical lift (a scenario \`lift\` node):
+// there the class is one that refuses, and workerScriptFor sends scenarios with
+// a lift to worker-extra.js, which has it. worker.js and the pages keep it.
+const noLift = {
+  name: 'no-lift',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]lift\.ts$/ }, () => ({
+      contents: 'export class VerticalLift { constructor(_s, o) { throw new Error(`lift "${o && o.id}": live-worker.js has no lifts; use worker-extra.js (workerScriptFor(scenario, "live") says so)`); } }',
+      loader: 'js',
+    }));
+  },
+};
 const pages = new Set(['scene.js', 'scene-extra.js', 'scene-extra-site.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
@@ -200,7 +212,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

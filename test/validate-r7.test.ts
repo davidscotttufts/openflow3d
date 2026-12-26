@@ -73,6 +73,7 @@ const base = (): Obj => {
     { type: 'source', id: 'zz-src', output: 'zz-track', interval: 30, load: { kind: 'tote' } },
     { type: 'sorter', id: 'zz-sorter', path: { start: [0, 0.8, -60], segments: [{ straight: 5 }, { climb: [2, 0.2] }, { to: [0, 0.8, -55] }, { to: [0, 0.8, -60] }] }, inducts: [{ id: 'zz-induct', at: 1 }], chutes: [{ at: 4, to: 'zz-sink' }] },
     { type: 'workstation', id: 'zz-ws', position: [20, 0.8, -30], pickTime: 4, sourceOutput: 'zz-sink', orderOutput: 'zz-sink' },
+    { type: 'lift', id: 'zz-lift', position: [30, 0, -30], levels: [{ height: 0.8, output: 'zz-sink' }, { height: 3, to: 'L1' }], carriage: { loads: 2, pitch: 0.7 } },
   );
   s.failures = [{ target: 'zz-track', mtbf: 3600, mttr: 60 }];
   s.equipment = [{ node: 'zz-st', id: 'station.generic', version: '1', digest: 'abc' }];
