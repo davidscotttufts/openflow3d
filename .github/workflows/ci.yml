@@ -9,7 +9,10 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  # The required checks are "check (22)" and "check (24)": each passes only when every job below
+  # passed, on both Node versions. The work is split so it runs side by side: the tests in four
+  # shards, the published benchmark figures alone, and everything else in "build".
+  build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -31,32 +34,10 @@ jobs:
       # The SBOM the release attaches, from package-lock.json; fails if npm can't make it.
       - name: SBOM of the package (CycloneDX)
         run: node scripts/sbom.mjs -o "$RUNNER_TEMP/openflow3d.cdx.json"
-      # check builds before it tests; OF3D_REQUIRE_BUILD makes a test that would skip for
-      # a missing or stale dist/ (distFresh, test/helpers/dist.ts) fail instead.
-      # npm run check, step by step, with the tests in two halves: one run of all ~275 files
-      # on a two-core runner kept timing out Vitest's worker messages ("Timeout calling
-      # onTaskUpdate") although every test passed. Splitting alone wasn't enough (the error
-      # came at the end of a half that passed), so test console output is kept only for
-      # failing tests and the reporter is the quiet one: far fewer messages from the workers.
       - run: npm run typecheck
       - run: npm run build
-      - name: Tests (half 1 of 2)
-        run: npx vitest run --shard=1/2 --silent=passed-only --reporter=dot
-        env:
-          OF3D_REQUIRE_BUILD: '1'
-      - name: Tests (half 2 of 2)
-        run: npx vitest run --shard=2/2 --silent=passed-only --reporter=dot
-        env:
-          OF3D_REQUIRE_BUILD: '1'
       - run: npm run api -- --check
       - run: npm run check:docs
-      # The published benchmark figures (test/bench-pins.test.ts) take minutes; alone, so the
-      # rest of the suite doesn't starve Vitest's worker messages.
-      - name: Published benchmark figures
-        run: npx vitest run test/bench-pins.test.ts
-        env:
-          OF3D_BENCH_PINS: '1'
-          OF3D_REQUIRE_BUILD: '1'
       - run: node examples/headless.mjs
       - run: node bin/openflow3d.mjs validate examples/scenarios/*.json
       - run: node bin/openflow3d.mjs compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-failures.json --duration 1800
@@ -86,6 +67,75 @@ jobs:
           tar -xzf "$RUNNER_TEMP"/openflow3d-*.tgz -C node_modules/openflow3d --strip-components=1
           npx tsc --noEmit -p .
           npx vite build
+
+
+  tests:
+    # The test files in four shards per Node version. check builds before it tests; OF3D_REQUIRE_BUILD
+    # makes a test that would skip for a missing or stale dist/ (distFresh, test/helpers/dist.ts) fail
+    # instead. Console output is kept only for failing tests and the reporter is the quiet one: one run
+    # of every file on a two-core runner used to time out Vitest's worker messages.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tags, so `npm run api -- --check` can hold the API to additions only since the last release.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Tests (shard ${{ matrix.shard }} of 4)
+        run: npx vitest run --shard=${{ matrix.shard }}/4 --silent=passed-only --reporter=dot
+        env:
+          OF3D_REQUIRE_BUILD: '1'
+
+  bench:
+    # The published benchmark figures (test/bench-pins.test.ts) take minutes; alone, so the rest of
+    # the suite doesn't starve Vitest's worker messages.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tags, so `npm run api -- --check` can hold the API to additions only since the last release.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Published benchmark figures
+        run: npx vitest run test/bench-pins.test.ts
+        env:
+          OF3D_BENCH_PINS: '1'
+          OF3D_REQUIRE_BUILD: '1'
+
+  check:
+    # The required check: passes only if build, every test shard and the benchmark figures passed.
+    # Runs even when one failed (if: always()), so a failure is a failed check, never a skipped one.
+    needs: [build, tests, bench]
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "build, tests, bench: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
 
   node-min:
     # The lowest Node that package.json's engines allows (>=20.16). The dev
