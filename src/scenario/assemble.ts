@@ -57,8 +57,9 @@ export interface BuiltScenario {
 export function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {
   if (!l) return {};
   const color = typeof l.color === 'string' ? Number.parseInt(l.color.slice(1), 16) : l.color;
-  const dest = Array.isArray(l.dest) ? (sim ? (rng ?? sim.rng).pick(l.dest) : l.dest[0]) : l.dest;
-  const init: LoadInit = { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, color, data: l.data ? structuredClone(l.data) : undefined };
+  const one = (d: string | string[]) => (Array.isArray(d) ? (sim ? (rng ?? sim.rng).pick(d) : d[0]!) : d);
+  const dest = l.dest && one(l.dest);
+  const init: LoadInit = { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, route: l.route?.map(one), color, data: l.data ? structuredClone(l.data) : undefined };
   // Leave out what the spec doesn't set, so equipment defaults (a palletizer's 1.2 × 0.8 m "pallet") still apply.
   for (const k of Object.keys(init) as (keyof LoadInit)[]) if (init[k] === undefined) delete init[k];
   return init;
@@ -187,6 +188,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           orderPorts: n.orderPorts,
           holdSource: n.holdSource,
           maxHold: n.maxHold,
+          passThrough: n.passThrough,
           sourcePorts: n.sourcePorts,
           pickTime: pt === undefined ? undefined : () => sample(pt, sim.rng),
           operator: n.operator,
@@ -325,7 +327,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
     const release = new PickRelease(sim, {
       id: releaseId,
       storage: d.release.from.map((id) => nodes.get(id) as StorageAisle),
-      stations: d.release.to.map((id) => nodes.get(id) as Station),
+      // A workstation is not a node (its ports are): find it among the equipment.
+      stations: d.release.to.map((id) => (nodes.get(id) ?? out.equipment.find((e) => e.id === id)) as Station),
       wip: d.release.wip,
       returnTo: d.release.returnTo,
       ...(d.release.aisleChoice !== undefined ? { aisleChoice: d.release.aisleChoice } : {}),

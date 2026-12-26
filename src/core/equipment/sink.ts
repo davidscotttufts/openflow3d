@@ -1,4 +1,4 @@
-import type { FlowNode, Load, LoadSize } from '../load.js';
+import { type FlowNode, type Load, type LoadSize, stopOver } from '../load.js';
 import { type Pose, type Vec3, setPose } from '../math.js';
 import type { Simulation } from '../simulation.js';
 import { assertId, assertPoint, warnUnknownKeys } from './check.js';
@@ -41,6 +41,7 @@ export class Sink implements FlowNode {
     load.log(sim.time, this.id, 'consumed');
     sim.metrics.mark(`${this.id}.consumed`, sim.time);
     sim.metrics.stat(`${this.id}.timeInSystem`).add(sim.time - load.createdAt);
+    stopOver(sim, load, this.id);
     this.opts.onConsume?.(load, sim);
     sim.removeLoad(load);
   }

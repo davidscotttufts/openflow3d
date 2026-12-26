@@ -20,6 +20,11 @@ export interface LoadSpec {
   height?: number;
   /** Destination node id; a list draws one at random for each load. */
   dest?: string | string[];
+  /**
+   * Stops in order, 1 to 16, instead of `dest`: each a node id, or a list of ids from which one is drawn when the
+   * load is made. Stations and workstation ports anywhere; a sink or any other node only as the last stop.
+   */
+  route?: (string | string[])[];
   /** "#rrggbb" or 0xRRGGBB. */
   color?: string | number;
   data?: Record<string, unknown>;
@@ -306,6 +311,8 @@ export interface WorkstationSpec {
   pickTime?: Dist;
   sourceOutput?: string;
   orderOutput?: string;
+  /** Let loads whose `dest` is elsewhere pass through each port to its output, with no pick. Default false. */
+  passThrough?: boolean;
   operator?: 'human' | 'robot';
   /** Where the operator (or robot) stands, [x, z] in the station's frame. */
   operatorAt?: [number, number];
@@ -397,7 +404,7 @@ export interface OrdersSpec {
   lines?: Dist;
   skus: { count: number; zipf?: number };
   /**
-   * Goods-to-person release: from these aisles to these stations. `returnTo: 'origin'` sends picked totes back to their own aisle.
+   * Goods-to-person release: from these aisles to these stations or workstations (a workstation's totes go to its source port). `returnTo: 'origin'` sends picked totes back to their own aisle.
    * `aisleChoice: 'rotate'` spreads retrievals over every aisle when their queues are equally short (the default); `'first'` takes aisles in `from` order.
    */
   release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin'; aisleChoice?: 'first' | 'rotate'; policy?: string | PolicyRef };

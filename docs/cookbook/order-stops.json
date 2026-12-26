@@ -1,0 +1,451 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Order totes with two stops: a pick station, then the way out",
+  "description": "Each order tote visits one of two pick stations, is picked into once, and leaves at the way out: one load with a route of two stops.",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "orders-in",
+      "output": "in",
+      "rate": 60,
+      "load": {
+        "kind": "order",
+        "length": 0.6,
+        "width": 0.4,
+        "height": 0.3,
+        "route": [
+          [
+            "ws1.order",
+            "ws2.order"
+          ],
+          "ship"
+        ]
+      }
+    },
+    {
+      "type": "source",
+      "id": "stock1",
+      "output": "s1",
+      "rate": 60,
+      "load": {
+        "kind": "stock"
+      }
+    },
+    {
+      "type": "source",
+      "id": "stock2",
+      "output": "s2",
+      "rate": 60,
+      "load": {
+        "kind": "stock"
+      }
+    },
+    {
+      "type": "track",
+      "id": "in",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              4,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "a"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "a",
+      "path": {
+        "start": [
+          4,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "d1",
+        "b"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "d1",
+      "path": {
+        "start": [
+          8,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws1.order"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "b",
+      "path": {
+        "start": [
+          8,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              16,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "d2",
+        "c"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "d2",
+      "path": {
+        "start": [
+          16,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              16,
+              0.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws2.order"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "c",
+      "path": {
+        "start": [
+          16,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              26,
+              0.8,
+              0
+            ]
+          },
+          {
+            "to": [
+              26,
+              0.8,
+              9
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ship"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "s1",
+      "path": {
+        "start": [
+          8,
+          0.8,
+          8
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              5
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws1.source"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "s2",
+      "path": {
+        "start": [
+          16,
+          0.8,
+          8
+        ],
+        "segments": [
+          {
+            "to": [
+              16,
+              0.8,
+              5
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws2.source"
+      ]
+    },
+    {
+      "type": "workstation",
+      "id": "ws1",
+      "position": [
+        8,
+        0.8,
+        3.5
+      ],
+      "yaw": 0,
+      "pickTime": 8,
+      "orderOutput": "r1"
+    },
+    {
+      "type": "workstation",
+      "id": "ws2",
+      "position": [
+        16,
+        0.8,
+        3.5
+      ],
+      "yaw": 0,
+      "pickTime": 8,
+      "orderOutput": "r2"
+    },
+    {
+      "type": "track",
+      "id": "r1",
+      "path": {
+        "start": [
+          9,
+          0.8,
+          3.5
+        ],
+        "segments": [
+          {
+            "to": [
+              10.5,
+              0.8,
+              3.5
+            ]
+          },
+          {
+            "to": [
+              10.5,
+              0.8,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "e1"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "e1",
+      "path": {
+        "start": [
+          10.5,
+          0.8,
+          10
+        ],
+        "segments": [
+          {
+            "to": [
+              18.5,
+              0.8,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "e2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "r2",
+      "path": {
+        "start": [
+          17,
+          0.8,
+          3.5
+        ],
+        "segments": [
+          {
+            "to": [
+              18.5,
+              0.8,
+              3.5
+            ]
+          },
+          {
+            "to": [
+              18.5,
+              0.8,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "e2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "e2",
+      "path": {
+        "start": [
+          18.5,
+          0.8,
+          10
+        ],
+        "segments": [
+          {
+            "to": [
+              24,
+              0.8,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ship",
+        "back"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "back",
+      "path": {
+        "start": [
+          24,
+          0.8,
+          10
+        ],
+        "segments": [
+          {
+            "to": [
+              24,
+              0.8,
+              13
+            ]
+          },
+          {
+            "to": [
+              2,
+              0.8,
+              13
+            ]
+          },
+          {
+            "to": [
+              2,
+              0.8,
+              3
+            ]
+          },
+          {
+            "to": [
+              4,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "a"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "ship",
+      "position": [
+        26,
+        0.8,
+        10
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Shipped",
+      "count": "ship.consumed"
+    },
+    {
+      "name": "Picked 1",
+      "count": "ws1.orders"
+    },
+    {
+      "name": "Picked 2",
+      "count": "ws2.orders"
+    }
+  ]
+}

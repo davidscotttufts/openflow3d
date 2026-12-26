@@ -1102,7 +1102,9 @@
       "log: (t: number, at: string, event: string) => void",
       "movedStep: number",
       "onLog: (e: HistoryEntry) => void",
+      "route?: readonly string[]",
       "s: number",
+      "stop: number",
       "width: number"
     ],
     "LoadHandlerPose": [
@@ -1118,6 +1120,7 @@
       "height?: number",
       "kind?: string",
       "length?: number",
+      "route?: readonly string[]",
       "width?: number"
     ],
     "loadOverlaps": [
@@ -1135,6 +1138,7 @@
       "height?: number",
       "kind?: string",
       "length?: number",
+      "route?: (string | string[])[]",
       "width?: number"
     ],
     "LoopSorter": [
@@ -1587,6 +1591,9 @@
     ],
     "releaseRoundRobin": [
       "() => ReleasePolicy"
+    ],
+    "ReleaseTarget": [
+      "Station | Workstation"
     ],
     "ReplicateOptions": [
       "duration?: number",
@@ -2648,6 +2655,7 @@
       "orderDone?: (order: Load, sim: Simulation) => boolean",
       "orderOutput?: FlowNode",
       "orderPorts?: number",
+      "passThrough?: boolean",
       "pickTime?: number | ((source: Load, order: Load, sim: Simulation) => number)",
       "picks?: (source: Load, order: Load, sim: Simulation) => number",
       "position: Vec3",
@@ -2686,6 +2694,7 @@
       "operatorAt?: [number, number]",
       "orderOutput?: string",
       "orderPorts?: number",
+      "passThrough?: boolean",
       "pickTime?: Dist",
       "position: Point",
       "sourceOutput?: string",

@@ -1,4 +1,4 @@
-import { STATION_COST, type FlowNode, type Load, type LoadSize } from '../load.js';
+import { STATION_COST, type FlowNode, type Load, type LoadSize, stopOver } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Activity, Simulation } from '../simulation.js';
@@ -261,6 +261,7 @@ export class Station implements FlowNode {
     if (i >= 0) this.processing.splice(i, 1);
     if (!this.processing.length) this.busy.set(sim.time, false);
     load.log(sim.time, this.id, 'processed');
+    stopOver(sim, load, this.id);
     sim.metrics.mark(`${this.id}.processed`, sim.time);
     this.opts.onDone?.(load, sim);
     sim.emit('processed', { station: this.id, load });

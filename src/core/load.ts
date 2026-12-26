@@ -1,4 +1,5 @@
 import type { Pose } from './math.js';
+import type { Simulation } from './simulation.js';
 
 /** What a load needs to look like for a node to decide whether it fits. */
 export interface LoadSize {
@@ -18,6 +19,11 @@ export interface LoadInit {
   height?: number;
   /** Destination node id, used for routing: a non-empty string or null (anything else throws). */
   dest?: string | null;
+  /**
+   * Stops to visit in order, 1 to 16 node ids: `dest` is the first, and moves to the next when a stop is
+   * over (see `Load.route`). Not with `dest`.
+   */
+  route?: readonly string[];
   /** Optional display colour (0xRRGGBB). */
   color?: number;
   /** Any application data (SKU, order id, ...). */
@@ -98,6 +104,16 @@ export class Load {
   readonly height: number;
   readonly createdAt: number;
   dest: string | null;
+  /**
+   * The stops it visits in order (`LoadInit.route`). `dest` is the current one. A stop is over at a station when
+   * processing ends, at a workstation's order port when the order is complete, at its source port when nothing
+   * more is picked from it, at a sink when consumed; then `dest` moves to the next stop, except after the last.
+   */
+  readonly route?: readonly string[];
+  /** Index in `route` of the current stop; `route.length` once the last is over. */
+  stop = 0;
+  /** With a route: who made it, when the last stop ended (or it was made), when it entered the current stop. */
+  private trip?: [string, number, number?];
   color: number | undefined;
   data: Record<string, unknown>;
   /** The node currently holding this load, or null once it has left the system. */
@@ -126,14 +142,43 @@ export class Load {
     if (init.dest !== undefined && init.dest !== null && !(typeof init.dest === 'string' && init.dest)) throw new TypeError(`Load ${id}: dest must be a node id (a non-empty string) or null, got ${JSON.stringify(init.dest)}`);
     if (init.kind !== undefined && typeof init.kind !== 'string') throw new TypeError(`Load ${id}: kind must be a string, got ${JSON.stringify(init.kind)}`);
     this.dest = init.dest ?? null;
+    const r = init.route;
+    if (r !== undefined) {
+      if (!(Array.isArray(r) && r.length && r.length <= 16 && r.every((x) => x && typeof x === 'string')) || init.dest != null) throw new TypeError(`Load ${id}: route must be 1 to 16 node ids, without dest`);
+      this.route = [...r];
+      this.dest = r[0]!;
+      this.trip = ['', createdAt];
+    }
     this.color = init.color;
     this.data = init.data ?? {};
   }
 
   log(t: number, at: string, event: string): void {
+    if (this.trip && event === 'enter' && at === this.route![this.stop]) this.trip[2] = t;
     const e = { t, at, event };
     this.history.push(e);
     if (this.history.length > this.historyLimit) this.history.splice(0, this.history.length - this.historyLimit);
     this.onLog?.(e);
   }
+}
+
+/**
+ * @internal The stop of `load` at node `at` is over (a no-op unless `at` is its current stop): counts
+ * `<maker>.stop<k>`, stats `<maker>.leg<k>` and `<maker>.at<k>`, logs "stop" and moves `dest` to the next stop.
+ */
+export function stopOver(sim: Simulation, load: Load, at: string): void {
+  const r = load.route;
+  const tr = load['trip'];
+  if (!tr || r![load.stop] !== at) return;
+  const k = ++load.stop;
+  const t = sim.time;
+  const m = sim.metrics;
+  const p = `${tr[0]}.`;
+  const e = tr[2];
+  m.mark(`${p}stop${k}`, t);
+  m.stat(`${p}leg${k}`).add((e ?? t) - tr[1]);
+  if (e !== undefined) m.stat(`${p}at${k}`).add(t - e);
+  load['trip'] = [tr[0], t];
+  load.log(t, at, 'stop');
+  if (k < r!.length) load.dest = r![k]!;
 }
