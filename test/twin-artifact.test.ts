@@ -69,6 +69,18 @@ describe('validateTwinArtifact', () => {
     expect(validateTwinArtifact({ scenario: s }, { type: 'canvas.twin3d' })).toEqual([]);
   });
 
+  it('accepts line-wrapped base64, as atob does; refuses what atob refuses', () => {
+    const files = (b64: string) => validateTwinArtifact({ scenario: line(), files: { 'a.glb': b64 } }).map((i) => i.path);
+    for (const ok of ['YWJjZA==', 'YW Jj\nZA==', 'QUJD\r\nREVG\n', 'YWI', 'YQ==']) {
+      expect(atob(ok).length, ok).toBeGreaterThan(0);
+      expect(files(ok), ok).toEqual([]);
+    }
+    for (const bad of ['Y', 'YWJjZ', 'YQ=', '=YQ', 'Y*Q=']) {
+      expect(() => atob(bad), bad).toThrow();
+      expect(files(bad), bad).toEqual(['files["a.glb"]']);
+    }
+  });
+
   it('gives a path to each problem', () => {
     const paths = (p: unknown) => validateTwinArtifact(p).map((i) => i.path);
     expect(paths(null)).toEqual(['$']);
