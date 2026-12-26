@@ -1,0 +1,191 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Two pick stations on a through lane",
+  "description": "The line goes on only through each station: totes for the second station pass through the first one unpicked.",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "orders-in",
+      "output": "in",
+      "rate": 60,
+      "load": {
+        "kind": "order",
+        "length": 0.6,
+        "width": 0.4,
+        "height": 0.3,
+        "dest": [
+          "ws1.order",
+          "ws2.order"
+        ]
+      }
+    },
+    {
+      "type": "track",
+      "id": "in",
+      "path": {
+        "start": [
+          -6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              6,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws1.order"
+      ]
+    },
+    {
+      "type": "source",
+      "id": "stock1",
+      "output": "s1",
+      "rate": 30,
+      "load": {
+        "kind": "stock"
+      }
+    },
+    {
+      "type": "source",
+      "id": "stock2",
+      "output": "s2",
+      "rate": 30,
+      "load": {
+        "kind": "stock"
+      }
+    },
+    {
+      "type": "track",
+      "id": "s1",
+      "path": {
+        "start": [
+          7,
+          0.8,
+          6
+        ],
+        "segments": [
+          {
+            "to": [
+              7,
+              0.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws1.source"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "s2",
+      "path": {
+        "start": [
+          17,
+          0.8,
+          6
+        ],
+        "segments": [
+          {
+            "to": [
+              17,
+              0.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws2.source"
+      ]
+    },
+    {
+      "type": "workstation",
+      "id": "ws1",
+      "position": [
+        7,
+        0.8,
+        0
+      ],
+      "pickTime": 8,
+      "orderOutput": "mid",
+      "passThrough": true
+    },
+    {
+      "type": "track",
+      "id": "mid",
+      "path": {
+        "start": [
+          8,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              16,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ws2.order"
+      ]
+    },
+    {
+      "type": "workstation",
+      "id": "ws2",
+      "position": [
+        17,
+        0.8,
+        0
+      ],
+      "pickTime": 8,
+      "orderOutput": "ship",
+      "passThrough": true
+    },
+    {
+      "type": "sink",
+      "id": "ship",
+      "position": [
+        19,
+        0.8,
+        0
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Shipped",
+      "count": "ship.consumed"
+    },
+    {
+      "name": "Orders at 1",
+      "count": "ws1.orders"
+    },
+    {
+      "name": "Orders at 2",
+      "count": "ws2.orders"
+    },
+    {
+      "name": "Picks 1",
+      "count": "ws1.picks"
+    }
+  ]
+}

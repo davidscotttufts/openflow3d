@@ -33,7 +33,7 @@ const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'mergeSweep', 'transferTime', 'transferAccel', 'handoverTime'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
-  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
+  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'passThrough', 'operator', 'operatorAt'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
@@ -47,7 +47,7 @@ const KNOWN: Record<string, string[]> = {
   orders: ['type', 'id', 'rate', 'lines', 'skus', 'release'],
   failure: ['target', 'at', 'duration', 'mtbf', 'mttr'],
   kpi: ['name', 'count', 'rate', 'mean', 'utilisation'],
-  load: ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'],
+  load: ['kind', 'length', 'width', 'height', 'dest', 'route', 'color', 'data'],
 };
 
 /**
@@ -130,6 +130,23 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         v.dest.forEach((d, j) => ref(d, `${path}.dest[${j}]`));
       } else ref(v.dest, `${path}.dest`);
     }
+    const r = v.route;
+    if (r !== undefined) {
+      const rp = `${path}.route`;
+      if (v.dest !== undefined) err(rp, 'and dest together: give one');
+      if (!Array.isArray(r) || !r.length || r.length > 16) err(rp, 'must list 1 to 16 stops');
+      // Stations and workstation ports anywhere; a sink, or any node dest allows, only last.
+      else r.forEach((x, j) => {
+        const stop = (d: unknown, at: string) => {
+          const n = issues.length;
+          ref(d, at);
+          if (n === issues.length && j < r.length - 1 && ids.get(d as string) !== 'station' && !wsPorts.has(d as string)) err(at, 'must be a station or a workstation port: other nodes only as the last stop');
+        };
+        if (!Array.isArray(x)) stop(x, `${rp}[${j}]`);
+        else if (!x.length) err(`${rp}[${j}]`, 'must list at least one node id');
+        else x.forEach((d, q) => stop(d, `${rp}[${j}][${q}]`));
+      });
+    }
     if (v.color !== undefined && !(isNum(v.color) || (typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color))))
       err(`${path}.color`, 'must be "#rrggbb" or a number');
   };
@@ -211,6 +228,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
 
   // Ids first, so references can be checked in any order.
   const ids = new Map<string, string>(); // id -> type
+  const wsPorts = new Set<string>();
   const levelsOf = new Map<string, number>();
   const liftsOf = new Map<string, number>();
   const partsOf = new Map<string, [string, number]>();
@@ -265,6 +283,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         const pid = `${n.id}.${port}`;
         if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its ${port} port) is already an id`);
         ids.set(pid, 'port');
+        wsPorts.add(pid);
       }
     }
     const k = nodeKind(n.type);
@@ -580,7 +599,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'orderPorts', p, { int: true, min: 1, max: 1000 });
         positive(n, 'sourcePorts', p, { int: true, min: 1, max: 1000 });
         positive(n, 'maxHold', p);
-        if (n.holdSource !== undefined && typeof n.holdSource !== 'boolean') err(`${p}.holdSource`, 'must be true or false');
+        for (const k of ['holdSource', 'passThrough']) if (n[k] !== undefined && typeof n[k] !== 'boolean') err(`${p}.${k}`, 'must be true or false');
         if (n.pickTime !== undefined) dist(n.pickTime, `${p}.pickTime`);
         out(n, 'sourceOutput', p);
         out(n, 'orderOutput', p);
@@ -728,8 +747,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           closed(r, ['from', 'to', 'wip', 'returnTo', 'aisleChoice', 'policy'], `${p}.release`);
           if (!Array.isArray(r.from) || !r.from.length) err(`${p}.release.from`, 'must list at least one aisle');
           else r.from.forEach((a, j) => ref(a, `${p}.release.from[${j}]`, ['aisle']));
-          if (!Array.isArray(r.to) || !r.to.length) err(`${p}.release.to`, 'must list at least one station');
-          else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station']));
+          if (!Array.isArray(r.to) || !r.to.length) err(`${p}.release.to`, 'must list at least one station or workstation');
+          else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station', 'workstation']));
           positive(r, 'wip', `${p}.release`, { int: true, min: 1 });
           if (r.returnTo !== undefined && r.returnTo !== 'any' && r.returnTo !== 'origin') err(`${p}.release.returnTo`, 'must be "any" or "origin"');
           if (r.aisleChoice !== undefined && r.aisleChoice !== 'first' && r.aisleChoice !== 'rotate') err(`${p}.release.aisleChoice`, 'must be "first" (aisles in "from" order) or "rotate" (spread over every aisle)');

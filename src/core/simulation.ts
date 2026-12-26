@@ -55,7 +55,7 @@ export interface SimulationOptions {
 
 /** The keys of SimulationOptions (for warnings about misspelt ones). */
 export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations', 'curveSpacing'];
-const LOAD_KEYS: readonly string[] = ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'];
+const LOAD_KEYS: readonly string[] = ['kind', 'length', 'width', 'height', 'dest', 'route', 'color', 'data'];
 const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'activity', 'ordered', 'warning', 'end'];
 
 /**
@@ -381,6 +381,7 @@ export class Simulation {
     warnUnknownKeys((m) => this.warn(m), 'createLoad', init, LOAD_KEYS);
     const load = new Load(this.nextLoadId++, this.time, init);
     if (this.loadHistory !== Infinity) load.historyLimit = this.loadHistory;
+    if (load['trip']) load['trip'][0] = createdBy;
     this.loadMap.set(load.id, load);
     if (this.recordHistory) {
       const log = this.historyLog;

@@ -45,7 +45,11 @@ const LOAD: Record<string, string> = {
   height: 'Height in metres. Default 0.3.',
   color: '"#rrggbb", or a number 0xRRGGBB.',
   data: 'Free-form data carried by each load (e.g. { sku: "A1" }), copied to every load made.',
+  route:
+    'Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports ("<id>.order", "<id>.source") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as "<source>.stop<k>", with stats "<source>.leg<k>" and "<source>.at<k>".',
 };
+/** The shape of a load's `route` (since 1.4), which the compact schema leaves out. */
+const ROUTE = { type: 'array', minItems: 1, maxItems: 16, items: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }] } };
 
 /** Properties of a shuttle or lift (`shuttle`, `lift` of an aisle). */
 const HANDLER = (speed: number, accel: number, handling: number): Record<string, string> => ({
@@ -202,6 +206,8 @@ const NODES: Record<string, Record<string, string>> = {
     orderOutput: 'Id of the node complete order loads go to. Without one they are removed.',
     operator: 'Who picks, for display: "human" (default) or "robot".',
     operatorAt: "Where the operator (or robot) stands, [x, z] in metres in the station's own frame. Default [0.95, 0] ([0.75, 0] for a robot).",
+    passThrough:
+      'Let loads bound elsewhere pass (a station on a through lane): a load whose dest is set and is neither this workstation nor the port it enters goes straight to that port\'s output, with no pick, holding a place at the port until the output takes it. Counted in "<id>.passed", "<id>.passed.order" and "<id>.passed.source". Default false: every load that enters is worked on.',
   },
   fleet: {
     type: 'A fleet of vehicles (AMRs, AGVs, forklifts) that carry loads from pickups to dropoffs.',
@@ -283,7 +289,7 @@ const ORDERS: Record<string, string> = {
   'skus.zipf': 'Zipf exponent of SKU popularity: 0 = all equally popular, 1 = classic long tail. Default 1.',
   release: 'Goods-to-person release: totes with the SKUs an order needs are retrieved from the from aisles and sent to the to stations.',
   'release.from': 'Ids of the aisles totes are retrieved from.',
-  'release.to': 'Ids of the stations totes are sent to.',
+  'release.to': 'Ids of the stations or workstations totes are sent to. A workstation\'s totes go to its source port and keep that dest until it is finished with them.',
   'release.wip': 'Totes sent to a station and not yet picked (on the way or there), at most. Default 3.',
   'release.returnTo': 'Where a picked tote goes: "any" (default; the first open way back) or "origin" (the aisle it came from, needed with several aisles on one loop).',
   'release.aisleChoice': '"rotate" (default) spreads retrievals over aisles whose queues are equally short; "first" takes aisles in from order.',
@@ -358,8 +364,12 @@ function describeParts(s: Schema): void {
   if (typeof type === 'string') describe(s.properties!.type, `"${type}".`);
   for (const form of s.properties?.policy?.oneOf ?? []) describeAll(form, POLICY);
   for (const form of s.properties?.release?.properties?.policy?.oneOf ?? []) describeAll(form, POLICY);
-  for (const k of ['load', 'pallet', 'case']) if (s.properties?.[k]) describeAll(s.properties[k], LOAD);
-  if (s.properties?.fill?.properties?.load) describeAll(s.properties.fill.properties.load, LOAD);
+  // A load's route (since 1.4) is left out of the compact schema; it comes here.
+  for (const l of [s.properties?.load, s.properties?.pallet, s.properties?.case, s.properties?.fill?.properties?.load])
+    if (l) {
+      l.properties!.route = structuredClone(ROUTE) as Schema;
+      describeAll(l, LOAD);
+    }
   if (s.properties?.path) describeAll(s.properties.path, PATH);
   for (const v of Object.values(s.properties ?? {})) if (v.oneOf?.some((f) => f.properties?.exp)) describeDist(v);
 }
@@ -379,6 +389,8 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
     // `type` describes the node itself; the property is its own const.
     const { type: what, ...props } = NODES[type] ?? {};
     if (what) describe(node, what);
+    // A workstation's passThrough (since 1.4) is left out of the compact schema, like the aisle's band fields below.
+    if (type === 'workstation') node.properties!.passThrough = { type: 'boolean' } as Schema;
     describeAll(node, props);
     describeParts(node);
     if (type === 'aisle') {

@@ -240,6 +240,7 @@
     "releaseLeastAssigned": "const",
     "ReleasePolicy": "interface",
     "releaseRoundRobin": "function",
+    "ReleaseTarget": "type",
     "ReplicateOptions": "interface",
     "replicateScenario": "function",
     "Replication": "interface",

@@ -1087,6 +1087,26 @@
                       "data": {
                         "type": "object",
                         "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
+                      },
+                      "route": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1
+                            }
+                          ]
+                        },
+                        "description": "Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports (\"<id>.order\", \"<id>.source\") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as \"<source>.stop<k>\", with stats \"<source>.leg<k>\" and \"<source>.at<k>\"."
                       }
                     },
                     "description": "What the stored loads look like. Default kind \"tote\"."
@@ -1528,6 +1548,26 @@
                   "data": {
                     "type": "object",
                     "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
+                  },
+                  "route": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    "description": "Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports (\"<id>.order\", \"<id>.source\") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as \"<source>.stop<k>\", with stats \"<source>.leg<k>\" and \"<source>.at<k>\"."
                   }
                 },
                 "description": "What the loads look like and where they go (dest)."
@@ -2105,6 +2145,10 @@
                 "minItems": 2,
                 "maxItems": 2,
                 "description": "Where the operator (or robot) stands, [x, z] in metres in the station's own frame. Default [0.95, 0] ([0.75, 0] for a robot)."
+              },
+              "passThrough": {
+                "type": "boolean",
+                "description": "Let loads bound elsewhere pass (a station on a through lane): a load whose dest is set and is neither this workstation nor the port it enters goes straight to that port's output, with no pick, holding a place at the port until the output takes it. Counted in \"<id>.passed\", \"<id>.passed.order\" and \"<id>.passed.source\". Default false: every load that enters is worked on."
               }
             }
           },
@@ -2433,6 +2477,26 @@
                   "data": {
                     "type": "object",
                     "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
+                  },
+                  "route": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    "description": "Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports (\"<id>.order\", \"<id>.source\") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as \"<source>.stop<k>\", with stats \"<source>.leg<k>\" and \"<source>.at<k>\"."
                   }
                 },
                 "description": "What the pallet looks like. Default: kind \"pallet\", 1.2 × 0.8 m."
@@ -2541,6 +2605,26 @@
                   "data": {
                     "type": "object",
                     "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
+                  },
+                  "route": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    "description": "Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports (\"<id>.order\", \"<id>.source\") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as \"<source>.stop<k>\", with stats \"<source>.leg<k>\" and \"<source>.at<k>\"."
                   }
                 },
                 "description": "What the cases look like. Default: kind \"case\", 0.4 × 0.3 × 0.25 m."
@@ -2910,6 +2994,26 @@
                   "data": {
                     "type": "object",
                     "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
+                  },
+                  "route": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    "description": "Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports (\"<id>.order\", \"<id>.source\") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as \"<source>.stop<k>\", with stats \"<source>.leg<k>\" and \"<source>.at<k>\"."
                   }
                 },
                 "description": "Inbound: what the unloaded loads look like. Default a pallet, 1.2 × 0.8 × 1.2 m."
@@ -3449,6 +3553,26 @@
                       "data": {
                         "type": "object",
                         "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
+                      },
+                      "route": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1
+                            }
+                          ]
+                        },
+                        "description": "Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports (\"<id>.order\", \"<id>.source\") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as \"<source>.stop<k>\", with stats \"<source>.leg<k>\" and \"<source>.at<k>\"."
                       }
                     }
                   }
@@ -4881,7 +5005,7 @@
                   "type": "string"
                 },
                 "minItems": 1,
-                "description": "Ids of the stations totes are sent to."
+                "description": "Ids of the stations or workstations totes are sent to. A workstation's totes go to its source port and keep that dest until it is finished with them."
               },
               "wip": {
                 "type": "integer",
