@@ -139,7 +139,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           ...o,
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
-          processTime: () => sample(pt, sim.rng),
+          // A literal 0 (or { const: 0 }) stays a number, so checks can tell a queue station from one doing work.
+          processTime: pt === 0 || (typeof pt === 'object' && 'const' in pt && pt.const === 0) ? 0 : () => sample(pt, sim.rng),
           crew: n.crew ? crews.get(n.crew) : undefined,
         });
         nodes.set(n.id, st);
@@ -350,7 +351,8 @@ export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
     name: k.name,
     unit: 'percent',
     value: (s) => {
-      const n = nodes.get(id!) ?? s.node(id!);
+      // A workstation is equipment, not a flow node (only its ports are): look it up among the failables.
+      const n = nodes.get(id!) ?? (s.failable(id!) as object | undefined) ?? s.node(id!);
       if (n instanceof Station) return n.utilisation();
       const busy = n as Partial<BusySource> | undefined;
       if (busy?.busyTimes && s.time > 0) {
