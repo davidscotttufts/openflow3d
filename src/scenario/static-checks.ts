@@ -5,7 +5,7 @@ import type { FlowNode } from '../core/load.js';
 import { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
 import { buildScenario } from './build.js';
-import type { LoadSpec, ScenarioSpec } from './spec.js';
+import type { LiftSpec, LoadSpec, ScenarioSpec } from './spec.js';
 import { assertScenario } from './validate.js';
 
 /** One finding of `staticChecks`, in the shape of `sanityChecks` (openflow3d/ai). */
@@ -41,7 +41,10 @@ const r3 = (x: number) => (x > 0 && x < 5e-4 ? +x.toPrecision(2) : Math.round(x 
  *   its own length plus the gap on the fastest conveyor or sorter.
  * - `settings`, only when one is found (since 1.0.1): an inbound dock with no
  *   `output`, a station whose `output` is itself, a track among its own
- *   `exits`, and order streams asking for more SKUs than their aisles stock.
+ *   `exits`, a track with no `exits` that something leads into, and order
+ *   streams asking for more SKUs than their aisles stock; since 1.4, a lift
+ *   whose levels are out of height order, a lift level nothing feeds and with
+ *   no output, and a lift with no output at all.
  *
  * Throws a ScenarioError for an invalid scenario.
  */
@@ -59,7 +62,22 @@ function layoutWarnings(spec: ScenarioSpec): string[] {
       warnings.push(`${n.id}: an inbound dock with no output keeps every load it unloads; give it an output to send them on.`);
     if (n.type === 'station' && n.output === n.id) warnings.push(`${n.id}: the station's output is itself, so every load comes back to it.`);
     if (n.type === 'track' && n.exits?.includes(n.id)) warnings.push(`${n.id}: the track lists itself among its exits, so loads can go round it for ever.`);
+    if ((n as { type: string }).type === 'lift') liftWarnings(n as unknown as LiftSpec, spec, warnings);
   }
+  // A track with no exits that something leads into (another node names it: a source's output, a track's exits): its loads stay at its end.
+  // An aisle sends loads out only when an order stream releases from it, so an aisle nothing draws from feeds nothing.
+  const drawn = new Set((spec.demand ?? []).flatMap((d) => d.release.from));
+  const feeders = new Map<string, Set<string>>();
+  const collect = (v: unknown, self: string): void => {
+    if (typeof v === 'string') {
+      if (v !== self) (feeders.get(v) ?? feeders.set(v, new Set()).get(v)!).add(self);
+    } else if (v && typeof v === 'object') for (const x of Object.values(v)) collect(x, self);
+  };
+  for (const n of spec.nodes) collect(n, n.id);
+  const feeds = (id: string): boolean => byId.get(id)?.type !== 'aisle' || drawn.has(id);
+  for (const n of spec.nodes)
+    if (n.type === 'track' && !n.exits?.length && [...(feeders.get(n.id) ?? [])].some(feeds))
+      warnings.push(`${n.id}: the track has no exits, so it fills up and then holds up what feeds it; give it exits (a sink if loads leave here).`);
   for (const d of spec.demand ?? []) {
     if (d.type !== 'orders') continue;
     let stocked = 0;
@@ -81,6 +99,25 @@ function layoutWarnings(spec: ScenarioSpec): string[] {
   return warnings;
 }
 
+/** A lift's levels: out of height order, not connected at all, or no way off anywhere. */
+function liftWarnings(n: LiftSpec, spec: ScenarioSpec, warnings: string[]): void {
+  const fed = new Set<string>();
+  for (const m of spec.nodes) {
+    const o = m as unknown as Record<string, unknown>;
+    for (const k of ['output', 'sourceOutput', 'orderOutput', 'palletOutput']) if (typeof o[k] === 'string') fed.add(o[k] as string);
+    if (m.type === 'track') for (const e of m.exits ?? []) fed.add(e);
+    if (m.type === 'sorter') for (const c of m.chutes) fed.add(c.to);
+    if (m.type === 'fleet') for (const d of m.dropoffs) fed.add(d.output);
+    if ((m as { type: string }).type === 'lift') for (const l of (m as unknown as LiftSpec).levels) if (l.output) fed.add(l.output);
+  }
+  const h = n.levels.map((l) => l.height);
+  const k = h.findIndex((y, i) => i > 0 && y < h[i - 1]!);
+  if (k > 0) warnings.push(`${n.id}: its levels are not in order of height (L${k + 1} at ${h[k]} m is below L${k} at ${h[k - 1]} m); a lift takes them in any order, but L1 is usually the lowest.`);
+  const loose = n.levels.flatMap((l, i) => (!l.output && !fed.has(`${n.id}.L${i + 1}.in`) ? [`L${i + 1}`] : []));
+  const many = loose.length > 1;
+  if (loose.length) warnings.push(`${n.id}: level${many ? 's' : ''} ${loose.join(', ')} ${many ? 'are' : 'is'} not connected: nothing feeds ${loose.map((l) => `"${n.id}.${l}.in"`).join(', ')} and ${many ? 'they have' : 'it has'} no output.`);
+  if (!n.levels.some((l) => l.output)) warnings.push(`${n.id}: no level has an output, so loads that board the lift can never leave it.`);
+}
 
 /** The `reachable` check, with loads that something beside the scenario sends in. `spec` has to be valid. */
 export function reachableCheck(spec: ScenarioSpec, more: readonly { owner: string; entry: string; load: LoadSpec }[] = []): StaticCheck {
@@ -198,7 +235,12 @@ function timeStep(spec: ScenarioSpec): StaticCheck {
     if (n.type === 'station') proc(n.id, n.processTime);
     else if (n.type === 'workstation') proc(n.id, n.pickTime);
     else if (n.type === 'palletizer' || n.type === 'depalletizer') proc(n.id, n.cycleTime);
-    else if (n.type === 'track') pitch(n.id, loadLength + (n.spacing ?? 0.05), n.speed ?? 0.8);
+    else if (n.type === 'track') {
+      pitch(n.id, loadLength + (n.spacing ?? 0.05), n.speed ?? 0.8);
+      // A transfer or a timed hand-over is a short task at the track's end, counted in whole steps like a process time.
+      const stop = (n.transferTime ?? 0) + (typeof n.handoverTime === 'number' ? n.handoverTime : 0);
+      if (stop > 0) proc(n.id, stop);
+    }
     else if (n.type === 'sorter' && n.pitch !== undefined && n.speed !== undefined) pitch(n.id, n.pitch, n.speed);
   }
   const s = shortest as { id: string; t: number } | null;

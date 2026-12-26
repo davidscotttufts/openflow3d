@@ -1,4 +1,4 @@
-export { FlowView, type FlowViewOptions, type ViewMarker, type ViewMode, type RiderInfo, type PickedAsset, type QualityPreset, type QualityOptions, type ViewQualitySettings, defaultDescribe, defaultDescribeNode, formatDuration } from './view.js';
+export { FlowView, type FlowViewOptions, type ViewMarker, type ViewMode, type RiderInfo, type PickedAsset, type QualityPreset, type QualityOptions, type ViewQualitySettings, defaultDescribe, defaultDescribeNode, formatDuration, type NodeDrawing } from './view.js';
 export { Walker, type WalkOptions, type WalkSurface, surfaceHeight, walkOptions } from './walk.js';
 export { Gallery, type GalleryOptions, type GalleryText } from './gallery.js';
 export { LoadLayer, toteGeometry, writeMatrix } from './loads.js';

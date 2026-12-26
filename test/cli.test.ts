@@ -94,6 +94,21 @@ describe.skipIf(!built)('openflow3d CLI', () => {
     expect((await cli('run', invalid)).code).toBe(1);
   }, 60_000);
 
+  it('run --limits: what limits each aisle, added to --json and nothing else changed', async () => {
+    const plain = (await cli('run', good, '--duration', '300', '--json')).out;
+    const r = await cli('run', good, '--duration', '300', '--json', '--limits');
+    expect(r.code).toBe(0);
+    const j = JSON.parse(r.out);
+    const { aisles, ...rest } = j;
+    expect(JSON.stringify(rest, null, 2)).toBe(plain.trim());
+    const a = aisles.aisle;
+    expect(a.limitedBy.length).toBeGreaterThan(0);
+    expect(Object.keys(a.groups)).toEqual(['shuttles', 'lifts', 'front']);
+    expect(a.perShuttle.storagesPerHour).toEqual(a.perLevel.storagesPerHour);
+    const text = await cli('run', good, '--duration', '300', '--limits');
+    expect(text.out).toMatch(/aisle aisle limited by .+; storages \+ retrievals \/h per level/);
+  }, 60_000);
+
   it('compare: one seed by default, paired replications with --seeds', async () => {
     const b = file('b.json', goodsToPersonSpec({ stations: 4 }));
     const one = await cli('compare', good, b, '--duration', '600');

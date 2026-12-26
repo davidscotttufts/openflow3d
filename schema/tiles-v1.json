@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/tiles-v1.json",
+  "title": "openflow3d tile manifest",
+  "description": "A whole-plant model in tiles: a GLB per tile with the box it fills, an optional far model, and when tiles load and unload (docs/assets.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "tiles"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "tiles": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "url",
+          "bounds"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Relative to the manifest, or absolute."
+          },
+          "bounds": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "description": "The box the tile lies in, layout metres (y up).",
+            "properties": {
+              "min": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "max": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "far": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "distance"
+      ],
+      "description": "A low-detail stand-in shown beyond distance metres from the plant; tiles come back inside near.",
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "distance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "near": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "enter": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Load a tile within this many metres of its box. Default 60."
+    },
+    "exit": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Unload a tile beyond this many metres (>= enter). Default 1.25 × enter."
+    },
+    "maxTiles": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "description": "Tiles held at once. Default 16."
+    },
+    "covers": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": "Node ids the plant model draws."
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  }
+}

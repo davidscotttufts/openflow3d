@@ -43,12 +43,13 @@ import { HeatLayer, heatGradientCSS } from './heat.js';
 import { LIGHTING_PRESETS, type Lighting, type LightingPreset, applyLighting } from './lighting.js';
 import { checkModelSlots, type ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
+import type { LoadMotion } from './motion.js';
 import { floorCheck } from './obstacles.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
 import { Walker, type WalkOptions, walkOptions } from './walk.js';
 import { Gallery } from './gallery.js';
-import { type QualityOptions, type QualityPreset, type ViewQualitySettings, filterTextures, qualityOf } from './quality.js';
+import { type QualityOptions, type QualityPreset, type ViewQualitySettings, filterTextures, qualityOf, shadowMapSizeFor } from './quality.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { type CollisionWorld, box, simulationWorld } from '../core/collide/index.js';
 
@@ -166,11 +167,29 @@ export interface FlowViewOptions {
   walk?: WalkOptions;
   /** Makes the gallery dialog's renderer (`openGallery`); default a new `WebGLRenderer`. */
   galleryRenderer?: () => WebGLRenderer;
+  /**
+   * Nodes an imported model draws (ids, or a test per node): their built-in shapes step aside
+   * from the start (`setNodeDrawing(id, 'imported')`). Default none.
+   */
+  drawnByModel?: readonly string[] | ((node: FlowNode) => boolean);
   /** Called when the WebGL context is lost (the GPU reset, or the browser took it back): the view pauses and draws nothing until it comes back. */
   onContextLost?: (view: FlowView) => void;
   /** Called when the WebGL context comes back: the view draws again, and plays on if it was playing. */
   onContextRestored?: (view: FlowView) => void;
+  /**
+   * Draw loads with this motion (from `loadMotion` in `openflow3d/three`):
+   * visual only. The ride and follow camera, the selection ring and the label
+   * keep to the drawn pose too. Change it with `setMotion`. Default: none,
+   * loads drawn as simulated.
+   */
+  motion?: LoadMotion | null;
 }
+
+/**
+ * Who draws a node: its built-in shapes (the default), an imported model ('imported'), or
+ * nothing ('hidden'). Either way loads still move over it, and picking, labels and heat maps work.
+ */
+export type NodeDrawing = 'built-in' | 'imported' | 'hidden';
 
 type Listener<T> = (value: T) => void;
 
@@ -346,6 +365,8 @@ export class FlowView {
     this.models = opts.models ?? null;
     this.warnUnusedSlots(this.models);
     this.batchMode = opts.batch ?? 'auto';
+    const dm = opts.drawnByModel;
+    if (dm) for (const n of this.sim.nodes) if (typeof dm === 'function' ? dm(n) : dm.includes(n.id)) this.drawing.set(n.id, 'imported');
     this.buildEquipment();
     // Only what is shown counts (a truck away from its dock door is hidden).
     this.bounds.makeEmpty();
@@ -355,6 +376,8 @@ export class FlowView {
       if ((o as Mesh).isMesh && !o.children.length) this.bounds.union(part.setFromObject(o));
     });
     if (this.bounds.isEmpty()) this.bounds.set(new Vector3(-5, 0, -5), new Vector3(5, 2, 5));
+    // Nodes drawn by a model step aside after the bounds: the layout is framed with them.
+    this.applyDrawing();
 
     // Floor sized to the layout
     const size = this.bounds.getSize(new Vector3());
@@ -377,6 +400,7 @@ export class FlowView {
     // Loads
     this.loads = new LoadLayer(this.theme, 1024, this.models);
     this.loads.colorOf = opts.colorOf;
+    if (opts.motion) this.loads.motion = opts.motion;
     this.loads.object.name = 'loads';
     this.scene.add(this.loads.object);
     this.applyQuality();
@@ -605,6 +629,8 @@ export class FlowView {
   }
 
   pause(): void {
+    // Paused while the context is lost: stay paused when it comes back.
+    if (this.lost) this.lostPlaying = false;
     if (!this.running) return;
     this.running = false;
     cancelAnimationFrame(this.raf);
@@ -882,8 +908,9 @@ export class FlowView {
     r.shadowMap.enabled = shadows;
     if (sun) {
       sun.castShadow = shadows;
-      if (sun.shadow.mapSize.x !== q.shadowMapSize) {
-        sun.shadow.mapSize.setScalar(q.shadowMapSize);
+      const size = shadowMapSizeFor(r, q);
+      if (sun.shadow.mapSize.x !== size) {
+        sun.shadow.mapSize.setScalar(size);
         sun.shadow.map?.dispose();
         sun.shadow.map = null;
       }
@@ -1477,6 +1504,25 @@ export class FlowView {
     filterTextures(this.renderer, this.q, this.loads.object);
   }
 
+  /** Where `load` is drawn: its simulated pose, through the load motion if one is set (`setMotion`). */
+  private poseOf(load: Load): Pose | null {
+    const p = this.sim.poseOf(load, this.scratchPose);
+    return p && this.loads.motion ? this.loads.motion(load, p, this.sim) : p;
+  }
+
+  /**
+   * Draw loads with `motion` (from `loadMotion`), or as simulated (null).
+   * Visual only: the simulation, its events and KPIs are not touched. The
+   * ride and follow camera, the selection ring and the label keep to the
+   * drawn pose. A paused view is drawn again at once.
+   */
+  setMotion(motion: LoadMotion | null): void {
+    this.assertLive('setMotion');
+    if (motion != null && typeof motion !== 'function') throw new TypeError(`FlowView.setMotion: motion must be a function from loadMotion(...) or null, got ${typeof motion}`);
+    this.loads.motion = motion ?? null;
+    if (!this.running) this.renderAt(this.sim.time);
+  }
+
   private updateSelection(): void {
     if (this.riderId !== null) {
       const e = this.riderEye();
@@ -1504,7 +1550,7 @@ export class FlowView {
       this.labelEl.style.display = 'none';
       return;
     }
-    const p = this.sim.poseOf(load, this.scratchPose);
+    const p = this.poseOf(load);
     if (!p) return;
     this.marker.visible = true;
     this.marker.position.set(p.x, 0.005, p.z);
@@ -1522,7 +1568,7 @@ export class FlowView {
     }
     const load = this.selected;
     if (!load) return;
-    const p = this.sim.poseOf(load, this.scratchPose);
+    const p = this.poseOf(load);
     if (!p) return;
     if (this.mode === 'ride') {
       const back = 2.4;
@@ -1735,7 +1781,7 @@ export class FlowView {
     const { style } = this.labelEl;
     if (style.display === 'none') return;
     const load = this.selected;
-    const p = load ? this.sim.poseOf(load, this.scratchPose) : this.riderEye();
+    const p = load ? this.poseOf(load) : this.riderEye();
     if (!p) return;
     if (!load && this.mode === 'ride') {
       // Who is ridden is behind the camera: the name goes in the corner.
@@ -1894,7 +1940,7 @@ export class FlowView {
     const want = this.batchMode === 'auto' ? this.visuals.size > 150 : this.batchMode;
     if (want) {
       const lib = this.models;
-      const roots = [...this.visuals].map(([id, v]) => ({ id, object: v.object, static: !v.update }));
+      const roots = [...this.visuals].map(([id, v]) => ({ id, object: v.object, static: !v.update && !this.drawing.has(id) }));
       const res = batchStatic(roots, { keep: (g) => !!lib?.owns(g) });
       this.batchGroup = res.group;
       this.equipment.add(res.group);
@@ -1938,8 +1984,18 @@ export class FlowView {
   setModels(models: ModelLibrary | null): void {
     this.assertLive('setModels');
     if (!isModels(models)) throw new TypeError(`FlowView.setModels: models must be a ModelLibrary (from loadModels) or null, got ${shown(models)}`);
+    this.rebuild(models);
+    this.warnUnusedSlots(models);
+    this.loads.setModels(models);
+    filterTextures(this.renderer, this.q, this.scene);
+    this.syncFrame();
+    if (!this.running) this.render();
+  }
+
+  /** Build the equipment again (with `models`), freeing the old shapes. */
+  private rebuild(models: ModelLibrary | null): void {
     for (const v of this.visuals.values()) {
-      this.equipment.remove(v.object);
+      v.object.removeFromParent();
       this.freeObject(v.object);
     }
     if (this.batchGroup) {
@@ -1955,12 +2011,53 @@ export class FlowView {
     this.visuals.clear();
     this.riderIndex.clear();
     this.models = models;
-    this.warnUnusedSlots(models);
     this.buildEquipment();
-    this.loads.setModels(models);
-    filterTextures(this.renderer, this.q, this.scene);
-    this.syncFrame();
+    this.applyDrawing();
+  }
+
+  // ------------------------------------------------------------ nodes drawn by imported models
+
+  private readonly drawing = new Map<string, NodeDrawing>();
+  private asideGroup: Group | null = null;
+
+  /** Who draws node `id` now (see `setNodeDrawing`). */
+  nodeDrawing(id: string): NodeDrawing {
+    return this.drawing.get(id) ?? 'built-in';
+  }
+
+  /**
+   * Say who draws nodes: 'imported' or 'hidden' puts their built-in shapes (rollers, frames,
+   * racks, lifts…) aside, 'built-in' brings them back. Loads still move, and picking, labels
+   * and heat maps still work. An unknown id throws, and then no node changes.
+   */
+  setNodeDrawing(ids: string | readonly string[], drawing: NodeDrawing): void {
+    this.assertLive('setNodeDrawing');
+    if (!NODE_DRAWINGS.includes(drawing)) throw new RangeError(`FlowView.setNodeDrawing: drawing must be one of ${NODE_DRAWINGS}, got ${shown(drawing)}`);
+    const list = typeof ids === 'string' ? [ids] : ids;
+    // Every id first, so an unknown one changes nothing.
+    for (const id of list) this.sim.node(id);
+    let batched = false;
+    for (const id of list) {
+      if (this.nodeDrawing(id) === drawing) continue;
+      if (drawing === 'built-in') this.drawing.delete(id);
+      else this.drawing.set(id, drawing);
+      // A batched node's meshes are merged with others': only a rebuild takes them out or puts them back.
+      batched ||= !!this.batchGroup && !this.visuals.get(id)?.update;
+    }
+    if (batched) {
+      this.rebuild(this.models);
+      this.syncFrame();
+    } else this.applyDrawing();
     if (!this.running) this.render();
+  }
+
+  /** Nodes not drawn built-in go under one hidden group (still under `equipment`, so they are picked as before). */
+  private applyDrawing(): void {
+    for (const [id, v] of this.visuals) {
+      const to = this.drawing.has(id) ? (this.asideGroup ??= Object.assign(new Group(), { name: 'drawn-by-model', visible: false })) : this.equipment;
+      if (!to.parent) this.equipment.add(to);
+      if (v.object.parent !== to) to.add(v.object);
+    }
   }
 
   // ------------------------------------------------------------ heat map
@@ -2098,7 +2195,8 @@ const CONTEXT_EVENTS = ['webglcontextlost', 'webglcontextrestored'];
 const settings = (preset: QualityPreset, shadows: boolean, shadowMapSize: number, pixelRatio: number, lodScale = 1): ViewQualitySettings => ({ preset, shadows, shadowMapSize, pixelRatio, anisotropy: 0, lodScale });
 const PRESETS: Record<QualityPreset, ViewQualitySettings> = { high: settings('high', true, 2048, 2), medium: settings('medium', true, 1024, 1.5, 0.75), low: settings('low', false, 1024, 1) };
 
-const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality qualityOptions keyboard walk galleryRenderer onContextLost onContextRestored'.split(' ');
+const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality qualityOptions keyboard walk galleryRenderer onContextLost onContextRestored motion drawnByModel'.split(' ');
+const NODE_DRAWINGS: readonly NodeDrawing[] = ['built-in', 'imported', 'hidden'];
 
 /** Option kinds the constructor doesn't check elsewhere; unknown keys warn. */
 function checkViewOptions(opts: FlowViewOptions): void {
@@ -2109,8 +2207,10 @@ function checkViewOptions(opts: FlowViewOptions): void {
   };
   for (const k of ['autoplay', 'tooltip', 'stats', 'keyboard', 'reducedMotion']) want(k, (v) => typeof v === 'boolean', 'true or false');
   for (const k of ['describe', 'colorOf', 'describeNode', 'galleryRenderer', 'onContextLost', 'onContextRestored']) want(k, (v) => typeof v === 'function', 'a function');
+  want('motion', (v) => typeof v === 'function', 'a function from loadMotion(...) or null');
   want('batch', (v) => v === true || v === false || v === 'auto', "true, false or 'auto'");
   want('models', isModels, 'a ModelLibrary (from loadModels) or null');
+  want('drawnByModel', (v) => Array.isArray(v) || typeof v === 'function', 'node ids or a function');
   checkViewParts('FlowView', o.ceiling, o.renderers);
   if (o.walk != null) walkOptions(o.walk as WalkOptions);
 }

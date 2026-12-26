@@ -16,11 +16,21 @@ export const PORT_KINDS = ['flow-in', 'flow-out', 'mount', 'signal'] as const;
 /** A kind of port: where loads come in or go out, where another brick is fixed, or a signal. */
 export type PortKind = (typeof PORT_KINDS)[number];
 
-/** The types a brick parameter can have. */
-export const PARAM_TYPES = ['number', 'integer', 'boolean', 'string', 'node'] as const;
+/** The value types a brick parameter can have (1.0). `BRICK_PARAM_TYPES` adds `node`. */
+export const PARAM_TYPES = ['number', 'integer', 'boolean', 'string'] as const;
 
-/** The type of a brick parameter. */
+/** A value type of a brick parameter (1.0). `BrickParamType` adds `node`. */
 export type ParamType = (typeof PARAM_TYPES)[number];
+
+/**
+ * Every type a brick parameter can have: the value types and, since 1.4, `node`
+ * (the id of a node of the site the brick is placed in). `PARAM_TYPES` and
+ * `ParamType` keep their 1.0 lists until 2.0.
+ */
+export const BRICK_PARAM_TYPES = [...PARAM_TYPES, 'node'] as const;
+
+/** Every type a brick parameter can have, `node` included. */
+export type BrickParamType = (typeof BRICK_PARAM_TYPES)[number];
 
 /** The functions a `bind` expression may call. */
 export const BRICK_FUNCTIONS = ['min', 'max', 'abs', 'sqrt', 'floor', 'ceil'] as const;
@@ -34,8 +44,11 @@ export const BRICK_FIELDS = ['$schema', 'id', 'version', 'title', 'description',
 /** The fields one port may have. */
 export const BRICK_PORT_FIELDS = ['id', 'kind', 'key', 'title', 'position', 'heading', 'tolerance', 'port', 'track'] as const;
 
-/** The fields one parameter may have. */
-export const BRICK_PARAM_FIELDS = ['type', 'title', 'description', 'default', 'optional', 'minimum', 'maximum', 'enum', 'maxLength'] as const;
+/** The fields one parameter may have (1.0). `BRICK_PARAM_KEYS` has every field, those added since included. */
+export const BRICK_PARAM_FIELDS = ['type', 'title', 'description', 'default', 'minimum', 'maximum', 'enum', 'maxLength'] as const;
+
+/** Every field one parameter may have: `BRICK_PARAM_FIELDS` and, since 1.4, `optional`. */
+export const BRICK_PARAM_KEYS = [...BRICK_PARAM_FIELDS, 'optional'] as const;
 
 /** The fields one model reference may have. */
 export const BRICK_MODEL_FIELDS = ['path', 'url', 'slot', 'node', 'title'] as const;
@@ -89,12 +102,22 @@ export const LIBRARY_LIMITS = {
   maxDistance: 10,
 } as const;
 
+/**
+ * A `node` parameter, typed for TypeScript: `BrickParam.type` says `ParamType`
+ * until 2.0, so a brick written in TypeScript gets its node parameters from
+ * here. In JSON, write `{ "type": "node" }`.
+ */
+export function nodeParam(options: { title?: string; description?: string; optional?: boolean } = {}): BrickParam {
+  return { ...options, type: 'node' as BrickParamType as ParamType };
+}
+
 /** One parameter of a brick: a JSON Schema property, of the few kinds a brick may use. */
 export interface BrickParam {
   /**
    * `node` is the id of a node of the site the brick is placed in, as
    * composing names it (`"pack:bench"`): where the brick sends its loads, or
-   * where its orders are released. It has no default.
+   * where its orders are released. It has no default. (The type says `ParamType`
+   * until 2.0; a library may also give `node`: see `BrickParamType`.)
    */
   type: ParamType;
   /** A short name to show beside the input. */

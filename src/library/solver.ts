@@ -155,6 +155,8 @@ export function joinPorts(a: BrickInstance, portA: string, b: BrickInstance, por
  * or the ports are signal ports: a signal joins no geometry, so it places
  * nothing.
  */
+export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string): Placement;
+export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string, options: { meeting?: boolean | readonly PlacedBrick[] }): Placement;
 export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: string, options: { meeting?: boolean | readonly PlacedBrick[] } = {}): Placement {
   checkInstance(a, 'a');
   checkTransform(a, 'a');

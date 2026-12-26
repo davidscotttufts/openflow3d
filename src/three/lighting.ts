@@ -31,7 +31,7 @@ export interface Lighting {
   objects: Object3D[];
   environment: Texture | null;
   dispose(): void;
-  /** Make the environment map again after the WebGL context was lost and restored (it lives on the GPU only). */
+  /** Make the environment map again after the WebGL context was lost and restored (it lives on the GPU only); the lost context's map is let go of, not freed. */
   restore?(): void;
 }
 
@@ -105,8 +105,10 @@ export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, pres
     environment,
     restore() {
       if (!environment || scene.environment !== environment) return;
-      (pmrem as PMREMGenerator | null)?.dispose();
-      (environment as Texture).dispose();
+      // The old map and generator lived in the lost context: freeing them would touch GL objects of that context
+      // (the browser warns "object does not belong to this context"), so only let go of them, then make them again.
+      pmrem = null;
+      environment = null;
       env(scene.environmentIntensity);
       lighting.environment = environment;
     },

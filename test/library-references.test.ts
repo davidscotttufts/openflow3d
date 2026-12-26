@@ -7,6 +7,7 @@ import { ComposeError, composeScenario, type SiteSpec } from '../src/compose/ind
 import { Simulation, buildScenario, validateScenario } from '../src/core/index.js';
 import {
   LibraryError,
+  BRICK_PARAM_TYPES,
   PARAM_TYPES,
   applyPlacement,
   brickWarnings,
@@ -21,6 +22,7 @@ import {
   type Brick,
   type InstantiatedBrick,
   type PlacedBrick,
+  type BrickParam,
 } from '../src/library/index.js';
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -35,7 +37,7 @@ const source = (): Brick => ({
   id: 'source',
   version: '1.0.0',
   title: 'Infeed',
-  params: { type: 'object', properties: { rate: { type: 'number', default: 240, minimum: 1, maximum: 3600 }, dest: { type: 'node', title: 'Send loads to', optional: true } } },
+  params: { type: 'object', properties: { rate: { type: 'number', default: 240, minimum: 1, maximum: 3600 }, dest: { type: 'node' as BrickParam['type'], title: 'Send loads to', optional: true } } },
   fragment: { compose: 1, kind: 'fragment', nodes: [{ type: 'source', id: 'arrivals', output: 'belt', rate: 240, load: { dest: 'anywhere' } }, belt('belt', 0, 2)] } as never,
   bind: [
     { node: 'arrivals', pointer: '/rate', param: 'rate' },
@@ -114,7 +116,8 @@ function run(scenario: Loose, seed = 4, duration = 1200) {
 
 describe('a node parameter', () => {
   it('is a parameter type, in the schema too', () => {
-    expect(PARAM_TYPES).toContain('node');
+    expect(BRICK_PARAM_TYPES).toContain('node');
+    expect(PARAM_TYPES).not.toContain('node');
     expect(JSON.stringify(libraryJsonSchema)).toContain('"node"');
     expect(issuesOf(source())).toEqual([]);
     expect(brickWarnings(source())).toEqual([]);

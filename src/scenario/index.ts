@@ -7,7 +7,7 @@ export { capacitySweep, type SweepOptions, type SweepSample, type SweepPoint, ty
 export { scenarioJsonSchema } from './schema.js';
 export { registerNodeKind, registerNodeSchema, registeredNodeSchemas, nodeKind, type NodeKind, type NodeKindCheck, type NodeKindBuild, type NodeKindLive } from './kinds.js';
 export { validateKpis } from './kpicheck.js';
-export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer } from './layout.js';
+export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, checkDxfSignature, DxfFormatError, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer, type DxfLayerRole, type DxfImportReport, type ImportWarning, type ImportWarningCode } from './layout.js';
 export { conveyorGraph, graphToScenario, type ConveyorGraph, type ConveyorGraphInput, type ConveyorGraphOptions, type ConveyorRun, type GraphSegment, type GraphScenarioOptions } from './graph.js';
 export { staticChecks, type StaticCheck } from './static-checks.js';
 export { sha256Hex, canonicalJson, scenarioDigest, runFingerprint, runState, type RunState } from './fingerprint.js';

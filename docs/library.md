@@ -504,20 +504,20 @@ id that is also one of the site's own nodes, a brick that is not there.
 A fragment names only its own nodes. That is not enough for a brick whose
 loads are bound for a station elsewhere, or whose orders are released to one:
 an infeed that sends its totes to a chosen packing bench, a storage aisle
-that delivers to a chosen station. A parameter of type `node` is for that.
+that delivers to a chosen station. A parameter of type `node` is for that. In TypeScript, write it with `nodeParam()`: `BrickParam.type` keeps its 1.0 list until 2.0.
 Its value is the id of a node as it is in the composed site:
 `"<the brick's id in the site>:<node>"` for a node of another brick
 (`"pack:bench"`), or the plain id of one of the site's own nodes.
 
 ```ts run
-import { composeBricks, nodeRefIssues } from 'openflow3d/library';
+import { composeBricks, nodeParam, nodeRefIssues } from 'openflow3d/library';
 
 const belt = { type: 'track' as const, id: 'belt', path: { start: [0, 0.8, 0] as [number, number, number], segments: [{ straight: 2 }] } };
 const feed: Brick = {
   id: 'feed',
   version: '1.0.0',
   title: 'Infeed with a destination',
-  params: { type: 'object', properties: { dest: { type: 'node', title: 'Send loads to', optional: true } } },
+  params: { type: 'object', properties: { dest: nodeParam({ title: 'Send loads to', optional: true }) } },
   fragment: { compose: 1, kind: 'fragment', nodes: [{ type: 'source', id: 'arrivals', output: 'belt', rate: 120, load: { dest: 'anywhere' } }, belt] },
   bind: [{ node: 'arrivals', pointer: '/load/dest', param: 'dest' }],
   ports: [{ id: 'out', kind: 'flow-out', key: 'belt-600', position: [2, 0.8, 0], heading: 0, tolerance, track: 'belt' }],

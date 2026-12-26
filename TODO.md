@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 25, 2026 (1.2.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 26, 2026 (1.3.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -11,8 +11,13 @@ Open work for openflow3d, as of December 25, 2026 (1.2.0). The current state is 
 - [x] Round 13 (main 81bae89, before rc.9): seven areas graded, every finding fixed or listed below (#272–#275, #278, #280)
 - [x] Round 14 (main 3a64c9b, rc.10, before 1.0.0): four areas graded (engine B+, operations and live data B, 3D view B, AI and docs A−), every real bug fixed (#304, #310); the minor findings are under "After 1.0"
 - [x] Round 15 (main after the 1.1, wave 5 and extra-equipment merges, before 1.1.0): three graders (core A− to B, wave 5 B to A−, extra equipment A, the editor palette B), every bug and docs finding fixed (#338)
+- [x] Round 17 (the 1.3 work, before 1.3.0): twin artifact, host mounting and the Studio formats graded A or A−, the twin and round 17 areas B until line-wrapped base64 was accepted; every blocker fixed in the 1.3 train (#366, #377)
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
+
+## After the 1.3.0 release (the maintainer)
+
+- [ ] `next` is still 1.2.0: move it to 1.3.0 (`npm dist-tag add openflow3d@1.3.0 next`, needs an npm login) or remove it; the docs install `@latest`
 
 ## After the 1.2.0 release (the maintainer)
 

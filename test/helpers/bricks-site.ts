@@ -2,7 +2,7 @@
 // loads are bound for a node of the other brick. For the tests that compose it without the
 // library: plain composeScenario, the CLI and the MCP tool.
 import type { SiteSpec } from '../../src/compose/index.js';
-import { applyPlacement, instantiateBrick, place, placeAt, type Brick, type PlacedBrick } from '../../src/library/index.js';
+import { applyPlacement, instantiateBrick, place, placeAt, type Brick, type BrickParam, type PlacedBrick } from '../../src/library/index.js';
 
 const tolerance = { distance: 0.01, angle: 1 };
 const belt = (extra: Record<string, unknown> = {}) => ({ type: 'track', id: 'belt', path: { start: [0, 0.8, 0], segments: [{ straight: 2 }] }, speed: 1, ...extra });
@@ -11,7 +11,7 @@ const feed: Brick = {
   id: 'feed',
   version: '1.0.0',
   title: 'Infeed',
-  params: { type: 'object', properties: { dest: { type: 'node' } }, required: ['dest'] },
+  params: { type: 'object', properties: { dest: { type: 'node' as BrickParam['type'] } }, required: ['dest'] },
   fragment: { compose: 1, kind: 'fragment', nodes: [{ type: 'source', id: 'arrivals', output: 'belt', rate: 120, load: { dest: 'a-node' } }, belt()] } as never,
   bind: [{ node: 'arrivals', pointer: '/load/dest', param: 'dest' }],
   ports: [{ id: 'out', kind: 'flow-out', key: 'belt', position: [2, 0.8, 0], heading: 0, tolerance, track: 'belt' }],

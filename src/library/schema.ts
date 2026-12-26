@@ -2,7 +2,7 @@
 // `validateLibrary` and `validateBrick` check more than a schema can (a `${name}`
 // that names no parameter, a pointer that leads nowhere, a port off its track's
 // end, the same brick twice); keep them in step.
-import { BRICK_FUNCTIONS, LIBRARY_FORMAT, LIBRARY_LIMITS, PARAM_TYPES, PORT_KINDS } from './spec.js';
+import { BRICK_FUNCTIONS, LIBRARY_FORMAT, LIBRARY_LIMITS, BRICK_PARAM_TYPES, PORT_KINDS } from './spec.js';
 
 const L = LIBRARY_LIMITS;
 const id = { type: 'string', minLength: 1, maxLength: L.maxId, pattern: '^[a-z0-9][a-z0-9-]*$' };
@@ -28,7 +28,7 @@ const param = {
   required: ['type'],
   additionalProperties: false,
   properties: {
-    type: { enum: [...PARAM_TYPES] },
+    type: { enum: [...BRICK_PARAM_TYPES] },
     title: { ...title, description: 'A short name to show beside the input.' },
     description: longText,
     default: { ...scalar, description: 'The value when none is given. A parameter without one must be in "required" or be optional. A node parameter has none.' },

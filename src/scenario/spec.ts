@@ -52,6 +52,16 @@ export interface TrackSpec {
   mergeWeight?: number;
   /** This track's rank at a "priority" merge it leads into; higher goes first. Default 0. */
   mergePriority?: number;
+  /** As a merge: extra clear gap (m, 0 to 1) kept around loads in its merge zone (`TrackOptions.mergeClearance`). Default 0. Changes timing. */
+  mergeClearance?: number;
+  /** As a merge: keep loads in its zone clear by the square of their diagonal, all they sweep turning (`TrackOptions.mergeSweep`). Default false. Changes timing. */
+  mergeSweep?: boolean;
+  /** Seconds each load stops at this track's end to be transferred at a right angle (`TrackOptions.transferTime`), 0 to 600. Changes timing. */
+  transferTime?: number;
+  /** Braking into and speeding up out of the transfer, m/s², above 0 up to 50 (`TrackOptions.transferAccel`). Changes timing. */
+  transferAccel?: number;
+  /** Seconds a load takes to roll off this track's end onto the next node, 0 to 600, or "length" (`TrackOptions.handoverTime`). Changes timing. */
+  handoverTime?: number | 'length';
 }
 
 export interface StationSpec {
@@ -78,6 +88,10 @@ export interface StationSpec {
   crewPriority?: number;
   /** A skill the crew member must have to work here. */
   crewSkill?: string;
+  /** Seconds each load takes to move into its place before work starts, 0 to 600 (`StationOptions.entryTime`). Changes timing. */
+  entryTime?: number;
+  /** Speed (m/s, above 0 up to 10) at which each load moves into its place: its length / entrySpeed seconds before work starts (`StationOptions.entrySpeed`). Changes timing. */
+  entrySpeed?: number;
 }
 
 /** A pool of people who walk to stations that name it as their `crew`. */
@@ -139,6 +153,12 @@ export interface AisleSpec {
   bufferCapacity?: number;
   /** Infeed and outfeed queue places at the front. Default 3. */
   queueCapacity?: number;
+  /** The side (+1 or −1 on the aisle's local z) the in-feed, in-buffers and in-lift are on; the out ones are on the other side. Default −1. */
+  inSide?: 1 | -1;
+  /** Where along the front the feeds' first place is, in metres from the aisle's start; the lift(s) stand there too. Default −0.8, the lift 0.8 m further in. */
+  feedX?: number;
+  /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too. Default false. */
+  frontCrosswise?: boolean;
   shuttle?: HandlerSpec;
   lift?: HandlerSpec;
   output?: string;
@@ -146,6 +166,43 @@ export interface AisleSpec {
   fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec };
   /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
   policy?: string | PolicyRef;
+}
+
+/** One level of a lift: its height, and where loads leave there. Level k (from 1) is named "L<k>"; tracks feed it through "<lift>.L<k>.in". */
+export interface LiftLevelSpec {
+  /** Height of the level in metres (world y). */
+  height: number;
+  /** Id of the node loads that leave at this level go to. None: loads only board here. */
+  output?: string;
+  /** The level ("L3") loads that board here leave at, when their dest doesn't decide. Default: the first other level with an output. */
+  to?: string;
+}
+
+/**
+ * A vertical conveyor lift: a carriage running between conveyor levels (since 1.4).
+ * Not in the `NodeSpec` union, which stays as released: in TypeScript, list one in
+ * `nodes` as `liftNode as unknown as NodeSpec`, as the openflow3d/equipment-extra types are.
+ */
+export interface LiftSpec {
+  type: 'lift';
+  id: string;
+  /** Foot of the mast. Loads pass through along the lift's local x. */
+  position: Point;
+  yaw?: number;
+  /** The levels, at different heights. */
+  levels: LiftLevelSpec[];
+  /** Loads the carriage takes at once (1–3) and their pitch in metres. Default 1 load, 0.7 m. */
+  carriage?: { loads?: number; pitch?: number };
+  /** Carriage speed in m/s. Default 2. */
+  speed?: number;
+  /** Carriage acceleration in m/s². Default 2. */
+  accel?: number;
+  /** Seconds to move one load onto or off the carriage. Default 1.5. */
+  transferTime?: number;
+  /** Loads that may wait at each level's inlet. Default 2. */
+  queueCapacity?: number;
+  /** With room left on the carriage, wait up to this many seconds for the next load at the level it boards from. Default: none. */
+  boardingWait?: number;
 }
 
 export interface SourceSpec {

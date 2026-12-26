@@ -64,7 +64,7 @@ export class LoadLayer {
   colorOf: ((load: Load) => number | undefined) | undefined;
   /** Loads to leave out, because something else draws them (e.g. pallets drawn with their stacks). */
   skip: ((load: Load) => boolean) | undefined;
-  /** Turns each simulated pose into the drawn one (`loadMotion`); unset or null (the default) draws the simulated pose. */
+  /** Turns each simulated pose into the drawn one (`loadMotion`; a `FlowView` sets it from its `motion` option or `setMotion`); unset or null (the default) draws the simulated pose. */
   declare motion?: LoadMotion | null;
   selectedId: number | null = null;
   hoveredId: number | null = null;
@@ -152,10 +152,11 @@ export class LoadLayer {
     if (camera) camera.getWorldPosition(_cam);
     let n = 0;
     let restart = false;
-    sim.forEachLoad((load, pose) => {
+    sim.forEachLoad((load, simPose) => {
       if (restart) return;
       if (this.skip?.(load)) return;
-      this.motion?.(load, pose, sim);
+      // A custom motion may return a pose of its own instead of changing the one given.
+      const pose = this.motion ? this.motion(load, simPose, sim) : simPose;
       let model: PreparedModel | null = models?.forLoadOf(load) ?? null;
       if (model && model.far.length && camera) {
         const dx = pose.x - _cam.x;

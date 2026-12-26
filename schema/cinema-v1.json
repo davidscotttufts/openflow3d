@@ -117,7 +117,193 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "Vertical field of view, degrees."
+                        "description": "Vertical field of view, degrees. Not used when the shot has a focalLength."
+                      },
+                      "focalLength": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 2000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov."
+                      },
+                      "sensor": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full-frame",
+                              "super35",
+                              "aps-c",
+                              "micro-four-thirds",
+                              "1-inch"
+                            ]
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ],
+                        "description": "The sensor: a named format, or [widthMm, heightMm]. Default \"full-frame\"."
+                      },
+                      "fStop": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 128
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.5,
+                                  "maximum": 128
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look's blur. Needs focalLength."
+                      },
+                      "focus": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 100000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 100000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at."
+                      },
+                      "shutterAngle": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur."
+                      },
+                      "roll": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -360,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it."
                       },
                       "title": {
                         "type": "string"
@@ -270,7 +456,193 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "Vertical field of view, degrees."
+                        "description": "Vertical field of view, degrees. Not used when the shot has a focalLength."
+                      },
+                      "focalLength": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 2000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov."
+                      },
+                      "sensor": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full-frame",
+                              "super35",
+                              "aps-c",
+                              "micro-four-thirds",
+                              "1-inch"
+                            ]
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ],
+                        "description": "The sensor: a named format, or [widthMm, heightMm]. Default \"full-frame\"."
+                      },
+                      "fStop": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 128
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.5,
+                                  "maximum": 128
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look's blur. Needs focalLength."
+                      },
+                      "focus": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 100000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 100000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at."
+                      },
+                      "shutterAngle": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur."
+                      },
+                      "roll": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -360,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it."
                       },
                       "title": {
                         "type": "string"
@@ -411,7 +783,193 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "Vertical field of view, degrees."
+                        "description": "Vertical field of view, degrees. Not used when the shot has a focalLength."
+                      },
+                      "focalLength": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 2000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov."
+                      },
+                      "sensor": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full-frame",
+                              "super35",
+                              "aps-c",
+                              "micro-four-thirds",
+                              "1-inch"
+                            ]
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ],
+                        "description": "The sensor: a named format, or [widthMm, heightMm]. Default \"full-frame\"."
+                      },
+                      "fStop": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 128
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.5,
+                                  "maximum": 128
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look's blur. Needs focalLength."
+                      },
+                      "focus": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 100000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 100000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at."
+                      },
+                      "shutterAngle": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur."
+                      },
+                      "roll": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -360,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it."
                       },
                       "title": {
                         "type": "string"
@@ -553,7 +1111,193 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "Vertical field of view, degrees."
+                        "description": "Vertical field of view, degrees. Not used when the shot has a focalLength."
+                      },
+                      "focalLength": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 2000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov."
+                      },
+                      "sensor": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full-frame",
+                              "super35",
+                              "aps-c",
+                              "micro-four-thirds",
+                              "1-inch"
+                            ]
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ],
+                        "description": "The sensor: a named format, or [widthMm, heightMm]. Default \"full-frame\"."
+                      },
+                      "fStop": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 128
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.5,
+                                  "maximum": 128
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look's blur. Needs focalLength."
+                      },
+                      "focus": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 100000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 100000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at."
+                      },
+                      "shutterAngle": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur."
+                      },
+                      "roll": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -360,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it."
                       },
                       "title": {
                         "type": "string"
@@ -688,7 +1432,193 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "Vertical field of view, degrees."
+                        "description": "Vertical field of view, degrees. Not used when the shot has a focalLength."
+                      },
+                      "focalLength": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 2000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov."
+                      },
+                      "sensor": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full-frame",
+                              "super35",
+                              "aps-c",
+                              "micro-four-thirds",
+                              "1-inch"
+                            ]
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ],
+                        "description": "The sensor: a named format, or [widthMm, heightMm]. Default \"full-frame\"."
+                      },
+                      "fStop": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 128
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.5,
+                                  "maximum": 128
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look's blur. Needs focalLength."
+                      },
+                      "focus": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 100000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 100000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at."
+                      },
+                      "shutterAngle": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur."
+                      },
+                      "roll": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -360,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it."
                       },
                       "title": {
                         "type": "string"
@@ -817,7 +1747,193 @@
                             "minItems": 1
                           }
                         ],
-                        "description": "Vertical field of view, degrees."
+                        "description": "Vertical field of view, degrees. Not used when the shot has a focalLength."
+                      },
+                      "focalLength": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 2000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov."
+                      },
+                      "sensor": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "full-frame",
+                              "super35",
+                              "aps-c",
+                              "micro-four-thirds",
+                              "1-inch"
+                            ]
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        ],
+                        "description": "The sensor: a named format, or [widthMm, heightMm]. Default \"full-frame\"."
+                      },
+                      "fStop": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 128
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.5,
+                                  "maximum": 128
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look's blur. Needs focalLength."
+                      },
+                      "focus": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 100000
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 100000
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at."
+                      },
+                      "shutterAngle": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur."
+                      },
+                      "roll": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -360,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -360,
+                                  "maximum": 360
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it."
                       },
                       "title": {
                         "type": "string"

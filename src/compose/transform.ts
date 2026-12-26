@@ -90,6 +90,12 @@ export function placeNode(n: Obj, p: Placement): void {
     case 'sink':
       if (n.position !== undefined) n.position = m.point(n.position);
       break;
+    case 'lift':
+      n.position = m.point(n.position);
+      if (turned) n.yaw = m.heading(n.yaw ?? 0);
+      // Level heights are world heights: they rise with the placement.
+      if (p.at[1] !== 0 && Array.isArray(n.levels)) for (const l of n.levels) if (isObj(l) && isNum(l.height)) l.height = clean(l.height + p.at[1]);
+      break;
     case 'crew':
       n.home = m.point(n.home);
       if (isObj(n.walkGraph)) points(n.walkGraph.waypoints);
@@ -162,7 +168,24 @@ export function nodeRefs(n: Obj, at: string, f: (v: string, path: string) => str
       one(n, 'output', at);
       dest(n.load, `${at}.load`, f);
       break;
+    case 'lift':
+      if (Array.isArray(n.levels)) n.levels.forEach((x, j) => isObj(x) && one(x, 'output', `${at}.levels[${j}]`));
+      break;
   }
+}
+
+/** The ids of a node's named ends that others send loads to: a workstation's "<id>.source" and "<id>.order", a lift's "<id>.L<k>.in". */
+export function portIds(n: Obj): string[] {
+  if (typeof n.id !== 'string') return [];
+  if (n.type === 'workstation') return [`${n.id}.source`, `${n.id}.order`];
+  if (n.type === 'lift' && Array.isArray(n.levels)) return n.levels.map((_, k) => `${n.id}.L${k + 1}.in`);
+  return [];
+}
+
+/** A lift end a fragment port can name, "<lift>.L<k>.in" or "<lift>.L<k>.out": the lift's id, the level (from 1) and the direction. */
+export function liftEnd(ref: string): { lift: string; level: number; direction: 'in' | 'out' } | null {
+  const m = /^(.+)\.L([1-9]\d*)\.(in|out)$/.exec(ref);
+  return m ? { lift: m[1]!, level: Number(m[2]), direction: m[3] as 'in' | 'out' } : null;
 }
 
 /** The ids a node brings: its own, and those of its inducts, pickups, drop-offs and workstation ports. */

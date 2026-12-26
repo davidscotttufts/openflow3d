@@ -44,6 +44,18 @@ export interface StationOptions {
   crewPriority?: number;
   /** A skill the crew member must have to work here (`CrewOptions.skills`). */
   crewSkill?: string;
+  /**
+   * Seconds each load takes to move into its place before work starts (it
+   * holds the place meanwhile). Adds to `entrySpeed`. A number, 0 or more.
+   * Changes timing. Default: none (work starts as a load arrives).
+   */
+  entryTime?: number;
+  /**
+   * Speed in m/s at which each load moves into its place before work
+   * starts: it takes its length / entrySpeed seconds (after `entryTime`).
+   * A number above 0. Changes timing. Default: none.
+   */
+  entrySpeed?: number;
 }
 
 /**
@@ -107,7 +119,7 @@ export class Station implements FlowNode {
     private readonly opts: StationOptions,
   ) {
     this.id = assertId('Station', opts);
-    warnUnknownKeys((m) => sim.warn(m), `Station "${opts.id}"`, opts, ['id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'onDone', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill']);
+    warnUnknownKeys((m) => sim.warn(m), `Station "${opts.id}"`, opts, ['id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'onDone', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed']);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'capacity', opts.capacity);
@@ -120,6 +132,8 @@ export class Station implements FlowNode {
     assertPair(opts.id, 'operatorAt', opts.operatorAt);
     assertPositive(opts.id, 'slotPitch', opts.slotPitch);
     assertType(opts.id, 'onDone', opts.onDone, 'function');
+    assertNonNegative(opts.id, 'entryTime', opts.entryTime);
+    assertPositive(opts.id, 'entrySpeed', opts.entrySpeed);
     if (opts.crewSkill !== undefined && !opts.crew) sim.warn(`"${opts.id}": crewSkill does nothing without crew`);
     const c = opts.crew as Partial<Crew> | null | undefined;
     if (c !== undefined && typeof c?.request !== 'function') throw new TypeError(`"${opts.id}": crew must be a Crew`);
@@ -140,8 +154,11 @@ export class Station implements FlowNode {
 
   /** Loads currently at the station (processing or waiting to leave). */
   get occupancy(): number {
-    return this.processing.length + this.finished.length;
+    return this.processing.length + this.finished.length + this.entering;
   }
+
+  /** Loads moving into their places (`entryTime`, `entrySpeed`), work not yet begun. */
+  private entering = 0;
 
   /** Extra hops a route through a station counts: one is taken only when no other way leads to the destination. */
   readonly routeCost: number = STATION_COST;
@@ -174,6 +191,8 @@ export class Station implements FlowNode {
 
   /** The position each load holds, from when it arrives until it leaves. */
   private readonly slots = new Map<Load, number>();
+  /** The position each load handed on held, so poseOf can still say where it left from (the 3D view's station-exit motion). */
+  private readonly left = new WeakMap<Load, number>();
 
   accept(load: Load): void {
     const sim = this.sim;
@@ -185,6 +204,25 @@ export class Station implements FlowNode {
     if (!this.tight && this.slots.size > 1) this.checkPitch(load);
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
+    const es = this.opts.entrySpeed;
+    const wait = (this.opts.entryTime ?? 0) + (es ? load.length / es : 0);
+    if (wait) {
+      this.entering++;
+      sim.schedule(wait, () => {
+        this.entering--;
+        // Taken away while it moved in (removed from the simulation, or picked up elsewhere): free its place instead.
+        if (load.holder !== this) {
+          this.slots.delete(load);
+          return;
+        }
+        this.start(load);
+      });
+    } else this.start(load);
+  }
+
+  /** Work on `load` begins. */
+  private start(load: Load): void {
+    const sim = this.sim;
     this.serverBusyTime();
     this.processing.push(load);
     const act = sim.begin(() => ({ kind: 'process', actor: this.id, place: this.id, load: load.id, began: sim.time }));
@@ -244,6 +282,7 @@ export class Station implements FlowNode {
       this.finished.shift();
       // Hand over before letting go of the position, so the next holder can see where it was.
       out.accept(load);
+      this.left.set(load, this.slots.get(load)!);
       this.slots.delete(load);
     }
   }
@@ -268,8 +307,9 @@ export class Station implements FlowNode {
     return this.served;
   }
 
+  /** Where `load` stands: its position in the grid; for a load handed on, the position it left from. */
   poseOf(load: Load, out: Pose): Pose {
-    const idx = this.slots.get(load) ?? 0;
+    const idx = this.slots.get(load) ?? this.left.get(load) ?? 0;
     // A grid: `columns` across (x), rows along z.
     const pitch = this.slotPitch;
     const cols = this.columns;

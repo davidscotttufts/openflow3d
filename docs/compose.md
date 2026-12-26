@@ -50,6 +50,40 @@ A port is one end of a track:
 | `track` | The id of a track in the fragment. A track of a fragment it places is `"<instance>:<id>"` |
 | `position`, `heading` | Optional. Where the track end is and which way loads travel there (degrees from +x toward +z). They are worked out from the track; if you give them, they are checked against it, so a port that drifts after an edit of the track is an error |
 
+### A lift level as a port
+
+Since 1.4 a port can also be one level's end of a `lift` in the fragment
+(docs/equipment.md, "Vertical lift"), so a brick that is a lift can be joined
+to tracks at any of its heights:
+
+```json
+{
+  "compose": 1,
+  "kind": "fragment",
+  "nodes": [{ "type": "lift", "id": "vl", "position": [0, 0, 0], "levels": [{ "height": 0.8 }, { "height": 3.8 }, { "height": 6.8 }] }],
+  "ports": {
+    "in1": { "direction": "in", "track": "vl.L1.in" },
+    "out3": { "direction": "out", "track": "vl.L3.out" }
+  }
+}
+```
+
+- `"<lift>.L<k>.in"` is an in port: joined from an out port, that track's exits
+  get the node `"<instance>:<lift>.L<k>.in"`, where loads board at level k.
+- `"<lift>.L<k>.out"` is an out port: joined to an in port, level k's `output`
+  becomes that port's track (or another lift's level end). A level that already
+  has an `output` can't be joined.
+- Only heights are matched at a lift end: the track's end (or start) must be
+  within `tolerance.gap` of the level's height. Where the track meets the mast on
+  the floor, and its heading, are not checked. A `position` on such a port is
+  checked for its height only.
+- The direction must match the end (`ports.in1.direction: "vl.L1.in" is the
+  lift's in end at L1; the port's direction must be "in"`), and the level must
+  exist (`lift "vl" has levels L1 to L3, not L5`).
+- A placed lift's level heights rise with the placement's `at` (they are world
+  heights), and its `"<lift>.L<k>.in"` ends get the instance prefix like a
+  workstation's ports.
+
 A fragment names only its own nodes. It reaches the rest of the site only
 through its ports, so a track exit or an output naming a node it doesn't have
 is an error that names the fragment and the field.
@@ -119,8 +153,8 @@ their ports as its own: `"track": "a:belt"`. Ids nest: `line:cell:pack`.
 For each placed fragment, in `use` order:
 
 1. **Ids** get the instance id and `:` in front: `pack` becomes `cell:pack`, also
-   in inducts, pickups and drop-offs, and in a workstation's ports
-   (`cell:ws.source`). Node ids may not contain `:` (nor `/`, which failure
+   in inducts, pickups and drop-offs, in a workstation's ports
+   (`cell:ws.source`) and in a lift's level ends (`cell:vl.L1.in`). Node ids may not contain `:` (nor `/`, which failure
    targets use), so a composed id can't clash with one written by hand.
 2. **References** are rewritten: exits, outputs, chutes, crews, load
    destinations, order release lists, failure targets (`cell:aisle/lift/0`),

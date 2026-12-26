@@ -56,6 +56,22 @@ npm install openflow3d@latest three
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
 
+With TypeScript, add `@types/three` too (`npm install -D @types/three`, the same version as `three`): the 3D entry points' type declarations refer to it. It is an optional peer dependency, so nothing asks for it when you use only the core. The package ships [docs/api.md](docs/api.md), [docs/editor.md](docs/editor.md), [docs/embedding.md](docs/embedding.md) and [docs/react.md](docs/react.md) under `node_modules/openflow3d/docs/`; the rest of the docs are [online](https://davidscotttufts.github.io/openflow3d/docs/).
+
+**ES modules only.** Every entry point (`openflow3d`, `openflow3d/three`, `openflow3d/assets`, ...) is an ES module with an `import` condition and no `require` one, so `require('openflow3d')` and `require.resolve('openflow3d/assets')` fail. A CommonJS script or host loads it with a dynamic import, which works in any CommonJS file:
+
+```js
+// CommonJS (a .cjs file, or a package without "type": "module")
+async function main() {
+  const { runScenario } = await import('openflow3d');
+  const { inspectGltf } = await import('openflow3d/assets');
+  // ...
+}
+main();
+```
+
+To find an entry's file from CommonJS, where `require.resolve` can't, read the `exports` map in `node_modules/openflow3d/package.json` (the package does not export `package.json` itself); in an ES module, `import.meta.resolve('openflow3d/assets')` gives it. A CommonJS build is not shipped: it would be a second build of every entry, kept in step with the first.
+
 **New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). To learn it properly, take the [training course](docs/course/README.md): ten short lessons from a first scenario to proofs, operations, live data and the assistant tools, with exercises and a [certification quiz](docs/course/quiz.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
 
 **Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (the fulfilment centre), with more in the [examples gallery](https://davidscotttufts.github.io/openflow3d/gallery.html): goods-to-person, a distribution centre, a 20,000-load stress test, the React kit, react-three-fiber, embedding, and the [docs](https://davidscotttufts.github.io/openflow3d/docs/).
@@ -103,9 +119,9 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 - open any clicked asset on its own with `openGallery()`, to rotate, pan and zoom it;
 - switch views with `setView`, using `ride` to travel along with the selected load or rider and `walk` to walk the floor at eye height (arrows or WASD, drag to look, click the floor to go there; equipment and anything added to `view.walkWorld`, such as walls, stops you; stairs and decks given to `view.walker.setSurfaces` take you up and down).
 
-Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
+Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture. Seeking is deterministic: `seek(t)` gives the same run as running from the start to `t`, and paused (`pause()`, or `autoplay: false`) the view holds that time, so `view.pause(); view.renderAt(t)` gives the same still picture every time, for screenshots and picture comparisons. A plain `Simulation` source seeks forward only.
 
-Loads can be drawn turning smoothly through corners and easing across joins and into stations with `setMotion(view, loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true }))` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
+Loads can be drawn turning smoothly through corners and easing across joins and into stations with the view option `motion: loadMotion({ chordHeadings: true, easedJoins: true, stationEntry: true })` or `view.setMotion(...)` (off by default; visual only, the simulation is untouched: see [docs/motion.md](docs/motion.md)).
 
 ## React
 
@@ -129,7 +145,7 @@ function Twin() {
 }
 ```
 
-`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
+`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks`, `motion` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
 
 If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`. Every component and prop is in [React and react-three-fiber](docs/react.md).
 
@@ -154,7 +170,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are on npm in 1.2.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are on npm in 1.3.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 
@@ -248,7 +264,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Experimental: AI, data and synthesis
 
-These entry points are new and may change between releases. They are on npm in 1.2.0 (`openflow3d@latest`).
+These entry points are new and may change between releases. They are on npm in 1.3.0 (`openflow3d@latest`).
 
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
@@ -262,11 +278,14 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/sd`: system dynamics beside a simulation: a small stock-and-flow model in a file of its own, solved by Euler or Runge–Kutta on the simulation's clock, that sets a source's arrival rate or a crew's headcount over weeks and reads back throughput and queues ([system dynamics](docs/system-dynamics.md)). New in rc.9.
 - `openflow3d/equipment-extra`: stacker cranes (unit-load AS/RS), cube-grid storage and tugger (milk-run) trains as scenario nodes, the cranes' mean cycle times checked against the Bozer–White formulas, the grid's digging and robot cycles against a documented model, and the trains against the milk-run round-time, capacity and lead-time relations, and their 3D in `openflow3d/equipment-extra/three` ([stacker cranes, cube-grid storage and tugger trains](docs/equipment-extra.md)). Experimental; new in 1.0.0-rc.10.
 - `openflow3d/kinematics`: six-axis robot arms with joint limits: forward and inverse kinematics, joint and straight-line move times, pick-and-place cycles, trajectories as CSV for robot tools, an arm file, and task times for the robot pick cell ([robot arms](docs/kinematics.md)). New in rc.9.
+- `openflow3d/timeline`: a timeline file of keyframed values on tracks, each animating one property by an address your code understands: clips, keys and curves, checks with JSON paths, values as a pure function of time, exact frame times, and edits that return a new timeline ([timelines](docs/timeline.md)). Unreleased.
 - `openflow3d/network`: the capacity curve of a building for network-planning tools: throughput, service level, lead time, the binding resource, labour hours and cost per unit at each volume and staffing level, written as a facility capacity file (JSON and CSV) that other tools read, and their demand forecasts read back into the least staffing per period; `openflow3d capacity` and `openflow3d plan-capacity` on the command line ([capacity curves for network planning](docs/network.md)). New in rc.9.
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
 - `openflow3d/operations`: how a site is run, as a file beside the scenario: booked trucks with no-shows and times to leave by, a yard shared by several doors, doors that unload and load the same truck, people picking orders from racks, and orders released in waves for the truck they were promised, and forklifts that need drivers and charging; `openflow3d run --operations` on the command line ([operations](docs/operations.md)); inventory scan exports (robots, drones, RFID, handheld counts) checked against the book stock, place by place, with `openflow3d stock-scan` ([stock scans](docs/stock-scan.md)). `LiveSite` keeps the screens and forecasts on what a site's warehouse, yard and labour systems report ([a live site](docs/live-site.md)). New in rc.9.
 - `openflow3d/compose`: a scenario built from fragment files with named ports (a pick cell, an infeed), each placed, turned and joined in a site file, into one ordinary scenario with ids like `cell:pack`; and a three-way merge of two people's edits of one scenario that lists every conflict with its path; `openflow3d compose` and `openflow3d merge` on the command line ([composing and merging](docs/compose.md)). New in rc.9.
+- `openflow3d/project`: a project manifest, one `project.json` that names the scenario and every side file (cinema script, operations, cameras, models.json and more) by relative path and kind, with `checkProject` to check them all through a `read` function you give ([docs/project.md](docs/project.md)). Experimental.
 - `openflow3d/library`: bricks, ready-made parts (a straight conveyor, a curve, a merge) with parameters, typed ports and model references, kept in libraries; a placement solver that clicks one brick's port onto another's and edits a compose site, which composes into an ordinary scenario; a library can be carried in a signed bundle ([bricks and libraries](docs/library.md)). Experimental.
+- `openflow3d/rig`: a rig file beside a model that says which named parts move (a lift's carriage, a door) and what drives them: a constant, keys, a named signal such as a simulated lift's height, or a path; `evaluateRig` gives the pose at any moment and `openflow3d/rig/three` puts it on three.js objects ([docs/rig.md](docs/rig.md)). Experimental.
 - `openflow3d/interop`: equipment records as an Asset Administration Shell (AAS 3.0 JSON) for AAS servers and as NGSI-LD entities for context brokers, and back unchanged; a scenario's nodes and their connections as NGSI-LD; `openflow3d export-aas` and `export-ngsi-ld` on the command line ([AAS and NGSI-LD](docs/interop.md)). New in rc.9.
 - `openflow3d/splat`: a captured Gaussian splat of the real building as a backdrop behind the simulation, lined up with the layout from three or more picked points (error shown in metres), saved in a small sidecar file, cropped and capped; needs the optional package `@sparkjsdev/spark` ([splat backdrop](docs/splat.md)). New in rc.9.
 - `openflow3d/cameras`: the site's cameras in the twin, from a file beside the scenario: look through any camera and back, every camera in a grid, the floor each one sees with blind spots behind racks and walls, which cameras see which lift or vehicle, and a `camera_coverage` tool for assistants; security cameras are kept out of exports, built pages, shared sessions and assistants unless the host allows them ([cameras](docs/cameras.md)). New in rc.9.

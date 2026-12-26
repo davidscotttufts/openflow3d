@@ -120,7 +120,7 @@ const noLiveFleet = {
 const noQualityOptions = {
   name: 'no-quality-options',
   setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]quality\.ts$/ }, () => ({ contents: 'export const qualityOf = (presets, base) => base, filterTextures = () => {};', loader: 'js' }));
+    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]quality\.ts$/ }, () => ({ contents: 'export const qualityOf = (presets, base) => base, filterTextures = () => {}, shadowMapSizeFor = (r, q) => q.shadowMapSize;', loader: 'js' }));
   },
 };
 // Nothing in a page script starts a VR or AR session, so there three's WebXR manager (about
@@ -137,6 +137,20 @@ const NO_XR = `class WebXRManager extends EventDispatcher {
 // renderers of their own.
 const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
 // Camera labels are sprites, so the scripts that show cameras keep the sprite shaders.
+// The worker scripts never ask an aisle what limits it (`aisle.limits()` is a call on the engine's own objects,
+// which no worker message makes): there the report is one that refuses, and its bookkeeping (TimeSplit) stays.
+const noAisleLimits = {
+  name: 'no-aisle-limits',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]storage-limits\.ts$/ }, (a) => {
+      const src = readFileSync(a.path, 'utf8');
+      const cut = src.indexOf('\nconst share = ');
+      if (cut < 0) throw new Error('no-aisle-limits: storage-limits.ts changed; update the plugin');
+      return { contents: `${src.slice(0, cut)}\nexport function aisleLimits(x) { throw new Error(\`"\${x.aisle}": limits() is not in the worker scripts\`); }\n`, loader: 'ts' };
+    });
+  },
+};
+
 const CAMERA_PAGES = new Set(['scene-cameras.js', 'scene-extra-site.js']);
 const dropShaders = (src, keepSprite) => {
   const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
@@ -183,6 +197,18 @@ const threeTrim = (page, keepSprite = false) => ({
     });
   },
 });
+// live-worker.js has no room for the vertical lift (a scenario \`lift\` node):
+// there the class is one that refuses, and workerScriptFor sends scenarios with
+// a lift to worker-extra.js, which has it. worker.js and the pages keep it.
+const noLift = {
+  name: 'no-lift',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]core[\\/]equipment[\\/]lift\.ts$/ }, () => ({
+      contents: 'export class VerticalLift { constructor(_s, o) { throw new Error(`lift "${o && o.id}": live-worker.js has no lifts; use worker-extra.js (workerScriptFor(scenario, "live") says so)`); } }',
+      loader: 'js',
+    }));
+  },
+};
 const pages = new Set(['scene.js', 'scene-extra.js', 'scene-extra-site.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
@@ -200,7 +226,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : file === 'worker.js' || file === 'worker-extra.js' ? [noWebGPU, noAisleLimits] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

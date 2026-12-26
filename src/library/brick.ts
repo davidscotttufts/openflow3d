@@ -12,15 +12,16 @@ import { libraryPath, libraryUrl } from './ref.js';
 import {
   BRICK_FIELDS,
   BRICK_MODEL_FIELDS,
-  BRICK_PARAM_FIELDS,
+  BRICK_PARAM_KEYS,
   BRICK_PORT_FIELDS,
   LIBRARY_LIMITS,
-  PARAM_TYPES,
+  BRICK_PARAM_TYPES,
   PORT_KINDS,
   type Brick,
   type BrickModel,
   type BrickNodeRef,
   type BrickParam,
+  type BrickParamType,
   type BrickPort,
   type BrickValues,
   type InstantiatedBrick,
@@ -111,9 +112,12 @@ function reference(o: Obj, at: string, err: Err): void {
 }
 
 /** Is `v` a sound value for the parameter? The reason it is not, or null. */
+/** A `node` parameter. (`BrickParam.type` says `ParamType` until 2.0; a library may also give `node`.) */
+const isNodeParam = (p: BrickParam | undefined): boolean => (p?.type as BrickParamType | undefined) === 'node';
+
 function valueProblem(p: BrickParam, v: unknown): string | null {
   if (p.type === 'boolean') return typeof v === 'boolean' ? null : `must be true or false, got ${show(v)}`;
-  if (p.type === 'node') {
+  if (isNodeParam(p)) {
     if (typeof v !== 'string' || !v) return `must be the id of a node of the site, like "pack:bench", got ${show(v)}`;
     if (v.length > L.maxTitle) return `is ${v.length} characters long: the most is ${L.maxTitle}`;
     // eslint-disable-next-line no-control-regex
@@ -183,9 +187,9 @@ function checkParams(params: unknown, at: string, err: Err): Map<string, BrickPa
       ok = false;
       err(path, message);
     };
-    unknownFields(p, BRICK_PARAM_FIELDS, pa, e);
-    if (typeof p.type !== 'string' || !(PARAM_TYPES as readonly string[]).includes(p.type)) {
-      e(`${pa}.type`, `must be one of ${PARAM_TYPES.join(', ')}, got ${show(p.type)}`);
+    unknownFields(p, BRICK_PARAM_KEYS, pa, e);
+    if (typeof p.type !== 'string' || !(BRICK_PARAM_TYPES as readonly string[]).includes(p.type)) {
+      e(`${pa}.type`, `must be one of ${BRICK_PARAM_TYPES.join(', ')}, got ${show(p.type)}`);
       continue;
     }
     const numeric = p.type === 'number' || p.type === 'integer';
@@ -245,7 +249,7 @@ function checkFragmentValues(fragment: Obj, at: string, params: Map<string, Bric
     } else if (typeof v === 'string') {
       if (params && v.includes('${')) {
         const found = textParams(v);
-        for (const name of new Set(found.names)) if (params.get(name)?.type === 'node') err(path, `\${${name}} is a node parameter: it goes in through a "bind" entry, whole, not inside a text`);
+        for (const name of new Set(found.names)) if (isNodeParam(params.get(name))) err(path, `\${${name}} is a node parameter: it goes in through a "bind" entry, whole, not inside a text`);
         for (const name of new Set(found.names)) if (!params.has(name)) err(path, `\${${name.length > 40 ? `${name.slice(0, 40)}…` : name}} names no parameter of the brick${near(name, params.keys())} (write "$\${" for a plain "\${")`);
         if (found.unclosed >= 0) err(path, `has a "\${" at character ${found.unclosed + 1} with no "}" after a name (write "$\${" for a plain "\${")`);
       }
@@ -431,7 +435,7 @@ function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err:
     else if (b.param !== undefined) {
       if (typeof b.param !== 'string' || !params.has(b.param)) e(`${ba}.param`, `${show(b.param)} is not a parameter of the brick${typeof b.param === 'string' ? near(b.param, params.keys()) : ''}`);
       else {
-        const t = params.get(b.param)!.type;
+        const t = params.get(b.param)!.type as BrickParamType;
         if (numeric && t !== 'number' && t !== 'integer') e(`${ba}.param`, `a port's position and heading are numbers; "${b.param}" is a ${t}`);
         else if (numeric && params.get(b.param)!.optional) e(`${ba}.param`, `"${b.param}" is optional, and a port's position and heading can't be left out`);
         else if (t === 'node' && parts.length && !NODE_REF_AT.test(parts.join('/'))) e(`${ba}.pointer`, `"${b.param}" is a node parameter: it goes only where a load is sent ("…/dest", "…/dest/0") or orders are released ("…/release/to/0", "…/release/from/0")`);
@@ -602,7 +606,7 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
         continue;
       }
     } else v = values[b.param!]!;
-    if (!b.expr && checked.params.get(b.param!)!.type === 'node') {
+    if (!b.expr && isNodeParam(checked.params.get(b.param!))) {
       // Compose reads "/id" there as a node of the whole site.
       nodeRefs.push({ param: b.param!, node: v as string, path: b.parts.slice(1).reduce((path, part) => (/^(0|[1-9][0-9]*)$/.test(part) ? `${path}[${part}]` : path ? `${path}.${part}` : part), '') });
       v = `/${v as string}`;

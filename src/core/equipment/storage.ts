@@ -6,6 +6,7 @@ import { type MotionLimits, Mover } from '../motion.js';
 import type { Activity, ActivityWork, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, assertBounded, assertType, assertSizes, checkPolicy, warnUnknownKeys } from './check.js';
 import { SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { type AisleLimits, TimeSplit, aisleLimits } from './storage-limits.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
@@ -181,6 +182,7 @@ interface Lift {
   readonly role: 'both' | 'in' | 'out';
   readonly z: number;
   readonly busy: BusyTracker;
+  readonly split: TimeSplit;
   active: boolean;
   preferOut: boolean;
   down: boolean;
@@ -189,6 +191,7 @@ interface Lift {
 interface Shuttle {
   readonly mover: Mover;
   readonly busy: BusyTracker;
+  readonly split: TimeSplit;
   readonly retrieveQueue: Load[];
   active: boolean;
   preferRetrieve: boolean;
@@ -309,6 +312,12 @@ export class StorageAisle implements FlowNode {
   private reservedCount = 0;
   /** Loads on a shuttle between two slots: stored, but in none (the place they go to is reserved). */
   private aloft = 0;
+  // What limits the aisle (storage-limits.ts): read-only bookkeeping.
+  private readonly startedAt: number;
+  private readonly inSplit: TimeSplit;
+  private readonly outSplit: TimeSplit;
+  private readonly storedBy: number[];
+  private readonly retrievedBy: number[];
 
   /** The policy in use, if any (`StorageAisleOptions.policy`). */
   readonly policy: StoragePolicy | null;
@@ -393,6 +402,11 @@ export class StorageAisle implements FlowNode {
     this.outBuf = Array.from({ length: this.levels }, () => []);
     this.inBufReserved = new Array<number>(this.levels).fill(0);
     this.outBufReserved = new Array<number>(this.levels).fill(0);
+    this.startedAt = sim.time;
+    this.inSplit = new TimeSplit(sim.time);
+    this.outSplit = new TimeSplit(sim.time);
+    this.storedBy = Array.from({ length: this.levels }, () => 0);
+    this.retrievedBy = Array.from({ length: this.levels }, () => 0);
 
     const liftCount = opts.lifts ?? 1;
     const mkLift = (role: Lift['role'], z: number): Lift => ({
@@ -400,6 +414,7 @@ export class StorageAisle implements FlowNode {
       role,
       z,
       busy: new BusyTracker(sim.time),
+      split: new TimeSplit(sim.time),
       active: false,
       preferOut: false,
       down: false,
@@ -409,6 +424,7 @@ export class StorageAisle implements FlowNode {
     this.shuttleList = Array.from({ length: this.levels }, () => ({
       mover: new Mover(this.handoverX, this.shuttleSpec),
       busy: new BusyTracker(sim.time),
+      split: new TimeSplit(sim.time),
       retrieveQueue: [],
       active: false,
       preferRetrieve: true,
@@ -557,6 +573,25 @@ export class StorageAisle implements FlowNode {
   shuttleUtilisation(level: number): number {
     const s = this.shuttleList[level];
     return s ? s.busy.utilisation(this.sim.time) : 0;
+  }
+
+  /**
+   * What limits the aisle so far: each shuttle's, lift's and front place's time split into busy, blocked, starved,
+   * waiting and down; each group's score (busy plus blocked share of its most active member); `limitedBy`, the group
+   * with the highest score and any other within `margin` (default 0.05, five percentage points), or `['work']` when
+   * none is busy or blocked half the time; and storages and retrievals per hour per level and per shuttle
+   * (docs/equipment.md, "What limits an aisle").
+   */
+  limits(opts: { margin?: number } = {}): AisleLimits {
+    const margin = opts.margin ?? 0.05;
+    if (!(typeof margin === 'number' && margin >= 0 && margin <= 1)) throw new RangeError(`"${this.id}": limits margin must be a share from 0 to 1 (got ${String(margin)})`);
+    const t = this.sim.time;
+    return aisleLimits({
+      aisle: this.id, elapsed: t - this.startedAt, margin,
+      shuttles: this.shuttleList.map((s) => s.split.read(t)), lifts: this.liftList.map((l) => l.split.read(t)),
+      infeed: this.inSplit.read(t), outfeed: this.outSplit.read(t),
+      stored: this.storedBy.slice(), retrieved: this.retrievedBy.slice(),
+    });
   }
 
   /** Where a load is inside this aisle (or null if it is not here). */
@@ -953,11 +988,26 @@ export class StorageAisle implements FlowNode {
   // ------------------------------------------------------------ dispatching
 
   private dispatch(): void {
-    for (const lift of this.liftList) if (!lift.active && !lift.down) this.dispatchLift(lift);
+    const t = this.sim.time;
+    for (const lift of this.liftList) {
+      if (!lift.active && !lift.down) this.dispatchLift(lift);
+      else if (!lift.active) lift.split.set(t, 'down');
+    }
     for (let lv = 0; lv < this.levels; lv++) {
       const sh = this.shuttleList[lv] as Shuttle;
       if (!sh.active && !sh.down) this.dispatchShuttle(sh, lv);
+      else if (!sh.active) sh.split.set(t, 'down');
     }
+    this.trackFront();
+  }
+
+  /** The infeed waits while it holds loads; the outfeed is blocked while `output` won't take its first load, busy while that place clears. */
+  private trackFront(): void {
+    const t = this.sim.time;
+    this.inSplit.set(t, this.infeed.length ? 'waiting' : 'starved');
+    if (this.outfeed.length) this.outSplit.set(t, 'blocked');
+    else if (t < this.outClearAt) this.outSplit.set(t, 'busy', this.outClearAt);
+    else this.outSplit.set(t, 'starved');
   }
 
   /** Announce a shuttle's or a lift's move of `load` within the aisle. */
@@ -1069,14 +1119,19 @@ export class StorageAisle implements FlowNode {
     }
     const canIn = inProbe;
     const canOut = outLevels.length > 0;
-    if (!canIn && !canOut) return;
+    if (!canIn && !canOut) {
+      // waiting: a load on the infeed with no level to go to yet, or loads in the out-buffers and no room at the outfeed
+      const wait = (role !== 'out' && this.infeed.some((l) => !this.claimed.has(l))) || (role !== 'in' && outRoom <= 0 && this.outBuf.some((b) => b.some((l) => !this.claimed.has(l))));
+      lift.split.set(this.sim.time, wait ? 'waiting' : 'starved');
+      return;
+    }
     let doOut = canOut && (!canIn || lift.preferOut);
     if (this.policy?.lift) {
       const pick = this.policy.lift(
         { aisle: this, lift: liftIdx, role, height: y, canIn, canOut, infeedWaiting: this.infeed.filter((l) => !this.claimed.has(l)).length, outLevels: outLevels.slice(), alternate: doOut ? 'out' : 'in' },
         this.context('lift'),
       );
-      if (pick === null) return;
+      if (pick === null) return lift.split.set(this.sim.time, 'waiting');
       if (pick !== undefined) {
         if ((pick === 'out' && !canOut) || (pick === 'in' && !canIn) || (pick !== 'in' && pick !== 'out')) throw new Error(`${this.id}: lift policy chose "${String(pick)}", which is not possible now`);
         doOut = pick === 'out';
@@ -1085,6 +1140,7 @@ export class StorageAisle implements FlowNode {
     lift.preferOut = !doOut;
     lift.active = true;
     lift.busy.set(this.sim.time, true);
+    lift.split.set(this.sim.time, 'busy');
     const h = this.liftSpec.handlingTime;
 
     if (!doOut) {
@@ -1176,6 +1232,7 @@ export class StorageAisle implements FlowNode {
             }, picks.map((x) => x.load));
             this.liftDone(lift);
             this.releaseOutfeed();
+            this.trackFront();
           });
         });
         return;
@@ -1186,8 +1243,13 @@ export class StorageAisle implements FlowNode {
       // at feedX), it takes nothing there until the outfeed is empty and its last load has moved clear
       const shared = Math.abs(this.levelY(level) + this.slotOffset - this.transferHeight) < 0.3 && Math.abs(this.liftX - this.feedX) < BUFFER_PITCH && Math.abs(lift.z + this.inZ) < 0.3;
       const clear = (go: () => void): void => {
-        if (shared && (this.outfeed.length > 0 || this.sim.time < this.outClearAt)) this.after(Math.max(0.05, this.outClearAt - this.sim.time), () => clear(go));
-        else go();
+        if (shared && (this.outfeed.length > 0 || this.sim.time < this.outClearAt)) {
+          lift.split.set(this.sim.time, 'blocked');
+          this.after(Math.max(0.05, this.outClearAt - this.sim.time), () => clear(go));
+        } else {
+          lift.split.set(this.sim.time, 'busy');
+          go();
+        }
       };
       this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => clear(() => {
         this.note(on, 'reached');
@@ -1212,6 +1274,7 @@ export class StorageAisle implements FlowNode {
   private liftDone(lift: Lift): void {
     lift.active = false;
     lift.busy.set(this.sim.time, false);
+    lift.split.set(this.sim.time, 'starved');
     if (lift.down) this.park(lift);
     this.dispatch();
   }
@@ -1256,6 +1319,8 @@ export class StorageAisle implements FlowNode {
     const canRetrieve = sh.retrieveQueue.length > 0 && outRoom && !stuck;
     const canStore = !!inbound;
     if (!canRetrieve && !canStore) {
+      // waiting: requests it cannot serve yet (out-buffer full, deep loads walled in); else starved
+      sh.split.set(this.sim.time, sh.retrieveQueue.length ? 'waiting' : 'starved');
       this.compact(sh, level);
       return;
     }
@@ -1265,7 +1330,7 @@ export class StorageAisle implements FlowNode {
         { aisle: this, level, canStore, canRetrieve, inbound: inbound ?? null, retrieveQueue: sh.retrieveQueue.slice(), alternate: doRetrieve ? 'retrieve' : 'store' },
         this.context('shuttle'),
       );
-      if (pick === null) return;
+      if (pick === null) return sh.split.set(this.sim.time, 'waiting');
       if (pick !== undefined) {
         if (pick === 'store') {
           if (!canStore) throw new Error(`${this.id}: shuttle policy chose to store on level ${level}, but nothing is waiting`);
@@ -1280,6 +1345,7 @@ export class StorageAisle implements FlowNode {
     sh.preferRetrieve = !doRetrieve;
     sh.active = true;
     sh.busy.set(this.sim.time, true);
+    sh.split.set(this.sim.time, 'busy');
     const h = this.shuttleSpec.handlingTime;
 
     if (!doRetrieve && inbound) {
@@ -1309,6 +1375,7 @@ export class StorageAisle implements FlowNode {
               this.spot.set(load, { k: 'slot', slot });
               load.log(this.sim.time, this.id, 'stored');
               this.sim.metrics.mark(`${this.id}.stored`, this.sim.time);
+              this.storedBy[level]!++;
               this.opts.onStored?.(load, this.sim);
               this.shuttleDone(sh);
             });
@@ -1325,6 +1392,7 @@ export class StorageAisle implements FlowNode {
       this.requested.delete(load);
       sh.active = false;
       sh.busy.set(this.sim.time, false);
+      sh.split.set(this.sim.time, 'starved');
       this.dispatchShuttle(sh, level);
       return;
     }
@@ -1342,6 +1410,7 @@ export class StorageAisle implements FlowNode {
           q.unshift(blocker, load);
           sh.active = false;
           sh.busy.set(this.sim.time, false);
+          sh.split.set(this.sim.time, 'starved');
           this.dispatchShuttle(sh, level);
           return;
         }
@@ -1351,6 +1420,7 @@ export class StorageAisle implements FlowNode {
           sh.retrieveQueue.unshift(load);
           sh.active = false;
           sh.busy.set(this.sim.time, false);
+          sh.split.set(this.sim.time, 'waiting');
           return;
         }
         this.relocate(sh, level, front, to, () => this.retrieveFrom(sh, level, load, slot));
@@ -1377,6 +1447,7 @@ export class StorageAisle implements FlowNode {
         if (!load || this.reserved[front] || this.slots[back] || this.reserved[back] || this.requested.has(load)) continue;
         sh.active = true;
         sh.busy.set(this.sim.time, true);
+        sh.split.set(this.sim.time, 'busy');
         this.sim.metrics.inc(`${this.id}.compactions`);
         this.relocate(sh, level, front, back, () => this.shuttleDone(sh));
         return;
@@ -1438,6 +1509,7 @@ export class StorageAisle implements FlowNode {
             this.note(act, 'ended');
             this.outBufReserved[level] = (this.outBufReserved[level] as number) - 1;
             this.shifting(buf, () => { buf.push(load); this.spot.set(load, { k: 'outBuffer', level }); }, [load]);
+            this.retrievedBy[level]!++;
             this.shuttleDone(sh);
           });
         });
@@ -1448,6 +1520,7 @@ export class StorageAisle implements FlowNode {
   private shuttleDone(sh: Shuttle): void {
     sh.active = false;
     sh.busy.set(this.sim.time, false);
+    sh.split.set(this.sim.time, 'starved');
     this.dispatch();
   }
 }

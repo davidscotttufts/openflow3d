@@ -14,7 +14,7 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | `dock` | `TruckDock` | Inbound or outbound truck door |
 | `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
 | (code only) | `Buffer` | A waiting area with no travel time |
-| (code only) | `VerticalLift` | A vertical conveyor between levels |
+| `lift` | `VerticalLift` | A vertical conveyor lift between conveyor levels (in the scenario format since 1.4) |
 | `stacker` | `StackerCrane` | Unit-load stacker crane, one per aisle, from `openflow3d/equipment-extra` (experimental; [equipment-extra.md](equipment-extra.md)) |
 | `cubegrid` | `CubeGrid` | Cube-grid storage: stacked bins, robots on top, ports at the edge, from `openflow3d/equipment-extra` (experimental) |
 | `tugger` | `TuggerTrain` | Tugger (milk-run) trains on a fixed route, on a timetable or when full, from `openflow3d/equipment-extra` (experimental) |
@@ -65,7 +65,15 @@ Give their ids wherever a node id is expected.
 - **Capacity:** a full belt carries 3600 × `speed` / (load length + `spacing`) loads an hour, less what rounding to the time step takes: with 0.6 m totes, `spacing` 0.1 and the default `dt` of 0.02 s, about 1% at 0.5 m/s, 3% at 1 m/s and 8% at 2 m/s (a smaller `dt` loses less). At 0.5 m/s the ideal is 2,571 an hour. Belts joined end to end in a straight line carry the same. Junctions and turns carry less. In right-angle tests at 1 m/s with 10 m belts, a divert passed about 95% of the belt's rate with every load going straight on and 81% with every other load turning off, a merge 94% with one busy approach and 83% with two taking turns, and a 90° corner between two belts 71%. That is the most a right-angle corner can pass: loads turn on the spot there, so two of them need their length plus their width from centre to centre (1 m for a 0.6 × 0.4 m tote), and a corner passes at most 3600 × `speed` / (length + width) an hour, whatever the `spacing`, as long as that is smaller than the width. An arc passes more: with those totes 80% at a radius of 0.5 m, 84% at 1 m, 90% at 2 m and 93% at 3 m, within 2% of what keeping the gap on the bend allows. A short belt after a merge or divert lowers this: with 3 m, the divert passes 80% and the merge 78%.
 - **Junctions:** a track takes a load from a source, or from a track whose only exit it is, once the load ahead is its length plus `spacing` on. Where tracks merge or divide, or equipment (a station, an aisle, a dock) leads in, it takes a load only when the whole load fits, plus what it needs to clear the junction. Where only belts and sources lead in, that room may also be room that will open up: the load goes in if it would still come to rest clear of the junction with everything ahead of it queued to the end of the belt. So a queue never leaves a load standing across a merge or divert, and a moving belt isn't held back. Tracks in a loop keep the stricter rule, because a loop filled that tightly locks up sooner. A load from outside joins a loop of tracks only while the loop keeps enough free length for its loads to go round; a full one can stand still for good, because the loads at its exits may all be for another exit. So an infeed waits when the loop is nearly full (the first load always gets in). This holds where a track leads into the loop; equipment that puts its loads straight onto a loop isn't held back, so lead it in over a track. Loads near a junction move only where they are clear in 3D, and approaches to a merge take turns through the crossing. The crossing is worked out for each pair of load sizes, so a small load waits clear of a big one on the other approach; and the load behind one that turns onto its exit keeps clear of where that load will stand once turned (a load wider than it is long sticks out further back after a right-angle turn). An approach that turns more than 90° onto the exit leans over the exit beyond its start; its loads then also keep out of the way of loads still to come along the exit behind them, and a load waits to leave a merge while one on another approach stands in its way further along. Where the exit turns soon after the merge, or an approach ends in a bend, the back of a long load swings sideways as it goes round; loads on the approaches also keep out of that swing. The same holds at a divert whose exits bend at once: a load turning onto one exit swings its back corner over the end of the feeder, so the next load, bound for another exit, waits out of that swing, and loads just after the divert wait for one further along another exit to swing clear. A seeded fuzz of 15 such diverts (`test/core-round7.test.ts`: two or three arcs 30° to 70° apart, belts at different speeds, mixed and wide loads) runs with no overlaps and no lockups. A track that turns back more than 150° onto its exit runs back over it: connecting it raises a warning that says how to fix the layout (end the feeder with an arc so it meets the exit at 150° or less, or join it further along from the side), and until then its loads can touch loads on the exit or hold up the other approaches for long. The merge keeps loads apart over the last 3 m of each approach, or further back where the biggest loads seen so far on the approaches could touch (two narrow-angle feeders carrying loads wider than the belt take turns from where those loads first meet). Two approaches whose belts overlap before the last 3 m (feeders within about 10° of each other) raise a warning, as their loads will touch: spread them apart, or join one into the other first. With three or more approaches, a load held back by one approach also waits clear of the others, so the approaches can't each hold the merge against the next for ever. Four layouts are outside what the merge can keep apart, and each raises a warning when it is built or when the first load big enough arrives: a turn over 150°; an approach whose start lies beside its exit, so loads moving along the exit pass within reach of loads at that start; an approach that passes so close to its exit away from the junction that its loads reach over the exit; and a track that ends where another starts without leading into it (an infeed joining a main line just where a spur leaves it), whose waiting loads sit on the other's first metre. Connect such an infeed to the spur too, and it is part of that junction: where two approaches share two exits, their merge zones overlap at the fork and count as one, so the first load into either keeps both until it is through. There a load passing the corner of one approach can still graze a load waiting near the end of the other by up to about 1 cm for a few hundredths of a second, because the edge of the merge zone is found in 5 cm steps: a fuzz of 50 such rings over 600 s each (`test/helpers/junction-ring.ts`) showed it twice. `loadOverlaps` reports it; flow isn't affected and no warning is raised. A load on an approach also keeps clear of where a load that just turned onto the other exit is about to swing. Junctions turning up to 150° are collision-free with any load sizes unless one of these warnings is raised. A seeded fuzz of 60 random merges (`test/merge-fuzz.test.ts`: up to 150°, two or three approaches, mixed belt speeds, sizes and policies) runs with no overlaps and no lockups apart from the layouts that warn. A wider one (`test/merge-fuzz-wide.test.ts`) runs 2 to 5 approaches turning 5° to 175°, straight or ending in an arc, exits that are straight or turn, belt speeds of 0.3 to 2 m/s, loads up to 1.2 × 0.8 m (wider than the belt), all three policies, and in half the layouts a divert at the end of the exit (a spur turning 15° to 90° off, at its own speed): every layout either warns or runs with no overlaps and no lockups. A second search (`test/merge-ring.test.ts`) looked for a two-approach ring (two loads on one approach, one on the other, each waiting for the next) and found none: entries against a bigger load lie earlier on both approaches, so the two conditions it needs pull opposite ways. That search runs two approaches of mixed lengths, speeds and very mixed sizes (up to 0.9 × 0.7 m) under every policy.
 - **Merge policy:** `mergePolicy` on the track the others lead into says who goes first when loads wait on two approaches at once. `"first-come"` (the default up to 1.0.0-rc.8) keeps the merge for the approach whose load got there first; on a saturated merge its loads keep coming, so another approach can wait a long time (at 0°/90° with mixed sizes and a load offered every 0.5 s on each, 345 loads against 0 in 5 minutes). `"alternate"` (the default) makes the approaches take turns, in proportion to each feeder's `mergeWeight` (default 1; weight 2 gets two turns for every one), which gives 140 against 138 in the same case (`test/merge-policy.test.ts` pins both figures). Taking turns costs a saturated merge some capacity, because its loads can't follow each other closely (see Capacity above). `"priority"` lets the feeder with the higher `mergePriority` (default 0) go first whenever its loads wait or are coming up to the end; the others get the gaps. Under every policy a load already in another approach's way finishes crossing first, so the policies never lock a merge up. Where two approaches share two exits with different policies, each load follows the policy of the exit it takes. A `Source` that outputs onto a track that other tracks also lead into waits while a load coming off one of them, or one that just turned off at a divert there, would touch its load.
-- **Merge clearance:** `mergeClearance` (m, 0 to 1, default 0) on the track the others lead into keeps that much extra clear gap around loads in its merge zone: a load waiting on one approach stops that much further short of a load on another approach, or of one that has just landed on the merge. Use it where loads are drawn turning as they come in, whose corners swing beyond their box: a 0.6 × 0.4 m tote turning on the spot reaches 0.06 m past its length. JavaScript API only (not in the scenario format).
+- **Merge clearance:** `mergeClearance` (m, 0 to 1, default 0) on the track the others lead into keeps that much extra clear gap around loads in its merge zone: a load waiting on one approach stops that much further short of a load on another approach, or of one that has just landed on the merge. Use it where loads are drawn turning as they come in, whose corners swing beyond their box: a 0.6 × 0.4 m tote turning on the spot reaches 0.06 m past its length. In the scenario format too. What changes: timing (the gaps a merge accepts).
+- **Swept merge clearance:** `mergeSweep: true` on the track the others lead into keeps each load in its merge zone clear as a square as wide as its diagonal D = √(length² + width²), all it sweeps turning on the spot, instead of its box: a side load then enters the merge (D − length) / 2 earlier (0.06 m for a 0.6 × 0.4 m tote); `mergeClearance` adds to that on every side. A side load meeting a load that has just landed on the exit enters the merge zone (D + W) / 2 before the junction, where W is the landed load's width (`test/motion-timing.test.ts` checks this to the 5 cm the zone is found in). Default `false`. What changes: timing.
+- **Arrivals that find no room:** a source keeps one arrival waiting while its output has no room, and drops the arrivals that come meanwhile (counted in `<source>.blocked`; the check "arrivals turned away" warns). A track takes the next load from a source once the one ahead is its length plus `spacing` on: 0.81 s for a 0.6 m tote at the default 0.8 m/s and 0.05 m. Random arrivals bunch, so at 360 an hour (one every 10 s on average) about three arrivals in a thousand come as the third within that time and are dropped, on a line with plenty of room. To keep them, put a station with a `capacity` (the places to wait) and `processTime: 0` between the source and the belt as a queue; the "station places" check leaves such a station out. A faster first belt or a smaller `spacing` there makes fewer drops but doesn't stop them at higher rates: over five one-hour runs of 0.6 m totes onto a 10 m belt, 900 arrivals an hour dropped 84 with nothing in front, 30 with the belt at 1.6 m/s instead of 0.8, and none with a queue of 10 places; 1800 an hour dropped 665, 193 and none. Many dropped arrivals mean the line after the source is full.
+- **A track with no exits** keeps every load that reaches its end: it fills, then holds up whatever feeds it. `staticChecks` warns about a track with no `exits` that something leads into (`settings`). An aisle's outfeed doesn't count as leading in unless an order stream releases from that aisle (`release.from`), as that is the only way loads leave an aisle in a scenario. Give it exits, a sink if loads should leave the model.
+
+**Motion timing** (opt-in: each is off by default, and off changes nothing: every example scenario gives the same KPIs, events and run fingerprint, and proofs made by 1.2 still verify). Each changes timing, so a scenario that sets one has a different digest and its results differ:
+
+- **Right-angle transfer:** `transferTime` (s, 0 to 600 in the scenario format) makes the end of a track a transfer with a stopper: each load stops there and, once its exit can take it, is lifted and turned for that long before it leaves at 90° onto its exit. `transferAccel` (m/s², above 0, up to 50) adds braking into the stopper and speeding up out of it, as the time they lose against running through: v / (2a) braking from the track's speed v, and w / (2a) speeding up to the exit's speed w. The next load waits behind. On a saturated belt into a free exit, a cycle is (length + `spacing`) / v + v / (2a) + `transferTime` + w / (2a), so it passes 3600 / cycle loads an hour (0.6 m totes, 0.05 m gap, 0.5 m/s into 2 m/s, 2 s and 1 m/s²: 4.55 s, 791 an hour), within one time step a cycle.
+- **Timed hand-over:** `handoverTime` (s, 0 to 600, or `"length"`) on a track: a load takes that long to roll off its end onto the next node (a track, a station, any equipment), starting once that node can take it. The load holds the track's end meanwhile, so the next load waits behind it, and it moves on only if the next node can still take it when it is over (a station starts work then). `"length"` is the time its length takes at the slower of the two belts' speeds (the track's own speed into equipment). A saturated belt into a faster one passes 3600 / ((length + `spacing`) / v + h) an hour; into a station with process time p, 3600 / (p + h). It adds to a transfer's time on the same track.
 - An `arc` takes an optional third number, a rise: a spiral is one arc of several turns.
 - `climb` makes inclines and declines.
 
@@ -124,6 +132,7 @@ Utilisation is the share of carriers that are loaded.
 - `operator: "none"` is a machine, drawn closed with no person. `operatorAt: [x, z]` places the operator in the station's frame. Workstations take `operatorAt` too.
 - **Utilisation** is the share of time at least one load is at the station and not yet processed. Without a crew that is processing time. **With a `crew`** it also includes the time each load waits for a person to be free and to walk there; that part is in the stat `<id>.operatorWait` (per load). The people's own busy time is `crew.utilisation()` (or `<crew>/person/<i>`).
 - With a `crewSkill`, the crew must have someone with that skill, or the station throws when it is built.
+- **Entry motion:** `entryTime` (s, 0 or more; up to 600 in the scenario format) and `entrySpeed` (m/s, above 0; up to 10) make each load take `entryTime` + length / `entrySpeed` seconds to move into its place before work starts. It holds its place meanwhile (it counts against `capacity`) but the station isn't busy yet, and a crew is called only once it is in. A station of capacity 1 fed without a gap then finishes 3600 / (process time + entry) loads an hour. Default: none. What changes: timing.
 - **Tracks into a station:** while the station can't take it, the next load waits on its track clear of each load at the station (at that load's own size and position) and of where those loads will leave along the station's `output`. With `capacity` above 1, a load counts the places the loads ahead of it on the track will take, so the one behind waits too. Lay the track out to end a load length short of the station (half a load where the station turns the load across the track, as in the goods-to-person and fulfilment-centre examples), and the `output` to start as far past it: then the next load waits right beside the one being processed. A track that ends at the station's position makes each load wait that far back and come up after the station frees, which costs throughput (598 → 545 loads an hour for a 6 s process fed at 1 m/s with 0.6 m loads, pinned in `test/equipment-r7.test.ts`). With `capacity` above 1, end the track clear of the grid of places, not only of the station's position: a track that ends among them makes each load brush a held load for a moment as it arrives.
 - **Routing through stations:** a station's `output` counts as its exit for routing by destination, so a load for a node beyond two parallel stations goes to one that is up, and a failed station is routed around. A way through a station counts 1000 extra hops, so a load is sent through one only when no way around leads to its destination. `new Simulation({ routeThroughStations: false })` routes as 1.0-rc.5 and earlier did: routing stops at a station.
 
@@ -258,6 +267,7 @@ unloaded and loaded again, see [operations](operations.md).
 - **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
 - **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
 - **Checked options:** `yaw` must be finite and `output` a node; `shuttle` and `lift` must be objects, `onStored` and `onRetrieved` functions; `levels`, `bays` and the capacities are bounded (see the checks at the top). `aisle.fits(size)` throws for a size that isn't one. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
+- **Feed side and place** (in the scenario format since 1.4): `inSide` (1 or −1, default −1) is the side of the aisle, on its local z, that the in-feed, in-buffers and in-lift are on; the out ones are on the other side. `feedX` (metres along the front from the aisle's start, default −0.8) is where the feeds' first place is (later places queue towards the start); given, the lift(s) stand there too and the feeds hand over to them sideways. `frontCrosswise` (default false): a load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it. Left out, the aisle is built exactly as before.
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3). The queues are drawn 0.7 m apart from x = −0.8 in the aisle's frame, so end the feeding track, and start the output track, at x = −(1.2 + 0.7 × (`queueCapacity` − 1)) or further out: −2.6 for 3 places, −4.7 for 6. A track that reaches further in is drawn under the queue; results are the same.
 - **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load. That happens when the level was full to start with (`place`, `fill`), and also in ordinary running when the level's free slots are all held for loads already on their way in from the infeed; the deep load is then served once one of those loads is stored or another slot frees up. New loads never take the last free slot on a level of a double-deep aisle, and they never go in front of a requested deep load, so this wait does not turn into a deadlock. A double-deep aisle so takes one load per level fewer from its infeed than it has slots; `freePlaces` still counts every empty slot.
@@ -269,6 +279,53 @@ unloaded and loaded again, see [operations](operations.md).
 - **Inbound:** a trip drops loads at each of their levels on the way up.
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
+
+### What limits an aisle
+
+`aisle.limits()` says which part of the aisle holds it back. `openflow3d run <scenario> --limits` prints it for every
+aisle, and with `--json` adds it as `"aisles": { "<id>": … }`. Without `--limits` the output is the same as before.
+
+```ts
+import type { StorageAisle } from 'openflow3d';
+declare const aisle: StorageAisle;
+
+const l = aisle.limits();                    // or aisle.limits({ margin: 0.1 })
+console.log(l.limitedBy, l.text);            // ['lifts', 'shuttles'] "lifts and shuttles, 81% vs 80%"
+console.log(l.groups.lifts.members[0]);      // { id: 'lift/0', busy, blocked, starved, waiting, down, utilisation, active }
+console.log(l.perLevel.retrievalsPerHour.mean, l.perShuttle.retrievalsPerHour.mean);
+```
+
+- **Time split.** Each shuttle (`shuttle/<level>`), lift (`lift/<i>`) and front place (`infeed`, `outfeed`) has its
+  seconds split five ways, adding up to the time since the aisle was built:
+  - **busy:** moving or handling a load;
+  - **blocked:** holding a finished load it cannot hand on: the outfeed while `output` won't take its first load, or a
+    lift at an outfeed place that is still taken. A shuttle or lift books the place it delivers to before it starts,
+    so a shuttle is never blocked;
+  - **starved:** idle with nothing to do;
+  - **waiting:** idle with work it cannot start because something else holds it up: a shuttle with requests but a full
+    out-buffer (waiting for the lift) or only walled-in deep loads; a lift with an infeed load but no level with
+    in-buffer room (waiting for the shuttles), or with out-buffer loads but no room at the outfeed; the infeed while it
+    holds loads (waiting for a lift); any of them when a policy chose to wait;
+  - **down:** out of service (`setShuttleDown`, `setLiftDown`, failures).
+  The outfeed is busy while its place clears (a load moving its own length away at the output's speed). The split is
+  bookkeeping only: it adds no events and draws no random numbers, so a run is the same with or without it.
+- **Groups and `limitedBy`.** Each group (`shuttles`, `lifts`, `front`) has a `score`: the busy plus blocked share of
+  its most active member (loads on one level can use only that level's shuttle, and an in-lift and an out-lift carry
+  different loads, so one saturated member already limits). `utilisation` gives the busy share's mean and maximum over
+  the members. `limitedBy` lists the group with the highest score, and any other within `margin` of it (default 0.05,
+  five percentage points), highest first, so `limitedBy[0]` is always the top group. When no group's score reaches
+  `AISLE_WORK_THRESHOLD` (0.5) it is `['work']`: no part is busy or blocked even half the time, the aisle is mostly
+  starved and would take more work.
+- **Rates per level and per shuttle.** `perLevel` and `perShuttle` give storages and retrievals per hour (mean, lowest
+  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. Today each level has its own shuttle, so
+  the two are the same. When one shuttle serves several levels, each level gets only its share of that shuttle's
+  cycles: before comparing a model with a quoted rate, check that both count the same thing.
+- **Cycle times.** test/storage-cycle.test.ts checks shuttle and lift cycles against hand-computed figures (trapezoid
+  t(d) = d/v + v/a when d ≥ v²/a, else 2√(d/a)). With the defaults: a retrieval 10 m from the handover takes
+  2 × 6 s + 2 × 3 s = 18 s; the mean single cycle over the default 15 m aisle is 16.29 s, 221 an hour per shuttle; a
+  lift's mean single cycle over 8 levels is 6.32 s, 570 an hour per lift. With 4 m/s, 2 m/s², 3 s and a 30 m rack, a
+  double cycle (store, then retrieve) is 4L/(3v) + 3v/a + 4 transfers = 28 s by the closed form, 27.9 s summed exactly
+  over every pair of slots: about 129 storages and 129 retrievals an hour per shuttle.
 
 ## Failures
 
@@ -319,7 +376,29 @@ const pool = new Buffer(sim, { id: 'pool', output: station, capacity: 50, positi
 
 ## Vertical lift
 
-A carriage running up and down a mast between transfer levels. Code only.
+A carriage running up and down a mast between transfer levels. In a scenario it is the node type `lift` (since 1.4); in code, the class `VerticalLift`.
+
+```json
+{ "type": "lift", "id": "vl", "position": [0, 0, 0], "yaw": 0,
+  "levels": [
+    { "height": 0.8, "output": "out-l1" },
+    { "height": 3.8, "output": "out-l2", "to": "L3" },
+    { "height": 6.8, "output": "out-l3" }
+  ],
+  "carriage": { "loads": 1, "pitch": 0.7 }, "speed": 2, "accel": 2, "transferTime": 1.5, "queueCapacity": 2 }
+```
+
+- **Levels** are named `L1`, `L2`, … in list order, each at its own `height` (metres, world y; any order, but the static checks warn when they are not lowest first). `output` is where loads that leave at the level go; a level without one only takes loads on.
+- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
+- **Where a load leaves**, at any of N levels: toward its `dest` (the level whose output is the dest, or the one fewest hops from it); a load without a dest leaves at its level's `to` (`"L3"`, which must have an output) if it has one, else at the first other level with an output.
+- **Options** as the class's: `carriage` (`loads` 1–3, `pitch`), `speed`, `accel`, `transferTime`, `queueCapacity` (each level's inlet), `boardingWait`. Each is checked with its path (`nodes[4].levels[1].height: is 0.8 m, as levels[0] is; each level needs its own height`).
+- **Figures:** `{ "utilisation": "vl" }` is the carriage's busy share, as for other equipment; counter `vl.moved`; the lift's id is a failure target.
+- **Time for one load**, the carriage waiting at its level: `transferTime` on, the move, `transferTime` off. A move of d metres takes d / `speed` + `speed` / `accel` when d ≥ `speed`² / `accel`, else 2√(d / `accel`). With the defaults, 0.8 m → 6.8 m takes 1.5 + 4 + 1.5 = 7 s; one fetched from another level first adds that move (`test/scenario-lift.test.ts` checks six such trips between four levels).
+- **Static checks** (`openflow3d check`): levels out of height order, a level nothing feeds that has no output, and a lift with no output at all.
+- **Drawn** by the 3D view and the pages like a lift built in code. The layout editor shows its fields; it has no palette entry for it yet. A live view in a worker (`WorkerTimeline`) of a scenario with a lift needs `worker-extra.js` (`workerScriptFor(scenario, 'live')` says so): `live-worker.js` has no room for it, and its carriage does not move in a worker-driven view yet.
+- Example: [examples/scenarios/lift-three-levels.json](../examples/scenarios/lift-three-levels.json), three conveyor levels joined by one lift.
+
+In code:
 
 ```ts
 const lift = new VerticalLift(sim, { id: 'vl', position: vec3(5, 0, 0), levels: [0.8, 4.3, 7.8],
@@ -330,7 +409,8 @@ feed.connect(lift.inlet(0));
 
 - **Levels:** `levels` lists the heights, all different, in any order; a level's number is its place in the list. `setOutput(level, node)` and `inlet(level)` throw on a level the lift doesn't have.
 - **Inlets:** connect tracks to `lift.inlet(level)` (id `<id>.in<level>`); each holds `queueCapacity` loads.
-- **Serving:** the carriage fetches from the inlet whose front load has waited longest, takes up to `carriage.loads` (1–3) that leave at the same level, moves with trapezoid motion (`speed`, `accel`), and hands them to that level's outlet (`output(level)`, or `setOutput`).
+- **Serving:** the carriage fetches from the inlet whose front load has waited longest, takes up to `carriage.loads` (1–3) that leave at the same level, one after another in the order they came (`transferTime` each), moves with trapezoid motion (`speed`, `accel`), and hands them to that level's outlet (`output(level)`, or `setOutput`). Saturated, with n loads a trip between two levels, it moves n × 3600 / (2 × travel + 2 × n × `transferTime`) loads an hour, where travel is h / `speed` + `speed` / `accel` over a height h it reaches full speed on (2√(h / `accel`) otherwise).
+- **Boarding wait:** `boardingWait` (s, 0 or more) keeps a carriage with room left at the level it boards from for up to that long when nobody else waits there, so the next load can board too (counted afresh after each load boards); it counts as busy while it waits. Loads that come further apart than that go one a trip. Default: none (it sets off at once). What changes: timing (loads per trip, and so when they arrive). Code only, like the lift.
 - **Where a load leaves:** `route(load, from, lift)` returns a level; by default, the outlet fewest hops from `load.dest`, also while the way on from there is down (the load waits for the repair). If no outlet leads to its destination, it takes the first one other than the level it came in at, with a warning. A `route` that names a level with no outlet throws, naming the lift, the load and the level, because the load could never leave and would block its inlet.
 - **No outlet:** a lift with no outlet at any level raises a warning when a load waits at an inlet, since nothing could ever leave; set one with `setOutput` and it carries on.
 - **Failures:** the lift's id is a failure target: inlets take nothing and the carriage stops after delivering what it carries.
@@ -362,6 +442,53 @@ Routes by destination are cached. Built-in equipment re-plans them whenever its 
 To draw it, add an `EquipmentRenderer` through the view's `renderers` option, or register it for every view with `registerRenderer(r)` (`openflow3d/three`).
 
 To make it a scenario node type, register it with `registerNodeKind({ type, check, build })` (experimental): `check(node, path, c)` reports problems through `c.err(path, message)` and checks references with `c.ref`, and `build(sim, node, b)` returns the node, using `b.later` for connections. The validator and the builder ask the registry about any type they don't know; `openflow3d/equipment-extra` adds its node types this way ([equipment-extra.md](equipment-extra.md)).
+
+## Equipment pose state
+
+`equipmentPose(sim, id)` says where the moving parts of a piece of equipment are at `sim.time`, for a rig that drives a model's joints (forks, doors, trays, arms) from the simulation, or for your own drawing. It reads only: it changes nothing and draws no random number, so a run's events, KPIs and fingerprint are the same whether or not you call it, and after a `Timeline` seek to a time it gives what a run that stepped there gives. To see another time, seek the timeline and call it on `timeline.sim`. It returns one record per `kind`, null for equipment with no such state (a conveyor, a station), and throws for an unknown id.
+
+Where the engine doesn't time a motion itself, the record shapes it from the phase the engine does time, and says so (`estimate`). Units: metres, seconds, radians; shares are 0–1.
+
+| Id | `kind` | Fields |
+|---|---|---|
+| a fleet | `fleet` | `vehicles`: one vehicle record per vehicle, by index |
+| `<fleet>/vehicle/<i>` | `forklift`, `amr` or `agv` (the fleet's `kind`) | `fleet`, `index`, `state` (`Vehicle.state`); `forkHeight` (m): the fork tops (forklift) or load deck (AMR, AGV) above the vehicle's floor position; `forkPhase`: `still`, `toLevel`, `atLevel`, `back`; `progress`: share of the loading or unloading time gone; `estimate` |
+| a truck dock | `dock` | `phase`: `empty`, `arriving`, `docked`, `leaving`; `truck`: 0 away to 1 at the door (`truckPosition`); `doorOpen`: 0 shut to 1 open; `leveller`: true while deployed |
+| a loop sorter | `sorter` | `style`; `discharge`: per carrier, −1 to 1 (+ to the right of travel); `tilt`: per tray, radians (`discharge` × 30°; 0 for cross-belt) |
+| a storage aisle | `storage` | `shuttles`: per level, `{ level, x, handler }` with `x` (m) along the aisle in its frame; `lifts`: per lift, `{ y }` (m) |
+| a stacker crane | `stacker` | `x`, `y` (m): the carriage in the crane's frame; `handler` |
+| a workstation | `workstation` | `operator`; `phase`: `idle`, `reach`, `grip`, `lift`, `place`; `progress`: share of the phase gone; `unit` (from 0) and `units` of the pick under way; `estimate` (always true) |
+
+A `handler` (a shuttle's telescopic arms, a stacker crane's forks) is `{ reach, extension, load, estimate }`: `reach` (m) across the aisle, + towards local +z; `extension`, |`reach`| as a share of the furthest it reaches (the centre of the deepest slot; 1.25 m for a stacker crane); `load`, the id of the load being handled, or null.
+
+What is taken from the engine and what is an estimate:
+
+- **Forks** (`estimate` true while loading or unloading). Driving or standing, `forkHeight` is the fleet's `carry.height`. The engine times loading and unloading as `handlingTime` seconds standing still and moves the load at the end; the forks go to the pick level (the pickup's place: the floor for a forklift, a stand at 0.38 m otherwise) or the put level (the start of the conveyor the drop-off hands to, else the floor) in the first 40% of that time, stay 20% (`atLevel`) and come back in the last 40%, smoothstep eased.
+- **Dock door and leveller** (estimates for the door's travel). `truck` and `phase` are the engine's. The door is open (1) and the leveller deployed while a truck is docked, and shut with none. The engine doesn't time the door: it opens over the last `min(5 s, maneuverTime / 2)` of the truck's arrival and shuts over the first as long of its departure.
+- **Sorter trays** (estimates). The engine hands a load to its chute in one step. From that moment the carrier's `discharge` goes to full over 0.2 s, holds 0.3 s and comes back over 0.5 s, towards the side the chute's conveyor leads off to (+ when it isn't a conveyor).
+- **Shuttle arms** (`estimate` false). While a shuttle moves a load between its deck and a slot or buffer, `reach` follows that load across the aisle as the engine moves it; otherwise the arms are in. The engine doesn't time the arms' empty strokes, so they are back in at once after a put and start out at a pick.
+- **Stacker forks** (`estimate` true). The engine times a pick or set-down as `handlingTime` seconds standing still; the forks go out in the first 40% (to 1.25 m towards a slot's side, 0.7 m to the P/D places), hold 20% and come back in the last 40%.
+- **Workstation** (estimates). openflow3d times a pick as one block of `units × pickTime` and computes no joint angles at a station. Each unit's time is split into reach (35%), grip (15%), lift (15%) and place (35%). For joint angles, drive an arm from `openflow3d/kinematics` (docs/kinematics.md) through these phases.
+
+```ts run
+import { Timeline, equipmentPose } from 'openflow3d'; // Simulation and buildScenario are imported in the block below
+
+// An invented dock: a truck backs up over 20 s, two pallets are unloaded a minute apart, and it leaves.
+const scenario = {
+  version: 1 as const,
+  nodes: [
+    { type: 'dock' as const, id: 'door', position: [0, 0, 0] as [number, number, number], mode: 'inbound' as const, interval: 1e6, capacity: 2, handlingTime: 60, maneuverTime: 20, output: 'out' },
+    { type: 'sink' as const, id: 'out' },
+  ],
+};
+const tl = new Timeline((sim: Simulation) => buildScenario(sim, scenario), { seed: 1 });
+tl.seek(60);
+console.log(equipmentPose(tl.sim, 'door')); // { kind: 'dock', phase: 'docked', truck: 1, doorOpen: 1, leveller: true }
+tl.seek(10);
+console.log(equipmentPose(tl.sim, 'door')?.kind); // 'dock': the door is still shut (doorOpen 0) while the truck backs up
+```
+
+The built-in 3D view doesn't draw these (its dock shutter and leveller lip switch with `docked`, and its forks stay at `carry.height`): drawing them would put this code in every page script, and some are at their size budget. A host that wants forks rising and doors opening reads `equipmentPose` each frame and moves its own model parts.
 
 ## Collision checks
 

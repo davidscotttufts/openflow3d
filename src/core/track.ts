@@ -2,7 +2,7 @@ import { type Obb, box, newObb, obbOf, obbOverlap } from './collide/shapes.js';
 import type { Load, FlowNode, LoadSize } from './load.js';
 import { type Pose, type Vec3, pose } from './math.js';
 import type { Path } from './path.js';
-import { assertOneOf, warnUnknownKeys } from './equipment/check.js';
+import { assertFinite, assertNonNegative, assertOneOf, assertPositive, assertType, warnUnknownKeys } from './equipment/check.js';
 import type { Simulation } from './simulation.js';
 import type { Station } from './equipment/station.js';
 
@@ -63,6 +63,45 @@ export interface TrackOptions {
    */
   mergeClearance?: number;
   /**
+   * As a merge: count the swept footprint of a load turning into it, not
+   * only its box. Each load in the merge zone is kept clear as a square as
+   * wide as its diagonal (a 0.6 × 0.4 m tote: 0.72 m each way), so a load
+   * waiting on one approach stops (diagonal − length) / 2 further short of a
+   * load on another; `mergeClearance` adds to that. Changes timing (gaps a
+   * merge accepts). Default false (results as before).
+   */
+  mergeSweep?: boolean;
+  /**
+   * The end of this track is a right-angle transfer with a stopper: each load
+   * stops there and, once its exit can take it, is lifted and turned for this
+   * many seconds, then leaves (at 90°, onto its exit). The next load waits
+   * behind it. A number of seconds, 0 or more (the scenario format: up to
+   * 600). Changes timing. Default: none (loads run straight on).
+   */
+  transferTime?: number;
+  /**
+   * With a transfer (`transferTime`): braking into the stopper and speeding up
+   * out of it, in m/s². Each load loses speed / (2 × transferAccel) seconds
+   * braking (this track's speed) and as much again speeding up (its exit's
+   * speed) against running straight through. Setting it alone makes a stop
+   * with no turn time. A number above 0, at most 50. Default: none (loads stop and start at once).
+   */
+  transferAccel?: number;
+  /**
+   * Timed roll-off at this track's end: a load takes this many seconds to
+   * move from here onto the next node (a track, a station, any equipment),
+   * starting once that node can take it. Both are occupied meanwhile: the
+   * load holds this track's end (the next load waits behind it) and its room
+   * on the next node, which no other track hands a load into until it is over
+   * (a station starts work then). Each load pays it, also again round a loop;
+   * if the next node can't take the load after all (it broke down), the
+   * hand-over starts again once it can. "length": the time its length takes at the slower of this
+   * track's and the next track's speeds (this track's speed for equipment).
+   * Seconds, 0 or more (the scenario format: up to 600), or "length". Adds
+   * to a transfer's time. Changes timing. Default: none (hand-overs take no time).
+   */
+  handoverTime?: number | 'length';
+  /**
    * Keep `spacing` as a real clear gap where loads queue on a bend (an arc or
    * a corner): a load stops the extra distance its corners need to clear the
    * load ahead. Default `SimulationOptions.curveSpacing` (true); false spaces
@@ -105,6 +144,19 @@ export class Track implements FlowNode {
   readonly mergeClearance: number;
   /** Whether queueing loads keep their gap on bends (`TrackOptions.curveSpacing`). */
   curveSpacing: boolean;
+  /** As a merge: whether loads in its zone are kept clear by their swept footprint (`TrackOptions.mergeSweep`). */
+  readonly mergeSweep: boolean;
+  /** Seconds a load stops at this track's end to be transferred at a right angle; 0: none (`TrackOptions.transferTime`). */
+  readonly transferTime: number;
+  /** Braking and speeding up at the transfer, m/s²; 0: at once (`TrackOptions.transferAccel`). */
+  readonly transferAccel: number;
+  /** Seconds a load takes to roll off this track's end onto the next node, "length", or 0: none (`TrackOptions.handoverTime`). */
+  readonly handoverTime: number | 'length';
+  /** The load standing at the end for a transfer or a hand-over, and when it may leave (only with one of those). */
+  declare private xfer: Load | undefined;
+  declare private xferAt: number;
+  /** The node `xfer` is being handed to, whose room is held for it meanwhile. */
+  declare private xferTo: FlowNode | undefined;
   /**
    * As a merge: how far back (m) from the junction its approaches must take turns, and the largest
    * load (length, width, height) seen on them so far, which that distance is worked out for.
@@ -150,15 +202,23 @@ export class Track implements FlowNode {
     assertOneOf(opts.id, 'style', opts.style, ['roller', 'belt'] as const);
     assertOneOf(opts.id, 'supports', opts.supports, ['legs', 'hangers', 'none'] as const);
     if (opts.router !== undefined && typeof opts.router !== 'function') throw new TypeError(`Track "${opts.id}": router must be a function`);
-    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'curveSpacing']);
+    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'curveSpacing', 'mergeSweep', 'transferTime', 'transferAccel', 'handoverTime']);
     assertOneOf(opts.id, 'mergePolicy', opts.mergePolicy, ['first-come', 'alternate', 'priority'] as const);
-    if (opts.mergeWeight !== undefined && !(typeof opts.mergeWeight === 'number' && Number.isFinite(opts.mergeWeight) && opts.mergeWeight > 0)) throw new Error(`Track "${opts.id}": mergeWeight must be a finite number above 0, got ${opts.mergeWeight}`);
-    if (opts.mergePriority !== undefined && !(typeof opts.mergePriority === 'number' && Number.isFinite(opts.mergePriority))) throw new Error(`Track "${opts.id}": mergePriority must be a finite number, got ${opts.mergePriority}`);
+    assertPositive(opts.id, 'mergeWeight', opts.mergeWeight);
+    assertFinite(opts.id, 'mergePriority', opts.mergePriority);
     this.mergePolicy = opts.mergePolicy ?? 'alternate';
     this.mergeWeight = opts.mergeWeight ?? 1;
     this.mergePriority = opts.mergePriority ?? 0;
     if (opts.mergeClearance !== undefined && !(typeof opts.mergeClearance === 'number' && opts.mergeClearance >= 0 && opts.mergeClearance <= 1)) throw new Error(`Track "${opts.id}": mergeClearance must be a number from 0 to 1, got ${opts.mergeClearance}`);
     this.mergeClearance = opts.mergeClearance ?? 0;
+    assertType(opts.id, 'mergeSweep', opts.mergeSweep, 'boolean');
+    assertNonNegative(opts.id, 'transferTime', opts.transferTime);
+    assertPositive(opts.id, 'transferAccel', opts.transferAccel);
+    if (opts.handoverTime !== 'length') assertNonNegative(opts.id, 'handoverTime', opts.handoverTime);
+    this.mergeSweep = !!opts.mergeSweep;
+    this.transferTime = opts.transferTime ?? 0;
+    this.transferAccel = opts.transferAccel ?? 0;
+    this.handoverTime = opts.handoverTime ?? 0;
     if (opts.curveSpacing !== undefined && typeof opts.curveSpacing !== 'boolean') throw new TypeError(`Track "${opts.id}": curveSpacing must be true or false, got ${JSON.stringify(opts.curveSpacing)}`);
     this.curveSpacing = opts.curveSpacing ?? sim.curveSpacing;
     this.id = opts.id;
@@ -569,7 +629,9 @@ export class Track implements FlowNode {
       if (!(e instanceof Track)) continue;
       // At a merge with a clearance (mergeClearance), this load's box grows by it on every side.
       const c = e.feeders.length > 1 ? e.mergeClearance : 0;
-      const grown = c > 0 ? ({ length: load.length + 2 * c, width: (load.width ?? load.length) + 2 * c, height: load.height } as Load) : null;
+      // With mergeSweep, it is first grown to a square as wide as its diagonal: all it can sweep turning on the spot.
+      const D = e.feeders.length > 1 && e.mergeSweep ? Math.hypot(load.length, load.width) : 0;
+      const grown = c > 0 || D ? ({ length: (D || load.length) + 2 * c, width: (D || load.width) + 2 * c, height: load.height } as Load) : null;
       const mine = grown ? loadBox(grown, at, _mineC) : _mine, was = grown && from ? loadBox(grown, from, _wasC) : _was;
       // A load already touching another may move on as long as it hits nothing new: no deadlocks.
       const blocks = (o: Load, on: Track) => hits(o, on, mine) && !(from && hits(o, on, was));
@@ -677,11 +739,13 @@ export class Track implements FlowNode {
     const oW = (other as Partial<Load>).width ?? oL;
     const oH = (other as Partial<Load>).height ?? 0.3;
     const c = exit.mergeClearance;
-    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}|${c}`;
+    const D = exit.mergeSweep ? Math.hypot(L, W) : 0;
+    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}|${c}${D ? 's' : ''}`;
     const hit = this.entryCache.get(key);
     if (hit !== undefined) return hit;
-    // (with a clearance, this load's box grows by it on every side: it then meets the others that much sooner)
-    const probe = { length: L + 2 * c, width: W + 2 * c, height: H } as Load;
+    // (with a clearance, this load's box grows by it on every side: it then meets the others that much sooner;
+    // with mergeSweep it is first a square as wide as its diagonal, all it sweeps turning on the spot)
+    const probe = { length: (D || L) + 2 * c, width: (D || W) + 2 * c, height: H } as Load;
     const oProbe = { length: oL, width: oW, height: oH } as Load;
     const refs: Obb[] = [];
     const p = pose();
@@ -1279,6 +1343,7 @@ export class Track implements FlowNode {
   remove(load: Load): boolean {
     const i = this.loads.indexOf(load);
     if (i < 0) return false;
+    if (this.xfer === load) this.endXfer();
     this.loads.splice(i, 1);
     if (load.holder === this) load.holder = null;
     return true;
@@ -1317,6 +1382,14 @@ export class Track implements FlowNode {
   /** The hold points (`hold`), metres from the start. Empty unless something holds loads here. */
   get holds(): readonly number[] {
     return this.holdList ?? [];
+  }
+
+  /** Stop the transfer or hand-over in progress, and let go of the room it held on the next node. */
+  private endXfer(): void {
+    const to = this.xferTo, load = this.xfer;
+    if (to && load) releaseRoom(to, load);
+    this.xfer = undefined;
+    this.xferTo = undefined;
   }
 
   /** Advance every load by one simulation step, then hand finished loads on. */
@@ -1384,8 +1457,10 @@ export class Track implements FlowNode {
       const front = loads[0] as Load;
       if (front.s < len - EPS) break;
       const next = sim.route(this, front);
-      if (!next || !next.canAccept(front) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front) || !this.winsHandoff(next)))) {
+      if (!next || !next.canAccept(front) || (handingCount > 0 && heldForOther(next, front)) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front) || !this.winsHandoff(next)))) {
         this.blocked = true;
+        // A transfer or hand-over not yet over: it starts again once the exit can take the load.
+        if (this.xfer === front) this.endXfer();
         // At a divert, a load held because the exit its route chose is full (not broken down): counted once per load.
         if (next && this.exits.length > 1 && this.divertHeld !== front && !next.canAccept(front) && !(next as { down?: boolean }).down) {
           this.divertHeld = front;
@@ -1393,11 +1468,62 @@ export class Track implements FlowNode {
         }
         break;
       }
+      // A transfer or a timed hand-over: once the exit can take it, the load stands at the end for
+      // transferTime, plus v / (2a) braking from this track's speed v and w / (2a) speeding up to the
+      // exit's speed w against running through (transferAccel a), plus the hand-over time (handoverTime;
+      // "length": its length at the slower of v and w). Off (all 0), nothing here runs.
+      if (this.transferTime || this.transferAccel || this.handoverTime) {
+        if (this.xfer !== front || this.xferTo !== next) {
+          if (this.xfer) this.endXfer();
+          this.xfer = front;
+          this.xferTo = next;
+          holdRoom(next, front, this);
+          const v = this.speed, w = next instanceof Track ? next.speed : v, a = this.transferAccel, h = this.handoverTime;
+          this.xferAt = sim.time + this.transferTime + (a && (v + w) / (2 * a)) + (h === 'length' ? front.length / Math.min(v, w) : h);
+        }
+        if (sim.time < this.xferAt - EPS) break;
+        // Over: the next load (or this one, round a loop) pays it afresh.
+        this.endXfer();
+      }
       loads.shift();
       next.accept(front);
       if (next instanceof Track) next.chargeMerge(this, front);
     }
   }
+}
+
+/**
+ * Transfers and timed hand-overs in progress, by the node receiving them: each holds room there for its
+ * load until it is over, so no other track hands that node a load meanwhile. Empty unless a track uses
+ * `transferTime`, `transferAccel` or `handoverTime` (then nothing here is looked at).
+ */
+const handing = new WeakMap<FlowNode, Map<Load, Track>>();
+let handingCount = 0;
+
+function holdRoom(node: FlowNode, load: Load, by: Track): void {
+  let m = handing.get(node);
+  if (!m) handing.set(node, (m = new Map()));
+  if (!m.has(load)) handingCount++;
+  m.set(load, by);
+}
+
+function releaseRoom(node: FlowNode, load: Load): void {
+  const m = handing.get(node);
+  if (m?.delete(load)) handingCount--;
+}
+
+/**
+ * True when hand-overs of other loads in progress hold all the room `node` has left: a node with a
+ * capacity (a station) has `capacity - occupancy` places, anything else (a track's start) one.
+ */
+function heldForOther(node: FlowNode, load: Load): boolean {
+  const m = handing.get(node);
+  if (!m) return false;
+  const others = m.size - (m.has(load) ? 1 : 0);
+  if (others <= 0) return false;
+  const n = node as { occupancy?: unknown; capacity?: unknown };
+  const room = typeof n.occupancy === 'number' && typeof n.capacity === 'number' ? n.capacity - n.occupancy : 1;
+  return others >= room;
 }
 
 /** How far ahead (m) along an exit `clearAt` looks for where a load there will be in a moment. */

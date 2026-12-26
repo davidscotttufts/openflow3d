@@ -17,6 +17,7 @@ import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { TruckDock, type TruckDockOptions } from '../core/equipment/dock.js';
+import { VerticalLift } from '../core/equipment/lift.js';
 import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
@@ -25,7 +26,7 @@ import type { Rng } from '../core/rng.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
-import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
+import type { KpiSpec, LiftSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError } from './error.js';
 import { buildPath } from './build-path.js';
 import { nodeKind } from './kinds.js';
@@ -124,26 +125,24 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
       case 'crew':
         break;
       case 'track': {
-        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, curveSpacing: n.curveSpacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports, mergePolicy: n.mergePolicy, mergeWeight: n.mergeWeight, mergePriority: n.mergePriority });
+        // Every other field of a track node is a TrackOptions field of the same name and meaning.
+        const { type: _t, exits: _e, ...o } = n;
+        const t = sim.track({ ...o, path: buildPath(n.path) });
         nodes.set(n.id, t);
         out.tracks.push(t);
         break;
       }
       case 'station': {
         const pt = n.processTime;
+        // The other fields of a station node are StationOptions fields of the same name and meaning.
+        const { type: _t, output: _o, ...o } = n;
         const st = new Station(sim, {
-          id: n.id,
+          ...o,
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
-          capacity: n.capacity,
-          processTime: () => sample(pt, sim.rng),
-          slotPitch: n.slotPitch,
-          columns: n.columns,
-          operator: n.operator,
-          operatorAt: n.operatorAt,
+          // A literal 0 (or { const: 0 }) stays a number, so checks can tell a queue station from one doing work.
+          processTime: pt === 0 || (typeof pt === 'object' && 'const' in pt && pt.const === 0) ? 0 : () => sample(pt, sim.rng),
           crew: n.crew ? crews.get(n.crew) : undefined,
-          crewPriority: n.crewPriority,
-          crewSkill: n.crewSkill,
         });
         nodes.set(n.id, st);
         out.stations.push(st);
@@ -167,6 +166,9 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           frontLength: n.frontLength,
           bufferCapacity: n.bufferCapacity,
           queueCapacity: n.queueCapacity,
+          inSide: n.inSide,
+          feedX: n.feedX,
+          frontCrosswise: n.frontCrosswise,
           shuttle: n.shuttle,
           lift: n.lift,
           policy: pol('storage', n.id, n.policy),
@@ -269,6 +271,27 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
         break;
       }
       default: {
+        if ((n as { type: string }).type === 'lift') {
+          // Not in the NodeSpec union, which stays as released. Level k (from 0) is "L<k + 1>"; `to` sends loads without a dest to a set level.
+          const l = n as unknown as LiftSpec;
+          const to = l.levels.map((v) => (v.to === undefined ? null : Number(v.to.slice(1)) - 1));
+          const lf = new VerticalLift(sim, {
+            id: l.id,
+            ...pos(l),
+            levels: l.levels.map((v) => v.height),
+            carriage: l.carriage,
+            speed: l.speed,
+            accel: l.accel,
+            transferTime: l.transferTime,
+            queueCapacity: l.queueCapacity,
+            boardingWait: l.boardingWait,
+            ...(to.some((k) => k !== null) && { route: (load, from) => (load.dest ? null : to[from]!) }),
+          });
+          nodes.set(l.id, lf);
+          lf.inlets.forEach((inl, k) => nodes.set(`${l.id}.L${k + 1}.in`, inl));
+          later.push(wherever(() => l.levels.forEach((v, k) => v.output && lf.setOutput(k, node(v.output)))));
+          break;
+        }
         // A type registered from outside the core (openflow3d/equipment-extra).
         const raw = n as unknown as Record<string, unknown>;
         const k = nodeKind(raw.type);
@@ -353,7 +376,8 @@ export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
     name: k.name,
     unit: 'percent',
     value: (s) => {
-      const n = nodes.get(id!) ?? s.node(id!);
+      // A workstation is equipment, not a flow node (only its ports are): look it up among the failables.
+      const n = nodes.get(id!) ?? (s.failable(id!) as object | undefined) ?? s.node(id!);
       if (n instanceof Station) return n.utilisation();
       const busy = n as Partial<BusySource> | undefined;
       if (busy?.busyTimes && s.time > 0) {
