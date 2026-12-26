@@ -2,6 +2,7 @@
 // per property of a node type, with its kind, choices, limits and description.
 import { point, scenarioJsonSchema } from '../scenario/schema.js';
 import type { NodeSpec, ScenarioSpec } from '../scenario/spec.js';
+import { liftEnds } from './palette.js';
 
 /**
  * How a field is edited: a number, a whole number, text, one of a list
@@ -65,6 +66,7 @@ export function refOptions(spec: ScenarioSpec, what: 'flow' | 'track' | 'crew', 
     if (n.type === 'sorter') for (const x of n.inducts ?? []) out.push(x.id);
     if (n.type === 'fleet') for (const x of n.pickups ?? []) out.push(x.id);
     if (n.type === 'workstation') out.push(`${n.id}.source`, `${n.id}.order`);
+    out.push(...liftEnds(n));
   }
   return out;
 }

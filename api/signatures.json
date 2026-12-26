@@ -63,10 +63,13 @@
       "bays?: number",
       "bufferCapacity?: number",
       "depth?: 2 | 1",
+      "feedX?: number",
       "fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec; }",
       "firstLevel?: number",
+      "frontCrosswise?: boolean",
       "frontLength?: number",
       "id: string",
+      "inSide?: 1 | -1",
       "levelHeight?: number",
       "levels?: number",
       "lift?: HandlerSpec",
@@ -921,6 +924,24 @@
       "loads: Load[]",
       "outlets: () => readonly FlowNode[]",
       "poseOf: (load: Load, out: Pose) => Pose"
+    ],
+    "LiftLevelSpec": [
+      "height: number",
+      "output?: string",
+      "to?: string"
+    ],
+    "LiftSpec": [
+      "accel?: number",
+      "boardingWait?: number",
+      "carriage?: { loads?: number; pitch?: number; }",
+      "id: string",
+      "levels: LiftLevelSpec[]",
+      "position: Point",
+      "queueCapacity?: number",
+      "speed?: number",
+      "transferTime?: number",
+      "type: \"lift\"",
+      "yaw?: number"
     ],
     "linearPolicy": [
       "(kind: \"fleet\" | \"crew\" | \"release\", weights: readonly number[], scale?: readonly number[]) => FleetPolicy | CrewPolicy | ReleasePolicy"

@@ -1030,6 +1030,21 @@
                     }
                   }
                 ]
+              },
+              "inSide": {
+                "enum": [
+                  1,
+                  -1
+                ],
+                "description": "Side (1 or -1, local z) of the in-feed, in-buffers and in-lift; the out ones are opposite. Default -1."
+              },
+              "feedX": {
+                "type": "number",
+                "description": "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8."
+              },
+              "frontCrosswise": {
+                "type": "boolean",
+                "description": "true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false."
               }
             },
             "description": "An automated storage aisle: racks on both sides, a shuttle per level and a lift at the front."
@@ -2768,6 +2783,106 @@
                 "description": "Inbound: [x, z] offset in metres from the door, in the dock's own frame (+x into the hall), where unloaded loads are shown arriving. Default [1.4, 0]."
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "id",
+              "position",
+              "levels"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "lift",
+                "description": "\"lift\"."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x,y,z] m, y up"
+              },
+              "yaw": {
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
+              },
+              "levels": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "height": {
+                      "type": "number",
+                      "description": "Height of the level in metres (world y)."
+                    },
+                    "output": {
+                      "type": "string",
+                      "description": "Id of the node loads leaving here go to. None: loads only board here."
+                    },
+                    "to": {
+                      "type": "string",
+                      "description": "Level (\"L3\") loads boarding here leave at when their dest does not decide. Default: the first other level with an output."
+                    }
+                  }
+                },
+                "description": "The levels, L1 first, each at its own height (any order)."
+              },
+              "carriage": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "loads": {
+                    "enum": [
+                      1,
+                      2,
+                      3
+                    ],
+                    "description": "1 to 3, when they leave at the same level. Default 1."
+                  },
+                  "pitch": {
+                    "type": "number",
+                    "description": "Metres between loads on the carriage. Default 0.7."
+                  }
+                },
+                "description": "Loads the carriage takes at once, and their pitch."
+              },
+              "speed": {
+                "type": "number",
+                "description": "Carriage top speed in m/s. Default 2."
+              },
+              "accel": {
+                "type": "number",
+                "description": "Carriage acceleration and deceleration in m/s². Default 2."
+              },
+              "transferTime": {
+                "type": "number",
+                "description": "Seconds to move one load onto or off the carriage. Default 1.5."
+              },
+              "queueCapacity": {
+                "type": "integer",
+                "description": "Loads that may wait at each level's inlet. Default 2."
+              },
+              "boardingWait": {
+                "type": "number",
+                "description": "With room left on the carriage, wait up to this many seconds for the next load at its level. Default: none."
+              }
+            },
+            "description": "A vertical lift: a carriage between conveyor levels. Tracks feed level k (from 1) through the node \"<lift id>.L<k>.in\"; loads leave at a level's output."
           }
         ]
       },
