@@ -1,6 +1,7 @@
 import { type DecisionContext, decisionContext } from './policy.js';
 import { type Dist, checkDist, sample } from './dist.js';
 import type { Station } from './equipment/station.js';
+import type { Workstation } from './equipment/workstation.js';
 import type { StorageAisle } from './equipment/storage.js';
 import type { Load } from './load.js';
 import type { Rng } from './rng.js';
@@ -233,7 +234,10 @@ export interface PickReleaseOptions {
   id?: string;
   /** Where totes are stored. */
   storage: StorageAisle[];
-  /** Pick stations to send totes to. */
+  /**
+   * Pick stations to send totes to. Workstations are accepted too (typed as `ReleaseTarget`): a tote goes to
+   * `<id>.source` and keeps that `dest` until the workstation is finished with it, which counts as its line picked.
+   */
   stations: Station[];
   /** Totes sent to a station and not yet picked (on the way or there), at most: a whole number, 1 or more. Default 3. */
   wip?: number;
@@ -261,6 +265,12 @@ export interface PickReleaseOptions {
   /** Decisions to replace (docs/policies.md). */
   policy?: ReleasePolicy;
 }
+
+/** What an order release sends totes to (`PickReleaseOptions.stations`): a station, or a workstation's source port. */
+export type ReleaseTarget = Station | Workstation;
+
+/** Where a release sends a tote for `s`: a workstation's source port, or the station. */
+const toId = (s: ReleaseTarget) => ('sourcePort' in s ? s.sourcePort.id : s.id);
 
 /**
  * Decisions order release makes that a policy can take over. Return undefined
@@ -320,7 +330,7 @@ export class PickRelease {
     warnUnknownKeys((m) => sim.warn(m), `PickRelease "${id}"`, opts, ['id', 'storage', 'stations', 'wip', 'returnTo', 'aisleChoice', 'skuOf', 'lookahead', 'every', 'policy']);
     if (!Array.isArray(opts.stations) || !opts.stations.length) throw new TypeError(`PickRelease "${id}": stations must be a non-empty list of stations, got ${opts.stations === undefined ? 'nothing' : JSON.stringify(opts.stations)}`);
     opts.stations.forEach((st, i) => {
-      if (!st || typeof st.id !== 'string' || typeof st.canAccept !== 'function') throw new TypeError(`PickRelease "${id}": stations[${i}] is not a station`);
+      if (!st || typeof st.id !== 'string' || !(st.canAccept || 'sourcePort' in st)) throw new TypeError(`PickRelease "${id}": stations[${i}] is not a station`);
     });
     if (!Array.isArray(opts.storage)) throw new TypeError(`PickRelease "${id}": storage must be a list of storage aisles, got ${opts.storage === undefined ? 'nothing' : typeof opts.storage}`);
     opts.storage.forEach((a, i) => {
@@ -337,7 +347,16 @@ export class PickRelease {
     this.cap = opts.wip ?? 3;
     this.policy = checkPolicy((m) => sim.warn(m), `PickRelease "${id}"`, id, opts.policy, ['station', 'aisles']);
     this.skuOf = opts.skuOf ?? ((l) => l.data.sku as string | undefined);
-    for (const st of opts.stations) this.wip.set(st.id, 0);
+    for (const st of opts.stations as ReleaseTarget[]) {
+      this.wip.set(st.id, 0);
+      if ('sourcePort' in st) {
+        const was = st['srcDone'];
+        st['srcDone'] = (l) => {
+          was?.(l);
+          this.onProcessed(st.id, l);
+        };
+      }
+    }
     const list = RELEASES.get(sim);
     if (list) list.push(this);
     else RELEASES.set(sim, [this]);
@@ -397,7 +416,7 @@ export class PickRelease {
   }
 
   private openStations(): Station[] {
-    return this.opts.stations.filter((s) => !s.down && s.open);
+    return this.opts.stations.filter((s) => !s.down && s.open !== false);
   }
 
   /** SKUs of totes in or heading to its aisles, as of the last full look (`skusAt`). */
@@ -508,7 +527,7 @@ export class PickRelease {
       aisles = order.map((id) => aisles.find((a) => a.id === id)).filter((a): a is StorageAisle => !!a);
     }
     for (const a of aisles) {
-      const tote = a.retrieveWhere((l) => this.skuOf(l) === line.sku, st.id);
+      const tote = a.retrieveWhere((l) => this.skuOf(l) === line.sku, toId(st));
       if (tote) {
         this.turn = all.indexOf(a) + 1;
         this.lineOf.set(tote, line);
@@ -559,13 +578,13 @@ export class PickRelease {
       const aisleDown = !part && aisle.id === id;
       if (stationDown) {
         // Send it to another open station, if one has room; it keeps its place.
-        if (tote.holder === st) continue; // already there: it finishes
+        if (tote.holder === st || tote.holder === (st as ReleaseTarget as Workstation).sourcePort) continue; // already there: it finishes
         const alt = this.openStations().find((s) => (this.wip.get(s.id) ?? 0) < this.cap);
         if (alt) {
           this.wip.set(st.id, Math.max(0, (this.wip.get(st.id) ?? 0) - 1));
           this.wip.set(alt.id, (this.wip.get(alt.id) ?? 0) + 1);
           this.stationOf.set(tote, alt);
-          tote.dest = alt.id;
+          tote.dest = toId(alt);
           sim.metrics.inc(`${this.id}.redirected`);
         }
       } else if ((levelDown || aisleDown) && aisle.cancelRetrieve(tote)) {

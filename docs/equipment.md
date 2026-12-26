@@ -31,7 +31,7 @@ They check the rest of their options the same way:
 - **Distributions are valid.** A dock's `interval`, an order stream's `lines`, random failures' `mtbf` and `mttr`, and every distribution in a scenario go through `checkDist(d, { nonNegative: true })`: they are times or counts, so a distribution that can draw below 0 (`{ uniform: [-10, -5] }`, a `triangular` or `choice` below 0) throws too. `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning NaN; for general use it lets `uniform`, `triangular` and `choice` describe negative quantities, while a plain number, `const` and `exp` are never negative. `rng.chance(NaN)` throws.
 - **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load. A source `interval` function that returns 0 a thousand times in a row throws too (it would run the source every microsecond); a few zeros in a row, for loads that arrive together, are fine. A source keeps at least 1 µs between arrivals: a gap shorter than that (0 included) is kept as 1 µs, and a constant `interval` below 1 µs throws. A vertical lift's `output` function that returns something other than a node (or nothing) throws when the lift is built.
 - **Callbacks are functions.** `onDone` (station), `onStored` and `onRetrieved` (storage aisle), `picks` and `orderDone` (workstation), `make`, `output` and `route` throw when built if given as anything but a function, rather than failing at the first load.
-- **Flags are true or false.** A crew's `returnHome`, a workstation's `holdSource` (or a function) and a sorter chute's `reject` throw on a string such as `"no"`, which would otherwise count as true. In a scenario file, `validateScenario` reports it first, with the path.
+- **Flags are true or false.** A crew's `returnHome`, a workstation's `holdSource` (or a function) and `passThrough` and a sorter chute's `reject` throw on a string such as `"no"`, which would otherwise count as true. In a scenario file, `validateScenario` reports it first, with the path.
 - **Nested options have the right shape.** A dock's `trailer`, an aisle's `shuttle` and `lift`, a crew's `walkGraph` (`waypoints` an object of points, `lanes` a list of `[from, to]`) and each fleet lane (`[from, to]` or `[from, to, "one-way"]`) throw when they are not, naming the field.
 - **Sizes are bounded.** A storage aisle takes at most 200 `levels` and 5,000 `bays`, and at most 100,000 for `bufferCapacity`, `queueCapacity` and `liftLoads` (the scenario limits), and its front may not be longer than 100 km; a typo is an error, not an out-of-memory crash. A station's `capacity` must be a whole number: each place is drawn, so unlike a source's or a buffer's it can't be `Infinity`.
 - **Option names are spelt right.** An option a piece of equipment doesn't know (also inside `shuttle`, `lift`, `carriage`, `carry`, a crew's `walkGraph`, a palletizer's `pallet` and a depalletizer's `case`, and on fleet pickups and drop-offs, sorter inducts and chutes) raises a warning, with a suggestion when one is close (`Source "s": unknown option "limt" is ignored (did you mean "limit"?)`).
@@ -120,6 +120,23 @@ Utilisation is the share of carriers that are loaded.
 - **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function. With several source ports, a held source doesn't hold up the others: the operator picks from any source an order at the station needs, oldest first.
 - **Checked quantities:** with the built-in `picks` or `orderDone`, an order whose `data.need` is not an object, or lists a quantity that is not a finite number (NaN, `"3"`), throws when it reaches the order port, naming the station, the load and the SKU.
 - **Failures:** the station's id is a failure target. While it is down, no new pick starts and the ports take nothing; a pick under way finishes. Picking resumes on repair.
+- **Totes from an order release:** a `release.to` may list workstations as well as stations. A tote for a workstation goes to `<id>.source` and keeps that `dest` until the workstation is finished with it (nothing more is picked from it); that counts as its line picked, and then its `dest` is set as for a station (cleared, or its aisle with `returnTo: "origin"`) before it leaves by `sourceOutput`. In code, `PickReleaseOptions.stations` takes a `Workstation` too (the type `ReleaseTarget`).
+
+### Workstations on a through lane
+
+```json
+{ "type": "workstation", "id": "ws1", "position": [7, 0.8, 0], "pickTime": 8, "orderOutput": "mid", "passThrough": true }
+```
+
+Stations stand along a line that goes on only through each station's own lanes: a tote for the second station goes through the first, and the picker there leaves it alone. With `passThrough: true` (default `false`), a load that enters a port is worked on only when its `dest` is the workstation (`ws1`), that port (`ws1.order` or `ws1.source`), or not set. Any other load **passes**:
+
+- It leaves by that port's own output (`orderOutput` or `sourceOutput`) as soon as the output can take it: no pick, no visit, no `processed` event, no busy time. Its `data.need` is not checked and `holdSource` does not see it.
+- It takes a place at the port while it is there, since the lane is real: with the port full, the next load waits on the track in front, as every load does. It does not go round or jump the queue. With more than one place (`orderPorts` above 1), a load that passes may leave before one waiting for its pick.
+- A workstation that is down lets nothing pass. Routing costs are as before.
+- At a port with no output, a load that passes is removed, with a warning (`"ws1.order": a passing load has no output and is removed`). Give each port that a track feeds an output if loads bound elsewhere can reach it.
+- Counted in `<id>.passed`, `<id>.passed.order` and `<id>.passed.source`, and in the load's history as `passed`. Passing loads are not in `<id>.orders`, `.sources`, `.picks` or `.lines`.
+
+A tote bound for `ws1` that `ws1` finished goes on by `mid` with its `dest` still `ws1.order`, so it passes `ws2`. Stock totes for a workstation from an order release keep `dest` at `<id>.source` until it is finished with them (above), so the stations in a row pick only from their own. With `returnTo: "any"` a finished tote has no `dest` and the next workstation works on it: use `"origin"` when workstations stand in a row on the stock lane. Example: [docs/cookbook/pass-through.json](cookbook/pass-through.md).
 
 ## Station
 
@@ -135,6 +152,25 @@ Utilisation is the share of carriers that are loaded.
 - **Entry motion:** `entryTime` (s, 0 or more; up to 600 in the scenario format) and `entrySpeed` (m/s, above 0; up to 10) make each load take `entryTime` + length / `entrySpeed` seconds to move into its place before work starts. It holds its place meanwhile (it counts against `capacity`) but the station isn't busy yet, and a crew is called only once it is in. A station of capacity 1 fed without a gap then finishes 3600 / (process time + entry) loads an hour. Default: none. What changes: timing.
 - **Tracks into a station:** while the station can't take it, the next load waits on its track clear of each load at the station (at that load's own size and position) and of where those loads will leave along the station's `output`. With `capacity` above 1, a load counts the places the loads ahead of it on the track will take, so the one behind waits too. Lay the track out to end a load length short of the station (half a load where the station turns the load across the track, as in the goods-to-person and fulfilment-centre examples), and the `output` to start as far past it: then the next load waits right beside the one being processed. A track that ends at the station's position makes each load wait that far back and come up after the station frees, which costs throughput (598 → 545 loads an hour for a 6 s process fed at 1 m/s with 0.6 m loads, pinned in `test/equipment-r7.test.ts`). With `capacity` above 1, end the track clear of the grid of places, not only of the station's position: a track that ends among them makes each load brush a held load for a moment as it arrives.
 - **Routing through stations:** a station's `output` counts as its exit for routing by destination, so a load for a node beyond two parallel stations goes to one that is up, and a failed station is routed around. A way through a station counts 1000 extra hops, so a load is sent through one only when no way around leads to its destination. `new Simulation({ routeThroughStations: false })` routes as 1.0-rc.5 and earlier did: routing stops at a station.
+
+## Loads with stops in sequence
+
+```json
+{ "type": "source", "id": "orders-in", "output": "in", "rate": 60,
+  "load": { "kind": "order", "route": [["ws1.order", "ws2.order"], "ship"] } }
+```
+
+An order tote comes in, goes to one of several pick stations, is picked into, and leaves at a way out: one load that visits two places in order. `route` (on a scenario load, or `LoadInit.route` in code) lists 1 to 16 stops instead of `dest`; giving both is an error.
+
+- **A stop** is a node id, or a list of ids from which one is drawn when the load is made, as `dest` does. Each stop is drawn on its own, all when the load is made, from the stream `dest` uses (nothing is chosen at the first stop), and nothing is drawn without `route`.
+- **Which nodes:** stations and workstation ports (`<id>.order`, `<id>.source`) anywhere; a sink, or any other node `dest` allows, only as the last stop. Others are refused with the path (`nodes[0].load.route[0]: must be a station or a workstation port: other nodes only as the last stop`).
+- **While it travels**, `load.dest` is its current stop, so routing, sorters, lifts and `holdSource` work as with `dest`.
+- **When a stop is over:** at a station when processing ends; at a workstation's order port when the order is complete (not after each pick); at its source port when nothing more is picked from it; at a sink when it is consumed. `dest` moves to the next stop before the load is handed on, so the first divert after already sees it. A stop is over only at the node it names: a station the load merely passes does not count. After the last stop `dest` stays where it is.
+- If a stop is down, the load waits or is routed as with that `dest`: it does not skip the stop or draw again.
+- **Counted**, for a load made by source `orders-in`, with k from 1: counter `orders-in.stop<k>` (loads that finished stop k; for a sink, were consumed), stat `orders-in.leg<k>` (seconds from the end of the stop before, or from creation, to entering stop k) and stat `orders-in.at<k>` (seconds from entering stop k to its end; none for a sink). Both stats are recorded when the stop is over. The history gets `{ at: "ws1.order", event: "stop" }`.
+- **In code:** `load.route` (read-only) and `load.stop` (the index of the current stop; `route.length` once the last is over).
+
+Example: [docs/cookbook/order-stops.json](cookbook/order-stops.md). With workstations in a row, combine it with [`passThrough`](#workstations-on-a-through-lane): a tote picked at `ws1` is bound for the way out and passes `ws2`.
 
 ## Fleet (AMRs, AGVs, forklifts)
 

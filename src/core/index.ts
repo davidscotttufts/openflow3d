@@ -71,6 +71,7 @@ export {
   type OrderStreamOptions,
   type PickReleaseOptions,
   type ReleasePolicy,
+  type ReleaseTarget,
 } from './demand.js';
 export { Failures, failures, type FailureTarget, type FailureEvent, type RandomFailureOptions, type RandomFailureHandle } from './failures.js';
 export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
