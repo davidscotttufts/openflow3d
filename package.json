@@ -192,6 +192,14 @@
       "types": "./dist/project/index.d.ts",
       "import": "./dist/project/index.js"
     },
+    "./rig": {
+      "types": "./dist/rig/index.d.ts",
+      "import": "./dist/rig/index.js"
+    },
+    "./rig/three": {
+      "types": "./dist/rig/three.d.ts",
+      "import": "./dist/rig/three.js"
+    },
     "./compose": {
       "types": "./dist/compose/index.d.ts",
       "import": "./dist/compose/index.js"

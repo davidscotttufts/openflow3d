@@ -82,6 +82,7 @@ const pages = [
   ['docs/compose.md', 'compose.html', 'Composing scenarios from fragments, and merging edits'],
   ['docs/project.md', 'project.html', 'Project manifests: one file that names a project\'s files'],
   ['docs/library.md', 'library.html', 'Bricks and libraries: parts that click into place'],
+  ['docs/rig.md', 'rig.html', 'Rigs: which parts of a model move, and what drives them'],
   ['docs/studio.md', 'studio.html', 'Studio and batch runs (containers)'],
   ['docs/cookbook/README.md', 'cookbook.html', 'Scenario cookbook'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
