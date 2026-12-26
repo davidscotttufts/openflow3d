@@ -6,6 +6,8 @@ import '../core/equipment/storage-front.js';
 import '../core/equipment/storage-bands.js';
 // Racks more than two deep, placement and rehandleTo: likewise, in Node only.
 import '../core/equipment/storage-deep.js';
+// Lifts that share traffic (`liftGroups`): registered on import, likewise.
+import '../core/lift-groups.js';
 export type * from './spec.js';
 export { validateScenario, assertScenario, ScenarioError, SCENARIO_LIMITS, type ScenarioIssue } from './validate.js';
 export { buildScenario, buildPath, kpiDef, scenarioTimeline, runScenario, type BuiltScenario, type BuildOptions } from './build.js';

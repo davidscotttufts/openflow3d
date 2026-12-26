@@ -961,6 +961,54 @@
       "outLevels: number[]",
       "role: \"in\" | \"out\" | \"both\""
     ],
+    "liftGroup": [
+      "(sim: Simulation, opts: LiftGroupOptions) => LiftGroup"
+    ],
+    "LiftGroup": [
+      "id: string",
+      "members: readonly string[]",
+      "report: () => LiftGroupReport",
+      "rule: string"
+    ],
+    "LiftGroupCandidate": [
+      "assigned: number",
+      "hops: number",
+      "id: string"
+    ],
+    "LiftGroupChoice": [
+      "all: readonly string[]",
+      "group: string",
+      "load: Load",
+      "members: readonly LiftGroupCandidate[]",
+      "today: string"
+    ],
+    "LiftGroupOptions": [
+      "id: string",
+      "members: readonly (FlowNode | { id: string; node: FlowNode; })[]",
+      "rule?: string | LiftGroupRule"
+    ],
+    "LiftGroupReport": [
+      "assigned: number",
+      "group: string",
+      "members: { id: string; assigned: number; waiting: number; busy: number; }[]",
+      "reassigned: number",
+      "rule: string",
+      "wait: { count: number; mean: number; }"
+    ],
+    "LiftGroupRule": [
+      "(choice: LiftGroupChoice, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "liftGroupRules": [
+      "() => { name: string; description: string; }[]"
+    ],
+    "liftGroupsOf": [
+      "(sim: Simulation) => readonly LiftGroup[]"
+    ],
+    "LiftGroupSpec": [
+      "id: string",
+      "members: string[]",
+      "rule?: string"
+    ],
     "LiftInlet": [
       "new (lift: VerticalLift, id: string, level: number, capacity: number) => LiftInlet",
       "accept: (load: Load) => void",
@@ -1512,6 +1560,9 @@
     "registeredNodeSchemas": [
       "() => object[]"
     ],
+    "registerLiftGroupRule": [
+      "(name: string, make: (params: Record<string, unknown>) => LiftGroupRule, description?: string) => void"
+    ],
     "registerNodeKind": [
       "(kind: NodeKind) => void"
     ],
@@ -1647,6 +1698,7 @@
       "equipment?: EquipmentUse[]",
       "failures?: FailureSpec[]",
       "kpis?: KpiSpec[]",
+      "liftGroups?: LiftGroupSpec[]",
       "name?: string",
       "nodes: NodeSpec[]",
       "seed?: number",
@@ -1735,6 +1787,7 @@
       "failable: (id: string) => Failable | undefined",
       "forEachLoad: (fn: (load: Load, pose: Pose) => void) => void",
       "getLoad: (id: number) => Load | undefined",
+      "groupRoute?: (track: Track, load: Load) => FlowNode | undefined",
       "hasId: (id: string) => boolean",
       "historyLog: HistoryRow[]",
       "invalidateRoutes: () => void",

@@ -5,7 +5,7 @@
 // `scenarioJsonSchema` stays as released and the no-bundler tools script
 // (which carries the bare schema for the editor) stays small.
 
-import { BANDS, BAND_SHAPES } from './limits.js';
+import { BANDS, BAND_SHAPES, LIFT_GROUPS } from './limits.js';
 import { fullSchema } from './schema.js';
 
 const SECONDS_DIST = 'a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …)';
@@ -408,6 +408,8 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
   if (failure) describeParts(failure);
   describeAll(s.properties?.kpis?.items, KPI);
   describeAll(s.properties?.equipment?.items, EQUIPMENT);
+  // Lifts that share traffic (v1.4), left out of the compact schema: their module gives the shape when loaded.
+  if (LIFT_GROUPS.shape) (s.properties as Record<string, unknown>).liftGroups = structuredClone(LIFT_GROUPS.shape);
   return s as T;
 }
 

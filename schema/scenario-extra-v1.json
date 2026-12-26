@@ -5475,6 +5475,37 @@
           }
         }
       }
+    },
+    "liftGroups": {
+      "type": "array",
+      "description": "Lifts that share traffic: in ends (\"<lift>.L<k>.in\", \"<aisle>.F<k>.in\") that lead to the same places, sharing the loads that would go through any of them by a rule (since 1.4).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "members"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Names the counters \"<id>.assigned\", \"<id>.assigned.<member>\", \"<id>.reassigned\" and the stat \"<id>.wait\"."
+          },
+          "members": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "string"
+            },
+            "description": "Two or more in ends, each in one group."
+          },
+          "rule": {
+            "type": "string",
+            "description": "\"shortestQueue\" (default: fewest loads given and not yet off the lift), \"nearest\" (the fewest hops, as without the group), \"roundRobin\", or a registered \"liftGroup.<name>\"."
+          }
+        }
+      }
     }
   }
 }
