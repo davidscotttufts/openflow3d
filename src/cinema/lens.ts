@@ -25,6 +25,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { LookState } from './look.js';
+import { LENS_BLUR } from './physical.js';
 
 const VERT = `precision highp float;
 in vec3 position;
@@ -273,7 +274,8 @@ export class Lens {
       set(m.focus, 'tDepth', main.depthTexture);
       v(m.focus, 'cam').set(camera.near, camera.far, tan * camera.aspect, tan);
       v(m.focus, 'px').set(1 / w, 1 / h, 0, 0);
-      set(m.focus, 'lens', [Math.max(0.2, look.focus || focus), look.blur * 1.4, h * 0.012 * Math.min(1, 0.4 + look.blur)]);
+      // Keep in step with depthOfFieldLook (physical.ts), which turns an f-stop into this blur.
+      set(m.focus, 'lens', [Math.max(0.2, look.focus || focus), look.blur * LENS_BLUR.strength, h * LENS_BLUR.radius * Math.min(1, 0.4 + look.blur)]);
       this.pass(m.focus, this.swap![1]);
       picture = this.swap![1].texture;
     }

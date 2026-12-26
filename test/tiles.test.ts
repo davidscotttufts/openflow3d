@@ -3,6 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkSchema } from './helpers/json-schema-lite.js';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
 import {
   type TileEntry,
   type TileManifest,
@@ -67,6 +70,15 @@ describe('the tile manifest', () => {
     expect(checkTileManifest({ version: 1, tiles: [], far: { url: 'f', distance: 10, near: 20 } })[0]!.path).toBe('far.near');
   });
 
+  it('covers has the same bounds in the checks and the schema (round 17)', () => {
+    const long = 'x'.repeat(201);
+    expect(checkTileManifest({ ...good(), covers: [long] }).map((i) => i.path)).toEqual(['covers']);
+    expect(checkTileManifest({ ...good(), covers: Array.from({ length: 100_001 }, (_, i) => `n${i}`) }).map((i) => i.path)).toEqual(['covers']);
+    expect(checkTileManifest({ ...good(), covers: ['x'.repeat(200)] })).toEqual([]);
+    const c = (tileManifestJsonSchema as Loose).properties.covers;
+    expect([c.maxItems, c.items.maxLength]).toEqual([100_000, 200]);
+  });
+
   it('schema/tiles-v1.json is the schema the code exports', () => {
     const onDisk = JSON.parse(readFileSync(`${process.cwd()}/schema/tiles-v1.json`, 'utf8'));
     expect(onDisk).toEqual(JSON.parse(JSON.stringify(tileManifestJsonSchema)));
@@ -81,6 +93,8 @@ describe('limits', () => {
     expect(() => tileLimits({}, { enter: 0 })).toThrow(/enter must be/);
     expect(() => tileLimits({ enter: 50 }, { exit: 40 })).toThrow(/exit must be a number >= enter/);
     expect(() => tileLimits({}, { maxTiles: 1.5 })).toThrow(/maxTiles/);
+    expect(() => tileLimits({}, { maxTiles: 10001 })).toThrow(/maxTiles must be a whole number from 1 to 10000/); // round 17
+    expect(tileLimits({}, { maxTiles: 10000 }).maxTiles).toBe(10000);
   });
 });
 

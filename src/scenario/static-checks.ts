@@ -41,9 +41,10 @@ const r3 = (x: number) => (x > 0 && x < 5e-4 ? +x.toPrecision(2) : Math.round(x 
  *   its own length plus the gap on the fastest conveyor or sorter.
  * - `settings`, only when one is found (since 1.0.1): an inbound dock with no
  *   `output`, a station whose `output` is itself, a track among its own
- *   `exits`, and order streams asking for more SKUs than their aisles stock;
- *   since 1.4, a lift whose levels are out of height order, a lift level
- *   nothing feeds and with no output, and a lift with no output at all.
+ *   `exits`, a track with no `exits` that something leads into, and order
+ *   streams asking for more SKUs than their aisles stock; since 1.4, a lift
+ *   whose levels are out of height order, a lift level nothing feeds and with
+ *   no output, and a lift with no output at all.
  *
  * Throws a ScenarioError for an invalid scenario.
  */
@@ -63,6 +64,20 @@ function layoutWarnings(spec: ScenarioSpec): string[] {
     if (n.type === 'track' && n.exits?.includes(n.id)) warnings.push(`${n.id}: the track lists itself among its exits, so loads can go round it for ever.`);
     if ((n as { type: string }).type === 'lift') liftWarnings(n as unknown as LiftSpec, spec, warnings);
   }
+  // A track with no exits that something leads into (another node names it: a source's output, a track's exits): its loads stay at its end.
+  // An aisle sends loads out only when an order stream releases from it, so an aisle nothing draws from feeds nothing.
+  const drawn = new Set((spec.demand ?? []).flatMap((d) => d.release.from));
+  const feeders = new Map<string, Set<string>>();
+  const collect = (v: unknown, self: string): void => {
+    if (typeof v === 'string') {
+      if (v !== self) (feeders.get(v) ?? feeders.set(v, new Set()).get(v)!).add(self);
+    } else if (v && typeof v === 'object') for (const x of Object.values(v)) collect(x, self);
+  };
+  for (const n of spec.nodes) collect(n, n.id);
+  const feeds = (id: string): boolean => byId.get(id)?.type !== 'aisle' || drawn.has(id);
+  for (const n of spec.nodes)
+    if (n.type === 'track' && !n.exits?.length && [...(feeders.get(n.id) ?? [])].some(feeds))
+      warnings.push(`${n.id}: the track has no exits, so it fills up and then holds up what feeds it; give it exits (a sink if loads leave here).`);
   for (const d of spec.demand ?? []) {
     if (d.type !== 'orders') continue;
     let stocked = 0;

@@ -69,6 +69,18 @@ describe('validateTwinArtifact', () => {
     expect(validateTwinArtifact({ scenario: s }, { type: 'canvas.twin3d' })).toEqual([]);
   });
 
+  it('accepts line-wrapped base64, as atob does; refuses what atob refuses', () => {
+    const files = (b64: string) => validateTwinArtifact({ scenario: line(), files: { 'a.glb': b64 } }).map((i) => i.path);
+    for (const ok of ['YWJjZA==', 'YW Jj\nZA==', 'QUJD\r\nREVG\n', 'YWI', 'YQ==']) {
+      expect(atob(ok).length, ok).toBeGreaterThan(0);
+      expect(files(ok), ok).toEqual([]);
+    }
+    for (const bad of ['Y', 'YWJjZ', 'YQ=', '=YQ', 'Y*Q=']) {
+      expect(() => atob(bad), bad).toThrow();
+      expect(files(bad), bad).toEqual(['files["a.glb"]']);
+    }
+  });
+
   it('gives a path to each problem', () => {
     const paths = (p: unknown) => validateTwinArtifact(p).map((i) => i.path);
     expect(paths(null)).toEqual(['$']);
@@ -96,6 +108,39 @@ describe('validateTwinArtifact', () => {
     expect(validateTwinArtifact({ scenario: s })).toEqual([{ path: 'scenario.nodes[4].type', message: expect.stringMatching(/^must be one of track, /) }]);
     registerNodeKind({ type: 'robodog', check: () => {}, build: () => ({}) as never });
     expect(validateTwinArtifact({ scenario: s })).toEqual([]);
+  });
+
+  it('checks model settings as the viewer does (round 17)', () => {
+    const files = { 'a.glb': 'AAAA' };
+    const issues = validateTwinArtifact({ scenario: line(), models: { bogus: { src: 'a.glb', scale: 'big' } }, files });
+    expect(issues).toEqual([{ path: 'models.bogus.scale', message: expect.stringMatching(/^scale must be a number > 0/) }]);
+    expect(validateTwinArtifact({ scenario: line(), models: { load: { src: 'a.glb', colour: 'red', up: 'x' } }, files }).map((i) => i.path)).toEqual(['models.load.colour', 'models.load.up']);
+    expect(validateTwinArtifact({ scenario: line(), models: { load: { src: 'a.glb', lod: [{ distance: 5, src: null, extra: 1 }] } }, files }).map((i) => i.path)).toEqual(['models.load.lod[0].extra']);
+    expect(validateTwinArtifact({ scenario: line(), models: { load: { src: 'a.glb', scale: [1, 2, 1], rotateY: 90, up: 'z', fit: 'unit', tint: true } }, files })).toEqual([]);
+  });
+
+  it('files must be base64 a browser decodes: not empty, whole groups or a valid tail (round 17)', () => {
+    const bad = (b64: unknown) => validateTwinArtifact({ scenario: line(), files: { a: b64 } }).map((i) => i.path);
+    for (const b of ['', 'A', 'AAAAA', 'AAA==', 'A===', '====', 'AA=A', 'AAAA=', 'not base64!', 5]) expect(bad(b), JSON.stringify(b)).toEqual(['files["a"]']);
+    for (const b of ['AAAA', 'AA', 'AA==', 'AAA', 'AAA=', 'aGVsbG8=', 'aGVsbG8']) {
+      expect(bad(b), b).toEqual([]);
+      expect(() => atob(b)).not.toThrow();
+    }
+    const pattern = (twinArtifactJsonSchema as Loose).properties.files.additionalProperties;
+    for (const b of ['', 'AAAAA', 'AAA==']) expect(b.length >= pattern.minLength && new RegExp(pattern.pattern).test(b), b).toBe(false);
+  });
+
+  it('a top-level scenario problem is at scenario.<field>, not scenario.$.<field> (round 17)', () => {
+    expect(validateTwinArtifact({ scenario: { ...line(), name: 5 } }).map((i) => i.path)).toEqual(['scenario.name']);
+  });
+
+  it('with hostedViewer, equipment-extra nodes are errors (the hosted viewer refuses them); by default they pass (round 17)', () => {
+    const s = json('examples/equipment-extra/stacker-crane.json');
+    const i = s.nodes.findIndex((n: Loose) => n.type === 'stacker');
+    expect(validateTwinArtifact({ scenario: s })).toEqual([]);
+    const issues = validateTwinArtifact({ scenario: s }, { hostedViewer: true });
+    expect(issues[0]).toEqual({ path: `scenario.nodes[${i}].type`, message: expect.stringMatching(/openwop-viewer\.js does not draw "stacker" nodes/) });
+    expect(validateTwinArtifact({ scenario: line() }, { hostedViewer: true })).toEqual([]);
   });
 
   it("the view's lighting presets are FlowView's", () => {

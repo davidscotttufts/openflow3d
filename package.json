@@ -1,6 +1,6 @@
 {
   "name": "openflow3d",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Deterministic, interactive 3D material-flow simulation for the browser: conveyors, storage aisles, shuttles, lifts and workstations.",
   "license": "Apache-2.0",
   "author": "David Tufts",
@@ -188,9 +188,25 @@
       "types": "./dist/interop/index.d.ts",
       "import": "./dist/interop/index.js"
     },
+    "./project": {
+      "types": "./dist/project/index.d.ts",
+      "import": "./dist/project/index.js"
+    },
+    "./rig": {
+      "types": "./dist/rig/index.d.ts",
+      "import": "./dist/rig/index.js"
+    },
+    "./rig/three": {
+      "types": "./dist/rig/three.d.ts",
+      "import": "./dist/rig/three.js"
+    },
     "./compose": {
       "types": "./dist/compose/index.d.ts",
       "import": "./dist/compose/index.js"
+    },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "import": "./dist/library/index.js"
     },
     "./sd": {
       "types": "./dist/sd/index.d.ts",
@@ -228,6 +244,10 @@
       "types": "./dist/twin/index.d.ts",
       "import": "./dist/twin/index.js"
     },
+    "./timeline": {
+      "types": "./dist/timeline/index.d.ts",
+      "import": "./dist/timeline/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
@@ -238,7 +258,11 @@
     "LICENSE",
     "NOTICE",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "docs/api.md",
+    "docs/editor.md",
+    "docs/embedding.md",
+    "docs/react.md"
   ],
   "sideEffects": [
     "./dist/core/policies.js",
@@ -325,6 +349,7 @@
   "peerDependencies": {
     "@react-three/fiber": ">=8",
     "@sparkjsdev/spark": ">=2.4.0 <3.0.0",
+    "@types/three": ">=0.167.0",
     "koffi": ">=3.5.0 <4.0.0",
     "node-opcua": "^2.187.32",
     "react": ">=18",
@@ -355,6 +380,9 @@
       "optional": true
     },
     "koffi": {
+      "optional": true
+    },
+    "@types/three": {
       "optional": true
     }
   },

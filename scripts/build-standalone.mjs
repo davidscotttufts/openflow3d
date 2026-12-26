@@ -120,7 +120,7 @@ const noLiveFleet = {
 const noQualityOptions = {
   name: 'no-quality-options',
   setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]quality\.ts$/ }, () => ({ contents: 'export const qualityOf = (presets, base) => base, filterTextures = () => {};', loader: 'js' }));
+    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]quality\.ts$/ }, () => ({ contents: 'export const qualityOf = (presets, base) => base, filterTextures = () => {}, shadowMapSizeFor = (r, q) => q.shadowMapSize;', loader: 'js' }));
   },
 };
 // Nothing in a page script starts a VR or AR session, so there three's WebXR manager (about

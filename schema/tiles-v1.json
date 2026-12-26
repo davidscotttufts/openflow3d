@@ -111,9 +111,11 @@
     },
     "covers": {
       "type": "array",
+      "maxItems": 100000,
       "items": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "maxLength": 200
       },
       "description": "Node ids the plant model draws."
     },

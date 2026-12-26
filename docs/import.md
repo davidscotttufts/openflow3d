@@ -9,9 +9,9 @@ npx openflow3d import plan.dxf -o plan.json
 npx openflow3d build plan.json -o plan.html
 ```
 
-This page describes `import` as of openflow3d 1.2.0, on npm (`openflow3d@latest`). Versions before 1.0.0-rc.6 have no
+This page describes `import` as of openflow3d 1.3.0, on npm (`openflow3d@latest`). Versions before 1.0.0-rc.6 have no
 `import`, or an older one without `--list-layers` and stable ids. `--version` says which you have;
-a clone of GitHub `main` adds "(source checkout)" to it. Changes since 1.2.0 are under "Unreleased" in
+a clone of GitHub `main` adds "(source checkout)" to it. Changes since 1.3.0 are under "Unreleased" in
 the [CHANGELOG](../CHANGELOG.md).
 
 ## What it reads
@@ -119,7 +119,7 @@ console.log(validateScenario(scenario)); // []
 
 A `Layout` is the neutral form: conveyor polylines and station points in metres, each `[x, y]`
 (`stations` may be left out). Both functions take `onWarning` to hear about what
-was skipped.
+was skipped, and `onCodedWarning` the same with a code (see [warning codes](#warning-codes)).
 Write a small converter to it from any other source (a WMS export, a spreadsheet,
 a layout tool's JSON) and the rest is the same.
 
@@ -134,6 +134,86 @@ In a page without a bundler, load `openflow3d-tools.js` after `openflow3d.js`
   console.log(OpenFlow3D.staticChecks(scenario));
 </script>
 ```
+
+### Choosing layers, and what the import made of a drawing
+
+By default a layer's name decides what it is: `conveyorLayer` (default
+`/conv|belt|roller/i`) and `stationLayer` (default `/stat|pick|pack|work/i`).
+A page where a person ticks layers passes `layers`, a map of exact layer names
+to `'conveyor'`, `'station'` or `'none'`. A layer named there is taken as
+given, ahead of the patterns; the others still go by the patterns (map them to
+`'none'` to leave them out). `dxfLayers(text)` lists the names to offer.
+`onReport` is told once, at the end, what came of the drawing: entities read,
+pieces drawn and the conveyors they were joined into (`piecesPerConveyor`,
+`joined`), stations, entities skipped, what each layer was taken as, and every
+warning.
+
+<!-- ts-prelude
+declare const text: string; // the DXF file's contents
+-->
+
+```ts
+import { dxfLayers, dxfToLayout, type DxfImportReport } from 'openflow3d';
+
+console.log(dxfLayers(text).map((l) => `${l.name}: ${l.entities}`));
+let report: DxfImportReport | undefined;
+const layout = dxfToLayout(text, {
+  layers: { 'BAND 1': 'conveyor', 'BAND 2': 'conveyor', BENCHES: 'station', WALLS: 'none' },
+  stableIds: true,
+  onReport: (r) => (report = r),
+});
+console.log(`${report!.pieces} drawn pieces became ${report!.conveyors} conveyors; ${report!.skipped} skipped`);
+```
+
+### Binary DXF and DWG
+
+`dxfToLayout`, `dxfLayers` and `parseDxf` read ASCII DXF. A binary DXF or a
+DWG (which starts with `AC10`, then the version) throws a `DxfFormatError`
+whose `code` is `'DXF_BINARY'` or `'DWG_UNSUPPORTED'` and whose message says to
+save the drawing as ASCII DXF ([other formats](#from-other-cad-formats) has
+converters). `checkDxfSignature(file)` throws the same error from the file's
+first bytes (a `Uint8Array` or `ArrayBuffer`) or its text, so an upload can be
+refused before it is decoded:
+
+<!-- ts-prelude
+declare const bytes: Uint8Array; // the uploaded file
+-->
+
+```ts
+import { checkDxfSignature, DxfFormatError } from 'openflow3d';
+
+try {
+  checkDxfSignature(bytes);
+} catch (e) {
+  if (e instanceof DxfFormatError) console.log(e.code); // 'DXF_BINARY' or 'DWG_UNSUPPORTED': show your own sentence
+  else throw e;
+}
+```
+
+### Warning codes
+
+`onWarning` gets the English sentence. `onCodedWarning`, an option of both
+`dxfToLayout` and `layoutToScenario`, gets the same warning as
+`{ code, message, params }` (`ImportWarning`), so a host can translate it,
+group it or point at the entity. Codes are stable within 1.x; new ones may be added.
+Entity warnings from `dxfToLayout` carry the entity's `type`, `layer` and, when
+it has one, `handle` in `params`, with the values listed here:
+
+| Code | From | When | Other params |
+|---|---|---|---|
+| `DXF_NO_UNITS` | `dxfToLayout` | No usable `$INSUNITS` and no `scale`: read as metres | `insunits` (the value, or `'missing'`) |
+| `DXF_NOT_NUMBERS` | `dxfToLayout` | An entity with coordinates that are not numbers, skipped | |
+| `DXF_NOT_NUMBERS_COUNT` | `dxfToLayout` | At the end: how many entities `DXF_NOT_NUMBERS` skipped | `count` |
+| `DXF_TOO_FEW_POINTS` | `dxfToLayout` | A conveyor piece with fewer than two points, skipped | `points` |
+| `DXF_ZERO_LENGTH` | `dxfToLayout` | A conveyor piece whose points coincide, skipped | `points` |
+| `DXF_BAD_RADIUS` | `dxfToLayout` | An arc with radius ≤ 0, skipped | `radius` |
+| `DXF_TILTED` | `dxfToLayout` | Drawn on a tilted plane, projected onto the plan (kept) | `extrusion` (three numbers as text, 3 decimals) |
+| `DXF_EMPTY_POLYLINE` | `dxfToLayout` | A station polyline with no points, skipped | |
+| `LAYOUT_TOO_FEW_POINTS` | `layoutToScenario` | A conveyor with fewer than two points, left out | `id`, `points` |
+| `LAYOUT_ZERO_LENGTH` | `layoutToScenario` | A conveyor of zero length, left out | `id`, `points` |
+| `LAYOUT_SHARED_END` | `layoutToScenario` | A conveyor ends where several start; loads with no destination take the first | `id`, `next` (ids, the one taken first) |
+| `LAYOUT_CLOSED_LOOP` | `layoutToScenario` | Conveyors that form a loop with no way off | `ids` |
+| `LAYOUT_STATION_UNREACHED` | `layoutToScenario` | No conveyor ends at a station | `id` |
 
 Not imported yet: storage aisles, sorters and fleets. Add them to the scenario by
 hand, or in code after `layoutToScenario`.
