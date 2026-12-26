@@ -239,7 +239,7 @@
                           },
                           "minItems": 2,
                           "maxItems": 2,
-                          "description": "[k, mean], k a whole number ≥ 1"
+                          "description": "[k (integer ≥ 1), mean]"
                         }
                       },
                       "additionalProperties": false
@@ -256,11 +256,11 @@
                             "type": "number"
                           },
                           "minItems": 1,
-                          "description": "Observed values, drawn back at random"
+                          "description": "Values to resample"
                         },
                         "smooth": {
                           "type": "boolean",
-                          "description": "Draw along straight lines between the sorted values"
+                          "description": "Linear between sorted values"
                         }
                       },
                       "additionalProperties": false
@@ -327,7 +327,7 @@
                           "minItems": 1
                         }
                       ],
-                      "description": "A node id; a list draws one at random per load."
+                      "description": "Node id; a list: one at random per load."
                     },
                     "color": {
                       "oneOf": [
@@ -629,7 +629,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -646,11 +646,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false
@@ -1187,7 +1187,7 @@
                           },
                           "minItems": 2,
                           "maxItems": 2,
-                          "description": "[k, mean], k a whole number ≥ 1"
+                          "description": "[k (integer ≥ 1), mean]"
                         }
                       },
                       "additionalProperties": false
@@ -1204,11 +1204,11 @@
                             "type": "number"
                           },
                           "minItems": 1,
-                          "description": "Observed values, drawn back at random"
+                          "description": "Values to resample"
                         },
                         "smooth": {
                           "type": "boolean",
-                          "description": "Draw along straight lines between the sorted values"
+                          "description": "Linear between sorted values"
                         }
                       },
                       "additionalProperties": false
@@ -1275,7 +1275,7 @@
                           "minItems": 1
                         }
                       ],
-                      "description": "A node id; a list draws one at random per load."
+                      "description": "Node id; a list: one at random per load."
                     },
                     "color": {
                       "oneOf": [
@@ -1311,7 +1311,7 @@
             "description": "Trucks booked to come."
           },
           "interval": {
-            "description": "Seconds (or a count): a number, or a distribution object.",
+            "description": "Seconds or a count: a number or a distribution.",
             "oneOf": [
               {
                 "type": "number",
@@ -1498,7 +1498,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -1515,11 +1515,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false
@@ -1570,7 +1570,7 @@
             },
             "minItems": 3,
             "maxItems": 3,
-            "description": "[x, y, z] in metres, y up"
+            "description": "[x,y,z] m, y up"
           },
           "yaw": {
             "type": "number",
@@ -1611,7 +1611,7 @@
             "type": "string"
           },
           "pickTime": {
-            "description": "Seconds (or a count): a number, or a distribution object.",
+            "description": "Seconds or a count: a number or a distribution.",
             "oneOf": [
               {
                 "type": "number",
@@ -1798,7 +1798,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -1815,11 +1815,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false
@@ -1902,7 +1902,7 @@
                     "minItems": 1
                   }
                 ],
-                "description": "A node id; a list draws one at random per load."
+                "description": "Node id; a list: one at random per load."
               },
               "color": {
                 "oneOf": [
@@ -2071,7 +2071,7 @@
             "description": "The orders themselves, in place of rate, lines and skus."
           },
           "rate": {
-            "description": "Per hour: a number, or a daily profile of [hour 0–24, per hour] points joined by straight lines. The day repeats, so after the last point the rate runs straight back to the first point's value at the next day's first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, not a step. For a step, give two points at the same hour, old value then new: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.",
+            "description": "Per hour: a number, or daily [hour 0–24, per hour] points, linear between and wrapping at midnight: [[0, 60], [12, 180]] goes 60 → 180 at noon → 60. For a step repeat the hour: [[0, 60], [12, 60], [12, 180], [24, 180]].",
             "oneOf": [
               {
                 "type": "number",
@@ -2092,7 +2092,7 @@
             ]
           },
           "lines": {
-            "description": "Seconds (or a count): a number, or a distribution object.",
+            "description": "Seconds or a count: a number or a distribution.",
             "oneOf": [
               {
                 "type": "number",
@@ -2279,7 +2279,7 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
-                    "description": "[k, mean], k a whole number ≥ 1"
+                    "description": "[k (integer ≥ 1), mean]"
                   }
                 },
                 "additionalProperties": false
@@ -2296,11 +2296,11 @@
                       "type": "number"
                     },
                     "minItems": 1,
-                    "description": "Observed values, drawn back at random"
+                    "description": "Values to resample"
                   },
                   "smooth": {
                     "type": "boolean",
-                    "description": "Draw along straight lines between the sorted values"
+                    "description": "Linear between sorted values"
                   }
                 },
                 "additionalProperties": false

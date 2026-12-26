@@ -124,26 +124,23 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
       case 'crew':
         break;
       case 'track': {
-        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, curveSpacing: n.curveSpacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports, mergePolicy: n.mergePolicy, mergeWeight: n.mergeWeight, mergePriority: n.mergePriority });
+        // Every other field of a track node is a TrackOptions field of the same name and meaning.
+        const { type: _t, exits: _e, ...o } = n;
+        const t = sim.track({ ...o, path: buildPath(n.path) });
         nodes.set(n.id, t);
         out.tracks.push(t);
         break;
       }
       case 'station': {
         const pt = n.processTime;
+        // The other fields of a station node are StationOptions fields of the same name and meaning.
+        const { type: _t, output: _o, ...o } = n;
         const st = new Station(sim, {
-          id: n.id,
+          ...o,
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
-          capacity: n.capacity,
           processTime: () => sample(pt, sim.rng),
-          slotPitch: n.slotPitch,
-          columns: n.columns,
-          operator: n.operator,
-          operatorAt: n.operatorAt,
           crew: n.crew ? crews.get(n.crew) : undefined,
-          crewPriority: n.crewPriority,
-          crewSkill: n.crewSkill,
         });
         nodes.set(n.id, st);
         out.stations.push(st);
