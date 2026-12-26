@@ -604,7 +604,8 @@ its `.json` file:
 | `validateBrick(json)` | Every problem with one brick. Errors only. |
 | `loadLibrary(source, read)` | Reads the library and every brick it names by file, checks it all, and gives the library with every brick written out. |
 | `findBrick(library, id, version?)` | A brick by id: the version asked for, or the highest. |
-| `libraryWarnings(json)`, `brickWarnings(json)` | What is odd but allowed: a parameter nothing uses, a port nothing in the library fits, a model fetched over plain http. |
+| `libraryWarnings(json)`, `brickWarnings(json)` | What is odd but allowed: a parameter nothing uses, a port nothing in the library fits, a model fetched over plain http, parameters left without a basis in a brick that gives one. |
+| `brickProvenance(brick)`, `libraryProvenance(library, id, version?)` | Where a brick's figures come from ([below](#where-a-bricks-figures-come-from)). |
 
 `loadLibrary` opens no file and no URL. You give it `read(path)`, which
 returns the file's JSON, parsed or as text, now or as a promise. `source` is
@@ -623,6 +624,65 @@ The example library, [`examples/library/`](../examples/library/), has nine
 invented bricks: a straight, two curves, a merge, a divert, a workstation, an
 infeed, an outfeed and an operator platform. They are not any maker's
 equipment, and their figures are assumptions.
+
+## Where a brick's figures come from
+
+A parameter may say where its numbers come from, and a brick may list named
+figures, each with where it comes from. Both are optional: a brick without
+them validates, instantiates and warns exactly as before.
+
+```json
+{
+  "params": {
+    "type": "object",
+    "properties": {
+      "speed": {
+        "type": "number", "default": 1, "minimum": 0.1, "maximum": 2,
+        "basis": { "confidence": "datasheet", "source": "Belt data sheet BX-1, table 2", "date": "2026-03-01", "note": "a maximum" }
+      },
+      "length": { "type": "number", "default": 4, "basis": { "confidence": "model", "source": "Read from belt.glb" } }
+    }
+  },
+  "figures": [
+    { "id": "rate", "title": "Throughput", "value": 1800, "unit": "totes/h", "basis": { "confidence": "measured", "source": "Site trial, week 9" } },
+    { "id": "pitch", "title": "Roller pitch", "value": 0.075, "unit": "m", "basis": { "confidence": "estimate" } }
+  ]
+}
+```
+
+A parameter's `basis` covers its `default`, `minimum`, `maximum` and `enum`.
+A basis has the fields of an equipment record's `basis`
+([equipment.md](equipment.md)) and a `note`:
+
+| Field | |
+|---|---|
+| `confidence` | `"measured"` (on site), `"datasheet"`, `"estimate"` (the equipment records' words, `EquipmentConfidence`), or `"model"`: read from the 3D model, kept apart from measured. Any other word is an error with its path: `params.properties.speed.basis.confidence: "guess" is not one of …`. `BRICK_CONFIDENCE` lists them. |
+| `source` | What the figure is taken from, at most 200 characters. Needed unless the confidence is `"estimate"`. |
+| `date` | `YYYY-MM-DD`, a real date. |
+| `url` | Where to read the source: https only, at most 500 characters, no user name or password. Named, never fetched. |
+| `note` | Wording that must stay with the figure, like "a maximum". At most 200 characters. |
+
+`figures` holds at most 64 figures. Each has an `id` (letters, digits, `_`
+and `-`, different for each figure), a `title`, a `value` (a number or a
+text), an optional `unit` and a `basis`, which it must have. Every limit is
+refused with its path (`figures[3].basis.url`), and the schema has the same
+words and caps (`BRICK_BASIS_LIMITS`).
+
+Where it shows:
+
+- `instantiateBrick` copies the brick's `figures` into the result's
+  `figures`, and the basis of each parameter that has one into `basis`, by
+  parameter name. A brick without them gives a result without those keys.
+- `brickProvenance(brick)` and `libraryProvenance(library, id, version?)`
+  give `{ id, version, figures, params, unsourced }`: the figures, each
+  parameter's basis, and the parameters that have none.
+- `libraryWarnings` gives one line for a brick that has a basis or figures
+  but leaves some parameters without a basis
+  (`bricks[0].params: 1 of the 2 parameters have no basis (length): …`). A
+  brick that says nothing about its figures gets no line, so a library from
+  before warns as it did.
+
+The example library's bricks carry no basis: their figures are assumptions.
 
 ## Private libraries and signed bundles
 

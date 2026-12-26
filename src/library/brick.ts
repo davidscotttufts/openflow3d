@@ -10,7 +10,12 @@ import type { PathSpec, Point } from '../scenario/spec.js';
 import { badSdName } from '../sd/expr.js';
 import { libraryPath, libraryUrl } from './ref.js';
 import {
+  BRICK_BASIS_FIELDS,
+  BRICK_BASIS_LIMITS,
+  BRICK_CONFIDENCE,
   BRICK_FIELDS,
+  BRICK_FIGURE_FIELDS,
+  BRICK_KEYS,
   BRICK_MODEL_FIELDS,
   BRICK_PARAM_KEYS,
   BRICK_PORT_FIELDS,
@@ -18,6 +23,9 @@ import {
   BRICK_PARAM_TYPES,
   PORT_KINDS,
   type Brick,
+  type BrickBasis,
+  type BrickFigure,
+  type BrickProvenance,
   type BrickModel,
   type BrickNodeRef,
   type BrickParam,
@@ -69,11 +77,13 @@ export class LibraryError extends Error {
 
 type Err = (path: string, message: string) => void;
 
-function unknownFields(o: Obj, fields: readonly string[], at: string, err: Err): void {
+/** `more`: fields also taken and suggested, left out of the list the message gives (those added after 1.3, whose messages stay as they were). */
+function unknownFields(o: Obj, fields: readonly string[], at: string, err: Err, more: readonly string[] = []): void {
+  const all = [...fields, ...more];
   for (const k of Object.keys(o)) {
-    if (fields.includes(k)) continue;
+    if (all.includes(k)) continue;
     // A key of any length may come in: only a short one is compared with the fields.
-    const near = k.length > 60 ? null : closest(k, [...fields]);
+    const near = k.length > 60 ? null : closest(k, all);
     err(join(at, k.length > 60 ? `${k.slice(0, 60)}…` : k), `unknown field${near ? ` (did you mean "${near}"?)` : ''}. Fields: ${fields.join(', ')}`);
   }
 }
@@ -143,6 +153,53 @@ function valueProblem(p: BrickParam, v: unknown): string | null {
   return null;
 }
 
+const B = BRICK_BASIS_LIMITS;
+const DATE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/** The checks of a basis: where a figure comes from. */
+function checkBasis(v: unknown, at: string, err: Err): void {
+  if (!isObj(v)) return err(at, `must be an object { confidence, source?, date?, url?, note? }, got ${what(v)}`);
+  unknownFields(v, BRICK_BASIS_FIELDS, at, err);
+  const c = v.confidence;
+  if (c === undefined) err(`${at}.confidence`, `is missing: one of ${BRICK_CONFIDENCE.map(show).join(', ')}`);
+  else if (typeof c !== 'string' || !(BRICK_CONFIDENCE as readonly string[]).includes(c)) err(`${at}.confidence`, `${show(c)} is not one of ${BRICK_CONFIDENCE.map(show).join(', ')}`);
+  if (v.source !== undefined) text(v.source, `${at}.source`, B.maxSource, err, true);
+  else if (c !== 'estimate') err(`${at}.source`, 'is missing: say where the figure comes from (only an estimate may leave it out)');
+  text(v.note, `${at}.note`, B.maxSource, err);
+  if (text(v.date, `${at}.date`, 10, err)) {
+    const m = DATE.exec(v.date);
+    if (!m || new Date(`${v.date}T00:00:00Z`).getUTCDate() !== Number(m[3])) err(`${at}.date`, `must be a date YYYY-MM-DD, got ${show(v.date)}`);
+  }
+  if (text(v.url, `${at}.url`, B.maxUrl, err)) {
+    if (!/^https:\/\/[^\s@/?#]+([/?#]\S*)?$/i.test(v.url)) err(`${at}.url`, `must be an https URL with no user name or password, got ${show(v.url)}`);
+  }
+}
+
+/** The checks of a brick's `figures`. */
+function checkFigures(v: unknown, at: string, err: Err): void {
+  if (v === undefined) return;
+  if (!Array.isArray(v)) return err(at, `must be a list of figures { id, title, value, unit?, basis }, got ${what(v)}`);
+  if (v.length > B.maxFigures) return err(at, `has ${v.length} figures: the most is ${B.maxFigures}`);
+  const seen = new Set<string>();
+  v.forEach((f: unknown, i: number) => {
+    const fa = `${at}[${i}]`;
+    if (!isObj(f)) return err(fa, `must be an object { id, title, value, unit?, basis }, got ${what(f)}`);
+    unknownFields(f, BRICK_FIGURE_FIELDS, fa, err);
+    if (text(f.id, `${fa}.id`, L.maxId, err, true)) {
+      if (!NAME.test(f.id)) err(`${fa}.id`, `must be letters, digits, "_" and "-", got ${show(f.id)}`);
+      else if (seen.has(f.id)) err(`${fa}.id`, `${show(f.id)} is listed twice`);
+      seen.add(f.id);
+    }
+    text(f.title, `${fa}.title`, L.maxTitle, err, true);
+    if (f.value === undefined) err(`${fa}.value`, 'is missing: a number or a text');
+    else if (typeof f.value === 'string') text(f.value, `${fa}.value`, L.maxString, err);
+    else if (!isNum(f.value)) err(`${fa}.value`, `must be a finite number or a text, got ${show(f.value)}`);
+    text(f.unit, `${fa}.unit`, L.maxId, err);
+    if (f.basis === undefined) err(`${fa}.basis`, 'is missing: say where the figure comes from');
+    else checkBasis(f.basis, `${fa}.basis`, err);
+  });
+}
+
 /** The checks of `params`. Gives the parameters that are sound, by name. */
 function checkParams(params: unknown, at: string, err: Err): Map<string, BrickParam> {
   const out = new Map<string, BrickParam>();
@@ -188,6 +245,8 @@ function checkParams(params: unknown, at: string, err: Err): Map<string, BrickPa
       err(path, message);
     };
     unknownFields(p, BRICK_PARAM_KEYS, pa, e);
+    // A parameter with a faulty basis is still a parameter: what names it is checked as usual.
+    if (p.basis !== undefined) checkBasis(p.basis, `${pa}.basis`, err);
     if (typeof p.type !== 'string' || !(BRICK_PARAM_TYPES as readonly string[]).includes(p.type)) {
       e(`${pa}.type`, `must be one of ${BRICK_PARAM_TYPES.join(', ')}, got ${show(p.type)}`);
       continue;
@@ -471,7 +530,7 @@ function checkBrick(json: unknown, base: string, issues: LibraryIssue[]): Checke
   const at = (p: string) => join(base, p);
   if (!isObj(json)) return err(base, `a brick must be a JSON object, not ${what(json)}`), null;
   const before = issues.length;
-  unknownFields(json, BRICK_FIELDS, base, err);
+  unknownFields(json, BRICK_FIELDS, base, err, BRICK_KEYS.slice(BRICK_FIELDS.length));
   text(json.$schema, at('$schema'), L.maxUrl, err);
   if (text(json.id, at('id'), L.maxId, err, true) && !ID.test(json.id)) err(at('id'), `must be lower-case letters, digits and "-", starting with a letter or digit, got ${show(json.id)}`);
   if (text(json.version, at('version'), L.maxVersion, err, true) && !VERSION.test(json.version)) err(at('version'), `must be MAJOR.MINOR.PATCH, like "1.0.0", got ${show(json.version)}`);
@@ -480,6 +539,7 @@ function checkBrick(json: unknown, base: string, issues: LibraryIssue[]): Checke
   text(json.category, at('category'), L.maxId, err);
   words(json.tags, at('tags'), L.maxTags, err);
   words(json.keywords, at('keywords'), L.maxKeywords, err);
+  checkFigures(json.figures, at('figures'), err);
 
   const beforeParams = issues.length;
   const params = checkParams(json.params, at('params'), err);
@@ -685,7 +745,30 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
       return null;
     }
   }
-  return { id: brick.id, version: brick.version, title: brick.title, values, fragment: fragment as unknown as FragmentSpec, fragmentName, ports, models, nodeRefs };
+  const out: InstantiatedBrick = { id: brick.id, version: brick.version, title: brick.title, values, fragment: fragment as unknown as FragmentSpec, fragmentName, ports, models, nodeRefs };
+  // Where its figures come from, only when the brick says: a brick without them gives what it always gave.
+  if (brick.figures?.length) out.figures = clone(brick.figures);
+  const basis = paramBasis(brick);
+  if (Object.keys(basis).length) out.basis = basis;
+  return out;
+}
+
+/** The basis of each parameter that has one, by name. */
+function paramBasis(brick: Brick): Record<string, BrickBasis> {
+  const out: Record<string, BrickBasis> = {};
+  for (const [name, p] of Object.entries(brick.params.properties)) if (p.basis) out[name] = clone(p.basis);
+  return out;
+}
+
+/**
+ * Where a valid brick's figures come from: its named `figures`, the basis of
+ * each parameter that has one, and the parameters without one. Null for a
+ * brick `validateBrick` refuses.
+ */
+export function brickProvenance(brick: Brick): BrickProvenance | null {
+  if (!checkBrick(brick, '', [])) return null;
+  const params = paramBasis(brick);
+  return { id: brick.id, version: brick.version, figures: clone(brick.figures ?? []) as BrickFigure[], params, unsourced: Object.keys(brick.params.properties).filter((n) => !params[n]) };
 }
 
 const requiredOf = (brick: Brick): readonly string[] => brick.params.required ?? [];
