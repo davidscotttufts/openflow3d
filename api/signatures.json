@@ -15164,6 +15164,229 @@
       "(input: unknown) => InteropIssue[]"
     ]
   },
+  "./rig": {
+    "assertRig": [
+      "(json: unknown) => Rig"
+    ],
+    "axisAngle": [
+      "(axis: RigVec3, degrees: number) => RigQuat"
+    ],
+    "checkRig": [
+      "(rig: Pick<Rig, \"joints\">, partNames: readonly PartName[]) => RigPartIssue[]"
+    ],
+    "clampedJoints": [
+      "(pose: Pick<RigPose, \"joints\">) => RigClamp[]"
+    ],
+    "composeTransforms": [
+      "(a: RigTransform, b: RigTransform) => RigTransform"
+    ],
+    "driverValue": [
+      "(driver: RigDriver, t: number, signals?: RigSignals) => { value: number | undefined; missing?: string; }"
+    ],
+    "equipmentSignals": [
+      "(node: unknown, time: number) => Record<string, number>"
+    ],
+    "evaluateRig": [
+      "(rig: Pick<Rig, \"joints\">, options?: EvaluateRigOptions) => RigPose"
+    ],
+    "EvaluateRigOptions": [
+      "signals?: any",
+      "t?: number",
+      "values?: any"
+    ],
+    "jointValues": [
+      "(pose: Pick<RigPose, \"joints\">) => Record<string, number>"
+    ],
+    "keysValue": [
+      "(driver: Pick<RigKeysDriver, \"keys\" | \"curve\" | \"loop\">, t: number) => number"
+    ],
+    "mulQuat": [
+      "(a: RigQuat, b: RigQuat) => RigQuat"
+    ],
+    "partLabel": [
+      "(part: RigJoint[\"part\"]) => string"
+    ],
+    "PartName": [
+      "string | readonly string[]"
+    ],
+    "partPath": [
+      "(part: RigJoint[\"part\"]) => string[]"
+    ],
+    "pathLength": [
+      "(points: readonly RigVec3[]) => number"
+    ],
+    "pathPoint": [
+      "(points: readonly RigVec3[], distance: number) => RigVec3"
+    ],
+    "resolvePart": [
+      "(part: RigJoint[\"part\"], names: readonly PartName[]) => number[]"
+    ],
+    "Rig": [
+      "$schema?: string",
+      "joints: RigJoint[]",
+      "model?: string",
+      "note?: string",
+      "rig: 1",
+      "title?: string"
+    ],
+    "RIG_DRIVER_TYPES": [
+      "readonly [\"constant\", \"keys\", \"signal\", \"path\"]"
+    ],
+    "RIG_EQUIPMENT_SIGNALS": [
+      "Readonly<Record<string, Readonly<Record<string, string>>>>"
+    ],
+    "RIG_FIELDS": [
+      "readonly [\"$schema\", \"rig\", \"title\", \"model\", \"note\", \"joints\"]"
+    ],
+    "RIG_JOINT_FIELDS": [
+      "readonly [\"id\", \"part\", \"parent\", \"type\", \"axis\", \"origin\", \"limits\", \"rest\", \"driver\", \"note\"]"
+    ],
+    "RIG_JOINT_TYPES": [
+      "readonly [\"prismatic\", \"revolute\", \"continuous\", \"fixed\"]"
+    ],
+    "RIG_LIMITS": [
+      "maxJoints: 1000",
+      "maxKeys: 10000",
+      "maxName: 200",
+      "maxPartPath: 32",
+      "maxPathPoints: 10000",
+      "maxText: 10000"
+    ],
+    "RigClamp": [
+      "id: string",
+      "limit: \"min\" | \"max\"",
+      "value: number",
+      "wanted: number"
+    ],
+    "RigConstantDriver": [
+      "type: \"constant\"",
+      "value: number"
+    ],
+    "RigDriver": [
+      "RigConstantDriver | RigKeysDriver | RigSignalDriver | RigPathDriver"
+    ],
+    "RigError": [
+      "new (issues: RigIssue[]) => RigError",
+      "issues: RigIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "RigIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "RigJoint": [
+      "axis?: RigVec3",
+      "driver?: RigDriver",
+      "id: string",
+      "limits?: RigLimits",
+      "note?: string",
+      "origin?: RigVec3",
+      "parent?: string",
+      "part: string | string[]",
+      "rest?: number",
+      "type: \"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\""
+    ],
+    "RigJointPose": [
+      "id: string",
+      "parent?: string",
+      "part: string[]",
+      "quaternion: RigQuat",
+      "total: RigTransform",
+      "translation: RigVec3",
+      "type: \"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\"",
+      "value: number",
+      "wanted: number"
+    ],
+    "RigJointType": [
+      "\"fixed\" | \"continuous\" | \"prismatic\" | \"revolute\""
+    ],
+    "rigJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/rig-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"Which named parts of a model move, and what drives them. Metres and degrees. See docs/rig.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 10000; }; readonly rig: { readonly const: 1; readonly description: \"The rig format version.\"; }; readonly title: { readonly type: \"string\"; readonly maxLength: 200; }; readonly model: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"The model file this rig is for. A note: nothing opens it.\"; }; readonly note: { type: string; maxLength: 10000; }; readonly joints: { readonly type: \"array\"; readonly maxItems: 1000; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"part\", \"type\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly pattern: \"^[A-Za-z0-9_-]+$\"; readonly description: \"Unique in the file.\"; readonly type: string; readonly minLength: number; readonly maxLength: 200; }; readonly part: { readonly oneOf: readonly [{ type: string; minLength: number; maxLength: 200; }, { readonly type: \"array\"; readonly minItems: 1; readonly maxItems: 32; readonly items: { type: string; minLength: number; maxLength: 200; }; }]; readonly description: \"The node's name in the model, or, where a name repeats, names from an ancestor down to the part. One joint to a part.\"; }; readonly parent: { readonly description: \"The id of the joint this part rides on.\"; readonly type: string; readonly minLength: number; readonly maxLength: 200; }; readonly type: { readonly enum: readonly [\"prismatic\", \"revolute\", \"continuous\", \"fixed\"]; readonly description: \"prismatic slides along the axis (metres); revolute turns about it between limits (degrees); continuous turns without limits (degrees); fixed does not move.\"; }; readonly axis: { readonly description: \"The direction to slide along or turn about (right-handed), in the coordinates of the part's parent node. Any length but zero.\"; readonly type: string; readonly items: { type: string; }; readonly minItems: number; readonly maxItems: number; }; readonly origin: { readonly description: \"A point the axis of a revolute or continuous joint passes through. Default [0, 0, 0].\"; readonly type: string; readonly items: { type: string; }; readonly minItems: number; readonly maxItems: number; }; readonly limits: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly min: { type: string; }; readonly max: { type: string; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"The fastest the joint should move, metres or degrees a second. Not enforced: rigWarnings reports keys that are faster.\"; }; }; }; readonly rest: { readonly description: \"The value the joint has in the model as it was made. Default 0.\"; readonly type: string; }; readonly driver: { readonly oneOf: readonly [{ type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; value: { description: string; type: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; keys: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; curve: { enum: string[]; description: string; }; loop: { type: string; exclusiveMinimum: number; description: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; signal: { description: string; type: string; minLength: number; maxLength: 200; }; scale: { description: string; type: string; }; offset: { description: string; type: string; }; min: { description: string; type: string; }; max: { description: string; type: string; }; }; }, { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; from: { oneOf: ({ type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; value: { description: string; type: string; }; }; } | { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; keys: { type: string; minItems: number; maxItems: 10000; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; description: string; }; curve: { enum: string[]; description: string; }; loop: { type: string; exclusiveMinimum: number; description: string; }; }; } | { type: string; required: string[]; additionalProperties: boolean; properties: { type: { const: string; }; signal: { description: string; type: string; minLength: number; maxLength: 200; }; scale: { description: string; type: string; }; offset: { description: string; type: string; }; min: { description: string; type: string; }; max: { description: string; type: string; }; }; })[]; description: string; }; }; }]; readonly description: \"What gives the joint its value. Without one the joint stays at rest unless the caller gives a value.\"; }; readonly note: { type: string; maxLength: 10000; }; }; }; }; }",
+      "required: readonly [\"rig\", \"joints\"]",
+      "title: \"openflow3d rig\"",
+      "type: \"object\""
+    ],
+    "RigKeysDriver": [
+      "curve?: \"linear\" | \"step\"",
+      "keys: [number, number][]",
+      "loop?: number",
+      "type: \"keys\""
+    ],
+    "RigLimits": [
+      "max?: number",
+      "min?: number",
+      "speed?: number"
+    ],
+    "RigPartIssue": [
+      "joint: string",
+      "message: string",
+      "path: string",
+      "suggestion?: string"
+    ],
+    "RigPathDriver": [
+      "from: RigConstantDriver | RigKeysDriver | RigSignalDriver",
+      "points: RigVec3[]",
+      "type: \"path\""
+    ],
+    "RigPose": [
+      "joints: RigJointPose[]",
+      "missing: string[]",
+      "t: number"
+    ],
+    "RigQuat": [
+      "[number, number, number, number]"
+    ],
+    "RigSignalDriver": [
+      "max?: number",
+      "min?: number",
+      "offset?: number",
+      "scale?: number",
+      "signal: string",
+      "type: \"signal\""
+    ],
+    "RigSignals": [
+      "any"
+    ],
+    "RigTransform": [
+      "quaternion: RigQuat",
+      "translation: RigVec3"
+    ],
+    "RigVec3": [
+      "[number, number, number]"
+    ],
+    "rigWarnings": [
+      "(rig: Pick<Rig, \"joints\">) => RigIssue[]"
+    ],
+    "rotate": [
+      "(q: RigQuat, v: RigVec3) => RigVec3"
+    ],
+    "signalValue": [
+      "(signals: RigSignals | undefined, name: string) => number | undefined"
+    ],
+    "simulationSignals": [
+      "(sim: { readonly time: number; readonly nodes: Iterable<{ readonly id: string; }>; }) => Record<string, number>"
+    ],
+    "validateRig": [
+      "(json: unknown) => RigIssue[]"
+    ]
+  },
+  "./rig/three": {
+    "applyRig": [
+      "(root: Object3D, pose: Pick<RigPose, \"joints\">) => string[]"
+    ],
+    "partPaths": [
+      "(root: Object3D) => string[][]"
+    ],
+    "restoreRig": [
+      "(root: Object3D) => void"
+    ]
+  },
   "./compose": {
     "COMPOSE_LIMITS": [
       "maxDepth: 16",
