@@ -214,7 +214,7 @@ export function composedIds(nodes: readonly Obj[]): Set<string> {
     if (!isObj(n)) continue;
     for (const { id } of ownIds(n, '')) out.add(id);
     if (typeof n.id !== 'string') continue;
-    if (n.type === 'workstation') for (const port of ['source', 'order']) out.add(`${n.id}.${port}`);
+    for (const id of portIds(n)) out.add(id); // a workstation's "<id>.source" and "<id>.order", a lift's "<id>.L<k>.in"
     try {
       for (const [id] of nodeKind(n.type)?.ids?.(n) ?? []) out.add(id);
     } catch {
