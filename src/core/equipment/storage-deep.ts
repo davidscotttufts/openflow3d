@@ -13,7 +13,7 @@
 import type { Load } from '../load.js';
 import type { Mover } from '../motion.js';
 import type { Activity, ActivityWork, Simulation } from '../simulation.js';
-import { frontLaneCheck } from '../../scenario/validate.js';
+import { frontLaneCheck } from '../../scenario/aisle-checks.js';
 import type { TimeSplit } from './storage-limits.js';
 import { type HandlerSpec, type StorageAisleOptions, type StoragePolicy, StorageAisle, aisleExtensions } from './storage.js';
 import type { DecisionContext } from '../policy.js';

@@ -15,5 +15,5 @@ release totes to one pick station; picked totes come back and are stored again.
 - Try `"levels": 1` (a shuttle per level, as storage-aisle.json) or `"bands": [[0, 3], [4, 7]]`,
   or a second lift (`"lifts": 2`). See docs/equipment.md, "Shuttles that serve several
   levels".
-- Run it with the CLI (`openflow3d run`, `openflow3d check`); the standalone scripts and
-  built pages don't run banded shuttles.
+- Run it with the CLI (`openflow3d run`, `openflow3d check`), or make a page of it
+  (`openflow3d build`): each shuttle is drawn, riding the lift between levels.

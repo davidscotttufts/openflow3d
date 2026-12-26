@@ -15,5 +15,5 @@ pick station; picked totes come back and are stored again.
 - Try `"rehandleTo": "first"` (the default: the first free place from the front of the aisle),
   `"placement": "same-sku"` (one SKU per lane), `"depth": 2` or `"depth": 5`. See
   docs/equipment.md, "Racks more than one load deep".
-- Run it with the CLI (`openflow3d run`, `openflow3d check`); the standalone scripts and built
-  pages don't run racks more than two deep.
+- Run it with the CLI (`openflow3d run`, `openflow3d check`), or make a page of it
+  (`openflow3d build`): the racks are drawn three deep.

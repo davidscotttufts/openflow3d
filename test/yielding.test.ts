@@ -82,7 +82,7 @@ const MEASURED_FAST = new Set<string>([
   'r9-tools.test.ts', 'react-r10.test.tsx', 'react-r8.test.tsx', 'react-r9.test.tsx', 'react-view.test.tsx',
   'react.test.tsx', 'recirculate-stations.test.ts', 'render-r4.test.ts', 'sankey.test.ts',
   'sd-couple.test.ts', 'sd.test.ts', 'share-session.test.ts', 'ship-plan.test.ts', 'splat.test.ts', 'step-cost.test.ts',
-  'stock-scan.test.ts', 'stock-view.test.tsx', 'storage-geometry.test.ts', 'storage-front.test.ts', 'storage-in-buffer.test.ts', 'storage-transfer.test.ts', 'storage.test.ts', 'synth-render.test.ts', 'three.test.ts',
+  'stock-scan.test.ts', 'stock-view.test.tsx', 'storage-aisle-browser.test.ts', 'storage-aisle-page.test.ts', 'storage-geometry.test.ts', 'storage-front.test.ts', 'storage-in-buffer.test.ts', 'storage-transfer.test.ts', 'storage.test.ts', 'synth-render.test.ts', 'three.test.ts',
   'truck-forecast.test.ts', 'try-changes.test.ts', 'turnaround.test.ts', 'usd-animated.test.ts', 'view-demo-ui.test.ts',
   'view-r10.test.ts', 'view-r11.test.ts', 'view-r6.test.ts', 'view-r7.test.ts', 'view-r8.test.ts',
   'view-r9.test.ts', 'view.test.ts', 'work-by-hour.test.ts', 'worker-live-view.test.ts', 'worker.test.ts',

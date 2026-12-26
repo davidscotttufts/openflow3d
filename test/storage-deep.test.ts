@@ -367,8 +367,8 @@ describe('deep racks in a scenario', () => {
 });
 
 describe.skipIf(!distFresh())('deep racks and built pages', () => {
-  it('a built page refuses an aisle with deep racks (the page scripts run none)', async () => {
-    const mod = (await import('../bin/build-scene.mjs' as string)) as { buildScenePage(o: object): unknown };
-    expect(() => mod.buildScenePage({ scenario: cookbook() })).toThrow(/aisle: an aisle with racks more than two deep, placement, rehandleTo or shuttle\.deepTime can't be shown in a built page/);
+  it('a built page shows an aisle with deep racks (the page scripts run them, since 1.4)', async () => {
+    const mod = (await import('../bin/build-scene.mjs' as string)) as { buildScenePage(o: object): { html: string } };
+    expect(mod.buildScenePage({ scenario: cookbook() }).html).toContain('"rehandleTo":"nearest"');
   });
 });

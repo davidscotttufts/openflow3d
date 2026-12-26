@@ -1,3 +1,4 @@
+import { BAND_SHAPES } from './limits.js';
 /** An id or a name: not empty, as the validator has it. Its type leaves `minLength` out, so the exported type of the schema stays as released. */
 export const filled = { type: 'string', minLength: 1 } as { readonly type: 'string' };
 /** The distribution forms added in v1.z (gamma, Weibull, beta, Erlang, empirical): see `AnyDist`. */
@@ -64,6 +65,17 @@ const detail = <const T extends object>(o: T, ...keys: string[]): T => {
   for (const k of keys) Object.defineProperty(o, k, { enumerable: false });
   return o;
 };
+/** `o` with `extra`'s fields added as field detail (not enumerable, see `detail`), after its own. */
+const withDetail = <const T extends object>(o: T, extra: object): T => {
+  for (const [k, v] of Object.entries(extra)) Object.defineProperty(o, k, { value: v, enumerable: false });
+  return o;
+};
+/** An aisle's shuttle (v1.4): the handler, with the band fields (levels, bands, change, ..., changeLift) as field detail. */
+const aisleShuttle = { type: 'object', additionalProperties: false, properties: /* @__PURE__ */ withDetail({ ...handler.properties }, BAND_SHAPES) } as unknown as typeof handler;
+/** An aisle's depth: 1 or 2 in the compact schema and the exported type; up to 8 since v1.4 (`$full`, see `fullSchema`). */
+const aisleDepth = /* @__PURE__ */ withDetail({ enum: [1, 2] }, { $full: { type: 'integer', minimum: 1, maximum: 8 } }) as { readonly enum: readonly [1, 2] };
+/** An aisle's deep-rack fields (v1.4), as field detail: `depth` up to 8 is `aisleDepth`'s full form. */
+const aisleDeep = { placement: { enum: ['front-first', 'by-class', 'same-sku'] }, rehandleTo: { enum: ['first', 'nearest'] } };
 const num = { type: 'number' };
 /** The aisle's feed fields (v1.4) and front lanes (v1.4); their descriptions are in schema-help.ts. */
 const aisleFeed = {
@@ -215,14 +227,14 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['type', 'id', 'position'],
             additionalProperties: false,
-            properties: {
+            properties: /* @__PURE__ */ withDetail({
               type: { const: 'aisle' },
               id: filled,
               position: point,
               yaw: { type: 'number' },
               levels: { type: 'integer', minimum: 1, maximum: 200 },
               bays: { type: 'integer', minimum: 1, maximum: 5000 },
-              depth: { enum: [1, 2] },
+              depth: aisleDepth,
               lifts: { enum: [1, 2] },
               liftLoads: /* @__PURE__ */ detail({ type: 'integer', minimum: 1, description: 'Loads per lift trip (handling devices × loads each). Default 1.' }, 'description'),
               bayPitch: { type: 'number' },
@@ -233,14 +245,14 @@ export const scenarioJsonSchema = {
               frontLength: /* @__PURE__ */ detail({ type: 'number', minimum: 0, description: 'Metres from the lift to the first bay. Default 3 (more if buffers need it).' }, 'description'),
               bufferCapacity: /* @__PURE__ */ detail({ type: 'integer', minimum: 1, description: 'In-rack buffer places per level, each direction. Default 2.' }, 'description'),
               queueCapacity: /* @__PURE__ */ detail({ type: 'integer', minimum: 1, description: 'Infeed and outfeed queue places at the front. Default 3.' }, 'description'),
-              shuttle: handler,
+              shuttle: aisleShuttle,
               lift: handler,
               output: { type: 'string' },
               fill: { type: 'object', additionalProperties: false, properties: { count: { type: 'integer', minimum: 0 }, share: { type: 'number', minimum: 0, maximum: 1 }, skus: { type: 'integer', minimum: 1 }, load } },
               policy,
               // Since v1.4, last: kept out of the exported type (it stays as released).
               ...(aisleFeed as {}),
-            },
+            }, aisleDeep),
           },
           {
             type: 'object',
@@ -414,6 +426,8 @@ export const scenarioJsonSchema = {
 export function fullSchema<T>(s: T): T {
   if (Array.isArray(s)) return s.map(fullSchema) as T;
   if (s === null || typeof s !== 'object') return s;
+  // A field whose full form differs from its compact one (an aisle's depth).
+  if (Object.hasOwn(s, '$full')) return fullSchema((s as unknown as { $full: T }).$full);
   const out: Record<string, unknown> = {};
   for (const k of Object.getOwnPropertyNames(s)) if (k !== '$comment') out[k] = fullSchema((s as Record<string, unknown>)[k]);
   return out as T;

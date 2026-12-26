@@ -5,7 +5,7 @@
 // `scenarioJsonSchema` stays as released and the no-bundler tools script
 // (which carries the bare schema for the editor) stays small.
 
-import { BANDS, BAND_SHAPES } from './limits.js';
+import { BANDS } from './limits.js';
 import { fullSchema } from './schema.js';
 
 const SECONDS_DIST = 'a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …)';
@@ -53,13 +53,6 @@ const HANDLER = (speed: number, accel: number, handling: number): Record<string,
   accel: `Acceleration and deceleration in m/s². Default ${accel}.`,
   handlingTime: `Seconds to take or set down a load. Default ${handling}.`,
 });
-
-/** The shapes of an aisle's deep-rack fields (v1.4), which the compact schema leaves out (its `depth` stays 1 or 2). */
-const DEEP_SHAPES = {
-  depth: { type: 'integer', minimum: 1, maximum: 8 },
-  placement: { enum: ['front-first', 'by-class', 'same-sku'] },
-  rehandleTo: { enum: ['first', 'nearest'] },
-};
 
 /** The forms of a distribution (`dist`). */
 const DIST: Record<string, string> = {
@@ -119,7 +112,7 @@ const NODES: Record<string, Record<string, string>> = {
     yaw: YAW,
     levels: 'Storage levels: 1 to 200. Default 8. Each has its own shuttle, unless shuttle.levels or shuttle.bands give a shuttle several.',
     bays: 'Bays along the aisle, per side: 1 to 5000. Default 20.',
-    depth: 'Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8 (racks more than two deep run in Node: the CLI and the npm package). Default 1.',
+    depth: 'Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8. Default 1.',
     placement: 'Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: "front-first" (the first lane from the front with room), "by-class" (by the load\'s data.class: A in front positions near the lift, C in rear positions, B as front-first) or "same-sku" (a lane holding the load\'s data.sku only, else an empty one). Default "front-first".',
     rehandleTo: 'Where a load in front of a deeper one being retrieved is moved: "first" (the first free place on the level from the front) or "nearest" (the nearest free place). Default "first".',
     lifts: '1 lift serving both directions, or 2 (one inbound, one outbound). Default 1.',
@@ -386,15 +379,11 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
     // `type` describes the node itself; the property is its own const.
     const { type: what, ...props } = NODES[type] ?? {};
     if (what) describe(node, what);
-    // An aisle's deep-rack fields (v1.4), like the shuttle's band fields below, are left out of the compact schema.
-    if (type === 'aisle') Object.assign(node.properties!, DEEP_SHAPES);
     describeAll(node, props);
     describeParts(node);
     if (type === 'aisle') {
-      // The shuttle's band fields (v1.4) are left out of the compact schema (schema.ts, the scenario_schema answer
-      // when the described one is too long, and openflow3d-tools.js's, whose scripts can't run them): they come here,
-      // so schema/scenario-v1.json and scenario_schema with type "aisle" have them.
-      Object.assign(node.properties!.shuttle!.properties!, BAND_SHAPES);
+      // The shuttle's band fields and the deep-rack fields (v1.4) are field detail in the compact schema (schema.ts):
+      // fullSchema put them back above, so schema/scenario-v1.json and scenario_schema with type "aisle" have them.
       describeAll(node.properties?.shuttle, { ...HANDLER(2, 2, 3), ...BANDS });
       describeAll(node.properties?.lift, HANDLER(3, 2, 1.5));
     }
