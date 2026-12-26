@@ -373,6 +373,53 @@ To draw it, add an `EquipmentRenderer` through the view's `renderers` option, or
 
 To make it a scenario node type, register it with `registerNodeKind({ type, check, build })` (experimental): `check(node, path, c)` reports problems through `c.err(path, message)` and checks references with `c.ref`, and `build(sim, node, b)` returns the node, using `b.later` for connections. The validator and the builder ask the registry about any type they don't know; `openflow3d/equipment-extra` adds its node types this way ([equipment-extra.md](equipment-extra.md)).
 
+## Equipment pose state
+
+`equipmentPose(sim, id)` says where the moving parts of a piece of equipment are at `sim.time`, for a rig that drives a model's joints (forks, doors, trays, arms) from the simulation, or for your own drawing. It reads only: it changes nothing and draws no random number, so a run's events, KPIs and fingerprint are the same whether or not you call it, and after a `Timeline` seek to a time it gives what a run that stepped there gives. To see another time, seek the timeline and call it on `timeline.sim`. It returns one record per `kind`, null for equipment with no such state (a conveyor, a station), and throws for an unknown id.
+
+Where the engine doesn't time a motion itself, the record shapes it from the phase the engine does time, and says so (`estimate`). Units: metres, seconds, radians; shares are 0–1.
+
+| Id | `kind` | Fields |
+|---|---|---|
+| a fleet | `fleet` | `vehicles`: one vehicle record per vehicle, by index |
+| `<fleet>/vehicle/<i>` | `forklift`, `amr` or `agv` (the fleet's `kind`) | `fleet`, `index`, `state` (`Vehicle.state`); `forkHeight` (m): the fork tops (forklift) or load deck (AMR, AGV) above the vehicle's floor position; `forkPhase`: `still`, `toLevel`, `atLevel`, `back`; `progress`: share of the loading or unloading time gone; `estimate` |
+| a truck dock | `dock` | `phase`: `empty`, `arriving`, `docked`, `leaving`; `truck`: 0 away to 1 at the door (`truckPosition`); `doorOpen`: 0 shut to 1 open; `leveller`: true while deployed |
+| a loop sorter | `sorter` | `style`; `discharge`: per carrier, −1 to 1 (+ to the right of travel); `tilt`: per tray, radians (`discharge` × 30°; 0 for cross-belt) |
+| a storage aisle | `storage` | `shuttles`: per level, `{ level, x, handler }` with `x` (m) along the aisle in its frame; `lifts`: per lift, `{ y }` (m) |
+| a stacker crane | `stacker` | `x`, `y` (m): the carriage in the crane's frame; `handler` |
+| a workstation | `workstation` | `operator`; `phase`: `idle`, `reach`, `grip`, `lift`, `place`; `progress`: share of the phase gone; `unit` (from 0) and `units` of the pick under way; `estimate` (always true) |
+
+A `handler` (a shuttle's telescopic arms, a stacker crane's forks) is `{ reach, extension, load, estimate }`: `reach` (m) across the aisle, + towards local +z; `extension`, |`reach`| as a share of the furthest it reaches (the centre of the deepest slot; 1.25 m for a stacker crane); `load`, the id of the load being handled, or null.
+
+What is taken from the engine and what is an estimate:
+
+- **Forks** (`estimate` true while loading or unloading). Driving or standing, `forkHeight` is the fleet's `carry.height`. The engine times loading and unloading as `handlingTime` seconds standing still and moves the load at the end; the forks go to the pick level (the pickup's place: the floor for a forklift, a stand at 0.38 m otherwise) or the put level (the start of the conveyor the drop-off hands to, else the floor) in the first 40% of that time, stay 20% (`atLevel`) and come back in the last 40%, smoothstep eased.
+- **Dock door and leveller** (estimates for the door's travel). `truck` and `phase` are the engine's. The door is open (1) and the leveller deployed while a truck is docked, and shut with none. The engine doesn't time the door: it opens over the last `min(5 s, maneuverTime / 2)` of the truck's arrival and shuts over the first as long of its departure.
+- **Sorter trays** (estimates). The engine hands a load to its chute in one step. From that moment the carrier's `discharge` goes to full over 0.2 s, holds 0.3 s and comes back over 0.5 s, towards the side the chute's conveyor leads off to (+ when it isn't a conveyor).
+- **Shuttle arms** (`estimate` false). While a shuttle moves a load between its deck and a slot or buffer, `reach` follows that load across the aisle as the engine moves it; otherwise the arms are in. The engine doesn't time the arms' empty strokes, so they are back in at once after a put and start out at a pick.
+- **Stacker forks** (`estimate` true). The engine times a pick or set-down as `handlingTime` seconds standing still; the forks go out in the first 40% (to 1.25 m towards a slot's side, 0.7 m to the P/D places), hold 20% and come back in the last 40%.
+- **Workstation** (estimates). openflow3d times a pick as one block of `units × pickTime` and computes no joint angles at a station. Each unit's time is split into reach (35%), grip (15%), lift (15%) and place (35%). For joint angles, drive an arm from `openflow3d/kinematics` (docs/kinematics.md) through these phases.
+
+```ts run
+import { Timeline, equipmentPose } from 'openflow3d'; // Simulation and buildScenario are imported in the block below
+
+// An invented dock: a truck backs up over 20 s, two pallets are unloaded a minute apart, and it leaves.
+const scenario = {
+  version: 1 as const,
+  nodes: [
+    { type: 'dock' as const, id: 'door', position: [0, 0, 0] as [number, number, number], mode: 'inbound' as const, interval: 1e6, capacity: 2, handlingTime: 60, maneuverTime: 20, output: 'out' },
+    { type: 'sink' as const, id: 'out' },
+  ],
+};
+const tl = new Timeline((sim: Simulation) => buildScenario(sim, scenario), { seed: 1 });
+tl.seek(60);
+console.log(equipmentPose(tl.sim, 'door')); // { kind: 'dock', phase: 'docked', truck: 1, doorOpen: 1, leveller: true }
+tl.seek(10);
+console.log(equipmentPose(tl.sim, 'door')?.kind); // 'dock': the door is still shut (doorOpen 0) while the truck backs up
+```
+
+The built-in 3D view doesn't draw these (its dock shutter and leveller lip switch with `docked`, and its forks stay at `carry.height`): drawing them would put this code in every page script, and some are at their size budget. A host that wants forks rising and doors opening reads `equipmentPose` each frame and moves its own model parts.
+
 ## Collision checks
 
 `CollisionWorld` answers "would this hit anything?" for placement and clearance. It handles oriented boxes (heading and pitch), upright cylinders, points and segments, and it is deterministic, with no dynamics.

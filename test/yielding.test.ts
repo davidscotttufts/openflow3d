@@ -63,7 +63,7 @@ const MEASURED_FAST = new Set<string>([
   'conservation-proof-fail.test.ts', 'engine-studio.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'view-seek.test.ts', 'editor-host.test.ts', 'motion-timing.test.ts', 'view-imported.test.ts', 'motion-visual.test.ts', 'host-mount.test.tsx', 'cosim-fmu.test.ts', 'cosim-rpc.test.ts', 'cosim-topple.test.ts', 'cosim.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
   'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts', 'emulate.test.ts',
-  'energy.test.ts', 'equipment-check.test.tsx', 'equipment-extra-cubegrid.test.ts', 'equipment-extra-stacker.test.ts', 'equipment-extra-tugger.test.ts', 'equipment-extra-worker.test.ts', 'equipment-gaps.test.ts', 'equipment-r10.test.ts',
+  'energy.test.ts', 'equipment-check.test.tsx', 'equipment-pose.test.ts', 'equipment-extra-cubegrid.test.ts', 'equipment-extra-stacker.test.ts', 'equipment-extra-tugger.test.ts', 'equipment-extra-worker.test.ts', 'equipment-gaps.test.ts', 'equipment-r10.test.ts',
   'equipment-r11.test.ts', 'equipment-r3.test.ts', 'equipment-r4.test.ts', 'equipment-r4b.test.ts',
   'equipment-r5.test.ts', 'equipment-r8.test.ts', 'equipment-r9.test.ts', 'equipment-records.test.ts',
   'evidence.test.ts', 'fairer-defaults.test.ts', 'fleet-control.test.ts', 'flow.test.ts', 'gantt.test.tsx', 'graph.test.ts',
