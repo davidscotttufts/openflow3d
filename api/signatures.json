@@ -463,6 +463,13 @@
     "DOCK_HEIGHT": [
       "1.2"
     ],
+    "DockPose": [
+      "doorOpen: number",
+      "kind: \"dock\"",
+      "leveller: boolean",
+      "phase: \"empty\" | \"arriving\" | \"docked\" | \"leaving\"",
+      "truck: number"
+    ],
     "DockSpec": [
       "capacity?: number",
       "firstAt?: number",
@@ -503,6 +510,12 @@
     ],
     "dxfToLayout": [
       "(text: string, opts?: DxfOptions) => Layout"
+    ],
+    "equipmentPose": [
+      "(sim: Simulation, id: string) => EquipmentPose | null"
+    ],
+    "EquipmentPose": [
+      "VehiclePose | FleetPose | DockPose | SorterPose | StoragePose | StackerPose | WorkstationPose"
     ],
     "EquipmentUse": [
       "digest: string",
@@ -658,6 +671,10 @@
       "dropoff?: (obs: { fleet: Fleet; vehicle: Vehicle; load: Load; dropoffs: string[]; }, ctx: DecisionContext) => string | undefined",
       "outranks?: (obs: { fleet: Fleet; a: Vehicle; b: Vehicle; }, ctx: DecisionContext) => boolean | undefined",
       "park?: (obs: { fleet: Fleet; vehicle: Vehicle; homes: string[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "FleetPose": [
+      "kind: \"fleet\"",
+      "vehicles: VehiclePose[]"
     ],
     "fleetRandom": [
       "FleetPolicy"
@@ -882,6 +899,12 @@
       "onLog: (e: HistoryEntry) => void",
       "s: number",
       "width: number"
+    ],
+    "LoadHandlerPose": [
+      "estimate: boolean",
+      "extension: number",
+      "load: number",
+      "reach: number"
     ],
     "LoadInit": [
       "color?: number",
@@ -1271,7 +1294,7 @@
       "(b: Obb, x: number, y: number, z: number) => boolean"
     ],
     "PolicyKind": [
-      "\"fleet\" | \"crew\" | \"release\" | \"storage\" | \"sorter\""
+      "\"fleet\" | \"sorter\" | \"storage\" | \"crew\" | \"release\""
     ],
     "policyNames": [
       "(kind?: PolicyKind) => { name: string; kind: PolicyKind; description: string; }[]"
@@ -1530,6 +1553,11 @@
       "level: number",
       "retrieveQueue: readonly Load[]"
     ],
+    "ShuttlePose": [
+      "handler: LoadHandlerPose",
+      "level: number",
+      "x: number"
+    ],
     "SimEvents": [
       "activity: Activity",
       "availability: { target: string; down: boolean; }",
@@ -1666,6 +1694,12 @@
     "SorterPolicy": [
       "chute?: (obs: { sorter: LoopSorter; load: Load; chutes: string[]; }, ctx: DecisionContext) => string | null | undefined"
     ],
+    "SorterPose": [
+      "discharge: number[]",
+      "kind: \"sorter\"",
+      "style: \"tilt-tray\" | \"cross-belt\"",
+      "tilt: number[]"
+    ],
     "sorterRandom": [
       "SorterPolicy"
     ],
@@ -1715,6 +1749,12 @@
       "max: number",
       "mean: number",
       "min: number"
+    ],
+    "StackerPose": [
+      "handler: LoadHandlerPose",
+      "kind: \"stacker\"",
+      "x: number",
+      "y: number"
     ],
     "Stat": [
       "new () => Stat",
@@ -1970,6 +2010,11 @@
       "retrieve?: (obs: { aisle: StorageAisle; candidates: RetrieveOption[]; }, ctx: DecisionContext) => number | null | undefined",
       "shuttle?: (obs: ShuttleDecision, ctx: DecisionContext) => \"store\" | number | null | undefined",
       "store?: (obs: { aisle: StorageAisle; load: Load; options: StoreOption[]; }, ctx: DecisionContext) => number | null | undefined"
+    ],
+    "StoragePose": [
+      "kind: \"storage\"",
+      "lifts: { y: number; }[]",
+      "shuttles: ShuttlePose[]"
     ],
     "StoreOption": [
       "address: SlotAddress",
@@ -2271,6 +2316,16 @@
     "VehicleKind": [
       "\"amr\" | \"agv\" | \"forklift\""
     ],
+    "VehiclePose": [
+      "estimate: boolean",
+      "fleet: string",
+      "forkHeight: number",
+      "forkPhase: \"still\" | \"toLevel\" | \"atLevel\" | \"back\"",
+      "index: number",
+      "kind: VehicleKind",
+      "progress: number",
+      "state: VehicleState"
+    ],
     "VehicleReport": [
       "battery?: number",
       "driving?: boolean",
@@ -2392,6 +2447,15 @@
       "role: \"source\" | \"order\"",
       "station: Workstation",
       "take: (load: Load) => void"
+    ],
+    "WorkstationPose": [
+      "estimate: boolean",
+      "kind: \"workstation\"",
+      "operator: \"human\" | \"robot\"",
+      "phase: \"lift\" | \"idle\" | \"reach\" | \"grip\" | \"place\"",
+      "progress: number",
+      "unit: number",
+      "units: number"
     ],
     "WorkstationSpec": [
       "holdSource?: boolean",
@@ -6786,7 +6850,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
+      "\"lift\" | \"shuttle\" | \"dock\" | \"sorter\" | \"workstation\" | \"station\" | \"palletizer\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
@@ -8546,7 +8610,7 @@
       "(site: BuiltOperations, opts?: { ahead?: number; }) => DoorState[]"
     ],
     "DoorStatus": [
-      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
+      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"arriving\" | \"leaving\" | \"closed\" | \"ready\" | \"free\" | \"booked\""
     ],
     "DoorWait": [
       "after: { runs: number; mean: number; }",
@@ -9644,7 +9708,7 @@
       "\"fast\" | \"slow\""
     ],
     "TimingPlace": [
-      "\"fleet\" | \"crew\" | \"workstation\" | \"dock\" | \"staging\" | \"pickArea\" | \"drivers\""
+      "\"fleet\" | \"dock\" | \"workstation\" | \"crew\" | \"staging\" | \"pickArea\" | \"drivers\""
     ],
     "timingPreset": [
       "<S, O = undefined>(scenario: S, operations: O, end: TimingEnd) => { scenario: S; operations: O; }"
@@ -9690,7 +9754,7 @@
       "loaded: number",
       "orders: string[]",
       "status: \"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\"",
-      "steps: InspectedStep<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\">[]",
+      "steps: InspectedStep<\"docked\" | \"left\" | \"arrived\" | \"called\" | \"emptied\">[]",
       "unloaded: number"
     ],
     "TruckForecast": [
@@ -9842,7 +9906,7 @@
       "workers: 10000"
     ],
     "WmsCodeList": [
-      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\" | \"place\""
+      "\"source\" | \"order\" | \"task\" | \"place\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\""
     ],
     "WmsEvent": [
       "at?: string",
@@ -10169,7 +10233,7 @@
       "tasks: string",
       "truck: string",
       "truckStatus: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\", string>",
-      "truckSteps: Record<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\", string>",
+      "truckSteps: Record<\"docked\" | \"left\" | \"arrived\" | \"called\" | \"emptied\", string>",
       "vehicle: string",
       "workerStatus: Record<VehicleState | \"walking\" | \"working\" | \"break\" | \"off\" | \"down\" | \"away\" | \"charging\", string>"
     ],
@@ -10642,7 +10706,7 @@
       "line: XZ[]",
       "outline: XZ[]",
       "points: XZ[]",
-      "type: \"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\"",
+      "type: \"source\" | \"fleet\" | \"dock\" | \"sorter\" | \"workstation\" | \"crew\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"palletizer\" | \"depalletizer\"",
       "width: number"
     ],
     "Junction": [
@@ -10711,7 +10775,7 @@
       "readonly [\"track\", \"source\", \"sink\", \"station\", \"aisle\", \"workstation\", \"sorter\", \"palletizer\", \"depalletizer\", \"dock\", \"fleet\", \"crew\"]"
     ],
     "PaletteKind": [
-      "\"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\""
+      "\"source\" | \"fleet\" | \"dock\" | \"sorter\" | \"workstation\" | \"crew\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"palletizer\" | \"depalletizer\""
     ],
     "paletteKinds": [
       "() => string[]"
@@ -15811,7 +15875,7 @@
       "lastSeen: number",
       "name?: string",
       "speed: number",
-      "status: \"stale\" | \"moving\" | \"still\"",
+      "status: \"still\" | \"stale\" | \"moving\"",
       "stillFor: number",
       "tag: string",
       "team?: string",

@@ -95,6 +95,10 @@ export class Workstation implements BusySource, Failable {
     if (!down) this.kick();
   }
   private working = false;
+  /** The pick under way: when it started, seconds per unit, units (read by `equipmentPose`). */
+  private pickStart = 0;
+  private pickEach = 0;
+  private pickUnits = 0;
   private readonly visits = new WeakMap<Load, number>();
   private readonly leaving: { load: Load; to: FlowNode | undefined; from: WorkstationPort }[] = [];
 
@@ -209,6 +213,9 @@ export class Workstation implements BusySource, Failable {
         const each = typeof pt === 'number' ? pt : checkTime(this.id, 'pickTime', pt(source, order, this.sim), ` (returned for source load ${source.id}, order load ${order.id})`);
         checkTime(this.id, 'picks', n, ` (for source load ${source.id}, order load ${order.id})`);
         this.working = true;
+        this.pickStart = this.sim.time;
+        this.pickEach = each;
+        this.pickUnits = n;
         this.heldSince.delete(source);
         this.busy.set(this.sim.time, true);
         const { sku } = source.data;
