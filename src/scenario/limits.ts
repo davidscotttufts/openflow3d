@@ -61,4 +61,4 @@ export const SCENARIO_LIMITS = {
  * @internal An aisle shuttle's fields that run in Node only: for shuttles that serve several levels
  * (src/core/equipment/storage-bands.ts) and the telescope's time per position deeper (storage-deep.ts).
  */
-export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'deepTime'] as const;
+export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'climbSpeed', 'climbAccel', 'perBand', 'deepTime'] as const;

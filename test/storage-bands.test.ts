@@ -145,11 +145,11 @@ describe('rates per level and per shuttle', () => {
 });
 
 describe('banded shuttles in the core', () => {
-  it('refuses overlapping bands, unserved levels and "climb", naming the field', () => {
+  it('refuses overlapping bands, unserved levels and an unknown change, naming the field', () => {
     const make = (shuttle: object) => () => aisleOf({ levels: 6, shuttle: shuttle as never });
     expect(make({ bands: [[0, 2], [2, 5]] })).toThrow(/shuttle\.bands\[1\] overlaps band 0 at level 2/);
     expect(make({ bands: [[0, 2], [4, 5]] })).toThrow(/shuttle\.bands leave level 3 unserved/);
-    expect(make({ levels: 2, change: 'climb' })).toThrow(/"climb" .* is not built yet/);
+    expect(make({ levels: 2, change: 'hop' })).toThrow(/shuttle\.change must be "lift" .* or "climb"/);
     expect(make({ levels: 2, bands: [[0, 5]] })).toThrow(/levels or bands, not both/);
     expect(make({ levels: 0 })).toThrow(/shuttle\.levels must be/);
   });
@@ -196,8 +196,8 @@ describe('banded shuttles in a scenario', () => {
     expect(issues({ bands: [[0, 1], [3, 5]] })).toEqual(['nodes[0].shuttle.bands: leave level 2 unserved: the bands must cover every level, 0 to 5']);
     expect(issues({ bands: [[0, 9]] })).toEqual(['nodes[0].shuttle.bands[0]: must be [from, to]: whole level numbers, 0 ≤ from ≤ to ≤ 5']);
     expect(issues({ levels: 7 })).toEqual(["nodes[0].shuttle.levels: must be the levels each shuttle serves, a whole number from 1 to 6 (the aisle's levels)"]);
-    expect(issues({ levels: 2, change: 'climb' })).toEqual(['nodes[0].shuttle.change: "climb" (shuttles that climb the rack) is not built yet; use "lift"']);
-    expect(issues({ levels: 2, changeTime: -1 })).toEqual(['nodes[0].shuttle.changeTime: must be seconds to get on or off the lift, 0 to 3600']);
+    expect(issues({ levels: 2, change: 'climb' })).toEqual([]);
+    expect(issues({ levels: 2, changeTime: -1 })).toEqual(['nodes[0].shuttle.changeTime: must be seconds to get on or off the lift, or to latch onto a level, 0 to 3600']);
     expect(issues({ levels: 2, speed: 3, changeTime: 2, change: 'lift' })).toEqual([]);
     // the lift has no bands
     const lift = scen();

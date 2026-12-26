@@ -19,10 +19,25 @@ export interface HandlerSpec extends MotionLimits {
   levels?: number;
   /** An aisle's shuttle only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
   bands?: [number, number][];
-  /** An aisle's shuttle only (since 1.4): how a shuttle changes level within its band. "lift": it rides the aisle's lift. Default "lift". */
+  /**
+   * An aisle's shuttle only (since 1.4): how a shuttle changes level within its band. "lift": it rides the aisle's
+   * lift. "climb": it climbs the rack where it stands (`climbSpeed`, `climbAccel`). Default "lift".
+   */
   change?: 'lift' | 'climb';
-  /** An aisle's shuttle only (since 1.4): seconds to get on or off the lift when it changes level. Default 5. */
+  /**
+   * An aisle's shuttle only (since 1.4): seconds to get on or off the lift when it changes level, or (`change:
+   * "climb"`) to latch onto the level it climbed to. Default 5.
+   */
   changeTime?: number;
+  /** An aisle's shuttle only, with `change: "climb"` (since 1.4): climbing top speed in m/s. Default 1 (an assumption: docs/defaults.md). */
+  climbSpeed?: number;
+  /** An aisle's shuttle only, with `change: "climb"` (since 1.4): climbing acceleration and deceleration in m/s². Default 1 (an assumption). */
+  climbAccel?: number;
+  /**
+   * An aisle's shuttle only (since 1.4): shuttles in each band, at most its levels; no two are ever on one level (each
+   * holds a lock on its level, and a climbing one on every level it passes). Default 1.
+   */
+  perBand?: number;
   /**
    * An aisle's shuttle only (since 1.4; docs/equipment.md, "Racks more than one load deep"): extra seconds per position
    * deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.
@@ -371,6 +386,11 @@ export class StorageAisle implements FlowNode {
   declare readonly front?: readonly AisleFrontLane[];
   /** With shuttles that serve several levels (`shuttle.levels` or `shuttle.bands`): each shuttle, from the bottom band. */
   declare readonly shuttleBands?: readonly AisleShuttleBand[];
+  /**
+   * With shuttles that climb the rack (`shuttle.change: "climb"`, since 1.4): metres climbed upwards so far by shuttles
+   * arriving at `level` (a climb is counted on the level it ends at). Energy counts `perMetreUp` for each.
+   */
+  declare readonly climbedTo?: (level: number) => number;
   private downFlag = false;
   /**
    * True while the whole aisle is failed. Routing avoids it. Setting it directly works like

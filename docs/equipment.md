@@ -350,15 +350,34 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   every level once, in any order. Give one or the other. Shuttles are numbered from the bottom band;
   `aisle.shuttleBands` lists them (`band`, the `level` each is on now, its `changes`). Each starts on its band's
   lowest level.
-- **Changing level by the lift.** `change: "lift"` (the default, and the only kind so far; `"climb"`, a shuttle
-  climbing the rack, is not built yet and is refused). A shuttle with no work it can start on its level, and work on
-  another level of its band, books the aisle's lift: the first idle lift in index order (with `lifts: 2`, the in lift
-  when both are idle), and a lift serves a waiting shuttle before loads, bookings in the order they were made. The
-  shuttle drives empty to the front of its level (its handover) while the lift comes to that level; it gets on
-  (`changeTime`, default 5 s, an assumption: docs/defaults.md), the lift carries it to the other level, it gets off
+- **Changing level by the lift.** `change: "lift"` (the default). A shuttle with no work it can start on its level,
+  and work on another level of its band, books the aisle's lift: the first idle lift in index order (with `lifts: 2`,
+  the in lift when both are idle), and a lift serves a waiting shuttle before loads, bookings in the order they were
+  made. The shuttle drives empty to the front of its level (its handover) while the lift comes to that level; it gets
+  on (`changeTime`, default 5 s, an assumption: docs/defaults.md), the lift carries it to the other level, it gets off
   (`changeTime`) and carries on. The lift carries no loads on that trip, so loads and shuttles share the lift's time.
   A level change by hand: travel to the front, `changeTime`, the lift's trapezoid between the two levels,
   `changeTime`, then the work on the new level (test/storage-bands.test.ts).
+- **Climbing the rack.** `change: "climb"` (since 1.4): the shuttle climbs the rack where it stands, empty, with no
+  trip to the front and no lift. The climb is a rest-to-rest trapezoid at `climbSpeed` (default 1 m/s) and
+  `climbAccel` (default 1 m/s²) over the height between the levels; then it latches onto the new level
+  (`changeTime`). Both defaults are assumptions (docs/defaults.md; makers quote 1 to 1.5 m/s for climbing robots,
+  and 1 is the low end). By hand: a store at bay 0, a climb of 6 m at 1 m/s and 1 m/s² (6/1 + 1/1 = 7 s), latch
+  4 s, then the retrieval from bay 0 (test/storage-climb.test.ts). `aisle.climbedTo(level)` gives the metres
+  climbed upwards by shuttles arriving at that level.
+- **Several shuttles in a band.** `perBand` (since 1.4, default 1): shuttles in each band, at most the levels of the
+  smallest band. They start on the band's lowest levels, one each. No two are ever on one level: a shuttle holds a
+  lock on its level and on the level it is going to, and a climbing shuttle also on every level in between, so
+  climbing shuttles never pass each other; a shuttle only picks a level whose locks are free (the rule below, among
+  those levels). A level no shuttle is on reports its band's first shuttle for `isShuttleDown`, `setShuttleDown` and
+  the failure target. With `perBand` above 1, `shuttleBusyTime(level)` and `shuttleUtilisation(level)` count the time
+  a shuttle worked on that level (a level change counted on the level it goes to), so the levels add up to the
+  shuttles, and `limits().perShuttle` counts each shuttle's own storages and retrievals. Two shuttles in a 4-level
+  band move well over 1.3 times what one does in the test's saturated aisle.
+- **Energy.** A climb is shuttle `busy` watts while it climbs, plus `energy.shuttle.perMetreUp` (default 1,200 J per
+  metre up, an assumption: a 40 kg shuttle gains about 390 J of potential energy a metre, at about a third efficiency
+  overall) for each metre upwards, counted on the level it climbs to; climbing down costs only the watts. A ride on
+  the lift is lift `busy` watts.
 - **Which level next.** A shuttle stays on its level while the level has work that was waiting when the shuttle
   came, or work older than any elsewhere in its band; otherwise it goes to the level of its band whose oldest work
   (a load in the in-buffer, or the first request it can serve) has waited longest (ties: the nearer, then the lower).
@@ -378,13 +397,16 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   changes.
 - **Checks.** The validator reports, with paths, bands that overlap ("overlaps band 0 at level 2"), leave a level
   unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
-  `change` other than `"lift"`; a `changeTime` that isn't 0 to 3600 s. The aisle throws the same, naming the field.
+  `change` other than `"lift"` or `"climb"`; a `changeTime` that isn't 0 to 3600 s; `climbSpeed` (above 0, at most
+  20 m/s) or `climbAccel` (above 0, at most 50 m/s²) without `change: "climb"` or out of range; `perBand` above the
+  smallest band's levels. The aisle throws the same, naming the field.
 - **Where it runs.** Node only (the CLI and the npm package): `openflow3d.js` has no room for it, and the worker
   scripts and page scripts don't load it either; they refuse an aisle with these fields when they build it ("shuttles
   that serve several levels are not in this script"). Energy and the 3D view still count and draw a shuttle per level.
 
 See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
-and a shuttle per two.
+and a shuttle per two. [docs/cookbook/storage-aisle-climb.md](cookbook/storage-aisle-climb.md): the same aisle with
+two climbing shuttles per four levels.
 
 ### Racks more than one load deep
 

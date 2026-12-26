@@ -132,10 +132,16 @@ export interface HandlerSpec {
   levels?: number;
   /** An aisle's `shuttle` only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
   bands?: [number, number][];
-  /** An aisle's `shuttle` only (since 1.4): how a shuttle changes level in its band; "lift" rides the aisle's lift ("climb" is not built yet). Default "lift". */
+  /** An aisle's `shuttle` only (since 1.4): how a shuttle changes level in its band; "lift" rides the aisle's lift, "climb" climbs the rack where it stands. Default "lift". */
   change?: 'lift' | 'climb';
-  /** An aisle's `shuttle` only (since 1.4): seconds to get on or off the lift. Default 5. */
+  /** An aisle's `shuttle` only (since 1.4): seconds to get on or off the lift, or to latch onto the level climbed to. Default 5. */
   changeTime?: number;
+  /** An aisle's `shuttle` only, with change "climb" (since 1.4): climbing top speed in m/s. Default 1. */
+  climbSpeed?: number;
+  /** An aisle's `shuttle` only, with change "climb" (since 1.4): climbing acceleration in m/s². Default 1. */
+  climbAccel?: number;
+  /** An aisle's `shuttle` only (since 1.4): shuttles in each band, at most its levels; never two on one level. Default 1. */
+  perBand?: number;
   /** An aisle's `shuttle` only (since 1.4): extra seconds per position deeper at each end of a move to or from a slot. Default 0. */
   deepTime?: number;
 }
