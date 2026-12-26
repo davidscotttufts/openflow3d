@@ -11,8 +11,9 @@ export interface PortSpec {
   /**
    * The id of a track in the fragment (a nested fragment's track as "<instance>:<id>"),
    * or, since 1.4, a level's end of a lift in the fragment: "<lift>.L<k>.in" (an in port: loads
-   * board at level k) or "<lift>.L<k>.out" (an out port: loads leave at level k). At a lift end
-   * only heights are matched, not the place on the floor or the heading.
+   * board at level k) or "<lift>.L<k>.out" (an out port: loads leave at level k), or an aisle's
+   * front lane end, "<aisle>.F<k>.in" or "<aisle>.F<k>.out". At a lift or lane end only heights
+   * are matched, not the place on the floor or the heading.
    */
   track: string;
   /**

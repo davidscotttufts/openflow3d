@@ -1042,7 +1042,7 @@ switch (cmd) {
       if (flags.states) console.log(`Resource states → ${flags.states}${statesSummary ? ` (summary → ${statesSummary})` : ''}`);
       if (flags.activities) console.log(`Tasks → ${flags.activities}`);
       if (aisles && !Object.keys(aisles).length) console.log('--limits: no storage aisles in this scenario');
-      for (const [id, l] of Object.entries(aisles ?? {})) console.log(`  aisle ${id} limited by ${l.text}; storages + retrievals /h per level ${fmt(l.perLevel.storagesPerHour.mean)} + ${fmt(l.perLevel.retrievalsPerHour.mean)}, per shuttle ${fmt(l.perShuttle.storagesPerHour.mean)} + ${fmt(l.perShuttle.retrievalsPerHour.mean)}`);
+      for (const [id, l] of Object.entries(aisles ?? {})) console.log(`  aisle ${id} limited by ${l.text}; storages + retrievals /h per level ${fmt(l.perLevel.storagesPerHour.mean)} + ${fmt(l.perLevel.retrievalsPerHour.mean)}, per shuttle ${fmt(l.perShuttle.storagesPerHour.mean)} + ${fmt(l.perShuttle.retrievalsPerHour.mean)}${l.levelChanges ? ` (${l.perShuttle.shuttles} shuttles); ${l.levelChanges.count} level changes, lift time moving shuttles ${Math.round(l.levelChanges.liftShare * 100)}% of the run` : ''}${l.shuttleLift ? `, shuttle lift busy ${Math.round(l.shuttleLift.utilisation.max * 100)}%` : ''}`);
       for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
       if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
       (conserved.ok ? console.log : console.error)(`${conserved.ok ? MARK.pass : MARK.fail} ${conservationLine(conserved)}`);

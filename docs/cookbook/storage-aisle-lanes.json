@@ -1,0 +1,293 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Storage aisle with front lanes at three heights",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "aisle",
+      "id": "aisle",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "levels": 10,
+      "bays": 16,
+      "lifts": 2,
+      "front": [
+        {
+          "height": 0.8,
+          "role": "in"
+        },
+        {
+          "height": 2.8,
+          "role": "in"
+        },
+        {
+          "height": 4.8,
+          "role": "in"
+        },
+        {
+          "height": 0.8,
+          "role": "out",
+          "output": "low-out"
+        },
+        {
+          "height": 2.8,
+          "role": "out",
+          "output": "mid-out"
+        },
+        {
+          "height": 4.8,
+          "role": "out",
+          "output": "ship-out"
+        }
+      ],
+      "fill": {
+        "share": 0.7,
+        "skus": 60,
+        "load": {
+          "kind": "tote",
+          "length": 0.6,
+          "width": 0.4,
+          "height": 0.32
+        }
+      }
+    },
+    {
+      "type": "source",
+      "id": "crossdock",
+      "output": "xd-in",
+      "interval": {
+        "exp": 60
+      },
+      "load": {
+        "kind": "tote",
+        "length": 0.6,
+        "width": 0.4,
+        "height": 0.32,
+        "dest": "ship"
+      }
+    },
+    {
+      "type": "track",
+      "id": "xd-in",
+      "path": {
+        "start": [
+          -6.6,
+          4.8,
+          -0.4
+        ],
+        "heading": 0,
+        "segments": [
+          {
+            "straight": 4
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "aisle.F3.in"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "ship-out",
+      "path": {
+        "start": [
+          -2.6,
+          4.8,
+          0.4
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 4
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "ship"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "ship",
+      "position": [
+        -7,
+        4.8,
+        0.4
+      ]
+    },
+    {
+      "type": "track",
+      "id": "low-out",
+      "path": {
+        "start": [
+          -2.6,
+          0.8,
+          0.4
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 4
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pick-low"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pick-low",
+      "position": [
+        -7.2,
+        0.8,
+        0
+      ],
+      "processTime": {
+        "uniform": [
+          8,
+          14
+        ]
+      },
+      "output": "low-back"
+    },
+    {
+      "type": "track",
+      "id": "low-back",
+      "path": {
+        "start": [
+          -7.2,
+          0.8,
+          -0.4
+        ],
+        "heading": 0,
+        "segments": [
+          {
+            "straight": 4.6
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "aisle.F1.in"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "mid-out",
+      "path": {
+        "start": [
+          -2.6,
+          2.8,
+          0.4
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 4
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pick-mid"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pick-mid",
+      "position": [
+        -7.2,
+        2.8,
+        0
+      ],
+      "processTime": {
+        "uniform": [
+          8,
+          14
+        ]
+      },
+      "output": "mid-back"
+    },
+    {
+      "type": "track",
+      "id": "mid-back",
+      "path": {
+        "start": [
+          -7.2,
+          2.8,
+          -0.4
+        ],
+        "heading": 0,
+        "segments": [
+          {
+            "straight": 4.6
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "aisle.F2.in"
+      ]
+    }
+  ],
+  "demand": [
+    {
+      "type": "orders",
+      "rate": 300,
+      "lines": 1,
+      "skus": {
+        "count": 60,
+        "zipf": 0.8
+      },
+      "release": {
+        "from": [
+          "aisle"
+        ],
+        "to": [
+          "pick-low",
+          "pick-mid"
+        ],
+        "wip": 3
+      }
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Lines picked / h",
+      "rate": "release.lines"
+    },
+    {
+      "name": "Passed through to shipping",
+      "count": "aisle.passThrough"
+    },
+    {
+      "name": "Shipped",
+      "count": "ship.consumed"
+    },
+    {
+      "name": "Pick low busy",
+      "utilisation": "pick-low"
+    },
+    {
+      "name": "Pick mid busy",
+      "utilisation": "pick-mid"
+    },
+    {
+      "name": "In lift busy",
+      "utilisation": "aisle/lift/0"
+    },
+    {
+      "name": "Out lift busy",
+      "utilisation": "aisle/lift/1"
+    }
+  ]
+}

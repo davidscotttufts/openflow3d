@@ -821,7 +821,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 200,
-                "description": "Storage levels, each with its own shuttle: 1 to 200. Default 8."
+                "description": "Storage levels: 1 to 200. Default 8. Each has its own shuttle, unless shuttle.levels or shuttle.bands give a shuttle several."
               },
               "bays": {
                 "type": "integer",
@@ -830,11 +830,10 @@
                 "description": "Bays along the aisle, per side: 1 to 5000. Default 20."
               },
               "depth": {
-                "enum": [
-                  1,
-                  2
-                ],
-                "description": "Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1."
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8 (racks more than two deep run in Node: the CLI and the npm package). Default 1."
               },
               "lifts": {
                 "enum": [
@@ -899,9 +898,98 @@
                   "handlingTime": {
                     "type": "number",
                     "description": "Seconds to take or set down a load. Default 3."
+                  },
+                  "levels": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Levels each shuttle serves, adjacent, from the bottom (the top band may be shorter). Default 1: a shuttle per level."
+                  },
+                  "bands": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "description": "Or the bands as inclusive level ranges, e.g. [[0, 3], [4, 7]], covering every level once."
+                  },
+                  "change": {
+                    "enum": [
+                      "lift",
+                      "climb"
+                    ],
+                    "description": "\"lift\": a shuttle changes level by riding the aisle's lift, which loads also use; \"climb\": it climbs the rack where it stands (climbSpeed, climbAccel). Default \"lift\"."
+                  },
+                  "changeTime": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Seconds to get on or off the lift, or (climb) to latch onto the level climbed to. Default 5."
+                  },
+                  "climbSpeed": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 20,
+                    "description": "With change \"climb\": climbing top speed in m/s. Default 1."
+                  },
+                  "climbAccel": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 50,
+                    "description": "With change \"climb\": climbing acceleration and deceleration in m/s². Default 1."
+                  },
+                  "perBand": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Shuttles in each band, at most the levels of the smallest band; never two on one level (each locks its level, a climbing one every level it passes). Default 1."
+                  },
+                  "deepTime": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0."
+                  },
+                  "changeLift": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "speed": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 20,
+                        "description": "Top speed in m/s. Default: the aisle's lift speed."
+                      },
+                      "accel": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 50,
+                        "description": "Acceleration and deceleration in m/s². Default: the aisle's lift accel."
+                      },
+                      "transferTime": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 3600,
+                        "description": "Seconds for a shuttle to get on or off it. Default: changeTime."
+                      },
+                      "position": {
+                        "enum": [
+                          "front-end",
+                          "far-end"
+                        ],
+                        "description": "\"front-end\": by the aisle's lifts, where shuttles hand over (default); \"far-end\": beyond the rack's far end."
+                      }
+                    },
+                    "description": "With change \"lift\": a lift at one end of the aisle for shuttles changing level only (never loads), booked in place of the aisle's lifts. Left out, shuttles ride the aisle's lifts."
                   }
                 },
-                "description": "Shuttle motion and handling, per level."
+                "description": "Shuttle motion and handling, and the levels each shuttle serves (levels or bands; one each by default)."
               },
               "lift": {
                 "type": "object",
@@ -1045,6 +1133,73 @@
               "frontCrosswise": {
                 "type": "boolean",
                 "description": "true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false."
+              },
+              "front": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "height",
+                    "role"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "height": {
+                      "type": "number",
+                      "description": "Height of the lane in metres, as transferHeight (the aisle's own y): from 0 to the top of the rack."
+                    },
+                    "role": {
+                      "enum": [
+                        "in",
+                        "out",
+                        "both"
+                      ],
+                      "description": "\"in\": loads enter here; \"out\": they leave here; \"both\": either."
+                    },
+                    "lift": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The aisle lift that serves it, from 0 (with lifts 2, 0 is the in lift and 1 the out lift). Default: by role."
+                    },
+                    "inSide": {
+                      "enum": [
+                        1,
+                        -1
+                      ],
+                      "description": "Side (1 or -1, local z) of the lane; for \"both\", of its in-feed (its out-feed is opposite). Default: the side of its lift."
+                    },
+                    "distance": {
+                      "type": "number",
+                      "description": "Metres along the aisle from the lift to the lane's first place. Default: as feedX gives (0.8 without it)."
+                    },
+                    "queueCapacity": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Queue places on the lane, each way. Default: the aisle's queueCapacity."
+                    },
+                    "output": {
+                      "type": "string",
+                      "description": "Id of the node loads leaving at this lane go to. Default: the aisle's output."
+                    }
+                  }
+                },
+                "description": "Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at transferHeight (no lane is needed there). Tracks feed lane k through the node \"<aisle id>.F<k>.in\"; the aisle's own lifts reach every lane. Default: one lane F1 at transferHeight, both ways."
+              },
+              "placement": {
+                "enum": [
+                  "front-first",
+                  "by-class",
+                  "same-sku"
+                ],
+                "description": "Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: \"front-first\" (the first lane from the front with room), \"by-class\" (by the load's data.class: A in front positions near the lift, C in rear positions, B as front-first) or \"same-sku\" (a lane holding the load's data.sku only, else an empty one). Default \"front-first\"."
+              },
+              "rehandleTo": {
+                "enum": [
+                  "first",
+                  "nearest"
+                ],
+                "description": "Where a load in front of a deeper one being retrieved is moved: \"first\" (the first free place on the level from the front) or \"nearest\" (the nearest free place). Default \"first\"."
               }
             },
             "description": "An automated storage aisle: racks on both sides, a shuttle per level and a lift at the front."

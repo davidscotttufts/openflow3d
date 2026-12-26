@@ -113,6 +113,14 @@ starts with `/` names a node of the whole site by its composed id:
 A brick's `node` parameter
 ([library.md](library.md#naming-a-node-of-the-site)) is written this way.
 
+### An aisle's front lane as a port
+
+Since 1.4 a port can also be one end of a storage aisle's front lane
+(docs/equipment.md, "Front lanes at several heights"): `"<aisle>.F<k>.in"`
+(an in or both lane; an in port) or `"<aisle>.F<k>.out"` (an out or both lane;
+an out port, whose joined track becomes the lane's `output`). As at a lift end,
+only heights are matched: the aisle's height plus the lane's.
+
 ## A site
 
 ```json

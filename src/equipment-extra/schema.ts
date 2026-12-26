@@ -1,6 +1,6 @@
 // JSON Schema of the openflow3d/equipment-extra nodes, and the scenario schema
 // with them added (schema/scenario-extra-v1.json, written by `npm run scenarios`).
-import { dist, filled, load, point, scenarioJsonSchema } from '../scenario/schema.js';
+import { dist, filled, fullSchema, load, point, scenarioJsonSchema } from '../scenario/schema.js';
 
 const num = (description: string, min = 0, exclusive = false) => ({ type: 'number', [exclusive ? 'exclusiveMinimum' : 'minimum']: min, description });
 const int = (description: string, min = 1) => ({ type: 'integer', minimum: min, description });
@@ -129,7 +129,7 @@ export const equipmentExtraNodeSchemas: object[] = [stackerJsonSchema, cubeGridJ
 
 /** The scenario schema with the openflow3d/equipment-extra nodes among the node types. */
 export function scenarioExtraJsonSchema(): object {
-  const s = JSON.parse(JSON.stringify(scenarioJsonSchema)) as { $id: string; title: string; properties: { nodes: { items: { oneOf: object[] } } } };
+  const s = fullSchema(scenarioJsonSchema) as unknown as { $id: string; title: string; properties: { nodes: { items: { oneOf: object[] } } } };
   s.$id = s.$id.replace('scenario-v1.json', 'scenario-extra-v1.json');
   s.title = 'openflow3d scenario, with openflow3d/equipment-extra nodes (experimental)';
   s.properties.nodes.items.oneOf.push(...JSON.parse(JSON.stringify(equipmentExtraNodeSchemas)));

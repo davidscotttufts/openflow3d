@@ -23,12 +23,20 @@ export interface AisleTimeSplit {
 
 /** One shuttle, lift or front place. */
 export interface AisleMemberLimits extends AisleTimeSplit {
-  /** `shuttle/<level>`, `lift/<i>`, `infeed` or `outfeed`. */
+  /**
+   * `shuttle/<level>`, `lift/<i>`, `infeed` or `outfeed` (with front lanes, `F<k>.in` and `F<k>.out`); `shuttle-lift`
+   * for the lift for shuttles only (`shuttle.changeLift`, in `AisleLimits.shuttleLift`).
+   */
   id: string;
   /** Busy share of the time, 0 to 1. */
   utilisation: number;
   /** Busy plus blocked share of the time, 0 to 1: what `limitedBy` compares. */
   active: number;
+  /**
+   * A lift, with shuttles that serve several levels (since 1.4): seconds of its `busy` time spent moving shuttles
+   * from level to level (fetching, carrying and setting down a shuttle), rather than loads.
+   */
+  movingShuttles?: number;
 }
 
 /** One group: the shuttles, the lifts or the front (infeed and outfeed). */
@@ -69,11 +77,32 @@ export interface AisleLimits {
   text: string;
   /** Rates of each storage level. */
   perLevel: AisleRates;
-  /** Rates of each shuttle (the same as `perLevel` while every shuttle serves one level). */
+  /**
+   * Rates of each shuttle (the same as `perLevel` while every shuttle serves one level). With shuttles that serve
+   * bands of levels, a shuttle's rate is its band's levels' together, so a per-level rate is lower than a shuttle's.
+   */
   perShuttle: AisleRates & { shuttles: number };
   /** The whole aisle's storages and retrievals per hour. */
   storagesPerHour: number;
   retrievalsPerHour: number;
+  /**
+   * With front lanes (`front`): loads that entered at one lane and left at another without being stored, by
+   * "<from>><to>" ("F2>F3"). The front group's members are then each lane's ends, "F1.in", "F1.out", …
+   */
+  passThrough?: Record<string, number>;
+  /**
+   * With shuttles that serve several levels (since 1.4): level changes made, and the share of the run the lifts
+   * (all of them together, as lift-seconds over seconds) spent moving shuttles. Each lift's own seconds are its
+   * member's `movingShuttles`.
+   */
+  levelChanges?: { count: number; liftShare: number };
+  /**
+   * With a lift for shuttles only (`shuttle.changeLift`, since 1.4): its own group, one member `shuttle-lift` (busy
+   * fetching, carrying and setting down shuttles; waiting at a level for a shuttle still driving to it; starved idle).
+   * It is ranked with the other groups, so `limitedBy` can name it as "shuttle-lift"; the `lifts` group is then the
+   * load lifts only (their `movingShuttles` stays 0).
+   */
+  shuttleLift?: AisleGroupLimits;
 }
 
 /** `limitedBy` is `['work']` when every group's score is below this share (0.5: busy or blocked less than half the time). */
@@ -126,7 +155,8 @@ export class TimeSplit {
 export interface AisleLimitsInput {
   aisle: string;
   elapsed: number;
-  margin: number;
+  /** Default 0.05; checked here. */
+  margin?: number;
   shuttles: AisleTimeSplit[];
   lifts: AisleTimeSplit[];
   infeed: AisleTimeSplit;
@@ -134,6 +164,11 @@ export interface AisleLimitsInput {
   /** Storages and retrievals finished by each level's shuttle. */
   stored: number[];
   retrieved: number[];
+  /** Front lanes' ends, in place of `infeed` and `outfeed`, and loads passed through by lane pair. */
+  front?: { id: string; split: AisleTimeSplit }[];
+  passThrough?: Record<string, number>;
+  /** Banded shuttles: each shuttle's levels (`shuttles` is then one split per shuttle), lift-seconds moving shuttles, level changes. */
+  bands?: { levels: number[][]; liftSeconds: number[]; changes: number; byShuttle?: [stored: number[], retrieved: number[]] };
 }
 
 const share = (x: number, e: number): number => (e > 0 ? x / e : 0);
@@ -157,11 +192,15 @@ function rates(counts: number[], e: number): { mean: number; min: number; max: n
 
 /** @internal */
 export function aisleLimits(x: AisleLimitsInput): AisleLimits {
-  const e = x.elapsed;
+  const e = x.elapsed, b = x.bands;
+  const margin = x.margin ?? 0.05;
+  if (!(typeof margin === 'number' && margin >= 0 && margin <= 1)) throw new RangeError(`"${x.aisle}": limits margin must be a share from 0 to 1 (got ${String(margin)})`);
+  const lifts = group(x.lifts.map((_, i) => `lift/${i}`), x.lifts, e);
+  if (b) lifts.members.forEach((m, i) => (m.movingShuttles = b.liftSeconds[i]!));
   const groups: Record<AisleGroup, AisleGroupLimits> = {
     shuttles: group(x.shuttles.map((_, i) => `shuttle/${i}`), x.shuttles, e),
-    lifts: group(x.lifts.map((_, i) => `lift/${i}`), x.lifts, e),
-    front: group(['infeed', 'outfeed'], [x.infeed, x.outfeed], e),
+    lifts,
+    front: x.front ? group(x.front.map((f) => f.id), x.front.map((f) => f.split), e) : group(['infeed', 'outfeed'], [x.infeed, x.outfeed], e),
   };
   // Highest score first; ties keep the order shuttles, lifts, front.
   const order = (['shuttles', 'lifts', 'front'] as const).slice().sort((a, b) => groups[b].score - groups[a].score);
@@ -173,24 +212,29 @@ export function aisleLimits(x: AisleLimitsInput): AisleLimits {
     limitedBy = ['work'];
     text = `work: no part is busy half the time (most: ${first} ${pct(top)})`;
   } else {
-    const close = order.filter((g) => top - groups[g].score <= x.margin + 1e-12);
+    const close = order.filter((g) => top - groups[g].score <= margin + 1e-12);
     limitedBy = close;
     const rest = order.filter((g) => !close.includes(g)).map((g) => `${g} ${pct(groups[g].score)}`);
     text = close.length > 1 ? `${close.slice(0, -1).join(', ')} and ${close.at(-1)}, ${close.map((g) => pct(groups[g].score)).join(' vs ')}` : `${close[0]}, ${pct(top)}${rest.length ? ` (${rest.join(', ')})` : ''}`;
   }
   const perLevel: AisleRates = { storagesPerHour: rates(x.stored, e), retrievalsPerHour: rates(x.retrieved, e) };
   const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
+  // A banded shuttle's count is its levels' together.
+  // (With several shuttles in a band, each one's own count, `own`.)
+  const per = (c: number[], own?: number[]) => own ?? (b ? b.levels.map((l) => sum(l.map((v) => c[v]!))) : c);
   return {
     aisle: x.aisle,
     elapsed: e,
-    margin: x.margin,
+    margin,
     groups,
     limitedBy,
     text,
     perLevel,
-    // One shuttle per level: each shuttle's rate is its level's.
-    perShuttle: { storagesPerHour: rates(x.stored, e), retrievalsPerHour: rates(x.retrieved, e), shuttles: x.shuttles.length },
+    // Each shuttle's rate is its band's levels' together (its own level's, without bands).
+    perShuttle: { storagesPerHour: rates(per(x.stored, b?.byShuttle?.[0]), e), retrievalsPerHour: rates(per(x.retrieved, b?.byShuttle?.[1]), e), shuttles: x.shuttles.length },
     storagesPerHour: share(sum(x.stored) * 3600, e),
     retrievalsPerHour: share(sum(x.retrieved) * 3600, e),
+    ...(x.passThrough && { passThrough: x.passThrough }),
+    ...(b && { levelChanges: { count: b.changes, liftShare: share(sum(b.liftSeconds), e) } }),
   };
 }

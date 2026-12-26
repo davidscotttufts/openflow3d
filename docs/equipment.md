@@ -264,7 +264,7 @@ unloaded and loaded again, see [operations](operations.md).
 ```
 
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
-- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
+- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side; up to 8 in Node, see "Racks more than one load deep"), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
 - **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
 - **Checked options:** `yaw` must be finite and `output` a node; `shuttle` and `lift` must be objects, `onStored` and `onRetrieved` functions; `levels`, `bays` and the capacities are bounded (see the checks at the top). `aisle.fits(size)` throws for a size that isn't one. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
 - **Feed side and place** (in the scenario format since 1.4): `inSide` (1 or −1, default −1) is the side of the aisle, on its local z, that the in-feed, in-buffers and in-lift are on; the out ones are on the other side. `feedX` (metres along the front from the aisle's start, default −0.8) is where the feeds' first place is (later places queue towards the start); given, the lift(s) stand there too and the feeds hand over to them sideways. `frontCrosswise` (default false): a load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it. Left out, the aisle is built exactly as before.
@@ -279,6 +279,216 @@ unloaded and loaded again, see [operations](operations.md).
 - **Inbound:** a trip drops loads at each of their levels on the way up.
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
+
+### Front lanes at several heights
+
+`front` (since 1.4; core option `front` and the scenario field of the same name) gives an aisle several in- and
+out-lanes at different heights, in place of its one infeed and outfeed at `transferHeight`. Left out, the aisle is
+built exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 10, "bays": 16, "lifts": 2,
+  "front": [
+    { "height": 0.8, "role": "in" }, { "height": 2.8, "role": "in" }, { "height": 4.8, "role": "in" },
+    { "height": 0.8, "role": "out", "output": "low-out" }, { "height": 2.8, "role": "out", "output": "mid-out" },
+    { "height": 4.8, "role": "out", "output": "ship-out" } ] }
+```
+
+- **Lanes and their ends.** The lanes are named F1, F2, … in order. Each is `{ height, role, lift?, inSide?, distance?,
+  queueCapacity?, output? }`: `height` in metres in the aisle's frame (as `transferHeight`), from 0 to the top of the
+  rack; `role` `"in"`, `"out"` or `"both"`. Tracks feed an in or both lane through the node `"<aisle>.F<k>.in"` (the
+  aisle's own id is F1's in end); an out or both lane hands loads to its `output`, else the aisle's. In compose
+  fragments `"<aisle>.F<k>.in"` and `"<aisle>.F<k>.out"` can be ports; only heights are matched there.
+- **Which lift serves a lane.** By role: with two lifts the in lift (0) serves the in lanes and the out lift (1) the
+  out lanes; one lift serves them all. `lift: k` names the lift; it has to be able to (lift 1 can't serve an in
+  lane). A named lift that is down hands its lanes to the other lift if that one can serve them.
+- **Side and place.** A lane's places are on its lift's side by default: the in side (`inSide` of the aisle) for in
+  and both lanes, the other side for out lanes; a both lane takes loads in on one side and sets them down on the
+  other. The lane's `inSide` (1 or −1) puts it on the other side. `distance` (metres, default the feed's distance) is
+  how far the lane's first place is from the lift; later places queue away from it, 0.7 m apart, `queueCapacity`
+  of them (default the aisle's). Two lanes on one side must be at least 0.3 m apart in height. `aisle.locate(load)` gives
+  a load's place on its lane (`infeed` or `outfeed`, `index`) and `aisle.laneOf(load)` the lane ("F2"); `aisle.front`
+  lists the lanes (`name`, `height`, `role`, `lift`, `port`, `output`, `waiting`, `passedTo`).
+- **Lift time uses the lane's height.** A lift goes from where it is to the lane's height, takes loads over in
+  `lift.handlingTime`, and goes on to their levels (one stop per level, in one sweep); out of the rack, it collects
+  from the levels nearest first and sets the loads down at their lane. No lane is needed at `transferHeight`: the
+  lifts wait there at the start and then wherever their last trip ended.
+- **Which lane a load leaves at.** The out lane whose output is fewest hops from the load's `dest` (ties: the lower
+  lane), else the first out lane with an output.
+- **Passing through without being stored.** A load that comes in at one lane with a `dest` that another lane leads
+  to (not the aisle itself) rides the lift from its lane to that lane and leaves without being stored: lift time
+  only, no shuttle time. It is counted in `<aisle>.passThrough` and `<aisle>.passThrough.F<a>-F<b>`, in each lane's
+  `passedTo` and in `limits().passThrough`; it is logged `passed`, not `retrieved`. A `StoragePolicy.passThrough(obs,
+  ctx)` hook is asked once per such load, `{ aisle, load, from, to }` with lane names; returning `false` stores it.
+- **What limits it.** `limits()` lists each lane end in the `front` group (`F<k>.in`, `F<k>.out`) in place of
+  `infeed` and `outfeed`; an in end waits while it holds loads, an out end is blocked while its output won't take
+  the first load.
+- **Checks.** The validator reports, with paths, a lane outside the rack's height, a wrong role, a lift the aisle
+  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, and two lanes
+  too close on one side. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
+  node that brings loads to an in lane at that lane's height (the lifting may be counted twice: the aisle's own lift
+  already reaches that height).
+- **Where it runs.** Node (`openflow3d`), `openflow3d.js` and `worker.js` run aisles with front lanes. `live-worker.js`,
+  `worker-extra.js` and the page scripts (`openflow3d build`, `view.js`) have no room for them yet and say so; drawing
+  the lanes at their heights in the 3D view is follow-up work.
+
+See [docs/cookbook/storage-aisle-lanes.md](cookbook/storage-aisle-lanes.md): two lifts, three lanes a side, a
+crossdock flow passing through.
+
+### Shuttles that serve several levels
+
+`shuttle.levels` or `shuttle.bands` (since 1.4; core option and scenario field) give each shuttle a band of adjacent
+levels, in place of one shuttle per level. Left out (or one level each), the aisle is built and runs exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 8, "bays": 12, "output": "out",
+  "shuttle": { "levels": 2, "changeTime": 5 } }
+```
+
+- **Bands.** `levels: k`: each shuttle serves k adjacent levels, counted from the bottom; the top band may be shorter
+  (7 levels, `levels: 3`: bands 0–2, 3–5 and 6). Or `bands: [[0, 3], [4, 7]]`, inclusive level ranges that cover
+  every level once, in any order. Give one or the other. Shuttles are numbered from the bottom band;
+  `aisle.shuttleBands` lists them (`band`, the `level` each is on now, its `changes`). Each starts on its band's
+  lowest level.
+- **Changing level by the lift.** `change: "lift"` (the default). A shuttle with no work it can start on its level,
+  and work on another level of its band, books the aisle's lift: the first idle lift in index order (with `lifts: 2`,
+  the in lift when both are idle), and a lift serves a waiting shuttle before loads, bookings in the order they were
+  made. The shuttle drives empty to the front of its level (its handover) while the lift comes to that level; it gets
+  on (`changeTime`, default 5 s, an assumption: docs/defaults.md), the lift carries it to the other level, it gets off
+  (`changeTime`) and carries on. The lift carries no loads on that trip, so loads and shuttles share the lift's time.
+  A level change by hand: travel to the front, `changeTime`, the lift's trapezoid between the two levels,
+  `changeTime`, then the work on the new level (test/storage-bands.test.ts).
+- **A lift for shuttles only.** `changeLift: { speed?, accel?, transferTime?, position? }` (since 1.4, with
+  `change: "lift"`): a dedicated lift at one end of the aisle that carries shuttles changing level and never loads.
+  Shuttles book it instead of the aisle's lifts, bookings in the order they were made, and the aisle's lifts then
+  carry loads only. `speed` and `accel` default to the aisle's `lift`, `transferTime` (getting on or off it) to
+  `changeTime`; `position: "front-end"` (the default) stands it by the load lifts, so a shuttle drives to its handover as
+  above, `"far-end"` beyond the rack's far end, so a shuttle drives to the end of its level (`frontLength + rackLength`
+  along the aisle) and starts its next work from there. It starts at the lowest level and goes to a shuttle's level
+  while the shuttle drives to it. By hand (test/storage-change-lift.test.ts): a store at bay 0, then a retrieval on the
+  other level: back 10 m (6 s), on (2 s), the shuttle lift's trapezoid over 6 m at 1.5 m/s and 1 m/s² (5.5 s), off
+  (2 s), then the retrieval; the load lift spends nothing on it. In the test's aisle (8 levels, a shuttle per two,
+  `changeTime` 15 s, a retrieval every 5 s) the load lift goes from limiting the aisle at 334 retrievals an hour,
+  shared, to 504 with a shuttle lift, where the shuttles limit. It is refused with `change: "climb"` (a climbing
+  shuttle needs no lift) and without `levels` or `bands`; with one level per shuttle nothing changes level and the
+  aisle is today's. It can't be failed, and the 3D view does not draw it yet.
+- **Climbing the rack.** `change: "climb"` (since 1.4): the shuttle climbs the rack where it stands, empty, with no
+  trip to the front and no lift. The climb is a rest-to-rest trapezoid at `climbSpeed` (default 1 m/s) and
+  `climbAccel` (default 1 m/s²) over the height between the levels; then it latches onto the new level
+  (`changeTime`). Both defaults are assumptions (docs/defaults.md; makers quote 1 to 1.5 m/s for climbing robots,
+  and 1 is the low end). By hand: a store at bay 0, a climb of 6 m at 1 m/s and 1 m/s² (6/1 + 1/1 = 7 s), latch
+  4 s, then the retrieval from bay 0 (test/storage-climb.test.ts). `aisle.climbedTo(level)` gives the metres
+  climbed upwards by shuttles arriving at that level.
+- **Several shuttles in a band.** `perBand` (since 1.4, default 1): shuttles in each band, at most the levels of the
+  smallest band. They start on the band's lowest levels, one each. No two are ever on one level: a shuttle holds a
+  lock on its level and on the level it is going to, and a climbing shuttle also on every level in between, so
+  climbing shuttles never pass each other; a shuttle only picks a level whose locks are free (the rule below, among
+  those levels). A level no shuttle is on reports its band's first shuttle for `isShuttleDown`, `setShuttleDown` and
+  the failure target. With `perBand` above 1, `shuttleBusyTime(level)` and `shuttleUtilisation(level)` count the time
+  a shuttle worked on that level (a level change counted on the level it goes to), so the levels add up to the
+  shuttles, and `limits().perShuttle` counts each shuttle's own storages and retrievals. Two shuttles in a 4-level
+  band move well over 1.3 times what one does in the test's saturated aisle.
+- **Energy.** A climb is shuttle `busy` watts while it climbs, plus `energy.shuttle.perMetreUp` (default 1,200 J per
+  metre up, an assumption: a 40 kg shuttle gains about 390 J of potential energy a metre, at about a third efficiency
+  overall) for each metre upwards, counted on the level it climbs to; climbing down costs only the watts. A ride on
+  the lift is lift `busy` watts.
+- **Which level next.** A shuttle stays on its level while the level has work that was waiting when the shuttle
+  came, or work older than any elsewhere in its band; otherwise it goes to the level of its band whose oldest work
+  (a load in the in-buffer, or the first request it can serve) has waited longest (ties: the nearer, then the lower).
+  So it serves a level's work as a batch, and no level waits for ever. A policy's `shuttle` decision is asked for the
+  level the shuttle is on.
+- **Per level, per shuttle.** Buffers, retrieval queues and inbound level choice stay per level. `shuttleUtilisation`,
+  `shuttleBusyTime`, `isShuttleDown`, `setShuttleDown(level)` and the failure target `"<aisle>/shuttle/<level>"` name
+  the shuttle serving that level, so failing one level stops its band.
+- **What limits it.** `limits()` has one member per shuttle in the `shuttles` group (`shuttle/<i>`, from the bottom
+  band); a shuttle that has booked the lift and is waiting for it counts as `waiting`. Each lift member has
+  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles, and
+  `levelChanges` gives the count and the lift time moving shuttles as a share of the run. When level changes take up
+  the lift, `limitedBy` moves to `lifts`. `perShuttle` adds up each band's levels: with two levels per shuttle a level
+  gets about half its shuttle's cycles, so `perShuttle` is about twice `perLevel`. A per-level figure set against a
+  published per-shuttle rate makes a banded aisle look k times slower (or, the other way round, a one-shuttle-per-level
+  model k times faster); count the same thing on both sides. `openflow3d run --limits` prints both, with the level
+  changes. With `changeLift`, the shuttle lift is its own group, `limits().shuttleLift`, with one member
+  `shuttle-lift` (busy fetching, carrying and setting down shuttles; waiting at a level for a shuttle still on its
+  way; starved idle). It is ranked with the other three, so `limitedBy` names `"shuttle-lift"` when it holds the
+  aisle back (ties keep the order shuttles, lifts, front, shuttle-lift); the `lifts` group is the load lifts only,
+  their `movingShuttles` 0, and `levelChanges.liftShare` 0. `openflow3d run --limits` adds the shuttle lift's busy
+  share.
+- **Checks.** The validator reports, with paths, bands that overlap ("overlaps band 0 at level 2"), leave a level
+  unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
+  `change` other than `"lift"` or `"climb"`; a `changeTime` that isn't 0 to 3600 s; `climbSpeed` (above 0, at most
+  20 m/s) or `climbAccel` (above 0, at most 50 m/s²) without `change: "climb"` or out of range; `perBand` above the
+  smallest band's levels; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
+  unknown field, or with `speed` (above 0, at most 20 m/s), `accel` (above 0, at most 50 m/s²), `transferTime` (0 to
+  3600 s) or `position` (`"front-end"` or `"far-end"`) out of range. The aisle throws the same, naming the field.
+- **Where it runs.** Node only (the CLI and the npm package): `openflow3d.js` has no room for it, and the worker
+  scripts and page scripts don't load it either; they refuse an aisle with these fields when they build it ("shuttles
+  that serve several levels are not in this script"); their validator does not know `changeLift` and refuses it as
+  an unknown field. Energy and the 3D view still count and draw a shuttle per level.
+
+See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
+and a shuttle per two. [docs/cookbook/storage-aisle-climb.md](cookbook/storage-aisle-climb.md): the same aisle with
+two climbing shuttles per four levels.
+
+### Racks more than one load deep
+
+`depth` up to 8, `placement`, `rehandleTo` and `shuttle.deepTime` (since 1.4; core options and scenario fields). Left
+out, the aisle is built and runs exactly as before: a double-deep aisle with none of the other three keeps the rules
+above (**Double-deep**).
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 6, "bays": 12, "output": "out",
+  "depth": 3, "rehandleTo": "nearest", "shuttle": { "deepTime": 1.5 } }
+```
+
+- **Lanes.** Each bay side is a lane of `depth` positions, 0 next to the aisle (`SlotAddress.deep`, which a `store`
+  policy also gets in `StoreOption.address.deep`). The shuttle reaches position d only past empty positions 0 to
+  d − 1, so a new load goes as deep into a lane as it can reach, and never in front of a load on its way in or (when
+  storing) one asked for.
+- **Retrieving.** To take out the load at position d, the shuttle first moves the loads in front of it, front first,
+  one trip each, to free places on the same level: each costs the travel there and back to the lane, two transfers,
+  and `deepTime` × its position at each end (picked from position j, set down at position k: `handlingTime + j ×
+  deepTime`, then `handlingTime + k × deepTime`). A load in front that was asked for too comes out first. Each move is
+  a `relocate` task (the Gantt shows it, and energy counts a shuttle `perLoad` for it). A hand-worked case,
+  three deep with two loads in front, is in test/storage-deep.test.ts.
+- **`rehandleTo`.** `"first"` (the default, the double-deep rule): the first free place on the level from the front of
+  the aisle (bays from the front, then tiers, then sides), as deep as it reaches. `"nearest"`: the free place nearest
+  along the aisle to the lane being emptied (shortest travel), ties to the lower slot. Deeper than two, a load moved
+  aside may be set in front of one asked for when there is no other place (it is moved again when that one's turn
+  comes); otherwise two requests, each with only the other's lane as room, would wait for ever.
+- **`shuttle.deepTime`.** Extra seconds per position deeper, at each end of a move to or from a slot (the telescope
+  reaching in). Default 0, the timing double-deep racks have always had; [EK16] works out about 3.2 s per position
+  (a 4 s transfer single-deep, 16.8 s five-deep), listed in docs/defaults.md as the proposed value for 2.0.
+- **`placement`.** `"front-first"` (default): the first lane from the front with room. `"by-class"`: by the load's
+  `data.class`: `"A"` (fast movers) goes to the front-most position on offer, nearest the lift; `"C"` (slow movers) to
+  the deepest, furthest from it; `"B"` and loads with none as front-first. `"same-sku"`: a lane whose loads all have
+  the load's `data.sku`, else an empty lane, else front-first; one SKU per lane means any load of it can come from the
+  front (`retrieveWhere` already prefers front positions). A lane with a load still on its way in takes nothing in
+  front of it, so a SKU arriving faster than its loads are stored spreads over more lanes. A `store` policy still
+  overrides placement.
+- **No deadlock.** New loads never take a level's last `depth − 1` free places (double-deep: the last one), so the
+  loads in front of the deepest load always have somewhere to go; the aisle so takes `depth − 1` loads per level fewer
+  from its infeed than it has places. An idle shuttle whose level has no reachable free place, or (deeper than two) a
+  request it cannot dig out, pushes a load back into empty positions behind it in its own lane (`<id>.compactions`),
+  so the free places are where the shuttle can reach them; a load asked for is pushed back too when nothing else can
+  be. A request whose loads in front have nowhere to go waits (`<id>.relocationBlocked`, and `waiting` in
+  `limits()`) while the shuttle serves others. test/storage-deep.test.ts runs full aisles, 3 to 8 deep, over several
+  seeds, asking for random loads (deep ones too) while new ones come in, and checks every request is served.
+- **Results.** `<id>.relocations` (every load moved aside or pushed back) as before; with any of these fields also
+  `<id>.rehandleTime`, the shuttle seconds spent on loads in front of a retrieval (from reaching the first of them to
+  being back at the lane), and the statistic `<id>.rehandlesPerRetrieval` (one sample per retrieval, its mean the loads
+  moved per retrieval).
+- **Checks.** The validator reports, with paths, a `depth` that isn't a whole number from 1 to 8, an unknown
+  `placement` or `rehandleTo`, and a `shuttle.deepTime` that isn't 0 to 3600 s; the aisle throws the same.
+- **Where it runs.** Node only (the CLI and the npm package), as banded shuttles: `openflow3d.js`, the worker scripts
+  and the page scripts refuse an aisle with these fields when they build it ("racks more than two deep, placement,
+  rehandleTo and shuttle.deepTime are not in this script"); their validator keeps `depth` to 1 or 2. `openflow3d
+  build` refuses them too. In TypeScript, `StorageAisleOptions.depth` stays `1 | 2` within 1.x (widening it would
+  change the released type), so cast a deeper one: `depth: 3 as number as 2`.
+
+[EK16] Eder, M., Kartnig, G. (2016). *FME Transactions* 44, 174ff. https://doi.org/10.5937/fmet1602174E
+
+See [docs/cookbook/storage-aisle-deep.md](cookbook/storage-aisle-deep.md): the pick-station aisle three loads deep.
 
 ### What limits an aisle
 
@@ -317,9 +527,9 @@ console.log(l.perLevel.retrievalsPerHour.mean, l.perShuttle.retrievalsPerHour.me
   `AISLE_WORK_THRESHOLD` (0.5) it is `['work']`: no part is busy or blocked even half the time, the aisle is mostly
   starved and would take more work.
 - **Rates per level and per shuttle.** `perLevel` and `perShuttle` give storages and retrievals per hour (mean, lowest
-  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. Today each level has its own shuttle, so
-  the two are the same. When one shuttle serves several levels, each level gets only its share of that shuttle's
-  cycles: before comparing a model with a quoted rate, check that both count the same thing.
+  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. With a shuttle per level the two are the
+  same. When one shuttle serves several levels ("Shuttles that serve several levels"), each level gets only its share
+  of that shuttle's cycles: before comparing a model with a quoted rate, check that both count the same thing.
 - **Cycle times.** test/storage-cycle.test.ts checks shuttle and lift cycles against hand-computed figures (trapezoid
   t(d) = d/v + v/a when d ≥ v²/a, else 2√(d/a)). With the defaults: a retrieval 10 m from the handover takes
   2 × 6 s + 2 × 3 s = 18 s; the mean single cycle over the default 15 m aisle is 16.29 s, 221 an hour per shuttle; a

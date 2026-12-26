@@ -178,6 +178,9 @@ interface Probe {
   /** Cumulative metres (people). */
   walked?: () => number;
   lastWalked: number;
+  /** Cumulative metres climbed upwards (shuttles that climb the rack). */
+  climbed?: () => number;
+  lastClimbed: number;
   vehicle?: Vehicle;
   lastPos?: Vec3;
   lastState?: string;
@@ -209,7 +212,7 @@ export const counterOwners = new WeakMap<Simulation, ReadonlySet<string>>();
 const zero = (): EnergyByState => ({ busy: 0, travel: 0, idle: 0, standby: 0, work: 0, charging: 0 });
 const J_PER_KWH = 3.6e6;
 /** The figures that set energy (watts and joules), beside the battery's size and efficiency. */
-const POWER_KEYS = ['busy', 'travel', 'idle', 'standby', 'perLoad', 'perMetre', 'perLift'] as const;
+const POWER_KEYS = ['busy', 'travel', 'idle', 'standby', 'perLoad', 'perMetre', 'perLift', 'perMetreUp'] as const;
 const OPTION_KEYS = ['model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts', 'fleetKinds'];
 
 /** Check the options of `recordEnergy` (those that need no simulation). */
@@ -329,9 +332,10 @@ export class EnergyMeter {
 
     const fleetKinds = opts.fleetKinds ?? {};
     const add = (key: string, node: string, kind: EnergyKind, p: Partial<Probe> & { mode: () => Mode }) => {
-      const probe: Probe = { key, node, kind, f: figuresFor(model, kind, node, key, p.vehicleKind, p.extraKind), scale: 1, lastBusy: 0, lastWalked: 0, lastCharge: 0, drain: 0, J: zero(), battery: 0, secs: { busy: 0, travel: 0, idle: 0, standby: 0 }, loads: 0, metres: 0, lifts: 0, ...p };
+      const probe: Probe = { key, node, kind, f: figuresFor(model, kind, node, key, p.vehicleKind, p.extraKind), scale: 1, lastBusy: 0, lastWalked: 0, lastClimbed: 0, lastCharge: 0, drain: 0, J: zero(), battery: 0, secs: { busy: 0, travel: 0, idle: 0, standby: 0 }, loads: 0, metres: 0, lifts: 0, ...p };
       if (probe.busy) probe.lastBusy = probe.busy();
       if (probe.walked) probe.lastWalked = probe.walked();
+      if (probe.climbed) probe.lastClimbed = probe.climbed();
       if (probe.charge) probe.lastCharge = probe.charge();
       this.probes.push(probe);
       this.byKey.set(key, probe);
@@ -351,7 +355,8 @@ export class EnergyMeter {
       } else if (n instanceof StorageAisle) {
         for (let l = 0; l < n.levels; l++) {
           const key = `${id}/shuttle/${l}`;
-          add(key, id, 'shuttle', { mode: () => (n.isShuttleDown(l) || this.isDown(key, id) ? 'standby' : 'idle'), busy: () => n.shuttleBusyTime(l) });
+          const up = n.climbedTo;
+          add(key, id, 'shuttle', { mode: () => (n.isShuttleDown(l) || this.isDown(key, id) ? 'standby' : 'idle'), busy: () => n.shuttleBusyTime(l), ...(up && { climbed: () => up(l) }) });
         }
         for (let i = 0; i < n.liftCount; i++) {
           const key = `${id}/lift/${i}`;
@@ -495,6 +500,11 @@ export class EnergyMeter {
         p.lastWalked = w;
         p.metres += d;
         thingsJ += d * f.perMetre;
+      }
+      if (p.climbed) {
+        const c = p.climbed();
+        thingsJ += Math.max(0, c - p.lastClimbed) * f.perMetreUp;
+        p.lastClimbed = c;
       }
       if (p.vehicle && p.lastPos) {
         const v = p.vehicle;

@@ -140,6 +140,7 @@ export function nodeRefs(n: Obj, at: string, f: (v: string, path: string) => str
     case 'aisle':
       one(n, 'output', at);
       if (isObj(n.fill)) dest(n.fill.load, `${at}.fill.load`, f);
+      if (Array.isArray(n.front)) n.front.forEach((x, j) => isObj(x) && one(x, 'output', `${at}.front[${j}]`));
       break;
     case 'source':
       one(n, 'output', at);
@@ -174,18 +175,38 @@ export function nodeRefs(n: Obj, at: string, f: (v: string, path: string) => str
   }
 }
 
-/** The ids of a node's named ends that others send loads to: a workstation's "<id>.source" and "<id>.order", a lift's "<id>.L<k>.in". */
+/** The ids of a node's named ends that others send loads to: a workstation's "<id>.source" and "<id>.order", a lift's "<id>.L<k>.in", an aisle's in and both lanes' "<id>.F<k>.in". */
 export function portIds(n: Obj): string[] {
   if (typeof n.id !== 'string') return [];
   if (n.type === 'workstation') return [`${n.id}.source`, `${n.id}.order`];
   if (n.type === 'lift' && Array.isArray(n.levels)) return n.levels.map((_, k) => `${n.id}.L${k + 1}.in`);
+  if (n.type === 'aisle' && Array.isArray(n.front)) return n.front.flatMap((l, k) => (isObj(l) && l.role === 'out' ? [] : [`${n.id}.F${k + 1}.in`]));
   return [];
 }
 
-/** A lift end a fragment port can name, "<lift>.L<k>.in" or "<lift>.L<k>.out": the lift's id, the level (from 1) and the direction. */
-export function liftEnd(ref: string): { lift: string; level: number; direction: 'in' | 'out' } | null {
-  const m = /^(.+)\.L([1-9]\d*)\.(in|out)$/.exec(ref);
-  return m ? { lift: m[1]!, level: Number(m[2]), direction: m[3] as 'in' | 'out' } : null;
+/**
+ * A lift end or an aisle lane end a fragment port can name, "<lift>.L<k>.in" or ".out", "<aisle>.F<k>.in" or ".out":
+ * the node's id (`lift`), the level or lane (from 1), the direction, and `lane` for an aisle's.
+ */
+export function liftEnd(ref: string): { lift: string; level: number; direction: 'in' | 'out'; lane: boolean } | null {
+  const m = /^(.+)\.([LF])([1-9]\d*)\.(in|out)$/.exec(ref);
+  return m ? { lift: m[1]!, level: Number(m[3]), direction: m[4] as 'in' | 'out', lane: m[2] === 'F' } : null;
+}
+
+/**
+ * The level of a lift or the lane of an aisle that `e` names on node `n`: the object (its `output` is the out end),
+ * the in end's id, its world height and its name ("L2", "F3"); null when `n` has no such level or lane (`problem`
+ * says why); undefined when `n` is not a lift (L) or an aisle with front lanes (F).
+ */
+export function endOf(n: Obj, e: { level: number; direction: 'in' | 'out'; lane: boolean }): { level: Obj; id: string; height: number; name: string } | { problem: string } | undefined {
+  const list = e.lane ? (n.type === 'aisle' ? n.front : undefined) : n.type === 'lift' ? n.levels : undefined;
+  if (!Array.isArray(list)) return undefined;
+  const c = e.lane ? 'F' : 'L', name = `${c}${e.level}`, level = list[e.level - 1];
+  const what = e.lane ? 'aisle' : 'lift', kind = e.lane ? 'lanes' : 'levels';
+  if (!isObj(level)) return { problem: `${what} "${String(n.id)}" has ${kind} ${c}1 to ${c}${list.length}, not ${name}` };
+  if (e.lane && (level.role === 'out' ? 'in' : level.role === 'in' ? 'out' : '') === e.direction) return { problem: `${name} of aisle "${String(n.id)}" is an ${String(level.role)} lane, so it has no ${e.direction} end` };
+  const y0 = e.lane && Array.isArray(n.position) && isNum(n.position[1]) ? n.position[1] : 0;
+  return { level, id: `${String(n.id)}.${name}.in`, height: y0 + (level.height as number), name };
 }
 
 /** The ids a node brings: its own, and those of its inducts, pickups, drop-offs and workstation ports. */

@@ -128,6 +128,27 @@ export interface HandlerSpec {
   speed?: number;
   accel?: number;
   handlingTime?: number;
+  /** An aisle's `shuttle` only (since 1.4): each shuttle serves this many adjacent levels, from the bottom (the top band may be shorter). Default 1. */
+  levels?: number;
+  /** An aisle's `shuttle` only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
+  bands?: [number, number][];
+  /** An aisle's `shuttle` only (since 1.4): how a shuttle changes level in its band; "lift" rides the aisle's lift, "climb" climbs the rack where it stands. Default "lift". */
+  change?: 'lift' | 'climb';
+  /** An aisle's `shuttle` only (since 1.4): seconds to get on or off the lift, or to latch onto the level climbed to. Default 5. */
+  changeTime?: number;
+  /** An aisle's `shuttle` only, with change "climb" (since 1.4): climbing top speed in m/s. Default 1. */
+  climbSpeed?: number;
+  /** An aisle's `shuttle` only, with change "climb" (since 1.4): climbing acceleration in m/s². Default 1. */
+  climbAccel?: number;
+  /** An aisle's `shuttle` only (since 1.4): shuttles in each band, at most its levels; never two on one level. Default 1. */
+  perBand?: number;
+  /**
+   * An aisle's `shuttle` only, with change "lift" (since 1.4): a lift at one end of the aisle for shuttles changing
+   * level only, booked in place of the aisle's lifts. Defaults: the aisle's lift speed and accel, `changeTime`, "front-end".
+   */
+  changeLift?: { speed?: number; accel?: number; transferTime?: number; position?: 'front-end' | 'far-end' };
+  /** An aisle's `shuttle` only (since 1.4): extra seconds per position deeper at each end of a move to or from a slot. Default 0. */
+  deepTime?: number;
 }
 
 export interface AisleSpec {
@@ -137,7 +158,12 @@ export interface AisleSpec {
   yaw?: number;
   levels?: number;
   bays?: number;
+  /** Loads per bay per side. Default 1. In a scenario file (since 1.4) a whole number up to 8, run in Node; the type stays `1 | 2` within 1.x. */
   depth?: 1 | 2;
+  /** Where a new load goes (since 1.4): "front-first", "by-class" (by `data.class`, A/B/C) or "same-sku". Default "front-first". */
+  placement?: 'front-first' | 'by-class' | 'same-sku';
+  /** Where a load in front of one being retrieved is moved to (since 1.4): "first" or "nearest". Default "first". */
+  rehandleTo?: 'first' | 'nearest';
   lifts?: 1 | 2;
   /** Loads per lift trip (load-handling devices × loads each). Default 1. */
   liftLoads?: number;
@@ -159,6 +185,11 @@ export interface AisleSpec {
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too. Default false. */
   frontCrosswise?: boolean;
+  /**
+   * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (since 1.4).
+   * Tracks feed lane k through "<aisle>.F<k>.in" (the aisle's own id is F1's); the aisle's own lifts reach every lane.
+   */
+  front?: FrontLaneSpec[];
   shuttle?: HandlerSpec;
   lift?: HandlerSpec;
   output?: string;
@@ -166,6 +197,24 @@ export interface AisleSpec {
   fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec };
   /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
   policy?: string | PolicyRef;
+}
+
+/** One front lane of an aisle (`AisleSpec.front`), named "F<k>" from 1. */
+export interface FrontLaneSpec {
+  /** Height in metres, as `transferHeight` (the aisle's own y): 0 up to the top of the rack. */
+  height: number;
+  /** "in": loads enter here; "out": they leave here; "both": either. */
+  role: 'in' | 'out' | 'both';
+  /** The aisle lift that serves it, from 0 (with `lifts: 2`, 0 is the in lift, 1 the out lift). Default: by role. */
+  lift?: number;
+  /** Side (+1 or −1 on the aisle's local z); for "both", of its in-feed. Default: its lift's side. */
+  inSide?: 1 | -1;
+  /** Metres along the aisle from the lift to the lane's first place. Default: as `feedX` gives (0.8 without it). */
+  distance?: number;
+  /** Queue places on the lane, each way. Default: the aisle's `queueCapacity`. */
+  queueCapacity?: number;
+  /** Id of the node loads leaving at this lane go to. Default: the aisle's `output`. */
+  output?: string;
 }
 
 /** One level of a lift: its height, and where loads leave there. Level k (from 1) is named "L<k>"; tracks feed it through "<lift>.L<k>.in". */

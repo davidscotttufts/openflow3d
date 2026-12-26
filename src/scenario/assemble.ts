@@ -149,31 +149,17 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
         break;
       }
       case 'aisle': {
+        // The other fields of an aisle node are StorageAisleOptions fields of the same name and meaning.
+        const { type: _t, output: _o, fill: _f, ...o } = n;
         const a = new StorageAisle(sim, {
-          id: n.id,
+          ...o,
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
-          levels: n.levels,
-          bays: n.bays,
-          depth: n.depth,
-          lifts: n.lifts,
-          liftLoads: n.liftLoads,
-          bayPitch: n.bayPitch,
-          levelHeight: n.levelHeight,
-          firstLevel: n.firstLevel,
-          transferHeight: n.transferHeight,
-          slotDepth: n.slotDepth,
-          frontLength: n.frontLength,
-          bufferCapacity: n.bufferCapacity,
-          queueCapacity: n.queueCapacity,
-          inSide: n.inSide,
-          feedX: n.feedX,
-          frontCrosswise: n.frontCrosswise,
-          shuttle: n.shuttle,
-          lift: n.lift,
+          front: n.front?.map(({ output: _o, ...f }) => f),
           policy: pol('storage', n.id, n.policy),
         });
         nodes.set(n.id, a);
+        for (const l of a.front ?? []) if (l.port) nodes.set(l.port.id, l.port);
         out.aisles.push(a);
         break;
       }
@@ -309,6 +295,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
     if (n.type === 'aisle') {
       const a = nodes.get(n.id) as StorageAisle;
       if (n.output) a.output = nodes.get(n.output);
+      n.front?.forEach((f, k) => f.output && (a.front![k]!.output = nodes.get(f.output)));
       if (n.fill) {
         const count = n.fill.count ?? Math.floor((n.fill.share ?? 0) * a.slotCount);
         const skus = n.fill.skus ?? Math.max(1, count);

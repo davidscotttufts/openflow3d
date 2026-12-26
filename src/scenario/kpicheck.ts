@@ -8,7 +8,7 @@ const COUNTERS = [
   'arrivals', 'blocked', 'blockedWaits', 'breaks', 'cases', 'compactions', 'consumed', 'created', 'errors', 'evasions', 'handovers', 'inducted',
   'laneEntries', 'lines', 'loads', 'moved', 'moves', 'nearMiss', 'orders', 'pallets', 'picks', 'processed', 'recirculated', 'redirected', 'reissued',
   'rejected', 'relocationBlocked', 'relocations', 'reports', 'retrieved', 'sorted', 'sources', 'stored', 'tasks', 'trucks', 'unreachable',
-  'blockedByFailure', 'deadlocks', 'detours', 'untangles', 'oversize', 'noChute',
+  'blockedByFailure', 'deadlocks', 'detours', 'untangles', 'oversize', 'noChute', 'passThrough',
 ];
 /** Statistic suffixes, as "<id>.<suffix>". */
 const STATS = ['breakTime', 'closestApproach', 'dwell', 'fill', 'offShift', 'operatorWait', 'taskWait', 'timeInSystem', 'wait', 'walkDistance', 'walkTime', 'yardMax'];
@@ -17,7 +17,7 @@ const BY_TYPE: Record<string, string[]> = {
   sink: ['consumed', 'timeInSystem'],
   source: ['blocked'],
   station: ['processed', 'operatorWait', 'wait'],
-  aisle: ['stored', 'retrieved', 'relocations', 'compactions', 'relocationBlocked', 'oversize'],
+  aisle: ['stored', 'retrieved', 'relocations', 'compactions', 'relocationBlocked', 'oversize', 'passThrough'],
   sorter: ['inducted', 'sorted', 'rejected', 'recirculated', 'noChute'],
   workstation: ['picks', 'lines', 'orders', 'sources'],
   palletizer: ['cases', 'pallets', 'oversize'],
