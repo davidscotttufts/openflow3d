@@ -279,6 +279,53 @@ unloaded and loaded again, see [operations](operations.md).
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
 
+### What limits an aisle
+
+`aisle.limits()` says which part of the aisle holds it back. `openflow3d run <scenario> --limits` prints it for every
+aisle, and with `--json` adds it as `"aisles": { "<id>": … }`. Without `--limits` the output is the same as before.
+
+```ts
+import type { StorageAisle } from 'openflow3d';
+declare const aisle: StorageAisle;
+
+const l = aisle.limits();                    // or aisle.limits({ margin: 0.1 })
+console.log(l.limitedBy, l.text);            // ['lifts', 'shuttles'] "lifts and shuttles, 81% vs 80%"
+console.log(l.groups.lifts.members[0]);      // { id: 'lift/0', busy, blocked, starved, waiting, down, utilisation, active }
+console.log(l.perLevel.retrievalsPerHour.mean, l.perShuttle.retrievalsPerHour.mean);
+```
+
+- **Time split.** Each shuttle (`shuttle/<level>`), lift (`lift/<i>`) and front place (`infeed`, `outfeed`) has its
+  seconds split five ways, adding up to the time since the aisle was built:
+  - **busy:** moving or handling a load;
+  - **blocked:** holding a finished load it cannot hand on: the outfeed while `output` won't take its first load, or a
+    lift at an outfeed place that is still taken. A shuttle or lift books the place it delivers to before it starts,
+    so a shuttle is never blocked;
+  - **starved:** idle with nothing to do;
+  - **waiting:** idle with work it cannot start because something else holds it up: a shuttle with requests but a full
+    out-buffer (waiting for the lift) or only walled-in deep loads; a lift with an infeed load but no level with
+    in-buffer room (waiting for the shuttles), or with out-buffer loads but no room at the outfeed; the infeed while it
+    holds loads (waiting for a lift); any of them when a policy chose to wait;
+  - **down:** out of service (`setShuttleDown`, `setLiftDown`, failures).
+  The outfeed is busy while its place clears (a load moving its own length away at the output's speed). The split is
+  bookkeeping only: it adds no events and draws no random numbers, so a run is the same with or without it.
+- **Groups and `limitedBy`.** Each group (`shuttles`, `lifts`, `front`) has a `score`: the busy plus blocked share of
+  its most active member (loads on one level can use only that level's shuttle, and an in-lift and an out-lift carry
+  different loads, so one saturated member already limits). `utilisation` gives the busy share's mean and maximum over
+  the members. `limitedBy` lists the group with the highest score, and any other within `margin` of it (default 0.05,
+  five percentage points), highest first, so `limitedBy[0]` is always the top group. When no group's score reaches
+  `AISLE_WORK_THRESHOLD` (0.5) it is `['work']`: no part is busy or blocked even half the time, the aisle is mostly
+  starved and would take more work.
+- **Rates per level and per shuttle.** `perLevel` and `perShuttle` give storages and retrievals per hour (mean, lowest
+  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. Today each level has its own shuttle, so
+  the two are the same. When one shuttle serves several levels, each level gets only its share of that shuttle's
+  cycles: before comparing a model with a quoted rate, check that both count the same thing.
+- **Cycle times.** test/storage-cycle.test.ts checks shuttle and lift cycles against hand-computed figures (trapezoid
+  t(d) = d/v + v/a when d ≥ v²/a, else 2√(d/a)). With the defaults: a retrieval 10 m from the handover takes
+  2 × 6 s + 2 × 3 s = 18 s; the mean single cycle over the default 15 m aisle is 16.29 s, 221 an hour per shuttle; a
+  lift's mean single cycle over 8 levels is 6.32 s, 570 an hour per lift. With 4 m/s, 2 m/s², 3 s and a 30 m rack, a
+  double cycle (store, then retrieve) is 4L/(3v) + 3v/a + 4 transfers = 28 s by the closed form, 27.9 s summed exactly
+  over every pair of slots: about 129 storages and 129 retrievals an hour per shuttle.
+
 ## Failures
 
 `failures(sim)` takes equipment out of service by hand, on a schedule or at random. Targets are node ids, or parts such as `"<aisle>/shuttle/<level>"` (see each piece of equipment above). In a scenario, a source, a crew or a sink can't be a target (each would be counted as failing but change nothing): fail the track a source feeds or a sink is fed by, or a station.

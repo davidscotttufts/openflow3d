@@ -4,6 +4,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **What limits a storage aisle** (additions only; defaults and results unchanged). `aisle.limits({ margin? })` splits each shuttle's, lift's and front place's (infeed, outfeed) time into busy, blocked, starved, waiting and down, scores each group (`shuttles`, `lifts`, `front`) by the busy plus blocked share of its most active member, and names the group that limits the aisle in `limitedBy`: the top group and any other within `margin` (default 0.05), or `['work']` when no group is busy or blocked half the time (`AISLE_WORK_THRESHOLD`). It also gives storages and retrievals per hour per level (`perLevel`) and per shuttle (`perShuttle`; the same while each level has its own shuttle). New exported types `AisleLimits`, `AisleTimeSplit`, `AisleMemberLimits`, `AisleGroupLimits`, `AisleRates`, `AisleGroup`, `AisleState`. `openflow3d run --limits` prints it per aisle and, with `--json`, adds `"aisles"`; without the flag the output is byte for byte as before. The bookkeeping adds no events and draws no random numbers. docs/equipment.md, "What limits an aisle".
+- **Cycle-time tests for storage aisles** (`test/storage-cycle.test.ts`): shuttle single and double cycles, a triangular move, the mean single cycle over every slot, a lift's cycle to a level, a 12 m lift trip and its mean single cycle over 8 levels, each against hand-computed trapezoid figures to within a time step; the worked example 4 m/s, 2 m/s², 3 s, 30 m (double cycle 28 s by the closed form, 27.9 s exact).
+
 ## 1.3.0 (26 December 2026)
 
 A minor release, backwards compatible with 1.2.0: the core API and the scenario format only gain optional additions, and every new entry point is experimental. It brings the twin artifact and backend-callable tools with provenance, mounting inside a host app (context loss, quality presets), believable load motion in the view and opt-in motion timing in the simulation, imported plant models that draw the equipment they cover and whole-plant tiles, read-only equipment positions for rigs, binary FMUs for co-simulation, analog live values, and, from the OpenFlow3D Studio session, the timeline, physical camera, project manifest, brick library and rig file formats (#347 to #377). Proofs made by 1.2.0 still verify.
