@@ -924,13 +924,31 @@
                       "lift",
                       "climb"
                     ],
-                    "description": "\"lift\": a shuttle changes level by riding the aisle's lift, which loads also use (\"climb\" is not built yet). Default \"lift\"."
+                    "description": "\"lift\": a shuttle changes level by riding the aisle's lift, which loads also use; \"climb\": it climbs the rack where it stands (climbSpeed, climbAccel). Default \"lift\"."
                   },
                   "changeTime": {
                     "type": "number",
                     "minimum": 0,
                     "maximum": 3600,
-                    "description": "Seconds to get on or off the lift. Default 5."
+                    "description": "Seconds to get on or off the lift, or (climb) to latch onto the level climbed to. Default 5."
+                  },
+                  "climbSpeed": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 20,
+                    "description": "With change \"climb\": climbing top speed in m/s. Default 1."
+                  },
+                  "climbAccel": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 50,
+                    "description": "With change \"climb\": climbing acceleration and deceleration in m/s². Default 1."
+                  },
+                  "perBand": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "Shuttles in each band, at most the levels of the smallest band; never two on one level (each locks its level, a climbing one every level it passes). Default 1."
                   },
                   "deepTime": {
                     "type": "number",

@@ -262,7 +262,7 @@ export function buildScenePage(o) {
   const lanes = o.scenario.nodes.filter((n) => n.type === 'aisle' && n.front !== undefined).map((n) => n.id);
   if (lanes.length) throw new Error(`${lanes.join(', ')}: an aisle with front lanes can't be shown in a built page yet (the page scripts have no room for them); run it with the CLI, or show it with openflow3d.js`);
   // Nor for shuttles that serve several levels (docs/equipment.md, "Shuttles that serve several levels"), which run in Node only.
-  const banded = o.scenario.nodes.filter((n) => n.type === 'aisle' && ['levels', 'bands', 'change', 'changeTime'].some((k) => n.shuttle?.[k] !== undefined)).map((n) => n.id);
+  const banded = o.scenario.nodes.filter((n) => n.type === 'aisle' && ['levels', 'bands', 'change', 'changeTime', 'climbSpeed', 'climbAccel', 'perBand'].some((k) => n.shuttle?.[k] !== undefined)).map((n) => n.id);
   if (banded.length) throw new Error(`${banded.join(', ')}: an aisle whose shuttles serve several levels can't be shown in a built page (the standalone scripts have no room for them); run it with the CLI`);
   // Nor for racks more than two deep, placement, rehandleTo or shuttle.deepTime (docs/equipment.md, "Racks more than one load deep").
   const deep = o.scenario.nodes.filter((n) => n.type === 'aisle' && (n.depth > 2 || n.placement !== undefined || n.rehandleTo !== undefined || n.shuttle?.deepTime !== undefined)).map((n) => n.id);

@@ -848,9 +848,12 @@
       "bands?: [number, number][]",
       "change?: \"lift\" | \"climb\"",
       "changeTime?: number",
+      "climbAccel?: number",
+      "climbSpeed?: number",
       "deepTime?: number",
       "handlingTime: number",
       "levels?: number",
+      "perBand?: number",
       "speed: number"
     ],
     "hasPolicy": [
@@ -2051,6 +2054,7 @@
       "bufferX: number",
       "canAccept: (_load: LoadSize) => boolean",
       "cancelRetrieve: (load: Load) => boolean",
+      "climbedTo?: (level: number) => number",
       "depth: 2 | 1",
       "down: boolean",
       "fill: (count: number, make?: (i: number) => Parameters<Simulation[\"createLoad\"]>[0]) => Load[]",
@@ -7139,6 +7143,7 @@
       "perLift?: number",
       "perLoad?: number",
       "perMetre?: number",
+      "perMetreUp?: number",
       "standby?: number",
       "travel?: number"
     ],

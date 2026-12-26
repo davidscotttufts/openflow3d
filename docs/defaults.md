@@ -105,6 +105,7 @@ assumptions, and their presets are about half and double the default.
 | `energy.shuttle.idle` | 100 | — | 50 | 200 | W | assumption | No open source found |
 | `energy.shuttle.standby` | 90 | 91 | 45 | 180 | W | adjusted (was 40) | [SSH18] Table 7: 911.29 W standby for a ten-level shuttle system, 91 W a shuttle as the paper divides it. One system only, and the same figure appears in another table, so treat it with care. With one figure and no range, the presets are about half and double the default |
 | `energy.shuttle.perLoad` | 2000 | — | 1000 | 4000 | J per load | assumption | [SSH18] measured shuttle and lift together: 6.7 to 7.9 Wh a double cycle (two loads), 12 to 14 kJ a load; not split between shuttle and lift |
+| `energy.shuttle.perMetreUp` | 1200 | — | 600 | 2400 | J per m | assumption | Climbing shuttles (`shuttle.change: "climb"`). No open source found: a 40 kg shuttle gains 40 × 9.81 = 392 J of potential energy a metre, and at about a third efficiency overall (motor, gear, controls) that is about 1,200 J. The presets are half and double |
 | `energy.lift.busy` | 6000 | — | 3000 | 12000 | W | assumption | No open source found |
 | `energy.lift.idle` | 300 | — | 150 | 600 | W | assumption | No open source found |
 | `energy.lift.standby` | 120 | — | 60 | 240 | W | assumption | No open source found |
@@ -235,7 +236,9 @@ time or speed out. The low and high columns are the ends `timingPreset` uses:
 | `storageShuttle.speed` | 2 | 2–4 | — | — | m/s | within range | Shuttle speed 2 to 4 m/s ([L16] Table 2; [EK23]) |
 | `storageShuttle.accel` | 2 | 1–3 | — | — | m/s² | within range | 1 to 3 m/s² ([L16] Table 2) |
 | `storageShuttle.handlingTime` | 3 | 3–3.4 | — | — | s | adjusted (was 2) | Load transfer 3.4 s ([L16]), 3 s ([EK23]) |
-| `storageShuttle.changeTime` | 5 | — | — | — | s | assumption | Getting on or off the aisle's lift, for shuttles that serve several levels (`shuttle.changeTime`). No open source found; set your own |
+| `storageShuttle.changeTime` | 5 | — | — | — | s | assumption | Getting on or off the aisle's lift, or latching onto a level after climbing, for shuttles that serve several levels (`shuttle.changeTime`). No open source found; set your own |
+| `storageShuttle.climbSpeed` | 1 | — | — | — | m/s | assumption | Climbing speed of shuttles that climb the rack (`shuttle.climbSpeed`, `change: "climb"`). No open source found; makers quote about 1 to 1.5 m/s for climbing robots, and 1 is the low end of that |
+| `storageShuttle.climbAccel` | 1 | — | — | — | m/s² | assumption | Climbing acceleration (`shuttle.climbAccel`). No open source found; set your own |
 | `storageShuttle.deepTime` | 0 | 3.2 | — | — | s per position | outside published range, proposed new value 3.2 | Extra transfer time per position deeper in racks more than one load deep (`shuttle.deepTime`). [EK16] use a 4 s transfer single-deep and 16.8 s five-deep, about 3.2 s per position. 0 keeps the timing double-deep racks have always had; a new default waits for 2.0 |
 | `storageLift.speed` | 3 | 1.5–3 | — | — | m/s | within range | 1.5 to 3 m/s ([L16] Table 2); 2 m/s ([EK23]) |
 | `storageLift.accel` | 2 | 1.5–2.25 | — | — | m/s² | adjusted (was 3) | 1.5 to 2.25 m/s² ([L16] Table 2) |

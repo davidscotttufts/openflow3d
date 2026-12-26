@@ -158,7 +158,7 @@ export interface AisleLimitsInput {
   front?: { id: string; split: AisleTimeSplit }[];
   passThrough?: Record<string, number>;
   /** Banded shuttles: each shuttle's levels (`shuttles` is then one split per shuttle), lift-seconds moving shuttles, level changes. */
-  bands?: { levels: number[][]; liftSeconds: number[]; changes: number };
+  bands?: { levels: number[][]; liftSeconds: number[]; changes: number; byShuttle?: [stored: number[], retrieved: number[]] };
 }
 
 const share = (x: number, e: number): number => (e > 0 ? x / e : 0);
@@ -210,7 +210,8 @@ export function aisleLimits(x: AisleLimitsInput): AisleLimits {
   const perLevel: AisleRates = { storagesPerHour: rates(x.stored, e), retrievalsPerHour: rates(x.retrieved, e) };
   const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
   // A banded shuttle's count is its levels' together.
-  const per = (c: number[]) => (b ? b.levels.map((l) => sum(l.map((v) => c[v]!))) : c);
+  // (With several shuttles in a band, each one's own count, `own`.)
+  const per = (c: number[], own?: number[]) => own ?? (b ? b.levels.map((l) => sum(l.map((v) => c[v]!))) : c);
   return {
     aisle: x.aisle,
     elapsed: e,
@@ -220,7 +221,7 @@ export function aisleLimits(x: AisleLimitsInput): AisleLimits {
     text,
     perLevel,
     // Each shuttle's rate is its band's levels' together (its own level's, without bands).
-    perShuttle: { storagesPerHour: rates(per(x.stored), e), retrievalsPerHour: rates(per(x.retrieved), e), shuttles: x.shuttles.length },
+    perShuttle: { storagesPerHour: rates(per(x.stored, b?.byShuttle?.[0]), e), retrievalsPerHour: rates(per(x.retrieved, b?.byShuttle?.[1]), e), shuttles: x.shuttles.length },
     storagesPerHour: share(sum(x.stored) * 3600, e),
     retrievalsPerHour: share(sum(x.retrieved) * 3600, e),
     ...(x.passThrough && { passThrough: x.passThrough }),

@@ -4,13 +4,17 @@
 // and an aisle built with bands of more than one level hands its shuttle dispatching over to it. An aisle without
 // those fields never reaches this code.
 //
-// Each band has one shuttle. Buffers, retrieval queues and the built-in rules stay per level: the aisle's per-level
-// shuttle entries become views of their band's shuttle (its motion, busy time, state and failure), so
-// `setShuttleDown(level)`, `shuttleUtilisation(level)` and the failure target "<aisle>/shuttle/<level>" name the
-// shuttle serving that level. A shuttle with no work on its level and work on another of its band books the aisle's
-// lift (the first idle lift in index order; a waiting shuttle goes before loads), drives to the front of its level
-// while the lift comes, gets on (`changeTime`), rides to the other level and gets off (`changeTime`). It changes level
-// empty.
+// Each band has `perBand` shuttles (default 1). Buffers, retrieval queues and the built-in rules stay per level: the
+// aisle's per-level shuttle entries become views of the shuttle on that level (else the band's first), so
+// `setShuttleDown(level)` and the failure target "<aisle>/shuttle/<level>" name the shuttle serving that level. A
+// shuttle with no work on its level and work on another of its band changes level empty, by one of two ways:
+// - `change: "lift"`: it books the aisle's lift (the first idle lift in index order; a waiting shuttle goes before
+//   loads), drives to the front of its level while the lift comes, gets on (`changeTime`), rides to the other level and
+//   gets off (`changeTime`);
+// - `change: "climb"`: it climbs the rack where it stands (a trapezoid at `climbSpeed`, `climbAccel`), then latches
+//   onto the new level (`changeTime`).
+// No two shuttles are ever on one level: each holds a lock on the level it is on and the one it is going to, and a
+// climbing shuttle on every level it passes; a shuttle only picks a level whose locks are free.
 import type { Load } from '../load.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
@@ -28,6 +32,11 @@ interface Unit extends Shuttle, AisleShuttleBand {
   since: number;
   changes: number;
   readonly levels: number[];
+  /** Its height while it climbs (`change: "climb"`). */
+  readonly climb: Mover;
+  /** Storages and retrievals it made (several shuttles in a band). */
+  stored: number;
+  retrieved: number;
 }
 /** A shuttle's booking of the lift: the level it goes to; `ready` once it is at the front of its level, `at` once the lift is there. */
 interface Booking { u: Unit; to: number; ready: boolean; at: boolean; lift?: Lift }
@@ -50,10 +59,12 @@ interface Inner {
   storedBy: number[];
   retrievedBy: number[];
   shuttleBands?: readonly AisleShuttleBand[];
+  climbedTo?: (level: number) => number;
   levelY(level: number): number;
   walledIn(load: Load, level: number): boolean;
   dispatchShuttle(sh: Shuttle, level: number): void;
   liftDone(lift: Lift): void;
+  shuttleDone(sh: Shuttle): void;
   trackFront(): void;
   after(delay: number, fn: () => void): void;
   moveThen(m: Mover, target: number, fn: () => void): void;
@@ -63,35 +74,6 @@ interface Inner {
   limits(opts?: { margin?: number }): AisleLimits;
 }
 
-/**
- * @internal The checks of an aisle shuttle's band fields, shared by the aisle and the scenario validator: `err` gets
- * a path after "shuttle" (".bands[1]") and a message.
- */
-export function checkBands(s: Record<string, unknown>, levels: number, err: (at: string, m: string) => void): void {
-  const n = Math.min(SCENARIO_LIMITS.maxLevels, Math.max(1, Math.floor(levels) || 1));
-  const { levels: k, bands, change, changeTime: ct } = s;
-  if (k !== undefined && bands !== undefined) err('', 'give levels or bands, not both');
-  if (k !== undefined && !(Number.isInteger(k) && (k as number) >= 1 && (k as number) <= n)) err('.levels', `must be the levels each shuttle serves, a whole number from 1 to ${n} (the aisle's levels)`);
-  if (bands !== undefined) {
-    if (!Array.isArray(bands) || !bands.length) err('.bands', 'must be a list of [from, to] level ranges, such as [[0, 3], [4, 7]]');
-    else {
-      const owner: number[] = [];
-      let whole = true;
-      bands.forEach((b: unknown, j) => {
-        const [f, t] = Array.isArray(b) ? (b as number[]) : [];
-        if (!(Array.isArray(b) && b.length === 2 && Number.isInteger(f) && Number.isInteger(t) && f! >= 0 && f! <= t! && t! < n)) return (whole = false), err(`.bands[${j}]`, `must be [from, to]: whole level numbers, 0 ≤ from ≤ to ≤ ${n - 1}`);
-        let told = false;
-        for (let v = f!; v <= t!; v++)
-          if (owner[v] === undefined) owner[v] = j;
-          else if (!told) (told = true), err(`.bands[${j}]`, `overlaps band ${owner[v]} at level ${v}: each level has one shuttle`);
-      });
-      for (let v = 0; whole && v < n; v++) if (owner[v] === undefined) return err('.bands', `leave level ${v} unserved: the bands must cover every level, 0 to ${n - 1}`);
-    }
-  }
-  if (change !== undefined && change !== 'lift') err('.change', change === 'climb' ? '"climb" (shuttles that climb the rack) is not built yet; use "lift"' : 'must be "lift" (riding the aisle\'s lift)');
-  if (ct !== undefined && !(typeof ct === 'number' && ct >= 0 && ct <= 3600)) err('.changeTime', 'must be seconds to get on or off the lift, 0 to 3600');
-}
-
 /** The bands, from the bottom: `levels` per shuttle, or the given ranges in order. */
 function bandsOf(s: Partial<HandlerSpec>, n: number): number[][] {
   const k = s.levels ?? 1;
@@ -99,7 +81,48 @@ function bandsOf(s: Partial<HandlerSpec>, n: number): number[][] {
   return r.map(([f, t]) => Array.from({ length: t - f + 1 }, (_, i) => f + i));
 }
 
-/** Give `a` banded shuttles: one per band in `s`, changing level by the aisle's lift. */
+/**
+ * @internal The checks of an aisle shuttle's band fields, shared by the aisle and the scenario validator: `err` gets
+ * a path after "shuttle" (".bands[1]") and a message.
+ */
+export function checkBands(s: Record<string, unknown>, levels: number, err: (at: string, m: string) => void): void {
+  const n = Math.min(SCENARIO_LIMITS.maxLevels, Math.max(1, Math.floor(levels) || 1));
+  const { levels: k, bands, change, changeTime: ct, climbSpeed, climbAccel, perBand } = s;
+  if (k !== undefined && bands !== undefined) err('', 'give levels or bands, not both');
+  const kOk = Number.isInteger(k) && (k as number) >= 1 && (k as number) <= n;
+  if (k !== undefined && !kOk) err('.levels', `must be the levels each shuttle serves, a whole number from 1 to ${n} (the aisle's levels)`);
+  let whole = bands === undefined;
+  if (bands !== undefined) {
+    if (!Array.isArray(bands) || !bands.length) err('.bands', 'must be a list of [from, to] level ranges, such as [[0, 3], [4, 7]]');
+    else {
+      const owner: number[] = [];
+      whole = true;
+      bands.forEach((b: unknown, j) => {
+        const [f, t] = Array.isArray(b) ? (b as number[]) : [];
+        if (!(Array.isArray(b) && b.length === 2 && Number.isInteger(f) && Number.isInteger(t) && f! >= 0 && f! <= t! && t! < n)) return (whole = false), err(`.bands[${j}]`, `must be [from, to]: whole level numbers, 0 ≤ from ≤ to ≤ ${n - 1}`);
+        let told = false;
+        for (let v = f!; v <= t!; v++)
+          if (owner[v] === undefined) owner[v] = j;
+          else if (!told) (told = true), (whole = false), err(`.bands[${j}]`, `overlaps band ${owner[v]} at level ${v}: each level has one shuttle`);
+      });
+      for (let v = 0; whole && v < n; v++) if (owner[v] === undefined) return err('.bands', `leave level ${v} unserved: the bands must cover every level, 0 to ${n - 1}`);
+    }
+  }
+  if (change !== undefined && change !== 'lift' && change !== 'climb') err('.change', 'must be "lift" (riding the aisle\'s lift) or "climb" (climbing the rack)');
+  if (ct !== undefined && !(typeof ct === 'number' && ct >= 0 && ct <= 3600)) err('.changeTime', 'must be seconds to get on or off the lift, or to latch onto a level, 0 to 3600');
+  for (const [key, v, max, unit] of [['climbSpeed', climbSpeed, 20, 'm/s'], ['climbAccel', climbAccel, 50, 'm/s²']] as const) {
+    if (v === undefined) continue;
+    if (change !== 'climb') err(`.${key}`, 'only applies with change "climb"');
+    else if (!(typeof v === 'number' && v > 0 && v <= max)) err(`.${key}`, `must be above 0 and at most ${max} ${unit}`);
+  }
+  if (perBand !== undefined && (k === undefined || kOk) && whole) {
+    // the smallest band: shuttles in a band can't outnumber its levels (one shuttle on a level at a time)
+    const most = Math.min(...bandsOf({ levels: k as number | undefined, bands: bands as [number, number][] | undefined }, n).map((b) => b.length));
+    if (!(Number.isInteger(perBand) && (perBand as number) >= 1 && (perBand as number) <= most)) err('.perBand', `must be the shuttles in each band, a whole number from 1 to ${most} (the levels of the smallest band: never two shuttles on one level)`);
+  }
+}
+
+/** Give `a` banded shuttles: `perBand` per band in `s`, changing level by the aisle's lift or by climbing. */
 function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
   const A = a as unknown as Inner;
   const { sim, id } = A;
@@ -109,21 +132,55 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
   const bands = bandsOf(s, A.levels);
   // a shuttle per level: today's aisle, untouched
   if (bands.every((b) => b.length < 2)) return;
-  // changeTime: 5 s to get on or off the lift unless given (an assumption; docs/defaults.md)
+  // changeTime: 5 s to get on or off the lift, or to latch onto a level, unless given (an assumption; docs/defaults.md)
   const ct = s.changeTime ?? 5, t0 = sim.time;
-  const units: Unit[] = bands.map((levels) => ({
-    mover: new Mover(A.handoverX, A.shuttleSpec), busy: new BusyTracker(t0), split: new TimeSplit(t0), retrieveQueue: [], active: false, preferRetrieve: true, down: false,
-    levels, band: [levels[0]!, levels.at(-1)!], level: levels[0]!, since: t0, changes: 0,
-  }));
-  A.shuttleBands = units;
-  // Each level's entry: its own retrieval queue, the rest its band's shuttle.
-  units.forEach((u) =>
-    u.levels.forEach((v) => {
-      const sh = { retrieveQueue: [] };
-      for (const k of ['mover', 'busy', 'split', 'active', 'preferRetrieve', 'down'] as const) Object.defineProperty(sh, k, { get: () => u[k], set: (x: never) => ((u as Record<typeof k, unknown>)[k] = x), enumerable: true });
-      A.shuttleList[v] = sh as unknown as Shuttle;
-    }),
+  const climbing = s.change === 'climb', perBand = s.perBand ?? 1;
+  // climbing: 1 m/s and 1 m/s² unless given (assumptions; docs/defaults.md)
+  const climbSpec = { speed: s.climbSpeed ?? 1, accel: s.climbAccel ?? 1 };
+  const units: Unit[] = bands.flatMap((levels) =>
+    Array.from({ length: perBand }, (_, j) => ({
+      mover: new Mover(A.handoverX, A.shuttleSpec), busy: new BusyTracker(t0), split: new TimeSplit(t0), retrieveQueue: [], active: false, preferRetrieve: true, down: false,
+      levels, band: [levels[0]!, levels.at(-1)!] as const, level: levels[j]!, since: t0, changes: 0, climb: new Mover(A.levelY(levels[j]!), climbSpec), stored: 0, retrieved: 0,
+    })),
   );
+  A.shuttleBands = units;
+  /** The shuttle holding each level's lock: on it, going to it, or (climbing) passing it. */
+  const lock: (Unit | undefined)[] = [];
+  for (const u of units) lock[u.level] = u;
+  /** The band's first shuttle, for a level none is on. */
+  const home: Unit[] = [];
+  units.forEach((u) => u.levels.forEach((v) => (home[v] ??= u)));
+  const who = (v: number) => lock[v] ?? home[v]!;
+  // With several shuttles in a band, a level's busy time is the time a shuttle worked there (a level change counted
+  // on the level it goes to), so the levels' figures add up to the shuttles' (energy, utilisation KPIs).
+  const levelBusy = perBand > 1 ? Array.from({ length: A.levels }, () => new BusyTracker(t0)) : null;
+  // Each level's entry: its own retrieval queue, the rest the shuttle serving it.
+  A.shuttleList.forEach((_, v) => {
+    const sh = { retrieveQueue: [] };
+    for (const k of ['mover', 'busy', 'split', 'active', 'preferRetrieve', 'down'] as const) if (k !== 'busy' || !levelBusy) Object.defineProperty(sh, k, { get: () => who(v)[k], set: (x: never) => ((who(v) as Record<typeof k, unknown>)[k] = x), enumerable: true });
+    if (levelBusy) {
+      const lb = levelBusy[v]!;
+      const busy = { set: (t: number, b: boolean) => (lb.set(t, b), who(v).busy.set(t, b)), busyTime: (t: number) => lb.busyTime(t), utilisation: (t: number) => lb.utilisation(t) };
+      Object.defineProperty(sh, 'busy', { get: () => busy, enumerable: true });
+    }
+    A.shuttleList[v] = sh as unknown as Shuttle;
+  });
+  // Each shuttle's own storages and retrievals: a level's count moves only when the shuttle on it finishes a task.
+  const seenStored = A.storedBy.slice(), seenRetrieved = A.retrievedBy.slice();
+  if (perBand > 1) {
+    const done = A.shuttleDone;
+    A.shuttleDone = (sh) => {
+      const v = A.shuttleList.indexOf(sh);
+      if (v >= 0) {
+        const u = who(v);
+        u.stored += A.storedBy[v]! - seenStored[v]!;
+        u.retrieved += A.retrievedBy[v]! - seenRetrieved[v]!;
+        seenStored[v] = A.storedBy[v]!;
+        seenRetrieved[v] = A.retrievedBy[v]!;
+      }
+      done.call(A, sh);
+    };
+  }
   const y = (v: number) => A.levelY(v) + A.slotOffset;
   // When each load to store reached its level's in-buffer and each retrieval was asked for.
   const seen = new WeakMap<Load, number>();
@@ -139,29 +196,44 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     const r = A.outBuf[v]!.length + A.outBufReserved[v]! < A.bufferCapacity ? A.shuttleList[v]!.retrieveQueue.find((x) => !A.walledIn(x, v)) : undefined;
     return Math.min(l ? (seen.get(l) ?? 0) : Infinity, r ? (seen.get(r) ?? 0) : Infinity);
   };
+  /** The levels from v to w (both included). */
+  const span = (v: number, w: number) => Array.from({ length: Math.abs(w - v) + 1 }, (_, i) => Math.min(v, w) + i);
+  /** True when u may go to level w: nobody else holds its lock (climbing: nor any level on the way). */
+  const open = (u: Unit, w: number) => (climbing ? span(u.level, w) : [w]).every((x) => !lock[x] || lock[x] === u);
   const queue: Booking[] = [];
   const liftSeconds = A.liftList.map(() => 0), since = A.liftList.map(() => NaN);
+  const climbed: number[] = [];
   let changes = 0;
+  if (climbing) A.climbedTo = (v) => climbed[v] ?? 0;
+
+  /** u has arrived at level `to`. */
+  const arrive = (u: Unit, to: number) => {
+    u.level = to;
+    u.since = sim.time;
+    u.changes++;
+    changes++;
+    u.active = false;
+    u.busy.set(sim.time, false);
+    levelBusy?.[to]!.set(sim.time, false);
+    u.split.set(sim.time, 'starved');
+  };
 
   /** The lift (when it has come for a shuttle and the shuttle is at the front): on, across, off. */
   const board = (b: Booking): boolean => {
     if (!b.ready || !b.at) return false;
     const { u, lift } = b;
     u.busy.set(sim.time, true);
+    levelBusy?.[b.to]!.set(sim.time, true);
     u.split.set(sim.time, 'busy');
+    // it leaves its level as it gets on
+    if (lock[u.level] === u) lock[u.level] = undefined;
     A.after(ct, () =>
       A.moveThen(lift!.mover, y(b.to), () =>
         A.after(ct, () => {
           const i = A.liftList.indexOf(lift!);
-          u.level = b.to;
-          u.since = sim.time;
-          u.changes++;
-          changes++;
           liftSeconds[i]! += sim.time - since[i]!;
           since[i] = NaN;
-          u.active = false;
-          u.busy.set(sim.time, false);
-          u.split.set(sim.time, 'starved');
+          arrive(u, b.to);
           A.liftDone(lift!);
         }),
       ),
@@ -185,25 +257,48 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     });
   };
 
-  /** An idle shuttle: work on its level; else to the nearest level of its band with work (ties: the lower). */
+  /** Climb the rack where it stands, from its level to `to`, then latch on (`changeTime`). */
+  const climb = (u: Unit, to: number) => {
+    const from = u.level, path = span(from, to);
+    for (const x of path) lock[x] = u;
+    u.active = true;
+    u.busy.set(sim.time, true);
+    levelBusy?.[to]!.set(sim.time, true);
+    u.split.set(sim.time, 'busy');
+    A.moveThen(u.climb, A.levelY(to), () =>
+      A.after(ct, () => {
+        for (const x of path) if (x !== to && lock[x] === u) lock[x] = undefined;
+        const up = A.levelY(to) - A.levelY(from);
+        if (up > 0) climbed[to] = (climbed[to] ?? 0) + up;
+        arrive(u, to);
+        A.dispatch();
+      }),
+    );
+  };
+
+  /** An idle shuttle: work on its level; else to the level of its band with the oldest work whose locks are free. */
   const next = (u: Unit) => {
     const v = u.level, here = oldest(v);
     // the level of its band whose work has waited longest (ties: the nearer, then the lower)
     let to = -1, first = Infinity;
     for (const w of u.levels) {
-      const o = w === v ? Infinity : oldest(w);
+      const o = w === v || !open(u, w) ? Infinity : oldest(w);
       if (o < first || (o === first && o < Infinity && Math.abs(w - v) < Math.abs(to - v))) (first = o), (to = w);
     }
     // It stays while its level has work that was waiting when it came, or work older than any elsewhere (served
     // as a batch, oldest level next: no level waits for ever, and it doesn't change level for every load).
     if (here <= u.since || here <= first || to < 0) return A.dispatchShuttle(A.shuttleList[v]!, v);
+    if (climbing) return climb(u, to);
+    lock[to] = u;
     const b: Booking = { u, to, ready: false, at: false };
     u.active = true;
     u.busy.set(sim.time, true);
+    levelBusy?.[v]!.set(sim.time, true);
     u.split.set(sim.time, 'busy');
     queue.push(b);
     A.moveThen(u.mover, A.handoverX, () => {
       b.ready = true;
+      levelBusy?.[v]!.set(sim.time, false);
       if (!board(b)) {
         u.busy.set(sim.time, false);
         u.split.set(sim.time, 'waiting');
@@ -225,7 +320,7 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     A.trackFront();
   };
 
-  // limits(): one member per shuttle, its band's rates, and the lift time spent moving shuttles.
+  // limits(): one member per shuttle, its band's rates (with several in a band, its own), and the lift time spent moving shuttles.
   const limits = A.limits;
   A.limits = (opts = {}) => {
     const r = limits.call(A, opts), t = sim.time;
@@ -233,7 +328,7 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     return aisleLimits({
       aisle: id, elapsed: r.elapsed, margin: r.margin, shuttles: units.map((u) => u.split.read(t)), lifts: A.liftList.map((l) => l.split.read(t)),
       infeed: front[0]!.split, outfeed: front[0]!.split, front, passThrough: r.passThrough, stored: A.storedBy.slice(), retrieved: A.retrievedBy.slice(),
-      bands: { levels: bands, liftSeconds: liftSeconds.map((s, i) => s + (since[i]! >= 0 ? t - since[i]! : 0)), changes },
+      bands: { levels: units.map((u) => u.levels), liftSeconds: liftSeconds.map((s, i) => s + (since[i]! >= 0 ? t - since[i]! : 0)), changes, ...(perBand > 1 && { byShuttle: [units.map((u) => u.stored), units.map((u) => u.retrieved)] as [number[], number[]] }) },
     });
   };
 }
