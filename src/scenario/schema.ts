@@ -5,17 +5,17 @@ const moreDists = [
   { type: 'object', required: ['gamma'], properties: { gamma: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[shape, scale]' } }, additionalProperties: false },
   { type: 'object', required: ['weibull'], properties: { weibull: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[shape, scale]' } }, additionalProperties: false },
   { type: 'object', required: ['beta'], properties: { beta: { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 4, description: '[alpha, beta, min, max]' } }, additionalProperties: false },
-  { type: 'object', required: ['erlang'], properties: { erlang: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[k, mean], k a whole number ≥ 1' } }, additionalProperties: false },
+  { type: 'object', required: ['erlang'], properties: { erlang: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[k (integer ≥ 1), mean]' } }, additionalProperties: false },
   {
     type: 'object',
     required: ['empirical'],
-    properties: { empirical: { type: 'array', items: { type: 'number' }, minItems: 1, description: 'Observed values, drawn back at random' }, smooth: { type: 'boolean', description: 'Draw along straight lines between the sorted values' } },
+    properties: { empirical: { type: 'array', items: { type: 'number' }, minItems: 1, description: 'Values to resample' }, smooth: { type: 'boolean', description: 'Linear between sorted values' } },
     additionalProperties: false,
   },
 ];
 /** JSON Schema (2020-12) for scenario files, for editor completion and checks. */
 export const dist = {
-  description: 'Seconds (or a count): a number, or a distribution object.',
+  description: 'Seconds or a count: a number or a distribution.',
   oneOf: [
     { type: 'number', minimum: 0 },
     { type: 'object', required: ['const'], properties: { const: { type: 'number', minimum: 0 } as { type: string } }, additionalProperties: false },
@@ -30,15 +30,15 @@ export const dist = {
   ],
 };
 const policy = {
-  description: 'A named decision rule (e.g. "fleet.nearestLoad"), or { name, params }. Default: the built-in rule. See docs/policies.md.',
+  description: 'Rule name (e.g. "fleet.nearestLoad") or { name, params }; omitted: built-in.',
   oneOf: [{ type: 'string' }, { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string' }, params: { type: 'object' } } }],
 };
 /** A description kept out of the exported type: a new literal property would change the public signature of scenarioJsonSchema. */
 const note = (description: string): object => ({ description });
 
-export const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x, y, z] in metres, y up' };
+export const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x,y,z] m, y up' };
 export const rate = {
-  description: 'Per hour: a number, or a daily profile of [hour 0–24, per hour] points joined by straight lines. The day repeats, so after the last point the rate runs straight back to the first point\'s value at the next day\'s first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, not a step. For a step, give two points at the same hour, old value then new: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.',
+  description: 'Per hour: a number, or daily [hour 0–24, per hour] points, linear between and wrapping at midnight: [[0, 60], [12, 180]] goes 60 → 180 at noon → 60. For a step repeat the hour: [[0, 60], [12, 60], [12, 180], [24, 180]].',
   oneOf: [{ type: 'number', minimum: 0 }, { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, minItems: 1 }],
 };
 export const load = {
@@ -49,7 +49,7 @@ export const load = {
     length: { type: 'number', exclusiveMinimum: 0 },
     width: { type: 'number', exclusiveMinimum: 0 },
     height: { type: 'number', exclusiveMinimum: 0 },
-    dest: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }], description: 'A node id; a list draws one at random per load.' },
+    dest: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }], description: 'Node id; a list: one at random per load.' },
     color: { oneOf: [{ type: 'string', pattern: '^#[0-9a-fA-F]{6}$' }, { type: 'number' }] },
     data: { type: 'object' },
   },
@@ -82,8 +82,8 @@ export const scenarioJsonSchema = {
     seed: { type: 'integer', minimum: 0, maximum: 4294967295 },
     dt: { type: 'number', minimum: 0.0001, maximum: 10 },
     duration: { type: 'number', exclusiveMinimum: 0, maximum: 2592000 },
-    warmup: { type: 'number', minimum: 0, description: 'Seconds to run before a view shows the first frame.' },
-    streams: { enum: ['shared', 'separate'], description: 'Random streams: "separate" (default: demand and failures on their own streams, for common random numbers across structural variants) or "shared" (one for everything).' },
+    warmup: { type: 'number', minimum: 0, description: 'Seconds run before a view\'s first frame.' },
+    streams: { enum: ['shared', 'separate'], description: '"separate" (default: demand and failures on own streams, for common random numbers) or "shared".' },
     nodes: {
       type: 'array',
       minItems: 1,
@@ -98,21 +98,21 @@ export const scenarioJsonSchema = {
               id: filled,
               path,
               speed: { type: 'number', exclusiveMinimum: 0 },
-              spacing: { type: 'number', minimum: 0, maximum: 100, description: 'Gap in metres kept between queued loads (SCENARIO_LIMITS.maxSpacing at most). Default 0.05.' },
-              curveSpacing: { type: 'boolean', description: 'Keep spacing as a real clear gap where loads queue on a bend (an arc or a corner). Default true; false spaces loads along the belt only.' },
+              spacing: { type: 'number', minimum: 0, maximum: 100, description: 'Gap in metres between queued loads. Default 0.05.' },
+              curveSpacing: { type: 'boolean', description: 'Spacing as a clear gap on bends too. Default true; false: along the belt only.' },
               width: { type: 'number', exclusiveMinimum: 0 },
               policy: { enum: ['wait', 'recirculate'] },
               exits: { type: 'array', items: { type: 'string' } },
               style: { enum: ['roller', 'belt'] },
               supports: { enum: ['legs', 'hangers', 'none'], description: 'How a raised conveyor is held up. Default "legs".' },
-              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "alternate" (default) takes turns by mergeWeight; "first-come" keeps the merge for the approach that got there first; "priority" lets the higher mergePriority go first. Where this track ends (its exits), a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a track a few metres long) off the main track.' },
-              mergeWeight: { type: 'number', exclusiveMinimum: 0, description: 'Share of turns at an "alternate" merge this track leads into. Default 1.' },
-              mergePriority: { type: 'number', description: 'Rank at a "priority" merge this track leads into; higher goes first. Default 0.' },
+              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Who goes first when tracks leading into this one both have loads waiting: "alternate" (default) turns by mergeWeight; "first-come" the earlier arrival; "priority" the higher mergePriority. At its exits a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a few metres) off the main track.' },
+              mergeWeight: { type: 'number', exclusiveMinimum: 0, description: 'Share of turns at an "alternate" merge it leads into. Default 1.' },
+              mergePriority: { type: 'number', description: 'Rank at a "priority" merge it leads into; higher first. Default 0.' },
               mergeClearance: { type: 'number', minimum: 0, maximum: 1, description: 'As a merge: extra clear gap (m) around loads in its zone. Default 0. Changes timing.' },
-              mergeSweep: { type: 'boolean', description: 'As a merge: keep loads clear by their diagonal, all they sweep turning in. Default false. Changes timing.' },
-              transferTime: { type: 'number', minimum: 0, maximum: 600, description: 'Right-angle transfer at the end: seconds each load stops to be lifted and turned. Changes timing.' },
+              mergeSweep: { type: 'boolean', description: 'As a merge: clear loads by their diagonal (turning sweep). Default false. Changes timing.' },
+              transferTime: { type: 'number', minimum: 0, maximum: 600, description: 'Right-angle transfer at the end: seconds each load stops to be turned. Changes timing.' },
               transferAccel: { type: 'number', exclusiveMinimum: 0, maximum: 50, description: 'Braking into and out of the transfer, m/s². Changes timing.' },
-              handoverTime: { anyOf: [{ type: 'number', minimum: 0, maximum: 600 }, { const: 'length' }], description: 'Seconds a load takes to roll off the end onto the next node, both held; "length": its length at the slower speed. Changes timing.' },
+              handoverTime: { anyOf: [{ type: 'number', minimum: 0, maximum: 600 }, { const: 'length' }], description: 'Seconds to roll off onto the next node, both held; "length": length at the slower speed. Changes timing.' },
             },
           },
           {
@@ -128,21 +128,21 @@ export const scenarioJsonSchema = {
               processTime: dist,
               output: { type: 'string' },
               slotPitch: { type: 'number', exclusiveMinimum: 0 },
-              columns: { type: 'integer', minimum: 1, description: 'Load positions across the station; the rest go in rows. Default 1.' },
+              columns: { type: 'integer', minimum: 1, description: 'Load positions across; the rest go in rows. Default 1.' },
               operator: { enum: ['human', 'none'], description: '"none" for a machine. Default "human".' },
               operatorAt: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
-              crew: { type: 'string', description: 'Id of a crew whose people walk here to do the work.' },
-              crewPriority: { type: 'number', description: 'Priority of this station for the crew (higher first). Default 0.' },
-              crewSkill: { type: 'string', description: 'A skill the crew member must have to work here.' },
-              entryTime: { type: 'number', minimum: 0, maximum: 600, description: 'Seconds a load takes to move into its place before work starts. Changes timing.' },
-              entrySpeed: { type: 'number', exclusiveMinimum: 0, maximum: 10, description: 'm/s a load moves into its place at: length / entrySpeed s before work starts. Changes timing.' },
+              crew: { type: 'string', description: 'Id of the crew whose people walk here to work.' },
+              crewPriority: { type: 'number', description: 'Priority for the crew (higher first). Default 0.' },
+              crewSkill: { type: 'string', description: 'Skill a crew member needs to work here.' },
+              entryTime: { type: 'number', minimum: 0, maximum: 600, description: 'Seconds a load takes to move into place before work. Changes timing.' },
+              entrySpeed: { type: 'number', exclusiveMinimum: 0, maximum: 10, description: 'm/s a load moves into place at (length / entrySpeed s before work). Changes timing.' },
             },
           },
           {
             type: 'object',
             required: ['type', 'id', 'home'],
             additionalProperties: false,
-            description: 'A pool of people who walk to the stations that name it as their crew.',
+            description: 'People who walk to the stations naming it as their crew.',
             properties: {
               type: { const: 'crew' },
               id: filled,
@@ -151,9 +151,9 @@ export const scenarioJsonSchema = {
               speed: { type: 'number', exclusiveMinimum: 0, description: 'Walking speed in m/s. Default 1.2.' },
               route: { enum: ['manhattan', 'straight'] },
               returnHome: { type: 'boolean' },
-              shifts: { type: 'array', items: { type: 'array', items: { type: 'number', minimum: 0, maximum: 86400 }, minItems: 2, maxItems: 2 }, description: 'Working hours as [start, end] seconds of the day.' },
+              shifts: { type: 'array', items: { type: 'array', items: { type: 'number', minimum: 0, maximum: 86400 }, minItems: 2, maxItems: 2 }, description: 'Shifts as [start, end] seconds of the day.' },
               breaks: { type: 'object', required: ['after', 'length'], additionalProperties: false, properties: { after: { type: 'number', exclusiveMinimum: 0 }, length: { type: 'number', minimum: 0 } } },
-              fatigue: { type: 'number', minimum: 0, maximum: 1, description: 'Work slows by this share per hour since the last break (0 to 1).' },
+              fatigue: { type: 'number', minimum: 0, maximum: 1, description: 'Work slows by this share per hour since the last break.' },
               learning: { type: 'object', required: ['first', 'halfLife'], additionalProperties: false, properties: { first: { type: 'number', minimum: 1, maximum: 10 }, halfLife: { type: 'number', exclusiveMinimum: 0 } } },
               skills: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
               walkGraph: { type: 'object', required: ['waypoints', 'lanes'], additionalProperties: false, properties: { waypoints: { type: 'object', additionalProperties: point }, lanes: { type: 'array', items: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2 } } } },
@@ -173,13 +173,13 @@ export const scenarioJsonSchema = {
               bays: { type: 'integer', minimum: 1, maximum: 5000 },
               depth: { enum: [1, 2] },
               lifts: { enum: [1, 2] },
-              liftLoads: { type: 'integer', minimum: 1, description: 'Loads per lift trip (load-handling devices × loads each). Default 1.' },
+              liftLoads: { type: 'integer', minimum: 1, description: 'Loads per lift trip (handling devices × loads each). Default 1.' },
               bayPitch: { type: 'number' },
               levelHeight: { type: 'number' },
               firstLevel: { type: 'number' },
               transferHeight: { type: 'number' },
-              slotDepth: { type: 'number', exclusiveMinimum: 0, description: 'Rack depth per storage position in metres. Default 0.65.' },
-              frontLength: { type: 'number', minimum: 0, description: 'Distance from the lift to the first bay in metres. Default 3 (longer if the buffers need it).' },
+              slotDepth: { type: 'number', exclusiveMinimum: 0, description: 'Rack depth per position in metres. Default 0.65.' },
+              frontLength: { type: 'number', minimum: 0, description: 'Metres from the lift to the first bay. Default 3 (more if buffers need it).' },
               bufferCapacity: { type: 'integer', minimum: 1, description: 'In-rack buffer places per level, each direction. Default 2.' },
               queueCapacity: { type: 'integer', minimum: 1, description: 'Infeed and outfeed queue places at the front. Default 3.' },
               shuttle: handler,
@@ -198,7 +198,7 @@ export const scenarioJsonSchema = {
           { type: 'object', required: ['type', 'id'], additionalProperties: false, properties: { type: { const: 'sink' }, id: filled, position: point } },
           {
             type: 'object',
-            description: 'Closed-loop tilt-tray or cross-belt sorter. Inducts are node ids that tracks lead into.',
+            description: 'Closed-loop tilt-tray or cross-belt sorter. Inducts: node ids tracks lead into.',
             required: ['type', 'id', 'path', 'inducts', 'chutes'],
             additionalProperties: false,
             properties: {
@@ -226,8 +226,8 @@ export const scenarioJsonSchema = {
               position: point,
               yaw: { type: 'number' },
               orderPorts: { type: 'integer', minimum: 1 },
-              holdSource: { type: 'boolean', description: 'Keep a source load while an order that needs its SKU is on its way. Default false.' },
-              maxHold: { type: 'number', exclusiveMinimum: 0, description: 'Longest a source is held for an inbound order, in seconds. Default 120.' },
+              holdSource: { type: 'boolean', description: 'Keep a source load while an order needing its SKU is on its way. Default false.' },
+              maxHold: { type: 'number', exclusiveMinimum: 0, description: 'Longest a source is held for an inbound order, s. Default 120.' },
               sourcePorts: { type: 'integer', minimum: 1 },
               pickTime: dist,
               sourceOutput: { type: 'string' },
@@ -238,7 +238,7 @@ export const scenarioJsonSchema = {
           },
           {
             type: 'object',
-            description: 'Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way. Lanes are two-way unless marked [from, to, "one-way"], and vehicles going opposite ways on a two-way lane meet head-on; for vehicles that pass each other, use a loop of one-way lanes.',
+            description: 'Mobile robots on a waypoint graph. Pickups: node ids tracks lead into. A vehicle reserves the next waypoint before driving, so a lane holds one vehicle at a time: on shared lanes put waypoints every few metres, and homes off the through lanes. Lanes are two-way unless marked [from, to, "one-way"]; opposite ways on a two-way lane meet head-on, so for passing use a loop of one-way lanes.',
             required: ['type', 'id', 'vehicles', 'waypoints', 'lanes', 'pickups', 'dropoffs'],
             additionalProperties: false,
             properties: {
@@ -263,7 +263,7 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['type', 'id', 'position'],
             additionalProperties: false,
-            properties: { type: { const: 'palletizer' }, id: filled, position: point, yaw: { type: 'number' }, perLayer: { type: 'integer', minimum: 1 }, layers: { type: 'integer', minimum: 1 }, cycleTime: { type: 'number', minimum: 0 }, output: { type: 'string' }, pallet: load, overhang: { enum: ['warn', 'refuse'], description: 'A case bigger than the pallet: stack it anyway with a warning (default), or refuse it.' } },
+            properties: { type: { const: 'palletizer' }, id: filled, position: point, yaw: { type: 'number' }, perLayer: { type: 'integer', minimum: 1 }, layers: { type: 'integer', minimum: 1 }, cycleTime: { type: 'number', minimum: 0 }, output: { type: 'string' }, pallet: load, overhang: { enum: ['warn', 'refuse'], description: 'Case bigger than the pallet: stack with a warning (default) or refuse.' } },
           },
           {
             type: 'object',
@@ -273,7 +273,7 @@ export const scenarioJsonSchema = {
           },
           {
             type: 'object',
-            description: 'Truck dock door: inbound trucks are unloaded onto output; outbound trucks take loads.',
+            description: 'Truck dock door: inbound trucks unload onto output; outbound trucks take loads.',
             required: ['type', 'id', 'position', 'mode', 'interval'],
             additionalProperties: false,
             properties: {
@@ -329,7 +329,7 @@ export const scenarioJsonSchema = {
     },
     equipment: {
       type: 'array',
-      description: 'The equipment records node values were taken from (written by `openflow3d equip`). A note: the build does not read it.',
+      description: 'Records node values came from (by `openflow3d equip`); not read by the build.',
       items: {
         type: 'object',
         required: ['node', 'id', 'version', 'digest'],
@@ -338,7 +338,7 @@ export const scenarioJsonSchema = {
       },
     },
     kpis: {
-      ...note('Each has a name and exactly one of count, rate, mean, utilisation: one figure per KPI.'),
+      ...note('Each: a name and exactly one of count, rate, mean, utilisation: one figure per KPI.'),
       type: 'array',
       items: {
         type: 'object',
