@@ -335,6 +335,57 @@ built exactly as before.
 See [docs/cookbook/storage-aisle-lanes.md](cookbook/storage-aisle-lanes.md): two lifts, three lanes a side, a
 crossdock flow passing through.
 
+### Shuttles that serve several levels
+
+`shuttle.levels` or `shuttle.bands` (since 1.4; core option and scenario field) give each shuttle a band of adjacent
+levels, in place of one shuttle per level. Left out (or one level each), the aisle is built and runs exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 8, "bays": 12, "output": "out",
+  "shuttle": { "levels": 2, "changeTime": 5 } }
+```
+
+- **Bands.** `levels: k`: each shuttle serves k adjacent levels, counted from the bottom; the top band may be shorter
+  (7 levels, `levels: 3`: bands 0–2, 3–5 and 6). Or `bands: [[0, 3], [4, 7]]`, inclusive level ranges that cover
+  every level once, in any order. Give one or the other. Shuttles are numbered from the bottom band;
+  `aisle.shuttleBands` lists them (`band`, the `level` each is on now, its `changes`). Each starts on its band's
+  lowest level.
+- **Changing level by the lift.** `change: "lift"` (the default, and the only kind so far; `"climb"`, a shuttle
+  climbing the rack, is not built yet and is refused). A shuttle with no work it can start on its level, and work on
+  another level of its band, books the aisle's lift: the first idle lift in index order (with `lifts: 2`, the in lift
+  when both are idle), and a lift serves a waiting shuttle before loads, bookings in the order they were made. The
+  shuttle drives empty to the front of its level (its handover) while the lift comes to that level; it gets on
+  (`changeTime`, default 5 s, an assumption: docs/defaults.md), the lift carries it to the other level, it gets off
+  (`changeTime`) and carries on. The lift carries no loads on that trip, so loads and shuttles share the lift's time.
+  A level change by hand: travel to the front, `changeTime`, the lift's trapezoid between the two levels,
+  `changeTime`, then the work on the new level (test/storage-bands.test.ts).
+- **Which level next.** A shuttle stays on its level while the level has work that was waiting when the shuttle
+  came, or work older than any elsewhere in its band; otherwise it goes to the level of its band whose oldest work
+  (a load in the in-buffer, or the first request it can serve) has waited longest (ties: the nearer, then the lower).
+  So it serves a level's work as a batch, and no level waits for ever. A policy's `shuttle` decision is asked for the
+  level the shuttle is on.
+- **Per level, per shuttle.** Buffers, retrieval queues and inbound level choice stay per level. `shuttleUtilisation`,
+  `shuttleBusyTime`, `isShuttleDown`, `setShuttleDown(level)` and the failure target `"<aisle>/shuttle/<level>"` name
+  the shuttle serving that level, so failing one level stops its band.
+- **What limits it.** `limits()` has one member per shuttle in the `shuttles` group (`shuttle/<i>`, from the bottom
+  band); a shuttle that has booked the lift and is waiting for it counts as `waiting`. Each lift member has
+  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles, and
+  `levelChanges` gives the count and the lift time moving shuttles as a share of the run. When level changes take up
+  the lift, `limitedBy` moves to `lifts`. `perShuttle` adds up each band's levels: with two levels per shuttle a level
+  gets about half its shuttle's cycles, so `perShuttle` is about twice `perLevel`. A per-level figure set against a
+  published per-shuttle rate makes a banded aisle look k times slower (or, the other way round, a one-shuttle-per-level
+  model k times faster); count the same thing on both sides. `openflow3d run --limits` prints both, with the level
+  changes.
+- **Checks.** The validator reports, with paths, bands that overlap ("overlaps band 0 at level 2"), leave a level
+  unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
+  `change` other than `"lift"`; a `changeTime` that isn't 0 to 3600 s. The aisle throws the same, naming the field.
+- **Where it runs.** Node only (the CLI and the npm package): `openflow3d.js` has no room for it, and the worker
+  scripts and page scripts don't load it either; they refuse an aisle with these fields when they build it ("shuttles
+  that serve several levels are not in this script"). Energy and the 3D view still count and draw a shuttle per level.
+
+See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
+and a shuttle per two.
+
 ### What limits an aisle
 
 `aisle.limits()` says which part of the aisle holds it back. `openflow3d run <scenario> --limits` prints it for every
@@ -372,9 +423,9 @@ console.log(l.perLevel.retrievalsPerHour.mean, l.perShuttle.retrievalsPerHour.me
   `AISLE_WORK_THRESHOLD` (0.5) it is `['work']`: no part is busy or blocked even half the time, the aisle is mostly
   starved and would take more work.
 - **Rates per level and per shuttle.** `perLevel` and `perShuttle` give storages and retrievals per hour (mean, lowest
-  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. Today each level has its own shuttle, so
-  the two are the same. When one shuttle serves several levels, each level gets only its share of that shuttle's
-  cycles: before comparing a model with a quoted rate, check that both count the same thing.
+  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. With a shuttle per level the two are the
+  same. When one shuttle serves several levels ("Shuttles that serve several levels"), each level gets only its share
+  of that shuttle's cycles: before comparing a model with a quoted rate, check that both count the same thing.
 - **Cycle times.** test/storage-cycle.test.ts checks shuttle and lift cycles against hand-computed figures (trapezoid
   t(d) = d/v + v/a when d ≥ v²/a, else 2√(d/a)). With the defaults: a retrieval 10 m from the handover takes
   2 × 6 s + 2 × 3 s = 18 s; the mean single cycle over the default 15 m aisle is 16.29 s, 221 an hour per shuttle; a

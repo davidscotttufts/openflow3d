@@ -53,6 +53,21 @@ const HANDLER = (speed: number, accel: number, handling: number): Record<string,
   handlingTime: `Seconds to take or set down a load. Default ${handling}.`,
 });
 
+/** The shapes of an aisle shuttle's band fields (v1.4), which the compact schema leaves out. */
+const BAND_SHAPES = {
+  levels: { type: 'integer', minimum: 1, maximum: 200 },
+  bands: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'integer', minimum: 0 } } },
+  change: { enum: ['lift', 'climb'] },
+  changeTime: { type: 'number', minimum: 0, maximum: 3600 },
+};
+/** An aisle shuttle's bands (v1.4): docs/equipment.md, "Shuttles that serve several levels". */
+const BANDS: Record<string, string> = {
+  levels: 'Levels each shuttle serves, adjacent, from the bottom (the top band may be shorter). Default 1: a shuttle per level.',
+  bands: 'Or the bands as inclusive level ranges, e.g. [[0, 3], [4, 7]], covering every level once.',
+  change: '"lift": a shuttle changes level by riding the aisle\'s lift, which loads also use ("climb" is not built yet). Default "lift".',
+  changeTime: 'Seconds to get on or off the lift. Default 5.',
+};
+
 /** The forms of a distribution (`dist`). */
 const DIST: Record<string, string> = {
   const: 'Always this value.',
@@ -109,7 +124,7 @@ const NODES: Record<string, Record<string, string>> = {
     id: ID,
     position: '[x, y, z] in metres: the front centre of the aisle at floor level. The aisle runs along its local +x (turned by yaw).',
     yaw: YAW,
-    levels: 'Storage levels, each with its own shuttle: 1 to 200. Default 8.',
+    levels: 'Storage levels: 1 to 200. Default 8. Each has its own shuttle, unless shuttle.levels or shuttle.bands give a shuttle several.',
     bays: 'Bays along the aisle, per side: 1 to 5000. Default 20.',
     depth: 'Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1.',
     lifts: '1 lift serving both directions, or 2 (one inbound, one outbound). Default 1.',
@@ -128,7 +143,7 @@ const NODES: Record<string, Record<string, string>> = {
     'front[].distance': 'Metres along the aisle from the lift to the lane\'s first place. Default: as feedX gives (0.8 without it).',
     'front[].queueCapacity': 'Queue places on the lane, each way. Default: the aisle\'s queueCapacity.',
     'front[].output': 'Id of the node loads leaving at this lane go to. Default: the aisle\'s output.',
-    shuttle: 'Shuttle motion and handling, per level.',
+    shuttle: 'Shuttle motion and handling, and the levels each shuttle serves (levels or bands; one each by default).',
     lift: 'Lift motion and handling.',
     output: 'Id of the node retrieved loads go to (usually a track).',
     fill: 'Stock at the start: count loads, or a share of the storage positions, spread over skus SKUs.',
@@ -379,7 +394,11 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
     describeAll(node, props);
     describeParts(node);
     if (type === 'aisle') {
-      describeAll(node.properties?.shuttle, HANDLER(2, 2, 3));
+      // The shuttle's band fields (v1.4) are left out of the compact schema (schema.ts, the scenario_schema answer
+      // when the described one is too long, and openflow3d-tools.js's, whose scripts can't run them): they come here,
+      // so schema/scenario-v1.json and scenario_schema with type "aisle" have them.
+      Object.assign(node.properties!.shuttle!.properties!, BAND_SHAPES);
+      describeAll(node.properties?.shuttle, { ...HANDLER(2, 2, 3), ...BANDS });
       describeAll(node.properties?.lift, HANDLER(3, 2, 1.5));
     }
   }

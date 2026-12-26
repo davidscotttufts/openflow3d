@@ -294,13 +294,12 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
   };
   A.laneOf = (load) => laneOf(load)?.L.name ?? null;
   A.limits = (opts = {}) => {
-    const margin = opts.margin ?? 0.05, t = sim.time;
-    if (!(typeof margin === 'number' && margin >= 0 && margin <= 1)) throw new RangeError(`"${id}": limits margin must be a share from 0 to 1 (got ${String(margin)})`);
+    const t = sim.time;
     const passThrough: Record<string, number> = {};
     for (const L of lanes) for (const [to, c] of Object.entries(L.passedTo)) passThrough[`${L.name}-${to}`] = c;
     const front = lanes.flatMap((L) => [...(L.takes ? [{ id: `${L.name}.in`, split: L.inSplit.read(t) }] : []), ...(L.gives ? [{ id: `${L.name}.out`, split: L.outSplit.read(t) }] : [])]);
     return aisleLimits({
-      aisle: id, elapsed: t - A.startedAt, margin, shuttles: A.shuttleList.map((s) => s.split.read(t)), lifts: A.liftList.map((l) => l.split.read(t)),
+      aisle: id, elapsed: t - A.startedAt, margin: opts.margin, shuttles: A.shuttleList.map((s) => s.split.read(t)), lifts: A.liftList.map((l) => l.split.read(t)),
       infeed: front[0]!.split, outfeed: front[0]!.split, front, passThrough, stored: A.storedBy.slice(), retrieved: A.retrievedBy.slice(),
     });
   };

@@ -261,6 +261,9 @@ export function buildScenePage(o) {
   // The page scripts have no room for aisles' front lanes (docs/equipment.md, "Front lanes at several heights").
   const lanes = o.scenario.nodes.filter((n) => n.type === 'aisle' && n.front !== undefined).map((n) => n.id);
   if (lanes.length) throw new Error(`${lanes.join(', ')}: an aisle with front lanes can't be shown in a built page yet (the page scripts have no room for them); run it with the CLI, or show it with openflow3d.js`);
+  // Nor for shuttles that serve several levels (docs/equipment.md, "Shuttles that serve several levels"), which run in Node only.
+  const banded = o.scenario.nodes.filter((n) => n.type === 'aisle' && ['levels', 'bands', 'change', 'changeTime'].some((k) => n.shuttle?.[k] !== undefined)).map((n) => n.id);
+  if (banded.length) throw new Error(`${banded.join(', ')}: an aisle whose shuttles serve several levels can't be shown in a built page (the standalone scripts have no room for them); run it with the CLI`);
   const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}), ...(cameras?.list.length ? { cameras } : {}) };
   // A page with an operations file takes the runtime that runs both (with the evidence panel and the equipment card too), and the one with
   // the film if it has a cinema script.
