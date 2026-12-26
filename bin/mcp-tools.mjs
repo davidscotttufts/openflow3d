@@ -34,7 +34,7 @@ import { SiteEnv } from '../dist/operations/site-env.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
-import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
+import { describeScenarioSchema, nodeTypeSchema } from '../dist/scenario/schema-help.js';
 // Stacker cranes, cube-grid storage and tugger trains (experimental): registers their node types.
 import { EXTRA_TYPES, scenarioExtraJsonSchema } from '../dist/equipment-extra/index.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -158,8 +158,8 @@ let describedExtraSchema;
 export const TOOLS = [
   {
     name: 'scenario_schema',
-    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario. With file "operations": the schema of the file beside it that says how the site is run. With file "scenario-extra": the scenario schema with stacker cranes, cube-grid storage and tugger trains as well (openflow3d/equipment-extra, experimental; this server runs them).',
-    inputSchema: { type: 'object', properties: { file: { type: 'string', enum: ['scenario', 'operations', 'scenario-extra'], description: 'Which schema. Default "scenario".' } } },
+    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario. With file "operations": the schema of the file beside it that says how the site is run. With file "scenario-extra": the scenario schema with stacker cranes, cube-grid storage and tugger trains as well (openflow3d/equipment-extra, experimental; this server runs them). With type (a node type, e.g. "aisle"): that node type\'s fields in full, where the schema points to scenario_schema type.',
+    inputSchema: { type: 'object', properties: { file: { type: 'string', enum: ['scenario', 'operations', 'scenario-extra'], description: 'Which schema. Default "scenario".' }, type: { type: 'string', description: 'A node type, e.g. "aisle" or "lift": that type\'s fields only, each with its detail and description.' } } },
   },
   {
     name: 'validate_scenario',
@@ -1226,7 +1226,14 @@ const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 const RUN = Symbol('run settings');
 
 const toolHandlers = {
-  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : a.file === 'scenario-extra' ? (describedExtraSchema ??= describeScenarioSchema(scenarioExtraJsonSchema())) : (describedScenarioSchema ??= describeScenarioSchema(scenarioJsonSchema))),
+  scenario_schema: (a) => {
+    if (a.file === 'operations') {
+      if (a.type !== undefined) throw new Error('type: only for the scenario schema (file "scenario" or "scenario-extra"), not "operations"');
+      return operationsJsonSchema;
+    }
+    const all = a.file === 'scenario-extra' ? (describedExtraSchema ??= describeScenarioSchema(scenarioExtraJsonSchema())) : (describedScenarioSchema ??= describeScenarioSchema(scenarioJsonSchema));
+    return a.type === undefined ? all : nodeTypeSchema(all, a.type);
+  },
   validate_scenario: (a) => {
     const ops = loadOperations(a);
     const issues = ops === undefined ? validateScenario(load(a)) : validateOperations(ops, load(a));

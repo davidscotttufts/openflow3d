@@ -23,7 +23,7 @@ export interface AisleTimeSplit {
 
 /** One shuttle, lift or front place. */
 export interface AisleMemberLimits extends AisleTimeSplit {
-  /** `shuttle/<level>`, `lift/<i>`, `infeed` or `outfeed`. */
+  /** `shuttle/<level>`, `lift/<i>`, `infeed` or `outfeed` (with front lanes, `F<k>.in` and `F<k>.out`). */
   id: string;
   /** Busy share of the time, 0 to 1. */
   utilisation: number;
@@ -74,6 +74,11 @@ export interface AisleLimits {
   /** The whole aisle's storages and retrievals per hour. */
   storagesPerHour: number;
   retrievalsPerHour: number;
+  /**
+   * With front lanes (`front`): loads that entered at one lane and left at another without being stored, by
+   * "<from>><to>" ("F2>F3"). The front group's members are then each lane's ends, "F1.in", "F1.out", …
+   */
+  passThrough?: Record<string, number>;
 }
 
 /** `limitedBy` is `['work']` when every group's score is below this share (0.5: busy or blocked less than half the time). */
@@ -134,6 +139,9 @@ export interface AisleLimitsInput {
   /** Storages and retrievals finished by each level's shuttle. */
   stored: number[];
   retrieved: number[];
+  /** Front lanes' ends, in place of `infeed` and `outfeed`, and loads passed through by lane pair. */
+  front?: { id: string; split: AisleTimeSplit }[];
+  passThrough?: Record<string, number>;
 }
 
 const share = (x: number, e: number): number => (e > 0 ? x / e : 0);
@@ -161,7 +169,7 @@ export function aisleLimits(x: AisleLimitsInput): AisleLimits {
   const groups: Record<AisleGroup, AisleGroupLimits> = {
     shuttles: group(x.shuttles.map((_, i) => `shuttle/${i}`), x.shuttles, e),
     lifts: group(x.lifts.map((_, i) => `lift/${i}`), x.lifts, e),
-    front: group(['infeed', 'outfeed'], [x.infeed, x.outfeed], e),
+    front: x.front ? group(x.front.map((f) => f.id), x.front.map((f) => f.split), e) : group(['infeed', 'outfeed'], [x.infeed, x.outfeed], e),
   };
   // Highest score first; ties keep the order shuttles, lifts, front.
   const order = (['shuttles', 'lifts', 'front'] as const).slice().sort((a, b) => groups[b].score - groups[a].score);
@@ -192,5 +200,6 @@ export function aisleLimits(x: AisleLimitsInput): AisleLimits {
     perShuttle: { storagesPerHour: rates(x.stored, e), retrievalsPerHour: rates(x.retrieved, e), shuttles: x.shuttles.length },
     storagesPerHour: share(sum(x.stored) * 3600, e),
     retrievalsPerHour: share(sum(x.retrieved) * 3600, e),
+    ...(x.passThrough && { passThrough: x.passThrough }),
   };
 }

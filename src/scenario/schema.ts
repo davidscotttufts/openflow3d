@@ -55,12 +55,41 @@ export const load = {
   },
 };
 const handler = { type: 'object', additionalProperties: false, properties: { speed: { type: 'number' }, accel: { type: 'number' }, handlingTime: { type: 'number' } } };
-/** The aisle's feed fields (v1.4); their descriptions are in schema-help.ts. */
-const aisleFeed = { inSide: { enum: [1, -1] }, feedX: { type: 'number' }, frontCrosswise: { type: 'boolean' } };
+/**
+ * Field detail kept out of the compact schema (`JSON.stringify(scenarioJsonSchema)`, what assistants get when the
+ * described one is too long) and served per node type (`scenario_schema` with `type`): the keys stay on the object,
+ * not enumerable, so JSON.stringify skips them and `fullSchema` puts them back where they were.
+ */
+const detail = <const T extends object>(o: T, ...keys: string[]): T => {
+  for (const k of keys) Object.defineProperty(o, k, { enumerable: false });
+  return o;
+};
 const num = { type: 'number' };
+/** The aisle's feed fields (v1.4) and front lanes (v1.4); their descriptions are in schema-help.ts. */
+const aisleFeed = {
+  inSide: { enum: [1, -1] },
+  feedX: { type: 'number' },
+  frontCrosswise: { type: 'boolean' },
+  front: /* @__PURE__ */ detail(
+    {
+      type: 'array',
+      $comment: 'Lanes F1.. { height, role: in|out|both, lift?, inSide?, distance?, queueCapacity?, output? }: scenario_schema type "aisle"',
+      minItems: 1,
+      items: {
+        type: 'object',
+        required: ['height', 'role'],
+        additionalProperties: false,
+        properties: { height: num, role: { enum: ['in', 'out', 'both'] }, lift: { type: 'integer', minimum: 0 }, inSide: { enum: [1, -1] }, distance: num, queueCapacity: { type: 'integer', minimum: 1 }, output: { type: 'string' } },
+      },
+    },
+    'minItems',
+    'items',
+  ),
+};
 /** A vertical lift between conveyor levels (v1.4). */
 const liftNode = {
   type: 'object',
+  $comment: 'Fields: scenario_schema type "lift"',
   required: ['type', 'id', 'position', 'levels'],
   additionalProperties: false,
   properties: {
@@ -68,8 +97,8 @@ const liftNode = {
     id: filled,
     position: point,
     yaw: num,
-    levels: { type: 'array', minItems: 1, items: { type: 'object', required: ['height'], additionalProperties: false, properties: { height: num, output: { type: 'string' }, to: { type: 'string' } } } },
-    carriage: { type: 'object', additionalProperties: false, properties: { loads: { enum: [1, 2, 3] }, pitch: num } },
+    levels: /* @__PURE__ */ detail({ type: 'array', minItems: 1, items: { type: 'object', required: ['height'], additionalProperties: false, properties: { height: num, output: { type: 'string' }, to: { type: 'string' } } } }, 'minItems', 'items'),
+    carriage: /* @__PURE__ */ detail({ type: 'object', additionalProperties: false, properties: { loads: { enum: [1, 2, 3] }, pitch: num } }, 'additionalProperties', 'properties'),
     speed: num,
     accel: num,
     transferTime: num,
@@ -195,15 +224,15 @@ export const scenarioJsonSchema = {
               bays: { type: 'integer', minimum: 1, maximum: 5000 },
               depth: { enum: [1, 2] },
               lifts: { enum: [1, 2] },
-              liftLoads: { type: 'integer', minimum: 1, description: 'Loads per lift trip (handling devices × loads each). Default 1.' },
+              liftLoads: /* @__PURE__ */ detail({ type: 'integer', minimum: 1, description: 'Loads per lift trip (handling devices × loads each). Default 1.' }, 'description'),
               bayPitch: { type: 'number' },
               levelHeight: { type: 'number' },
               firstLevel: { type: 'number' },
               transferHeight: { type: 'number' },
-              slotDepth: { type: 'number', exclusiveMinimum: 0, description: 'Rack depth per position in metres. Default 0.65.' },
-              frontLength: { type: 'number', minimum: 0, description: 'Metres from the lift to the first bay. Default 3 (more if buffers need it).' },
-              bufferCapacity: { type: 'integer', minimum: 1, description: 'In-rack buffer places per level, each direction. Default 2.' },
-              queueCapacity: { type: 'integer', minimum: 1, description: 'Infeed and outfeed queue places at the front. Default 3.' },
+              slotDepth: /* @__PURE__ */ detail({ type: 'number', exclusiveMinimum: 0, description: 'Rack depth per position in metres. Default 0.65.' }, 'description'),
+              frontLength: /* @__PURE__ */ detail({ type: 'number', minimum: 0, description: 'Metres from the lift to the first bay. Default 3 (more if buffers need it).' }, 'description'),
+              bufferCapacity: /* @__PURE__ */ detail({ type: 'integer', minimum: 1, description: 'In-rack buffer places per level, each direction. Default 2.' }, 'description'),
+              queueCapacity: /* @__PURE__ */ detail({ type: 'integer', minimum: 1, description: 'Infeed and outfeed queue places at the front. Default 3.' }, 'description'),
               shuttle: handler,
               lift: handler,
               output: { type: 'string' },
@@ -375,3 +404,17 @@ export const scenarioJsonSchema = {
     },
   },
 } as const;
+
+
+/**
+ * @internal A deep copy of a schema with its field detail (the keys `JSON.stringify` skips) and without the compact
+ * schema's `$comment` pointers: what schema/scenario-v1.json, `describeScenarioSchema` and `scenario_schema` with a
+ * `type` give. Keys keep their order.
+ */
+export function fullSchema<T>(s: T): T {
+  if (Array.isArray(s)) return s.map(fullSchema) as T;
+  if (s === null || typeof s !== 'object') return s;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.getOwnPropertyNames(s)) if (k !== '$comment') out[k] = fullSchema((s as Record<string, unknown>)[k]);
+  return out as T;
+}

@@ -1,7 +1,7 @@
 // Edits to a scenario's layout, as data, and how each one changes the scenario.
 // `applyEdit` never changes its input: it returns a new scenario that shares
 // every node the edit did not touch. No DOM and no three.js.
-import type { LiftSpec, LoadSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
+import type { AisleSpec, LiftSpec, LoadSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
 import { nodeKind } from '../scenario/kinds.js';
 import { type XZ, anchorOf, arcThrough, dir, mapNode, normDeg, pathStateAfter, rotateXZ, tidy } from './geometry.js';
 import { liftEnds, usedIds } from './palette.js';
@@ -119,6 +119,9 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
         n = one(n, 'output');
         const l = load(n.fill?.load);
         if (n.fill && l !== n.fill.load) n = { ...n, fill: withKey(n.fill, 'load', l) };
+        // a front lane whose output goes loses it
+        const front = (n as AisleSpec).front, lanes = front?.map((x) => one(x, 'output'));
+        if (lanes?.some((x, i) => x !== front![i])) n = { ...(n as AisleSpec), front: lanes };
         break;
       }
       case 'workstation':
@@ -282,7 +285,7 @@ function rename(spec: ScenarioSpec, id: string, to: unknown): ScenarioSpec {
   if (usedIds(spec).has(to)) throw new Error(`set id: "${to}" is already used in the scenario`);
   const pairs = new Map([[id, to]]);
   if (node.type === 'workstation') pairs.set(`${id}.source`, `${to}.source`).set(`${id}.order`, `${to}.order`);
-  liftEnds(node).forEach((sid, k) => pairs.set(sid, `${to}.L${k + 1}.in`));
+  for (const sid of liftEnds(node)) pairs.set(sid, `${to}${sid.slice(id.length)}`);
   const out = mapRefs(replaceNode(spec, i, { ...node, id: to }), (r) => pairs.get(r) ?? r, new Set());
   return out;
 }

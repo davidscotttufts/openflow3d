@@ -267,6 +267,7 @@
   "sideEffects": [
     "./dist/core/policies.js",
     "./dist/core/learned.js",
+    "./dist/core/equipment/storage-front.js",
     "./dist/operations/worker.js",
     "./dist/network/worker.js",
     "./dist/network/worker-extra.js",
@@ -276,6 +277,7 @@
     "./dist/standalone/*",
     "./src/core/policies.ts",
     "./src/core/learned.ts",
+    "./src/core/equipment/storage-front.ts",
     "./src/operations/worker.ts",
     "./src/network/worker.ts",
     "./src/network/worker-extra.ts",

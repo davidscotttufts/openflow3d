@@ -23,6 +23,16 @@
     "AISLE_WORK_THRESHOLD": [
       "0.5"
     ],
+    "AisleFrontLane": [
+      "height: number",
+      "lift?: number",
+      "name: string",
+      "output: FlowNode",
+      "passedTo: Readonly<Record<string, number>>",
+      "port: FlowNode",
+      "role: \"in\" | \"out\" | \"both\"",
+      "waiting: { in: number; out: number; }"
+    ],
     "AisleGroup": [
       "\"shuttles\" | \"lifts\" | \"front\""
     ],
@@ -38,6 +48,7 @@
       "groups: Record<AisleGroup, AisleGroupLimits>",
       "limitedBy: string[]",
       "margin: number",
+      "passThrough?: Record<string, number>",
       "perLevel: AisleRates",
       "perShuttle: AisleRates & { shuttles: number; }",
       "retrievalsPerHour: number",
@@ -66,6 +77,7 @@
       "feedX?: number",
       "fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec; }",
       "firstLevel?: number",
+      "front?: FrontLaneSpec[]",
       "frontCrosswise?: boolean",
       "frontLength?: number",
       "id: string",
@@ -787,6 +799,24 @@
     "Frame": [
       "origin: Vec3",
       "yaw: number"
+    ],
+    "FrontLaneOptions": [
+      "distance?: number",
+      "height: number",
+      "inSide?: 1 | -1",
+      "lift?: number",
+      "output?: FlowNode",
+      "queueCapacity?: number",
+      "role: \"in\" | \"out\" | \"both\""
+    ],
+    "FrontLaneSpec": [
+      "distance?: number",
+      "height: number",
+      "inSide?: 1 | -1",
+      "lift?: number",
+      "output?: string",
+      "queueCapacity?: number",
+      "role: \"in\" | \"out\" | \"both\""
     ],
     "GraphScenarioOptions": [
       "name?: string",
@@ -2014,6 +2044,7 @@
       "fits: (load: LoadSize) => boolean",
       "frame: Frame",
       "freePlaces: number",
+      "front?: readonly AisleFrontLane[]",
       "frontLength: number",
       "handoverX: number",
       "heldFor: (load: Load) => string | undefined",
@@ -2021,6 +2052,7 @@
       "id: string",
       "isLiftDown: (i: number) => boolean",
       "isShuttleDown: (level: number) => boolean",
+      "laneOf: (_load: Load) => string | null",
       "levelHeight: number",
       "levelOf: (load: Load) => number",
       "levelY: (level: number) => number",
@@ -2075,6 +2107,7 @@
       "depth?: 2 | 1",
       "feedX?: number",
       "firstLevel?: number",
+      "front?: FrontLaneOptions[]",
       "frontCrosswise?: boolean",
       "frontLength?: number",
       "id: string",
@@ -2110,6 +2143,7 @@
     ],
     "StoragePolicy": [
       "lift?: (obs: LiftDecision, ctx: DecisionContext) => \"in\" | \"out\" | null | undefined",
+      "passThrough?: (obs: { aisle: StorageAisle; load: Load; from: string; to: string; }, ctx: DecisionContext) => boolean | undefined",
       "retrieve?: (obs: { aisle: StorageAisle; candidates: RetrieveOption[]; }, ctx: DecisionContext) => number | null | undefined",
       "shuttle?: (obs: ShuttleDecision, ctx: DecisionContext) => \"store\" | number | null | undefined",
       "store?: (obs: { aisle: StorageAisle; load: Load; options: StoreOption[]; }, ctx: DecisionContext) => number | null | undefined"

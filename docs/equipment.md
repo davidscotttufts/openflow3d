@@ -280,6 +280,61 @@ unloaded and loaded again, see [operations](operations.md).
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
 
+### Front lanes at several heights
+
+`front` (since 1.4; core option `front` and the scenario field of the same name) gives an aisle several in- and
+out-lanes at different heights, in place of its one infeed and outfeed at `transferHeight`. Left out, the aisle is
+built exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 10, "bays": 16, "lifts": 2,
+  "front": [
+    { "height": 0.8, "role": "in" }, { "height": 2.8, "role": "in" }, { "height": 4.8, "role": "in" },
+    { "height": 0.8, "role": "out", "output": "low-out" }, { "height": 2.8, "role": "out", "output": "mid-out" },
+    { "height": 4.8, "role": "out", "output": "ship-out" } ] }
+```
+
+- **Lanes and their ends.** The lanes are named F1, F2, … in order. Each is `{ height, role, lift?, inSide?, distance?,
+  queueCapacity?, output? }`: `height` in metres in the aisle's frame (as `transferHeight`), from 0 to the top of the
+  rack; `role` `"in"`, `"out"` or `"both"`. Tracks feed an in or both lane through the node `"<aisle>.F<k>.in"` (the
+  aisle's own id is F1's in end); an out or both lane hands loads to its `output`, else the aisle's. In compose
+  fragments `"<aisle>.F<k>.in"` and `"<aisle>.F<k>.out"` can be ports; only heights are matched there.
+- **Which lift serves a lane.** By role: with two lifts the in lift (0) serves the in lanes and the out lift (1) the
+  out lanes; one lift serves them all. `lift: k` names the lift; it has to be able to (lift 1 can't serve an in
+  lane). A named lift that is down hands its lanes to the other lift if that one can serve them.
+- **Side and place.** A lane's places are on its lift's side by default: the in side (`inSide` of the aisle) for in
+  and both lanes, the other side for out lanes; a both lane takes loads in on one side and sets them down on the
+  other. The lane's `inSide` (1 or −1) puts it on the other side. `distance` (metres, default the feed's distance) is
+  how far the lane's first place is from the lift; later places queue away from it, 0.7 m apart, `queueCapacity`
+  of them (default the aisle's). Two lanes on one side must be at least 0.3 m apart in height. `aisle.locate(load)` gives
+  a load's place on its lane (`infeed` or `outfeed`, `index`) and `aisle.laneOf(load)` the lane ("F2"); `aisle.front`
+  lists the lanes (`name`, `height`, `role`, `lift`, `port`, `output`, `waiting`, `passedTo`).
+- **Lift time uses the lane's height.** A lift goes from where it is to the lane's height, takes loads over in
+  `lift.handlingTime`, and goes on to their levels (one stop per level, in one sweep); out of the rack, it collects
+  from the levels nearest first and sets the loads down at their lane. No lane is needed at `transferHeight`: the
+  lifts wait there at the start and then wherever their last trip ended.
+- **Which lane a load leaves at.** The out lane whose output is fewest hops from the load's `dest` (ties: the lower
+  lane), else the first out lane with an output.
+- **Passing through without being stored.** A load that comes in at one lane with a `dest` that another lane leads
+  to (not the aisle itself) rides the lift from its lane to that lane and leaves without being stored: lift time
+  only, no shuttle time. It is counted in `<aisle>.passThrough` and `<aisle>.passThrough.F<a>-F<b>`, in each lane's
+  `passedTo` and in `limits().passThrough`; it is logged `passed`, not `retrieved`. A `StoragePolicy.passThrough(obs,
+  ctx)` hook is asked once per such load, `{ aisle, load, from, to }` with lane names; returning `false` stores it.
+- **What limits it.** `limits()` lists each lane end in the `front` group (`F<k>.in`, `F<k>.out`) in place of
+  `infeed` and `outfeed`; an in end waits while it holds loads, an out end is blocked while its output won't take
+  the first load.
+- **Checks.** The validator reports, with paths, a lane outside the rack's height, a wrong role, a lift the aisle
+  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, and two lanes
+  too close on one side. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
+  node that brings loads to an in lane at that lane's height (the lifting may be counted twice: the aisle's own lift
+  already reaches that height).
+- **Where it runs.** Node (`openflow3d`), `openflow3d.js` and `worker.js` run aisles with front lanes. `live-worker.js`,
+  `worker-extra.js` and the page scripts (`openflow3d build`, `view.js`) have no room for them yet and say so; drawing
+  the lanes at their heights in the 3D view is follow-up work.
+
+See [docs/cookbook/storage-aisle-lanes.md](cookbook/storage-aisle-lanes.md): two lifts, three lanes a side, a
+crossdock flow passing through.
+
 ### What limits an aisle
 
 `aisle.limits()` says which part of the aisle holds it back. `openflow3d run <scenario> --limits` prints it for every

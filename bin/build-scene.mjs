@@ -258,6 +258,9 @@ export function buildScenePage(o) {
     if (credits.size) report.push(`credits shown in the page:\n    ${[...credits].join('\n    ')}`);
     if (o.cinema.speed !== undefined && o.view?.speed == null) o = { ...o, view: { ...o.view, speed: o.cinema.speed } };
   }
+  // The page scripts have no room for aisles' front lanes (docs/equipment.md, "Front lanes at several heights").
+  const lanes = o.scenario.nodes.filter((n) => n.type === 'aisle' && n.front !== undefined).map((n) => n.id);
+  if (lanes.length) throw new Error(`${lanes.join(', ')}: an aisle with front lanes can't be shown in a built page yet (the page scripts have no room for them); run it with the CLI, or show it with openflow3d.js`);
   const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}), ...(cameras?.list.length ? { cameras } : {}) };
   // A page with an operations file takes the runtime that runs both (with the evidence panel and the equipment card too), and the one with
   // the film if it has a cinema script.
