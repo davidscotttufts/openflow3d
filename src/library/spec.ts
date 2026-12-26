@@ -16,11 +16,21 @@ export const PORT_KINDS = ['flow-in', 'flow-out', 'mount', 'signal'] as const;
 /** A kind of port: where loads come in or go out, where another brick is fixed, or a signal. */
 export type PortKind = (typeof PORT_KINDS)[number];
 
-/** The types a brick parameter can have. */
+/** The value types a brick parameter can have (1.0). `BRICK_PARAM_TYPES` adds `node`. */
 export const PARAM_TYPES = ['number', 'integer', 'boolean', 'string'] as const;
 
-/** The type of a brick parameter. */
+/** A value type of a brick parameter (1.0). `BrickParamType` adds `node`. */
 export type ParamType = (typeof PARAM_TYPES)[number];
+
+/**
+ * Every type a brick parameter can have: the value types and, since 1.4, `node`
+ * (the id of a node of the site the brick is placed in). `PARAM_TYPES` and
+ * `ParamType` keep their 1.0 lists until 2.0.
+ */
+export const BRICK_PARAM_TYPES = [...PARAM_TYPES, 'node'] as const;
+
+/** Every type a brick parameter can have, `node` included. */
+export type BrickParamType = (typeof BRICK_PARAM_TYPES)[number];
 
 /** The functions a `bind` expression may call. */
 export const BRICK_FUNCTIONS = ['min', 'max', 'abs', 'sqrt', 'floor', 'ceil'] as const;
@@ -34,8 +44,11 @@ export const BRICK_FIELDS = ['$schema', 'id', 'version', 'title', 'description',
 /** The fields one port may have. */
 export const BRICK_PORT_FIELDS = ['id', 'kind', 'key', 'title', 'position', 'heading', 'tolerance', 'port', 'track'] as const;
 
-/** The fields one parameter may have. */
+/** The fields one parameter may have (1.0). `BRICK_PARAM_KEYS` has every field, those added since included. */
 export const BRICK_PARAM_FIELDS = ['type', 'title', 'description', 'default', 'minimum', 'maximum', 'enum', 'maxLength'] as const;
+
+/** Every field one parameter may have: `BRICK_PARAM_FIELDS` and, since 1.4, `optional`. */
+export const BRICK_PARAM_KEYS = [...BRICK_PARAM_FIELDS, 'optional'] as const;
 
 /** The fields one model reference may have. */
 export const BRICK_MODEL_FIELDS = ['path', 'url', 'slot', 'node', 'title'] as const;
@@ -89,14 +102,36 @@ export const LIBRARY_LIMITS = {
   maxDistance: 10,
 } as const;
 
+/**
+ * A `node` parameter, typed for TypeScript: `BrickParam.type` says `ParamType`
+ * until 2.0, so a brick written in TypeScript gets its node parameters from
+ * here. In JSON, write `{ "type": "node" }`.
+ */
+export function nodeParam(options: { title?: string; description?: string; optional?: boolean } = {}): BrickParam {
+  return { ...options, type: 'node' as BrickParamType as ParamType };
+}
+
 /** One parameter of a brick: a JSON Schema property, of the few kinds a brick may use. */
 export interface BrickParam {
+  /**
+   * `node` is the id of a node of the site the brick is placed in, as
+   * composing names it (`"pack:bench"`): where the brick sends its loads, or
+   * where its orders are released. It has no default. (The type says `ParamType`
+   * until 2.0; a library may also give `node`: see `BrickParamType`.)
+   */
   type: ParamType;
   /** A short name to show beside the input. */
   title?: string;
   description?: string;
-  /** The value when none is given. A parameter without one must be in `required`. */
+  /** The value when none is given. A parameter without one must be in `required`, or be `optional`. */
   default?: number | boolean | string;
+  /**
+   * `true`: the parameter may be left out, and then everything that needs its
+   * value is left out of the brick too: the field a `bind` entry or a
+   * `${name}` text would fill, or that entry of a list. It has no default
+   * and is not in `required`.
+   */
+  optional?: boolean;
   /** The least a number may be. */
   minimum?: number;
   /** The most a number may be. */
@@ -119,8 +154,20 @@ export interface BrickParams {
 
 /** One value of a brick put where a JSON pointer says: a parameter's value, or an expression of parameters. */
 export interface BrickBinding {
-  /** An RFC 6901 JSON pointer into the brick, under `/fragment` or `/ports`: `/fragment/nodes/0/path/segments/0/straight`. */
+  /**
+   * An RFC 6901 JSON pointer into the brick, under `/fragment` or `/ports`:
+   * `/fragment/nodes/0/path/segments/0/straight`. With `node` or `port` it
+   * is a pointer inside that node or port instead: `/path/segments/0/straight`.
+   */
   pointer: string;
+  /**
+   * The id of a node of the fragment: `pointer` then starts at that node
+   * (`/speed`). A pointer that starts with `/fragment` is still the whole
+   * pointer, and must lead into the node with this id.
+   */
+  node?: string;
+  /** The id of a port of the brick: `pointer` then starts at that port (`/position/0`). A pointer that starts with `/ports` must lead into the port with this id. */
+  port?: string;
   /** The parameter whose value goes there. Give this or `expr`. */
   param?: string;
   /** Arithmetic over number parameters whose result goes there: `length + 0.6`. Give this or `param`. */
@@ -238,6 +285,16 @@ export interface LibraryIssue {
 /** The values of a brick's parameters, by name. */
 export type BrickValues = Record<string, number | boolean | string>;
 
+/** A node of the site that an instantiated brick names, through a `node` parameter. */
+export interface BrickNodeRef {
+  /** The parameter. */
+  param: string;
+  /** Its value: the node's id in the composed site, like `"pack:bench"`. */
+  node: string;
+  /** Where the brick names it, in its fragment: `nodes[0].load.dest`. */
+  path: string;
+}
+
 /** A brick with its parameters filled in: a plain compose fragment and ports in numbers. */
 export interface InstantiatedBrick {
   id: string;
@@ -252,6 +309,8 @@ export interface InstantiatedBrick {
   /** The ports. A flow port's `position` and `heading` are its track's own end, and `port` is set. */
   ports: BrickPort[];
   models: BrickModel[];
+  /** The nodes of the site it names through `node` parameters ([] for none). `nodeRefIssues` and `composeBricks` check them against a site. */
+  nodeRefs: BrickNodeRef[];
 }
 
 /** An instantiated brick with the id it has, or will have, in a site. */
@@ -297,6 +356,12 @@ export interface PlacementEdits {
 export interface Placement {
   transform: BrickTransform;
   edits: PlacementEdits;
+  /**
+   * With `place`'s `meeting` option: every pair of ports the edits join or
+   * that stand together, the pair asked for first. `a` is the instance id of
+   * the placed brick, `portA` its port and `portB` the new brick's.
+   */
+  joined?: { a: string; portA: string; portB: string }[];
 }
 
 /** The nearest place a dragged brick would click into. */

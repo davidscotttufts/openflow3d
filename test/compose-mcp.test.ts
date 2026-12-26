@@ -25,6 +25,15 @@ describe.skipIf(!built)('compose_scenario', () => {
     expect((await h.validate_scenario({ scenario: r.scenario })).valid).toBe(true);
   });
 
+  it('composes a site of bricks, one naming a node of another, and names the field when the node is missing', async () => {
+    const { bricksSite } = await import('./helpers/bricks-site.js');
+    const r = await h.compose_scenario({ site: bricksSite('end:done') });
+    expect(r.nodes).toBe(4);
+    expect(r.scenario.nodes[0].load.dest).toBe('end:done');
+    expect((await h.validate_scenario({ scenario: r.scenario })).valid).toBe(true);
+    await expect(h.compose_scenario({ site: bricksSite('end:don') })).rejects.toThrow(/nodes\[0\]\.load\.dest: "\/end:don" names a node the composed site does not have/);
+  });
+
   it('names the problems, and reads no file that is not a compose fragment', async () => {
     const site = { compose: 1, kind: 'site', fragments: { f: 'examples/compose/infeed.json' }, use: [{ id: 'a', fragment: 'g' }] };
     await expect(h.compose_scenario({ site })).rejects.toThrow('use[0].fragment: unknown fragment "g"');

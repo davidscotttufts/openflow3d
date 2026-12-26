@@ -187,7 +187,8 @@
                       "number",
                       "integer",
                       "boolean",
-                      "string"
+                      "string",
+                      "node"
                     ]
                   },
                   "title": {
@@ -206,7 +207,11 @@
                       "string"
                     ],
                     "maxLength": 1000,
-                    "description": "The value when none is given. A parameter without one must be in \"required\"."
+                    "description": "The value when none is given. A parameter without one must be in \"required\" or be optional. A node parameter has none."
+                  },
+                  "optional": {
+                    "type": "boolean",
+                    "description": "true: the parameter may be left out, and what would hold its value (a field, an entry of a list) is then left out of the brick. It has no default and is not in \"required\"."
                   },
                   "minimum": {
                     "type": "number",
@@ -275,13 +280,31 @@
                 ]
               }
             ],
+            "not": {
+              "required": [
+                "node",
+                "port"
+              ]
+            },
             "properties": {
               "pointer": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 500,
-                "pattern": "^/(fragment|ports)/",
-                "description": "An RFC 6901 JSON pointer into the brick, to a value that is there: \"/fragment/nodes/0/speed\", \"/ports/1/position/0\", \"/ports/1/heading\"."
+                "pattern": "^/",
+                "description": "An RFC 6901 JSON pointer into the brick: \"/fragment/nodes/0/speed\", \"/ports/1/position/0\", \"/ports/1/heading\". With \"node\" or \"port\" it starts inside that node or port: \"/speed\", \"/position/0\"."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The id of a node of the fragment that \"pointer\" starts at. A pointer that starts with \"/fragment\" must lead into that node."
+              },
+              "port": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The id of a port of the brick that \"pointer\" starts at. A pointer that starts with \"/ports\" must lead into that port."
               },
               "param": {
                 "type": "string",

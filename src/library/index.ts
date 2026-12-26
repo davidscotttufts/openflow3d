@@ -9,12 +9,15 @@ export {
   BRICK_FUNCTIONS,
   BRICK_MODEL_FIELDS,
   BRICK_PARAM_FIELDS,
+  BRICK_PARAM_KEYS,
+  BRICK_PARAM_TYPES,
   BRICK_PORT_FIELDS,
   LIBRARY_FIELDS,
   LIBRARY_FORMAT,
   LIBRARY_LIMITS,
   LIBRARY_VERSION,
   PARAM_TYPES,
+  nodeParam,
   PORT_KINDS,
 } from './spec.js';
 export type {
@@ -22,6 +25,7 @@ export type {
   BrickBinding,
   BrickInstance,
   BrickModel,
+  BrickNodeRef,
   BrickParam,
   BrickParams,
   BrickPort,
@@ -34,6 +38,7 @@ export type {
   LibraryIssue,
   LoadedLibrary,
   ParamType,
+  BrickParamType,
   PlacedBrick,
   Placement,
   PlacementEdits,
@@ -46,5 +51,6 @@ export { libraryPath, libraryUrl } from './ref.js';
 export { LibraryError, brickWarnings, instantiateBrick, validateBrick } from './brick.js';
 export { findBrick, libraryWarnings, loadLibrary, validateLibrary, type LibraryRead } from './library.js';
 export { applyPlacement, compatiblePorts, joinPorts, meetingPorts, nearestSnap, place, placeAt, placedBricks, portsFit, removeInstance } from './solver.js';
+export { composeBricks, nodeRefIssues } from './site.js';
 export { LIBRARY_BUNDLE_FILE, brickDigest, bundleLibrary, openLibraryBundle, type OpenedLibrary } from './bundle.js';
 export { libraryJsonSchema } from './schema.js';
