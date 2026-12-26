@@ -3298,6 +3298,86 @@
       "wanted: string[]"
     ]
   },
+  "./three/repeat": {
+    "cutGeometry": [
+      "(geometry: BufferGeometry, max: number) => BufferGeometry"
+    ],
+    "MirrorAxis": [
+      "\"y\" | \"z\" | \"x\""
+    ],
+    "MirroredModel": [
+      "dispose: () => void",
+      "geometries: number",
+      "object: Object3D<Object3DEventMap>",
+      "skipped: number"
+    ],
+    "mirrorModel": [
+      "(model: Object3D, opts?: { axis?: MirrorAxis; }) => MirroredModel"
+    ],
+    "modelBounds": [
+      "(object: Object3D) => { min: RepeatPoint; max: RepeatPoint; } | null"
+    ],
+    "REPEAT_LIMITS": [
+      "maxModules: 100000",
+      "maxPoints: 100000"
+    ],
+    "REPEAT_REMAINDERS": [
+      "readonly [\"stretch\", \"stop\", \"cut\"]"
+    ],
+    "repeatAlong": [
+      "(points: readonly RepeatPoint[], opts: RepeatOptions) => RepeatLayout"
+    ],
+    "RepeatedModel": [
+      "dispose: () => void",
+      "drawCalls: number",
+      "instances: number",
+      "layout: RepeatLayout",
+      "object: Group<Object3DEventMap>",
+      "skipped: number"
+    ],
+    "RepeatLayout": [
+      "bare: number",
+      "pitch: number",
+      "placements: RepeatPlacement[]",
+      "remainder: RepeatRemainder",
+      "span: number"
+    ],
+    "repeatModel": [
+      "(model: Object3D, points: readonly RepeatPoint[], opts?: RepeatModelOptions) => RepeatedModel"
+    ],
+    "RepeatModelOptions": [
+      "every?: number",
+      "from?: number",
+      "length?: number",
+      "maxStretch?: number",
+      "origin?: number",
+      "remainder?: RepeatRemainder",
+      "to?: number"
+    ],
+    "RepeatOptions": [
+      "every: number",
+      "from?: number",
+      "length?: number",
+      "maxStretch?: number",
+      "remainder?: RepeatRemainder",
+      "to?: number"
+    ],
+    "RepeatPlacement": [
+      "cut: number",
+      "index: number",
+      "pitch: number",
+      "position: RepeatPoint",
+      "s: number",
+      "scale: number",
+      "yaw: number"
+    ],
+    "RepeatPoint": [
+      "[number, number, number]"
+    ],
+    "RepeatRemainder": [
+      "\"stretch\" | \"stop\" | \"cut\""
+    ]
+  },
   "./react": {
     "CapacityCurve": [
       "(props: CapacityCurveProps) => JSX.Element | null"

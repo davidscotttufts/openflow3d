@@ -202,3 +202,74 @@ await plant.ready;
 The view follows the camera every frame and when the controls move it while paused. `plant.update()` chooses tiles again after you move the camera some other way. `plant.loaded`, `plant.loading` and `plant.farVisible` say what shows, and `onChange` is called when that changes. A `load(url, signal)` option loads the files yourself, from a cache for example.
 
 The parts without three.js are exported too, for tools that cut or check tiles in Node: `checkTileManifest` (every problem with its JSON path), `readTileManifest`, `tileManifestJsonSchema`, `tileLimits`, `selectTiles` (which tiles to hold for a camera position), `distanceToBox`, `tilesBounds` and `farShown`.
+
+## Repeating and mirroring a model
+
+`openflow3d/three/repeat` (experimental) does two things to a model you have loaded: it repeats one module along a path, and it makes a mirror image. Both draw only. They read no simulation and change no result, and no page script includes them: import the entry in your own code.
+
+### Repeating a module along a path
+
+A conveyor line is one module many times. Model the module once, 1 m or 2 m of line drawn along +X and standing on y = 0, and repeat it:
+
+```ts
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { repeatModel } from 'openflow3d/three/repeat';
+
+const gltf = await new GLTFLoader().loadAsync('roller-module.glb');
+// The path: points in metres, x, y (up), z. A track's own points do.
+const line = repeatModel(gltf.scene, [[0, 0.75, 0], [12, 0.75, 0], [18, 2.25, 0]]);
+view.scene.add(line.object);
+// Later: line.dispose();
+```
+
+- **Instances.** Each mesh of the module becomes one `InstancedMesh` with all its copies, so a line of 3000 modules is as many draw calls as one module has meshes. The instances share the module's own geometry and materials. Nothing of the model is changed, and `dispose()` frees only what the repeat made.
+- **Bends and slopes.** Every copy starts on the path and points at the start of the next one. On a bend a copy is the chord of its piece of the arc. Copies that join end to end are scaled to that chord, so no gap opens at the joints: the squeeze is under 0.1% for a 0.5 m module on a 5 m radius, and 2% for a 1 m module on a 1.5 m radius. For tight bends use a short module or a model of the bend itself.
+- **Upright.** A copy turns with the path and climbs with it. It does not bank. On a slope the whole copy leans with the slope, legs too: repeat legs on the flat path under the line if they must stand plumb.
+- **The start of the module.** The lowest x of the model goes on the path, so a module drawn from 0 to its length and one drawn centred on its origin both start where the path starts. `origin` sets another x.
+- **Spacing.** `every` is the distance from one copy to the next, by default the module's own length. With `every` larger than the module (a leg every 2 m, a lamp every 6 m), the copies stand apart and keep their size.
+- `from` and `to` fill a part of the path. Skinned meshes, lines and points are not repeated; `skipped` counts them.
+
+**The remainder.** A path is seldom a whole number of modules long. `remainder` says what happens to the rest:
+
+| `remainder` | What it does | 10.3 m of path, 1 m module |
+|---|---|---|
+| `"stretch"` (default) | Uses the nearest whole number of copies and makes each a little longer or shorter, so the last one ends exactly at the end of the path. | 10 copies of 1.03 m |
+| `"stop"` | Places the whole copies that fit and leaves the rest of the path bare. `layout.bare` says how much. | 10 copies, 0.3 m bare |
+| `"cut"` | Places one more copy and cuts it off square where the path ends. | 10 copies and 0.3 m of an eleventh |
+
+Stretch is the default because it is the only one of the three that neither leaves a gap nor ends on a part that does not exist. A line drawn with a gap at its end reads as a mistake, and a module sawn through its motor or between two rollers is not a thing anyone can buy. The price is a small error in the module's length, spread evenly: with five copies or more it is never over 10%, and for a long line it is far less (0.3 m over 30 m is 1%). A real line takes up the same difference with a make-up section, which the stretch stands in for. `maxStretch` (default 0.1) is the limit. Where a stretch would pass it, on a path shorter than a few modules, the copies keep their size and the last is cut instead; `layout.remainder` says which rule was used. Choose `"stop"` or `"cut"` when the module's exact length matters more than the join, for example when the roller pitch must be right in a close-up.
+
+A cut copy is not an instance: it is its own meshes with their own cut geometry (`cutGeometry`), a few draw calls more. The cut is open, like a sawn tube: no cap is drawn over it.
+
+`repeatAlong(points, { every, length, remainder })` gives the placements alone (position, heading, climb, scale, cut), as plain numbers and without three.js, for a host that draws them itself.
+
+### Mirroring a model
+
+A left-hand unit is often the right-hand one mirrored. `mirrorModel` makes the mirror image as a copy:
+
+```ts
+import type { Object3D } from 'three';
+import { mirrorModel } from 'openflow3d/three/repeat';
+declare const gltf: { scene: Object3D };
+
+const left = mirrorModel(gltf.scene);            // across z: the two sides of a model drawn along +X change places
+view.scene.add(left.object);
+// Later: left.dispose();
+```
+
+`axis` is the axis that changes sign: `"z"` (default) swaps the two sides of a model drawn along +X, `"x"` swaps its ends, `"y"` turns it upside down. The mirror plane goes through the model's origin.
+
+- **Faces stay the right way out.** A mirror turns every triangle inside out. The usual shortcut, a scale of −1, leaves it to the renderer to notice and breaks under instancing, where three.js cannot tell. `mirrorModel` instead mirrors the positions and normals in a copy of each geometry and winds every triangle the other way. The copy has no negative scale and its materials stay single-sided, so culling, lighting, shadows and `repeatModel` work as for any model.
+- **The model is not changed.** Its geometry, materials and nodes are left alone. The copy shares the materials, the textures and every attribute that does not change (uvs, colours); only positions, normals, tangents and the index are new. A geometry used by several meshes is mirrored once. `dispose()` frees the mirrored geometries only.
+- **Text reads backwards.** A texture is mirrored with the surface it is on, so type plates, warning signs, logos and arrows in a texture come out reversed. So does lettering that is modelled as geometry. The tool cannot know which parts are text. Give the mirror its own material with a corrected texture for those parts, or keep labels as separate small models that you place rather than mirror.
+- **Normal maps.** The tangents' handedness is turned over with the geometry, so a normal map on a model that has tangents still shades correctly. A model without tangents is shaded from derivatives and needs nothing.
+- Skinned meshes are left out of the copy (`skipped` counts them): their bones are not mirrored.
+
+**Rigs on a mirrored model.** Node names are kept, so a rig written for the model finds the same parts on its mirror. Positions and rotations of the nodes are mirrored, not negated by a scale, so each node still has an ordinary position and rotation to move. What changes is the direction of a joint's axis. For a mirror across z:
+
+| Joint | The axis `[x, y, z]` becomes | Why |
+|---|---|---|
+| A slide (prismatic) | `[x, y, −z]` | A direction is mirrored like a position. |
+| A turn (revolute) | `[−x, −y, z]`, same angle | A turn mirrored runs the other way round, unless its axis is the mirror axis itself. |
+
+For another mirror axis, the same with that axis in place of z: a slide's axis changes sign on the mirror axis, a turn's on the other two. So a door that slides up (`[0, 1, 0]`) needs no change, a pusher that slides sideways (`[0, 0, 1]`) slides the other way, and a hinge about the vertical (`[0, 1, 0]`) must become `[0, −1, 0]`, or keep its axis and take the opposite angle. A rig file is not rewritten for you: write the mirrored unit its own rig, or apply the same rig and negate those drivers. A joint that follows a path given in the model's coordinates needs the path's points mirrored as well.

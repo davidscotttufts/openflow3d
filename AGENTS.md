@@ -29,7 +29,7 @@ All four run the **built** library in `dist/`, so run `npm run build` before usi
 |---|---|
 | `src/core/` | Engine: `simulation.ts`, `rng.ts`, tracks and paths, `equipment/` (one file per equipment type), policies, metrics, failures. No DOM, no three.js |
 | `src/scenario/` | Scenario spec (`spec.ts`), validator (`validate.ts`), JSON Schema source (`schema.ts`), builder (`build.ts`), DXF/layout import (`layout.ts`, `graph.ts`), replications, sweeps, comparisons |
-| `src/three/` | three.js renderer: `view.ts` (`FlowView`), `models.ts` (model slots, `MODEL_SLOTS`), `people.ts`, lighting, heat maps, USD export, WebGPU |
+| `src/three/` | three.js renderer: `view.ts` (`FlowView`), `models.ts` (model slots, `MODEL_SLOTS`), `people.ts`, lighting, heat maps, USD export, WebGPU; `repeat.ts` (`openflow3d/three/repeat`, experimental: a model repeated along a path as instances, and mirrored; its layout in `repeat-layout.ts` holds no three.js; in no page script) |
 | `src/react/`, `src/r3f/` | React component and react-three-fiber scene |
 | `src/ai/` | Agents, recording/replay, outside deciders, language-model decider, `ScenarioEnv`, optimiser, surrogate, sanity checks |
 | `src/data/` | Event logs (XES/OCEL), distribution fitting, calibration, shadow mode |

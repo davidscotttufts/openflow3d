@@ -20,6 +20,10 @@
       "types": "./dist/three/imported.d.ts",
       "import": "./dist/three/imported.js"
     },
+    "./three/repeat": {
+      "types": "./dist/three/repeat.d.ts",
+      "import": "./dist/three/repeat.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"

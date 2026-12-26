@@ -480,6 +480,24 @@
     "tilesBounds": "function",
     "TileSelection": "interface"
   },
+  "./three/repeat": {
+    "cutGeometry": "function",
+    "MirrorAxis": "type",
+    "MirroredModel": "interface",
+    "mirrorModel": "function",
+    "modelBounds": "function",
+    "REPEAT_LIMITS": "const",
+    "REPEAT_REMAINDERS": "const",
+    "repeatAlong": "function",
+    "RepeatedModel": "interface",
+    "RepeatLayout": "interface",
+    "repeatModel": "function",
+    "RepeatModelOptions": "interface",
+    "RepeatOptions": "interface",
+    "RepeatPlacement": "interface",
+    "RepeatPoint": "type",
+    "RepeatRemainder": "type"
+  },
   "./react": {
     "CapacityCurve": "function",
     "CapacityCurveProps": "interface",
