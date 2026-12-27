@@ -142,7 +142,9 @@ export function checkBands(s: Record<string, unknown>, levels: number, err: (at:
       if (c.position !== undefined && c.position !== 'front-end' && c.position !== 'far-end') err('.changeLift.position', 'must be "front-end" (by the aisle\'s lifts) or "far-end" (beyond the rack\'s far end)');
     }
   }
-  if (perBand !== undefined && (k === undefined || kOk) && whole) {
+  // (without levels or bands, a band is one level)
+  if (Number.isInteger(perBand) && (perBand as number) > 1 && k === undefined && bands === undefined) err('.perBand', 'needs levels or bands');
+  else if (perBand !== undefined && (k === undefined || kOk) && whole) {
     // the smallest band: shuttles in a band can't outnumber its levels (one shuttle on a level at a time)
     const most = Math.min(...bandsOf({ levels: k as number | undefined, bands: bands as [number, number][] | undefined }, n).map((b) => b.length));
     if (!(Number.isInteger(perBand) && (perBand as number) >= 1 && (perBand as number) <= most)) err('.perBand', `must be the shuttles in each band, a whole number from 1 to ${most} (the levels of the smallest band: never two shuttles on one level)`);
@@ -272,6 +274,11 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     if (own) {
       cl!.busy.set(sim.time, true);
       cl!.split.set(sim.time, 'busy');
+    } else if (!(since[A.liftList.indexOf(lift!)]! >= 0)) {
+      // a load lift that waited at the level for the shuttle: busy again, moving it
+      since[A.liftList.indexOf(lift!)] = sim.time;
+      lift!.busy.set(sim.time, true);
+      lift!.split.set(sim.time, 'busy');
     }
     u.busy.set(sim.time, true);
     levelBusy?.[b.to]!.set(sim.time, true);
@@ -313,7 +320,14 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
     since[A.liftList.indexOf(lift)] = sim.time;
     A.moveThen(lift.mover, y(b.u.level), () => {
       b.at = true;
-      board(b);
+      if (!board(b)) {
+        // there before the shuttle: waiting for it, as the lift for shuttles only does (not moving shuttles)
+        const i = A.liftList.indexOf(lift);
+        liftSeconds[i]! += sim.time - since[i]!;
+        since[i] = NaN;
+        lift.busy.set(sim.time, false);
+        lift.split.set(sim.time, 'waiting');
+      }
     });
   };
 

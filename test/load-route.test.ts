@@ -298,7 +298,7 @@ describe('refusals, with paths', () => {
     const s = plant({});
     node(s, 'ws').passThrough = 'yes';
     node(s, 'ws').sourceKinds = ['stock'];
-    expect(issues(s)).toEqual(['nodes[2].sourceKinds: unknown field for workstation', 'nodes[2].passThrough: must be true or false']);
+    expect(issues(s)).toEqual(["nodes[2].sourceKinds: unknown field for workstation (to send totes to a workstation, list it in an order release's `release.to`; see docs/equipment.md#workstation)", 'nodes[2].passThrough: must be true or false']);
   });
 
   it('the core refuses a bad route or passThrough too', () => {

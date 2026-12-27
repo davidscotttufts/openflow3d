@@ -15,7 +15,7 @@ taking 200 orders an hour) with two bands of four levels and two shuttles in eac
 
   | Shuttle | Lines / h | Limited by |
   |---|---:|---|
-  | `{ "levels": 2, "changeTime": 5 }` (riding the lift) | 149 | lifts, 84% (40% of the run moving shuttles) |
+  | `{ "levels": 2, "changeTime": 5 }` (riding the lift) | 149 | lifts, 83% (39% of the run moving shuttles) |
   | `{ "levels": 4, "change": "climb", ... }` (one per band) | 159 | shuttles, 73% |
   | this file (two per band) | 159 | work: shuttles 48% busy |
 
