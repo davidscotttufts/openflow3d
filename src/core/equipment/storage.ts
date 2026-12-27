@@ -463,6 +463,8 @@ export class StorageAisle implements FlowNode {
   private readonly held = new WeakMap<Load, string>();
 
   private readonly infeed: Load[] = [];
+  /** Loads just taken off the in-feed onto a lift, until they have moved clear of the in-feed's first place. */
+  private readonly leavingInfeed = new Set<Load>();
   private readonly outfeed: Load[] = [];
   private outfeedReserved = 0;
   private readonly inBuf: Load[][];
@@ -1150,6 +1152,15 @@ export class StorageAisle implements FlowNode {
     // the load before it in the in-feed must have moved up to its place first, or the new one would roll into it
     const last = this.infeed.at(-1);
     if (last && this.seenLocal(last, this.sim.time)[0] < this.localPose(last, this.sim.time)[0] - 0.02) return false;
+    // ... and a load the lift has just taken must be clear of the place, or the new one would roll into it as it leaves
+    if (this.leavingInfeed.size) {
+      const t = this.sim.time, x0 = this.feedX, z0 = this.inZ;
+      for (const l of this.leavingInfeed) {
+        const [lx, , lz] = this.seenLocal(l, t), reach = Math.max(l.length, l.width) + 0.02;
+        if (this.spot.get(l)?.k !== 'lift' || Math.hypot(lx - x0, lz - z0) >= reach) this.leavingInfeed.delete(l);
+        else return false;
+      }
+    }
     return this.infeed.length < this.queueCapacity && this.storable() - this.infeed.length > 0;
   }
 
@@ -1403,6 +1414,7 @@ export class StorageAisle implements FlowNode {
           this.shifting(this.infeed, () => inbound.forEach(({ load }, i) => {
             this.infeed.splice(this.infeed.indexOf(load), 1);
             this.spot.set(load, { k: 'lift', lift: liftIdx, i });
+            this.leavingInfeed.add(load);
           }));
           // Drop off level by level, upward from the transfer height.
           const stops = [...new Set(inbound.map((x) => x.level))].sort((p, q) => this.levelY(p) - this.levelY(q));
