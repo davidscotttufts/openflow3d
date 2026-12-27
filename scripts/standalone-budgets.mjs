@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
  * Budget per file, KiB gzipped. three.js is most of each. scene-extra.js 288 → 292:
  * one-time maintainer approval 2026-12-25 for motion (the motion view option). The aisle stages 2 to 5 in the
  * browser (front lanes, banded and climbing shuttles, the shuttle lift, deep racks): each script they grew set to its
- * measured size plus about 5%, rounded up to a half KiB, a one-time maintainer approval 2026-12-26 (CHANGELOG). Lift groups in the worker scripts and pages: each worker
+ * measured size plus about 1.5%, rounded up to a half KiB, a one-time maintainer approval 2026-12-26 (CHANGELOG). Lift groups in the worker scripts and pages: each worker
  * script they grew past its budget set to its measured size plus about 1.5%, rounded up to a half KiB, a one-time
  * maintainer approval 2026-12-26 (CHANGELOG).
  */
