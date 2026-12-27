@@ -57,4 +57,26 @@ describe('StorageAisle front', () => {
     expect(aisle.liftStates().map((l) => l.z)).toEqual([0.4, -0.4]);
     expect(() => build({ inSide: 2 })).toThrow(/inSide/);
   });
+
+  it('takes no load onto the in-feed place while the lift is still carrying the last one off it', () => {
+    const { sim, aisle } = build({ queueCapacity: 1, frontCrosswise: true, inSide: 1, feedX: 0.2 });
+    const first = tote(sim);
+    aisle.accept(first);
+    let refusedWhileLeaving = 0, acceptedWhileNear = 0;
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, place = { x: 0, z: 0 };
+    let placeSeen = false;
+    for (let t = 0.02; t < 20; t += 0.02) {
+      sim.advanceTo(t);
+      const at = aisle.locate(first)?.at;
+      if (at === 'infeed' && !placeSeen) { aisle.poseOf(first, p as never); place.x = p.x; place.z = p.z; placeSeen = true; }
+      if (at !== 'lift') continue;
+      aisle.poseOf(first, p as never);
+      const near = Math.hypot(p.x - place.x, p.z - place.z) < 0.6;
+      if (near && aisle.canAccept(tote(sim))) acceptedWhileNear++;
+      if (near && !aisle.canAccept(tote(sim))) refusedWhileLeaving++;
+    }
+    expect(placeSeen).toBe(true);
+    expect(refusedWhileLeaving).toBeGreaterThan(0);
+    expect(acceptedWhileNear).toBe(0);
+  });
 });
