@@ -299,6 +299,13 @@ pair up:
 A port's position and heading may depend on the parameters: the straight's
 out port moves with `length` through its third `bind` entry.
 
+Since 1.4 `track` can also be one level's end of a lift in the fragment
+(`"vl.L1.in"`, `"vl.L3.out"`) or one end of an aisle's front lane
+(`"store.F2.in"`), as in a fragment's own ports
+([compose.md](compose.md#a-lift-level-as-a-port)). Only the port's height is
+checked there, against the level or lane; the rest of its position and its
+heading are yours to choose, and they are where a neighbour snaps to.
+
 A flow port is checked against the real end of its track every time the brick
 is instantiated. If the two differ by more than the port's tolerance, that is
 an error which says by how much. A port that forgets to follow its parameter
