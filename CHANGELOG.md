@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Size budgets raised to measured size plus about 1.5% for the 1.4 grading fixes (one-time maintainer approval, 2026-12-27): `openflow3d.js` 335 → 340.5; `view.js` 304.5 → 309.5; `mcp-app.js` 304.5 → 309.5; `scene-evidence.js` 294 → 298.5.
+
 - Size budget of `scene-operations.js` raised 330 → 335 KiB for loads with stops in sequence, workstations that let loads pass and lift groups (one-time maintainer approval, 2026-12-26).
 - Size budgets raised to measured size plus about 1.5% so worker scripts and built pages run lift groups (one-time maintainer approval, 2026-12-26): `worker.js` 91 → 95.5, `live-worker.js` 95.5 → 100, `worker-extra.js` 110 → 114.5 KiB (the page scripts and the other scripts still fit and are unchanged).
 
