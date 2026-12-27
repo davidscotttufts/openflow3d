@@ -1,7 +1,8 @@
 import { BoxGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boxMesh, inspectGltf, writeGlb } from '../src/assets/index.js';
-import { MODEL_SLOTS, isKnownSlot, loadModels, materialCache, modelLibrary } from '../src/three/index.js';
+import { Simulation, Workstation } from '../src/core/index.js';
+import { type BuildContext, MODEL_SLOTS, isKnownSlot, loadModels, materialCache, modelLibrary, modelRenderer } from '../src/three/index.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -45,6 +46,33 @@ describe('model slots', () => {
     expect(total).toBe(geo.index!.count);
     // The split geometries are the library's (views must not free them).
     expect(parts.every((p) => lib.owns(p.geometry))).toBe(true);
+  });
+});
+
+describe('a workstation', () => {
+  const ports = () => {
+    const sim = new Simulation({ seed: 1 });
+    const ws = new Workstation(sim, { id: 'pick', position: { x: 3, y: 0.8, z: 4 }, yaw: Math.PI / 2 });
+    return { ws, source: ws.sourcePort, order: ws.orderPort };
+  };
+  const ctx = (slots: string[]) => ({
+    models: modelLibrary(Object.fromEntries(slots.map((s) => { const g = new Group(); g.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial())); return [s, { src: g }]; }))),
+  }) as unknown as BuildContext;
+
+  it('is drawn once with the model of node:<its id>, at its position and heading', () => {
+    const { source, order } = ports();
+    const c = ctx(['node:pick']);
+    const drawn = modelRenderer(source, c)!;
+    expect(drawn.object.name).toBe('model:pick');
+    expect(drawn.object.position.toArray()).toEqual([3, 0.8, 4]);
+    expect(Math.abs(drawn.object.rotation.y)).toBeCloseTo(Math.PI / 2);
+    expect(modelRenderer(order, c)).toBeNull();
+    expect(modelRenderer(source, ctx(['node:other']))).toBeNull();
+  });
+
+  it('keeps a model named for its source port, which wins', () => {
+    const { source } = ports();
+    expect(modelRenderer(source, ctx(['node:pick', 'node:pick.source']))!.object.name).toBe('model:pick.source');
   });
 });
 

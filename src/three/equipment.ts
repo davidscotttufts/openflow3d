@@ -19,6 +19,7 @@ import {
 import { Station } from '../core/equipment/station.js';
 import { type AisleFrontLane, StorageAisle } from '../core/equipment/storage.js';
 import { VerticalLift } from '../core/equipment/lift.js';
+import { WorkstationPort } from '../core/equipment/workstation.js';
 import type { FlowNode } from '../core/load.js';
 import { type Pose, toWorld } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
@@ -418,13 +419,25 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
 
 // ---------------------------------------------------------------- whole-node models
 
-/** Uses the `node:<id>` model slot, if there is one, in place of the built-in visual. */
+/**
+ * Uses the `node:<id>` model slot, if there is one, in place of the built-in
+ * visual. A workstation is two nodes in the simulation, its ports; the model
+ * of `node:<workstation id>` stands at the workstation, in place of its tables
+ * and operator.
+ */
 export const modelRenderer: EquipmentRenderer = (node, ctx) => {
-  const model = ctx.models?.get(`node:${node.id}`);
+  let model = ctx.models?.get(`node:${node.id}`);
+  let placed: object = node;
+  let id = node.id;
+  if (!model && node instanceof WorkstationPort && node.role === 'source') {
+    placed = node.station;
+    id = node.station.id;
+    model = ctx.models?.get(`node:${id}`);
+  }
   if (!model) return null;
   const g = new Group();
-  g.name = `model:${node.id}`;
-  const frame = (node as { frame?: { origin: { x: number; y: number; z: number }; yaw: number } }).frame;
+  g.name = `model:${id}`;
+  const frame = (placed as { frame?: { origin: { x: number; y: number; z: number }; yaw: number } }).frame;
   if (frame) {
     g.position.set(frame.origin.x, frame.origin.y, frame.origin.z);
     applyYawPitch(g, frame.yaw);
