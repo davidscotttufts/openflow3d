@@ -66,6 +66,10 @@ it('many lines from one point wire in about linear time (8000 lines took over 2 
   const t = performance.now();
   const s = layoutToScenario(star(2000), { onWarning: () => {} });
   expect(s.nodes.filter((n) => n.type === 'track').length).toBeGreaterThanOrEqual(2000);
-  // About 0.3 s here; it was over 2 s before (and grew with the square).
-  expect(performance.now() - t).toBeLessThan(1200);
+  // A guard against the quadratic wiring coming back, not a speed target. 2000 lines take about 0.4 s
+  // on a laptop and up to 1.2 s on a loaded CI runner (1201 ms failed a 1200 ms limit on Node 22). The
+  // quadratic code before the fix (aa0efab) took 5.1 s on the same laptop, so 3 s leaves CI room and
+  // still fails a regression anywhere. One size only: above about 2000 lines the time still grows faster
+  // than linear, so a ratio between two sizes would be noisier than this limit.
+  expect(performance.now() - t).toBeLessThan(3000);
 });
