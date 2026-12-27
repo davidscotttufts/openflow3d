@@ -35,7 +35,7 @@ openflow3d puts the model itself where people look: **the simulation runs in the
 | **Speed** | 3 simulated hours of the fulfilment centre (6,000+ loads) in about 16 s on one core; a 12-run capacity sweep in about 12 s across Web Workers in the browser |
 | **Correctness** | Waits within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues, 20 seeds × 4,000 h each ([validation](docs/validation.md)) |
 | **Repeatability** | Same scenario and seed, same run, on every machine, to the event. Seek to any second, backwards too |
-| **Footprint** | The engine and its 3D view in one script about 308 KiB gzipped; the core has no runtime dependencies |
+| **Footprint** | The engine and its 3D view in one script about 335 KiB gzipped; the core has no runtime dependencies |
 
 - **Answers, not just pictures.** [Capacity sweeps](docs/capacity.md) find the knee of the throughput curve and the binding resource. Bottleneck callouts label the busiest parts in 3D. Heat maps show conveyor congestion and equipment use. Failures, planned or random, reroute work the way real controls do.
 - **From the drawing to a running model.** `openflow3d import plan.dxf` turns a CAD plan into a runnable scenario, and `conveyorGraph` does the same for the loose conveyor pieces of a planning export ([import](docs/import.md)). A whole layout is one JSON file with a schema, so editors complete it and the validator points at mistakes by path.
@@ -170,7 +170,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are on npm in 1.3.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are on npm in 1.4.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 
@@ -264,7 +264,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Experimental: AI, data and synthesis
 
-These entry points are new and may change between releases. They are on npm in 1.3.0 (`openflow3d@latest`).
+These entry points are new and may change between releases. They are on npm in 1.4.0 (`openflow3d@latest`).
 
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
@@ -280,6 +280,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/fit`: measure a plant's 3D model against a simulated layout on plain triangles: the height a load rests at (over the gaps between rollers), the middle between side guides, track heights fitted to the model, and a gap report with a suggested change for every place that is off; suggestions are data and nothing is applied ([docs/fit.md](docs/fit.md), experimental).
 - `openflow3d/kinematics`: six-axis robot arms with joint limits: forward and inverse kinematics, joint and straight-line move times, pick-and-place cycles, trajectories as CSV for robot tools, an arm file, and task times for the robot pick cell ([robot arms](docs/kinematics.md)). New in rc.9.
 - `openflow3d/timeline`: a timeline file of keyframed values on tracks, each animating one property by an address your code understands: clips, keys and curves, checks with JSON paths, values as a pure function of time, exact frame times, and edits that return a new timeline ([timelines](docs/timeline.md)). Unreleased.
+- `openflow3d/plan`: a 2D plan of a running plant seen from above, for film renderers with no GPU or DOM: record a run once, then draw any frame at any time onto a 2D canvas, with loads gliding between samples, equipment coloured by state, and a sentence for screen readers ([a 2D plan](docs/plan.md)). Experimental; unreleased.
 - `openflow3d/network`: the capacity curve of a building for network-planning tools: throughput, service level, lead time, the binding resource, labour hours and cost per unit at each volume and staffing level, written as a facility capacity file (JSON and CSV) that other tools read, and their demand forecasts read back into the least staffing per period; `openflow3d capacity` and `openflow3d plan-capacity` on the command line ([capacity curves for network planning](docs/network.md)). New in rc.9.
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
 - `openflow3d/operations`: how a site is run, as a file beside the scenario: booked trucks with no-shows and times to leave by, a yard shared by several doors, doors that unload and load the same truck, people picking orders from racks, and orders released in waves for the truck they were promised, and forklifts that need drivers and charging; `openflow3d run --operations` on the command line ([operations](docs/operations.md)); inventory scan exports (robots, drones, RFID, handheld counts) checked against the book stock, place by place, with `openflow3d stock-scan` ([stock scans](docs/stock-scan.md)). `LiveSite` keeps the screens and forecasts on what a site's warehouse, yard and labour systems report ([a live site](docs/live-site.md)). New in rc.9.

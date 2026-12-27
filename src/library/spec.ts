@@ -395,8 +395,8 @@ export interface InstantiatedBrick {
   /** The ports. A flow port's `position` and `heading` are its track's own end, and `port` is set. */
   ports: BrickPort[];
   models: BrickModel[];
-  /** The nodes of the site it names through `node` parameters ([] for none). `nodeRefIssues` and `composeBricks` check them against a site. */
-  nodeRefs: BrickNodeRef[];
+  /** The nodes of the site it names through `node` parameters (`instantiateBrick` always gives it, [] for none; optional so an object built by hand as in 1.3 still fits). `nodeRefIssues` and `composeBricks` check them against a site. */
+  nodeRefs?: BrickNodeRef[];
   /** The brick's named figures, when it has any. */
   figures?: BrickFigure[];
   /** The basis of each parameter that has one, by name; absent when none has. */

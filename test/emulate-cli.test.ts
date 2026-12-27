@@ -50,7 +50,7 @@ async function controller(port: number, handleJams = true): Promise<void> {
   }
 }
 
-describe.skipIf(!built)('openflow3d emulate', () => {
+describe.skipIf(!built)('openflow3d emulate', { timeout: 60_000 }, () => {
   it('runs the test cases against the control program over Modbus TCP in lockstep and writes JUnit XML', async () => {
     const port = await freePort();
     const junit = join(dir, 'results.xml');

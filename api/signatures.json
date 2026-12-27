@@ -2571,7 +2571,7 @@
       "\"idle\" | \"toPickup\" | \"loading\" | \"toDropoff\" | \"unloading\" | \"parking\""
     ],
     "VERSION": [
-      "\"1.3.0\""
+      "\"1.4.0\""
     ],
     "VerticalLift": [
       "new (sim: Simulation, opts: VerticalLiftOptions) => VerticalLift",
@@ -4498,7 +4498,7 @@
       "verdict: ProofStatus"
     ],
     "PROOF_ENGINE": [
-      "\"1.3.0\""
+      "\"1.4.0\""
     ],
     "PROOF_FORMAT": [
       "\"openflow3d.proof/1\""
@@ -16577,7 +16577,7 @@
       "fragmentName: string",
       "id: string",
       "models: BrickModel[]",
-      "nodeRefs: BrickNodeRef[]",
+      "nodeRefs?: BrickNodeRef[]",
       "ports: BrickPort[]",
       "title: string",
       "values: BrickValues",
@@ -17700,6 +17700,142 @@
     "ValidateTwinArtifactOptions": [
       "hostedViewer?: boolean",
       "type?: unknown"
+    ]
+  },
+  "./plan": {
+    "checkPlanScenario": [
+      "(input: unknown) => string[]"
+    ],
+    "decodePlanTrack": [
+      "(data: Uint8Array | ArrayBuffer | string) => PlanTrack"
+    ],
+    "describePlan": [
+      "(track: PlanTrack, t: number) => string"
+    ],
+    "drawPlan": [
+      "(ctx: PlanContext, track: PlanTrack, t: number, options?: DrawPlanOptions) => void"
+    ],
+    "DrawPlanOptions": [
+      "devicePixelRatio?: number",
+      "fit?: boolean",
+      "fontSize?: number",
+      "heat?: boolean",
+      "height?: number",
+      "labels?: boolean",
+      "lineWidths?: { track?: number; node?: number; lane?: number; }",
+      "margin?: number",
+      "palette?: Partial<PlanPalette>",
+      "reducedMotion?: boolean",
+      "scale?: number",
+      "width?: number"
+    ],
+    "encodePlanTrack": [
+      "(track: PlanTrack) => Uint8Array",
+      "(track: PlanTrack, options: { base64: true; }) => string"
+    ],
+    "PLAN_MAX_LOAD_STEPS": [
+      "50000000"
+    ],
+    "PLAN_MAX_SAMPLES": [
+      "1000000"
+    ],
+    "PLAN_PALETTE": [
+      "Readonly<PlanPalette>"
+    ],
+    "PLAN_STATES": [
+      "readonly [\"idle\", \"busy\", \"blocked\", \"down\"]"
+    ],
+    "planBounds": [
+      "(track: PlanTrack) => [minX: number, minZ: number, maxX: number, maxZ: number]"
+    ],
+    "planBusyShare": [
+      "(track: PlanTrack, t: number) => Float64Array"
+    ],
+    "PlanContext": [
+      "arc: (x: number, y: number, r: number, start: number, end: number) => void",
+      "beginPath: () => void",
+      "closePath: () => void",
+      "fill: () => void",
+      "fillStyle: unknown",
+      "fillText: (text: string, x: number, y: number) => void",
+      "font: string",
+      "globalAlpha: number",
+      "lineTo: (x: number, y: number) => void",
+      "lineWidth: number",
+      "moveTo: (x: number, y: number) => void",
+      "rect: (x: number, y: number, w: number, h: number) => void",
+      "restore: () => void",
+      "save: () => void",
+      "setTransform: (a: number, b: number, c: number, d: number, e: number, f: number) => void",
+      "stroke: () => void",
+      "strokeStyle: unknown",
+      "textAlign: string",
+      "textBaseline: string"
+    ],
+    "PlanNode": [
+      "at?: [x: number, z: number]",
+      "box?: [x: number, z: number, length: number, width: number, heading: number]",
+      "id: string",
+      "lines?: number[][]",
+      "live: boolean",
+      "type: string"
+    ],
+    "PlanPalette": [
+      "background: string",
+      "blocked: string",
+      "busy: string",
+      "down: string",
+      "heat: string",
+      "lane: string",
+      "loads: string[]",
+      "node: string",
+      "nodeEdge: string",
+      "text: string",
+      "track: string"
+    ],
+    "PlanState": [
+      "\"idle\" | \"busy\" | \"blocked\" | \"down\""
+    ],
+    "PlanStyle": [
+      "color: number",
+      "kind: string",
+      "length: number",
+      "width: number"
+    ],
+    "PlanTrack": [
+      "busy: Float32Array<ArrayBuffer>",
+      "done: Uint32Array<ArrayBuffer>",
+      "from: number",
+      "ids: Uint32Array<ArrayBuffer>",
+      "kinds: string[]",
+      "name: string",
+      "nodes: PlanNode[]",
+      "offsets: Uint32Array<ArrayBuffer>",
+      "planTrack: 1",
+      "sampleEvery: number",
+      "seed: number",
+      "states: Uint8Array<ArrayBuffer>",
+      "style: Uint16Array<ArrayBuffer>",
+      "styles: PlanStyle[]",
+      "times: Float64Array<ArrayBuffer>",
+      "to: number",
+      "trackIds: string[]",
+      "tracks: Float32Array<ArrayBuffer>[]",
+      "xz: Float32Array<ArrayBuffer>",
+      "yaw: Uint8Array<ArrayBuffer>"
+    ],
+    "planView": [
+      "(track: PlanTrack, options?: Pick<DrawPlanOptions, \"width\" | \"height\" | \"fit\" | \"margin\" | \"scale\">) => { scale: number; offsetX: number; offsetY: number; }"
+    ],
+    "recordPlan": [
+      "(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions) => PlanTrack"
+    ],
+    "RecordPlanOptions": [
+      "from: number",
+      "maxLoadSteps?: number",
+      "sampleEvery: number",
+      "seed?: number",
+      "to: number"
     ]
   },
   "./timeline": {

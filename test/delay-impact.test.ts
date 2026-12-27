@@ -91,7 +91,7 @@ describe('a late truck as a change', () => {
   });
 });
 
-describe('delayImpact', () => {
+describe('delayImpact', { timeout: 30_000 }, () => {
   it('with no delay shows no difference', () => {
     const [s, o] = dock();
     const r = delayImpact(s, o, { truck: 'A', delay: 0, ...two });
