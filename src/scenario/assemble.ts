@@ -17,6 +17,7 @@ import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { TruckDock, type TruckDockOptions } from '../core/equipment/dock.js';
+import { VerticalLift } from '../core/equipment/lift.js';
 import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
@@ -25,10 +26,11 @@ import type { Rng } from '../core/rng.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
-import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
+import type { KpiSpec, LiftSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError } from './error.js';
 import { buildPath } from './build-path.js';
 import { nodeKind } from './kinds.js';
+import { LIFT_GROUPS } from './limits.js';
 
 /** What building a scenario gives back. */
 export interface BuiltScenario {
@@ -55,8 +57,9 @@ export interface BuiltScenario {
 export function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {
   if (!l) return {};
   const color = typeof l.color === 'string' ? Number.parseInt(l.color.slice(1), 16) : l.color;
-  const dest = Array.isArray(l.dest) ? (sim ? (rng ?? sim.rng).pick(l.dest) : l.dest[0]) : l.dest;
-  const init: LoadInit = { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, color, data: l.data ? structuredClone(l.data) : undefined };
+  const one = (d: string | string[]) => (Array.isArray(d) ? (sim ? (rng ?? sim.rng).pick(d) : d[0]!) : d);
+  const dest = l.dest && one(l.dest);
+  const init: LoadInit = { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, route: l.route?.map(one), color, data: l.data ? structuredClone(l.data) : undefined };
   // Leave out what the spec doesn't set, so equipment defaults (a palletizer's 1.2 × 0.8 m "pallet") still apply.
   for (const k of Object.keys(init) as (keyof LoadInit)[]) if (init[k] === undefined) delete init[k];
   return init;
@@ -139,7 +142,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           ...o,
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
-          processTime: () => sample(pt, sim.rng),
+          // A literal 0 (or { const: 0 }) stays a number, so checks can tell a queue station from one doing work.
+          processTime: pt === 0 || (typeof pt === 'object' && 'const' in pt && pt.const === 0) ? 0 : () => sample(pt, sim.rng),
           crew: n.crew ? crews.get(n.crew) : undefined,
         });
         nodes.set(n.id, st);
@@ -147,28 +151,17 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
         break;
       }
       case 'aisle': {
+        // The other fields of an aisle node are StorageAisleOptions fields of the same name and meaning.
+        const { type: _t, output: _o, fill: _f, ...o } = n;
         const a = new StorageAisle(sim, {
-          id: n.id,
+          ...o,
           position: vec3(...n.position),
           yaw: (n.yaw ?? 0) * DEG,
-          levels: n.levels,
-          bays: n.bays,
-          depth: n.depth,
-          lifts: n.lifts,
-          liftLoads: n.liftLoads,
-          bayPitch: n.bayPitch,
-          levelHeight: n.levelHeight,
-          firstLevel: n.firstLevel,
-          transferHeight: n.transferHeight,
-          slotDepth: n.slotDepth,
-          frontLength: n.frontLength,
-          bufferCapacity: n.bufferCapacity,
-          queueCapacity: n.queueCapacity,
-          shuttle: n.shuttle,
-          lift: n.lift,
+          front: n.front?.map(({ output: _o, ...f }) => f),
           policy: pol('storage', n.id, n.policy),
         });
         nodes.set(n.id, a);
+        for (const l of a.front ?? []) if (l.port) nodes.set(l.port.id, l.port);
         out.aisles.push(a);
         break;
       }
@@ -195,6 +188,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           orderPorts: n.orderPorts,
           holdSource: n.holdSource,
           maxHold: n.maxHold,
+          passThrough: n.passThrough,
           sourcePorts: n.sourcePorts,
           pickTime: pt === undefined ? undefined : () => sample(pt, sim.rng),
           operator: n.operator,
@@ -266,6 +260,27 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
         break;
       }
       default: {
+        if ((n as { type: string }).type === 'lift') {
+          // Not in the NodeSpec union, which stays as released. Level k (from 0) is "L<k + 1>"; `to` sends loads without a dest to a set level.
+          const l = n as unknown as LiftSpec;
+          const to = l.levels.map((v) => (v.to === undefined ? null : Number(v.to.slice(1)) - 1));
+          const lf = new VerticalLift(sim, {
+            id: l.id,
+            ...pos(l),
+            levels: l.levels.map((v) => v.height),
+            carriage: l.carriage,
+            speed: l.speed,
+            accel: l.accel,
+            transferTime: l.transferTime,
+            queueCapacity: l.queueCapacity,
+            boardingWait: l.boardingWait,
+            ...(to.some((k) => k !== null) && { route: (load, from) => (load.dest ? null : to[from]!) }),
+          });
+          nodes.set(l.id, lf);
+          lf.inlets.forEach((inl, k) => nodes.set(`${l.id}.L${k + 1}.in`, inl));
+          later.push(wherever(() => l.levels.forEach((v, k) => v.output && lf.setOutput(k, node(v.output)))));
+          break;
+        }
         // A type registered from outside the core (openflow3d/equipment-extra).
         const raw = n as unknown as Record<string, unknown>;
         const k = nodeKind(raw.type);
@@ -283,6 +298,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
     if (n.type === 'aisle') {
       const a = nodes.get(n.id) as StorageAisle;
       if (n.output) a.output = nodes.get(n.output);
+      n.front?.forEach((f, k) => f.output && (a.front![k]!.output = nodes.get(f.output)));
       if (n.fill) {
         const count = n.fill.count ?? Math.floor((n.fill.share ?? 0) * a.slotCount);
         const skus = n.fill.skus ?? Math.max(1, count);
@@ -311,7 +327,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
     const release = new PickRelease(sim, {
       id: releaseId,
       storage: d.release.from.map((id) => nodes.get(id) as StorageAisle),
-      stations: d.release.to.map((id) => nodes.get(id) as Station),
+      // A workstation is not a node (its ports are): find it among the equipment.
+      stations: d.release.to.map((id) => (nodes.get(id) ?? out.equipment.find((e) => e.id === id)) as Station),
       wip: d.release.wip,
       returnTo: d.release.returnTo,
       ...(d.release.aisleChoice !== undefined ? { aisleChoice: d.release.aisleChoice } : {}),
@@ -336,6 +353,13 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
       else f.random(x.target, { mtbf: x.mtbf!, mttr: x.mttr! });
     });
 
+  // Lifts that share traffic (src/core/lift-groups.ts, when loaded).
+  if (spec.liftGroups)
+    at('liftGroups', () => {
+      if (!LIFT_GROUPS.build) throw new Error('lift groups are not in this script');
+      LIFT_GROUPS.build(sim, spec.liftGroups!, (id) => nodes.get(id));
+    });
+
   out.kpis = (spec.kpis ?? []).map((k) => kpiDef(k, nodes));
   return out;
 }
@@ -350,7 +374,8 @@ export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
     name: k.name,
     unit: 'percent',
     value: (s) => {
-      const n = nodes.get(id!) ?? s.node(id!);
+      // A workstation is equipment, not a flow node (only its ports are): look it up among the failables.
+      const n = nodes.get(id!) ?? (s.failable(id!) as object | undefined) ?? s.node(id!);
       if (n instanceof Station) return n.utilisation();
       const busy = n as Partial<BusySource> | undefined;
       if (busy?.busyTimes && s.time > 0) {

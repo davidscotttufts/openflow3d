@@ -56,3 +56,55 @@ export const SCENARIO_LIMITS = {
   /** SKUs in one order stream's `skus.count` (the sampler keeps a table of this size). */
   maxSkus: 10_000_000,
 } as const;
+
+/**
+ * @internal An aisle shuttle's fields kept in their own modules: for shuttles that serve several levels
+ * (src/core/equipment/storage-bands.ts) and the telescope's time per position deeper (storage-deep.ts).
+ */
+export const BAND_KEYS = ['levels', 'bands', 'change', 'changeTime', 'climbSpeed', 'climbAccel', 'perBand', 'deepTime', 'changeLift'] as const;
+/**
+ * @internal The shapes of an aisle shuttle's band fields (v1.4), which the compact schema leaves out; schema-help.ts
+ * and schema.ts carry them as field detail (not enumerable), so `fullSchema` and `scenario_schema` with `type` "aisle"
+ * have them; here so the validator and the aisle share them without importing the schema (a tool openflow3d.js stubs).
+ */
+export const BAND_SHAPES: Record<string, unknown> = {
+  levels: { type: 'integer', minimum: 1, maximum: 200 },
+  bands: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'integer', minimum: 0 } } },
+  change: { enum: ['lift', 'climb'] },
+  changeTime: { type: 'number', minimum: 0, maximum: 3600 },
+  climbSpeed: { type: 'number', exclusiveMinimum: 0, maximum: 20 },
+  climbAccel: { type: 'number', exclusiveMinimum: 0, maximum: 50 },
+  perBand: { type: 'integer', minimum: 1, maximum: 200 },
+  deepTime: { type: 'number', minimum: 0, maximum: 3600 },
+  changeLift: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { speed: { type: 'number', exclusiveMinimum: 0, maximum: 20 }, accel: { type: 'number', exclusiveMinimum: 0, maximum: 50 }, transferTime: { type: 'number', minimum: 0, maximum: 3600 }, position: { enum: ['front-end', 'far-end'] } },
+  },
+};
+/** @internal The descriptions of an aisle shuttle's band fields (v1.4; docs/equipment.md, "Shuttles that serve several levels"). */
+export const BANDS: Record<string, string> = {
+  levels: 'Levels each shuttle serves, adjacent, from the bottom (the top band may be shorter). Default 1: a shuttle per level.',
+  bands: 'Or the bands as inclusive level ranges, e.g. [[0, 3], [4, 7]], covering every level once.',
+  change: '"lift": a shuttle changes level by riding the aisle\'s lift, which loads also use; "climb": it climbs the rack where it stands (climbSpeed, climbAccel). Default "lift".',
+  changeTime: 'Seconds to get on or off the lift, or (climb) to latch onto the level climbed to. Default 5.',
+  climbSpeed: 'With change "climb": climbing top speed in m/s. Default 1.',
+  climbAccel: 'With change "climb": climbing acceleration and deceleration in m/s². Default 1.',
+  perBand: 'Shuttles in each band, at most the levels of the smallest band; never two on one level (each locks its level, a climbing one every level it passes). Default 1.',
+  deepTime: 'Extra seconds per position deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.',
+  changeLift: 'With change "lift": a lift at one end of the aisle for shuttles changing level only (never loads), booked in place of the aisle\'s lifts. Left out, shuttles ride the aisle\'s lifts.',
+  'changeLift.speed': 'Top speed in m/s. Default: the aisle\'s lift speed.',
+  'changeLift.accel': 'Acceleration and deceleration in m/s². Default: the aisle\'s lift accel.',
+  'changeLift.transferTime': 'Seconds for a shuttle to get on or off it. Default: changeTime.',
+  'changeLift.position': '"front-end": by the aisle\'s lifts, where shuttles hand over (default); "far-end": beyond the rack\'s far end.',
+};
+
+/**
+ * @internal The scenario's `liftGroups` (v1.4), set by src/core/lift-groups.ts when it is loaded: their schema (for
+ * the described one; the compact schema leaves it out), check and build. Without it a scenario with groups is refused.
+ */
+export const LIFT_GROUPS: {
+  shape?: object;
+  check?: (groups: unknown, ids: ReadonlyMap<string, string>, err: (path: string, message: string) => void, suggest: (word: string, known: string[]) => string) => void;
+  build?: (sim: import('../core/simulation.js').Simulation, groups: readonly { id: string; members: string[]; rule?: string }[], node: (id: string) => import('../core/load.js').FlowNode | undefined) => void;
+} = {};

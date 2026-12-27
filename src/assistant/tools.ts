@@ -13,9 +13,9 @@ import { diffScenarios } from '../ai/diff.js';
 import { buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { SCENARIO_LIMITS } from '../scenario/limits.js';
-import { scenarioJsonSchema } from '../scenario/schema.js';
+import { fullSchema, scenarioJsonSchema } from '../scenario/schema.js';
 import { registeredNodeSchemas } from '../scenario/kinds.js';
-import { describeScenarioSchema } from '../scenario/schema-help.js';
+import { describeScenarioSchema, nodeTypeSchema } from '../scenario/schema-help.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { staticChecks } from '../scenario/static-checks.js';
 import { validateScenario } from '../scenario/validate.js';
@@ -58,12 +58,14 @@ const runArgs = {
 const warmupArg = { warmup: { type: 'number', description: 'Seconds at the start that are not measured. Default 0.' } };
 const streamsArg = { streams: { type: 'string', enum: ['shared', 'separate'], description: 'Random streams: "separate" puts demand and failures on their own streams. Default: the scenario\'s.' } };
 
+const TYPE_ARG = { type: 'string', description: 'A node type, e.g. "aisle" or "lift": that type\'s fields only, each with its detail and description.' };
+
 /** The simulation tools' definitions. */
 export const SIMULATION_TOOL_DEFS: readonly AssistantTool[] = [
   {
     name: 'scenario_schema',
-    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario.',
-    parameters: { type: 'object', properties: {} },
+    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario. With type (a node type, e.g. "aisle"): that node type\'s fields in full, where the schema points to scenario_schema type.',
+    parameters: { type: 'object', properties: { type: TYPE_ARG } },
   },
   {
     name: 'validate_scenario',
@@ -99,8 +101,8 @@ export const SIMULATION_TOOL_DEFS: readonly AssistantTool[] = [
 ];
 
 /** The arguments each tool takes, with their kind, so a misspelt or wrong one is answered with an error the model can fix. */
-const ARGS: Record<SimulationToolName, Record<string, 'object' | 'integer' | 'number' | 'streams'>> = {
-  scenario_schema: {},
+const ARGS: Record<SimulationToolName, Record<string, 'object' | 'integer' | 'number' | 'streams' | 'string'>> = {
+  scenario_schema: { type: 'string' },
   validate_scenario: { scenario: 'object' },
   run_scenario: { scenario: 'object', seed: 'integer', duration: 'number', warmup: 'number', streams: 'streams', top: 'integer' },
   check_scenario: { scenario: 'object', seed: 'integer', duration: 'number' },
@@ -135,6 +137,7 @@ export function checkToolArguments(name: string, args: unknown): Record<string, 
     else if (kind === 'integer' && !Number.isInteger(v)) problems.push(`${k} must be a whole number, not ${JSON.stringify(v)}`);
     else if (kind === 'number' && !(typeof v === 'number' && Number.isFinite(v))) problems.push(`${k} must be a finite number, not ${JSON.stringify(v)}`);
     else if (kind === 'streams' && v !== 'shared' && v !== 'separate') problems.push(`${k} must be "shared" or "separate", not ${JSON.stringify(v)}`);
+    else if (kind === 'string' && typeof v !== 'string') problems.push(`${k} must be text, not ${JSON.stringify(v)}`);
   }
   // As the MCP server and the scenario file have it: a seed outside this range would be the same run as another seed.
   if (Number.isInteger(a.seed) && !((a.seed as number) >= 0 && (a.seed as number) <= SCENARIO_LIMITS.maxSeed)) problems.push(`seed must be a whole number from 0 to ${SCENARIO_LIMITS.maxSeed}, not ${a.seed}`);
@@ -218,17 +221,18 @@ let describedSchema: object | undefined;
 let describedExtra: { list: object[]; schema: object } | undefined;
 
 const handlers: Record<SimulationToolName, Handler> = {
-  scenario_schema: () => {
+  scenario_schema: (a) => {
     // With node types registered from outside the core (openflow3d/equipment-extra), their schemas join the nodes'.
     const extra = registeredNodeSchemas();
-    if (!extra.length) return (describedSchema ??= describeScenarioSchema(scenarioJsonSchema));
+    if (!extra.length) describedSchema ??= describeScenarioSchema(scenarioJsonSchema);
     // Rebuilt when the registered schemas change (one added, or one registered again in place of another).
-    if (describedExtra?.list.length !== extra.length || describedExtra.list.some((x, i) => x !== extra[i])) {
-      const s = JSON.parse(JSON.stringify(scenarioJsonSchema)) as { properties: { nodes: { items: { oneOf: object[] } } } };
+    else if (describedExtra?.list.length !== extra.length || describedExtra.list.some((x, i) => x !== extra[i])) {
+      const s = fullSchema(scenarioJsonSchema) as unknown as { properties: { nodes: { items: { oneOf: object[] } } } };
       s.properties.nodes.items.oneOf.push(...extra);
       describedExtra = { list: extra, schema: describeScenarioSchema(s as unknown as typeof scenarioJsonSchema) };
     }
-    return describedExtra.schema;
+    const all = extra.length ? describedExtra!.schema : describedSchema!;
+    return a.type === undefined || a.type === null ? all : nodeTypeSchema(all, a.type);
   },
   validate_scenario: (a) => {
     const issues = validateScenario(scenarioOf(a));

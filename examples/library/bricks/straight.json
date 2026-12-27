@@ -1,0 +1,117 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "straight",
+  "version": "1.0.0",
+  "title": "Straight conveyor",
+  "description": "A straight belt of any length from 0.5 m to 30 m, 0.8 m above the floor. Invented figures (an assumption), not any maker's equipment.",
+  "category": "conveyor",
+  "tags": [
+    "conveyor",
+    "straight"
+  ],
+  "keywords": [
+    "belt",
+    "roller"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "length": {
+        "type": "number",
+        "title": "Length (m)",
+        "default": 4,
+        "minimum": 0.5,
+        "maximum": 30
+      },
+      "speed": {
+        "type": "number",
+        "title": "Speed (m/s)",
+        "default": 1,
+        "minimum": 0.1,
+        "maximum": 3
+      }
+    }
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Straight conveyor",
+    "nodes": [
+      {
+        "type": "track",
+        "id": "belt",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 4
+            }
+          ]
+        },
+        "speed": 1
+      }
+    ]
+  },
+  "bind": [
+    {
+      "pointer": "/fragment/nodes/0/path/segments/0/straight",
+      "param": "length"
+    },
+    {
+      "pointer": "/fragment/nodes/0/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/ports/1/position/0",
+      "param": "length"
+    }
+  ],
+  "ports": [
+    {
+      "id": "in",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "belt"
+    },
+    {
+      "id": "out",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        4,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "belt"
+    }
+  ],
+  "models": [
+    {
+      "url": "https://example.com/library/models/straight.glb",
+      "node": "belt",
+      "title": "Straight belt, 1 m, to be repeated along the length"
+    }
+  ],
+  "thumbnail": {
+    "path": "thumbnails/straight.png"
+  }
+}

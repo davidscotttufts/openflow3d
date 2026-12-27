@@ -51,12 +51,12 @@ window.addEventListener('message', async (ev) => {
     if (!payload || typeof payload !== 'object' || !payload.scenario) return fail('This artifact has no scenario to show.');
     const extra = extraRefusal(payload.scenario);
     if (extra) return fail(extra);
-    const issues = validateTwinArtifact(payload);
+    const issues = validateTwinArtifact(payload, { hostedViewer: true });
     if (issues.length) return fail(`The artifact is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     try {
       mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { loadModels });
     } catch (e) {
-      // A bad view block (say heat: 'bogus') throws here: say so in the frame.
+      // The payload passed validateTwinArtifact; what it cannot see (no WebGL, say) throws here: say so in the frame.
       fail(`The scenario could not be shown: ${e instanceof Error ? e.message : String(e)}`);
     }
   }

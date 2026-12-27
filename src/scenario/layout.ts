@@ -26,7 +26,44 @@ export interface LayoutOptions {
   rate?: number;
   /** Told about what the import dropped or changed (zero-length conveyors, closed loops). Default: none. */
   onWarning?: (message: string) => void;
+  /** Told the same warnings as `onWarning`, each with a stable `code` and its `params` (see `ImportWarning`). Default: none. */
+  onCodedWarning?: (warning: ImportWarning) => void;
 }
+
+/**
+ * A warning from `layoutToScenario` or `dxfToLayout` with a stable code, for a host that
+ * translates or groups them (`onCodedWarning`); `message` is the English sentence `onWarning` is given.
+ * The codes and their params are listed in docs/import.md ("Warning codes").
+ */
+export interface ImportWarning {
+  code: ImportWarningCode;
+  message: string;
+  /** The values the message names: ids, layer, entity type and handle, counts. */
+  params: Record<string, string | number | string[]>;
+}
+
+export type ImportWarningCode =
+  | 'LAYOUT_TOO_FEW_POINTS'
+  | 'LAYOUT_ZERO_LENGTH'
+  | 'LAYOUT_SHARED_END'
+  | 'LAYOUT_CLOSED_LOOP'
+  | 'LAYOUT_STATION_UNREACHED'
+  | 'DXF_NO_UNITS'
+  | 'DXF_NOT_NUMBERS'
+  | 'DXF_NOT_NUMBERS_COUNT'
+  | 'DXF_TOO_FEW_POINTS'
+  | 'DXF_ZERO_LENGTH'
+  | 'DXF_TILTED'
+  | 'DXF_BAD_RADIUS'
+  | 'DXF_EMPTY_POLYLINE';
+
+type Warn = (code: ImportWarningCode, params: ImportWarning['params'], message: string) => void;
+const warner = (opts: { onWarning?: (message: string) => void; onCodedWarning?: (warning: ImportWarning) => void }, list?: ImportWarning[]): Warn => (code, params, message) => {
+  const w = { code, message, params };
+  list?.push(w);
+  opts.onWarning?.(message);
+  opts.onCodedWarning?.(w);
+};
 
 // Exactly two numbers: a third coordinate would be dropped without a word.
 const isFiniteXY = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
@@ -73,8 +110,8 @@ const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0
  */
 export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): ScenarioSpec {
   const layout = checkLayout(input);
-  assertKnownKeys(opts, ['name', 'height', 'snap', 'speed', 'processTime', 'rate', 'onWarning'], 'layoutToScenario');
-  const warn = opts.onWarning ?? (() => {});
+  assertKnownKeys(opts, ['name', 'height', 'snap', 'speed', 'processTime', 'rate', 'onWarning', 'onCodedWarning'], 'layoutToScenario');
+  const warn = warner(opts);
   const h = opts.height ?? 0.8;
   const snap = opts.snap ?? 0.5;
   const reach = Math.max(snap, 1.5); // stations are drawn as blocks; conveyors stop at their edge
@@ -97,7 +134,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     .filter((c) => {
       // Lengths are rounded to the millimetre in the scenario: shorter than that has no length.
       if (c.points.length >= 2 && lengthOf(c.points) >= 0.001) return true;
-      warn(`conveyor ${c.id} has ${c.points.length < 2 ? `${c.points.length} point${c.points.length === 1 ? '' : 's'}` : 'zero length (its points coincide)'}: left out`);
+      warn(c.points.length < 2 ? 'LAYOUT_TOO_FEW_POINTS' : 'LAYOUT_ZERO_LENGTH', { id: c.id, points: c.points.length }, `conveyor ${c.id} has ${c.points.length < 2 ? `${c.points.length} point${c.points.length === 1 ? '' : 's'}` : 'zero length (its points coincide)'}: left out`);
       return false;
     })
     // Repeated points (zero-length pieces) say nothing about the line.
@@ -239,6 +276,8 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
       }
       if (next.length > 1)
         warn(
+          'LAYOUT_SHARED_END',
+          { id: c.id, next: next.map((d) => d.id) },
           `conveyor ${c.id} ends where ${next.map((d) => d.id).join(' and ')} start: loads with no destination all take ${next[0]!.id}; give loads destinations (or a router, in code) to share them`,
         );
     }
@@ -298,7 +337,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
       if (!from.has(c.id)) continue; // feeds a loop without being on it
       const loop = convs.filter((d) => from.has(d.id) && reach(d.id).has(c.id)).map((d) => d.id);
       for (const id of loop) told.add(id);
-      warn(`${loop.length > 1 ? `conveyors ${loop.join(', ')} form` : `conveyor ${c.id} is`} a closed loop with no way off it: loads go round until something takes them off (add a spur or a station)`);
+      warn('LAYOUT_CLOSED_LOOP', { ids: loop }, `${loop.length > 1 ? `conveyors ${loop.join(', ')} form` : `conveyor ${c.id} is`} a closed loop with no way off it: loads go round until something takes them off (add a spur or a station)`);
     }
   }
   for (const s of stations) taken.add(s.id);
@@ -320,7 +359,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     if (!c.fed) nodes.push({ type: 'source', id: fresh(`${c.id}-in`), output: c.id, interval: { exp: round(3600 / rate) } });
   }
   for (const s of stations) {
-    if (!reached.has(s.id)) warn(`station ${s.id}: no conveyor ends at it, so nothing reaches it`);
+    if (!reached.has(s.id)) warn('LAYOUT_STATION_UNREACHED', { id: s.id }, `station ${s.id}: no conveyor ends at it, so nothing reaches it`);
     if (!s.out) needSink = true;
     nodes.push({ type: 'station', id: s.id, position: w(s.at), yaw: s.yaw ?? 0, processTime: s.processTime ?? opts.processTime ?? 30, output: s.out ?? sinkId });
   }
@@ -442,6 +481,12 @@ export interface DxfOptions {
   /** Layer name patterns. Defaults: conveyors /conv|belt|roller/i, stations /stat|pick|pack|work/i. */
   conveyorLayer?: RegExp;
   stationLayer?: RegExp;
+  /**
+   * What layers are, by exact name: `{ CONVEYORS: 'conveyor', 'PICK 2': 'station', WALLS: 'none' }`.
+   * A layer named here is taken as given, whatever the patterns say; other layers go by the patterns.
+   * Default: none (the patterns decide).
+   */
+  layers?: Record<string, DxfLayerRole>;
   /** Drawing units to metres, from 0.000001 to 10 000. Default: from $INSUNITS (mm, cm, m, in, ft), else 1. */
   scale?: number;
   /**
@@ -462,6 +507,60 @@ export interface DxfOptions {
    * of those with coordinates that are not numbers. Default: none.
    */
   onWarning?: (message: string) => void;
+  /**
+   * Told the same warnings as `onWarning`, each with a stable `code` and its `params`
+   * (for an entity: its `type`, `layer` and `handle`, when it has one). Default: none.
+   */
+  onCodedWarning?: (warning: ImportWarning) => void;
+  /** Told once, at the end, what the import made of the drawing (see `DxfImportReport`). Default: none. */
+  onReport?: (report: DxfImportReport) => void;
+}
+
+/** What a layer is taken as by `dxfToLayout`. */
+export type DxfLayerRole = 'conveyor' | 'station' | 'none';
+
+/** What `dxfToLayout` made of a drawing, given to `DxfOptions.onReport`. */
+export interface DxfImportReport {
+  /** Entities in the drawing (its ENTITIES section; an R12 polyline and its vertices count as one). */
+  entities: number;
+  /** Drawn conveyor pieces read (lines, polylines, arcs), before joining. */
+  pieces: number;
+  /** Conveyors in the layout, after joining. */
+  conveyors: number;
+  /** How many drawn pieces each conveyor of the layout was joined from, in the layout's order. */
+  piecesPerConveyor: number[];
+  /** Pieces joined onto another one: `pieces - conveyors`. */
+  joined: number;
+  stations: number;
+  /** Entities on conveyor or station layers that were skipped, each with a warning. */
+  skipped: number;
+  /** What each layer that holds entities was taken as. */
+  layers: Record<string, DxfLayerRole>;
+  /** Every warning, as `onCodedWarning` was told them. */
+  warnings: ImportWarning[];
+}
+
+/**
+ * Thrown for a file that is not an ASCII DXF but looks like one of the formats
+ * people try instead: `code` is `'DXF_BINARY'` (a binary DXF) or `'DWG_UNSUPPORTED'`
+ * (a DWG file, which starts with "AC10"). The message says how to convert it.
+ */
+export class DxfFormatError extends Error {
+  readonly code: 'DXF_BINARY' | 'DWG_UNSUPPORTED';
+  constructor(code: DxfFormatError['code'], message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/**
+ * Throw a `DxfFormatError` if a file is a binary DXF or a DWG, from its first bytes;
+ * return quietly otherwise. Takes the text, or the file's bytes before decoding them.
+ */
+export function checkDxfSignature(file: string | Uint8Array | ArrayBuffer): void {
+  const head = typeof file === 'string' ? file.slice(0, 32) : String.fromCharCode(...(file instanceof ArrayBuffer ? new Uint8Array(file) : file).subarray(0, 32));
+  if (head.startsWith('AutoCAD Binary DXF')) throw new DxfFormatError('DXF_BINARY', 'This is a binary DXF, which is not supported: save the drawing as ASCII DXF and try again.');
+  if (/^AC10\d\d/.test(head)) throw new DxfFormatError('DWG_UNSUPPORTED', `This is a DWG file (${head.slice(0, 6)}); DWG is not supported: save the drawing as ASCII DXF and try again.`);
 }
 
 /** One layer of a DXF drawing: how many entities of each type it holds. */
@@ -493,9 +592,7 @@ interface DxfEntity {
 /** Read the entities of an ASCII DXF file (the ENTITIES section), and its $INSUNITS. */
 export function parseDxf(text: string): { entities: DxfEntity[]; insunits: number | null } {
   if (typeof text !== 'string') throw new TypeError(`DXF text must be a string (the file's contents), not ${text === null ? 'null' : typeof text}`);
-  const head = text.slice(0, 32);
-  if (head.startsWith('AutoCAD Binary DXF')) throw new Error('This is a binary DXF, which is not supported: save the drawing as ASCII DXF and try again.');
-  if (/^AC10\d\d/.test(head)) throw new Error(`This is a DWG file (${head.slice(0, 6)}); DWG is not supported: save the drawing as ASCII DXF and try again.`);
+  checkDxfSignature(text);
   const lines = text.split(/\r?\n/);
   const pairs: [number, string][] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) pairs.push([Number.parseInt(lines[i]!.trim(), 10), lines[i + 1]!.trim()]);
@@ -560,7 +657,14 @@ const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01,
  * blocks (INSERT), circles and closed polylines on station layers are stations.
  */
 export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
-  assertKnownKeys(opts, ['scale', 'conveyorLayer', 'stationLayer', 'stableIds', 'onWarning'], 'dxfToLayout');
+  assertKnownKeys(opts, ['scale', 'conveyorLayer', 'stationLayer', 'layers', 'stableIds', 'onWarning', 'onCodedWarning', 'onReport'], 'dxfToLayout');
+  const map = opts.layers;
+  if (map !== undefined) {
+    if (!map || typeof map !== 'object' || Array.isArray(map)) throw new TypeError(`dxfToLayout: layers must be an object of layer name: 'conveyor' | 'station' | 'none', not ${JSON.stringify(map)}`);
+    for (const [n, r] of Object.entries(map))
+      if (r !== 'conveyor' && r !== 'station' && r !== 'none') throw new TypeError(`dxfToLayout: layers[${JSON.stringify(n)}] must be 'conveyor', 'station' or 'none', not ${JSON.stringify(r)}`);
+  }
+  if (opts.onReport !== undefined && typeof opts.onReport !== 'function') throw new TypeError('dxfToLayout: onReport must be a function');
   for (const k of ['conveyorLayer', 'stationLayer'] as const) {
     const v = opts[k];
     if (v !== undefined && !(v instanceof RegExp))
@@ -570,11 +674,16 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     throw new Error(`dxfToLayout: scale must be metres per drawing unit, from ${DXF_SCALE[0]} to ${DXF_SCALE[1]}, not ${opts.scale}`);
   const { entities, insunits } = parseDxf(text);
   const k = opts.scale ?? (insunits !== null ? (UNITS[insunits] ?? 1) : 1);
-  const warn = opts.onWarning ?? (() => {});
+  const warnings: ImportWarning[] = [];
+  const warn = warner(opts, warnings);
   if (opts.scale === undefined && (insunits === null || UNITS[insunits] === undefined) && entities.length)
-    warn(`no drawing units ($INSUNITS ${insunits === null ? 'missing' : `${insunits}, ${insunits === 0 ? 'unitless' : 'not one of mm, cm, m, in, ft'}`}): coordinates are treated as metres; give the scale (metres per drawing unit, e.g. 0.001 for mm) if they are not`);
+    warn('DXF_NO_UNITS', { insunits: insunits ?? 'missing' }, `no drawing units ($INSUNITS ${insunits === null ? 'missing' : `${insunits}, ${insunits === 0 ? 'unitless' : 'not one of mm, cm, m, in, ft'}`}): coordinates are treated as metres; give the scale (metres per drawing unit, e.g. 0.001 for mm) if they are not`);
   const convLayer = opts.conveyorLayer ?? /conv|belt|roller/i;
   const stLayer = opts.stationLayer ?? /stat|pick|pack|work/i;
+  const roles: Record<string, DxfLayerRole> = {};
+  const role = (layer: string): DxfLayerRole =>
+    (roles[layer] ??= map && Object.hasOwn(map, layer) ? map[layer]! : convLayer.test(layer) ? 'conveyor' : stLayer.test(layer) ? 'station' : 'none');
+  let skipped = 0;
   const num = (e: DxfEntity, code: number, d = 0) => {
     const c = e.codes.find((x) => x[0] === code);
     return c ? Number(c[1]) : d;
@@ -588,13 +697,19 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     return h ? h.toUpperCase() : hash(`${e.layer}|${pts.map((p) => `${round(p[0])},${round(p[1])}`).join(';')}`);
   };
   const what = (e: DxfEntity) => `${e.type}${e.codes.find((c) => c[0] === 5) ? ` ${e.codes.find((c) => c[0] === 5)![1]}` : ''} on layer "${e.layer}"`;
+  // The entity's type, layer and handle, for a warning's params.
+  const ent = (e: DxfEntity, more?: ImportWarning['params']) => {
+    const h = e.codes.find((c) => c[0] === 5)?.[1];
+    return { type: e.type, layer: e.layer, ...(h ? { handle: h } : {}), ...more };
+  };
+  const skip: Warn = (code, params, message) => (skipped++, warn(code, params, message));
   // Entities skipped for coordinates that are not (finite) numbers, counted for one summary warning.
   let notNumbers = 0;
   const badXY = (pts: [number, number][]) => pts.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]));
-  const nan = (e: DxfEntity, pts: [number, number][]) => badXY(pts) && (notNumbers++, warn(`${what(e)}: coordinates that are not numbers, skipped`), true);
+  const nan = (e: DxfEntity, pts: [number, number][]) => badXY(pts) && (notNumbers++, skip('DXF_NOT_NUMBERS', ent(e), `${what(e)}: coordinates that are not numbers, skipped`), true);
   const piece = (e: DxfEntity, points: [number, number][], reversible?: boolean) => {
     if (nan(e, points)) return;
-    if (points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9)) return warn(`${what(e)}: ${points.length < 2 ? 'fewer than two points' : 'zero length'}, skipped`);
+    if (points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9)) return skip(points.length < 2 ? 'DXF_TOO_FEW_POINTS' : 'DXF_ZERO_LENGTH', ent(e, { points: points.length }), `${what(e)}: ${points.length < 2 ? 'fewer than two points' : 'zero length'}, skipped`);
     pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
   };
   // Arcs, circles, blocks and 2D polylines are stored in their object coordinate system (OCS),
@@ -617,7 +732,7 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     const al = Math.hypot(...ax);
     ax = [ax[0] / al, ax[1] / al, ax[2] / al];
     const ay: [number, number, number] = [ny * ax[2] - nz * ax[1], nz * ax[0] - nx * ax[2], nx * ax[1] - ny * ax[0]];
-    if (Math.abs(nz) < 1 - 1e-9) warn(`${what(e)}: drawn on a tilted plane (extrusion ${nx.toFixed(3)}, ${ny.toFixed(3)}, ${nz.toFixed(3)}); projected onto the plan`);
+    if (Math.abs(nz) < 1 - 1e-9) warn('DXF_TILTED', ent(e, { extrusion: [nx, ny, nz].map((v) => v.toFixed(3)) }), `${what(e)}: drawn on a tilted plane (extrusion ${nx.toFixed(3)}, ${ny.toFixed(3)}, ${nz.toFixed(3)}); projected onto the plan`);
     const oz = num(e, elevationCode, 0) * k;
     return {
       point: (p: [number, number]): [number, number] => [p[0] * ax[0] + p[1] * ay[0] + oz * nx, p[0] * ax[1] + p[1] * ay[1] + oz * ny],
@@ -638,7 +753,8 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     if (opts.stableIds) stationKeys.push(key(e, [s.at]));
   };
   for (const e of entities) {
-    if (convLayer.test(e.layer)) {
+    const as = role(e.layer);
+    if (as === 'conveyor') {
       if (e.type === 'LINE') piece(e, [[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]]);
       else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') piece(e, plan(polylineOcs(e), polyline(e, k)));
       // An ARC is always stored counter-clockwise, whatever way the belt runs: let the join turn it round.
@@ -647,12 +763,12 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
         const r = num(e, 40);
         if (!(r > 0)) {
           if (Number.isNaN(r)) nan(e, [[NaN, NaN]]);
-          else warn(`${what(e)}: radius ${r} must be > 0, skipped`);
+          else skip('DXF_BAD_RADIUS', ent(e, { radius: r }), `${what(e)}: radius ${r} must be > 0, skipped`);
           continue;
         }
         piece(e, plan(ocs(e, 30), arcPoints(num(e, 10) * k, num(e, 20) * k, r * k, num(e, 50), num(e, 51))), true);
       }
-    } else if (stLayer.test(e.layer)) {
+    } else if (as === 'station') {
       if (e.type === 'INSERT' || e.type === 'CIRCLE' || e.type === 'POINT') {
         // A POINT is in world coordinates; a CIRCLE's centre and an INSERT's base point are in the OCS.
         const o = e.type === 'POINT' ? null : ocs(e, 30);
@@ -661,15 +777,26 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
       } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
         const p = plan(polylineOcs(e), polyline(e, k));
         if (!p.length) {
-          warn(`${what(e)}: a polyline with no points, skipped`);
+          skip('DXF_EMPTY_POLYLINE', ent(e), `${what(e)}: a polyline with no points, skipped`);
           continue;
         }
         station(e, { at: footprintCentre(p) });
       }
     }
   }
-  if (notNumbers) warn(`${notNumbers} entities skipped for coordinates that are not numbers`);
+  if (notNumbers) warn('DXF_NOT_NUMBERS_COUNT', { count: notNumbers }, `${notNumbers} entities skipped for coordinates that are not numbers`);
   const lines = joinPieces(pieces, 0.05);
+  opts.onReport?.({
+    entities: entities.length,
+    pieces: pieces.length,
+    conveyors: lines.length,
+    piecesPerConveyor: lines.map((l) => l.pieces),
+    joined: pieces.length - lines.length,
+    stations: stations.length,
+    skipped,
+    layers: roles,
+    warnings,
+  });
   if (!opts.stableIds) return { conveyors: lines.map((l) => ({ points: l.points })), stations };
   const taken = new Set<string>();
   const unique = (id: string) => {
@@ -791,12 +918,12 @@ interface Piece {
  * turned round to join, so a clockwise bend links up too. A join is only made
  * when it is the only one possible at that end.
  */
-function joinPieces(pieces: Piece[], tol: number): { points: [number, number][]; key?: string }[] {
+function joinPieces(pieces: Piece[], tol: number): { points: [number, number][]; key?: string; pieces: number }[] {
   // Seed with directed pieces first, so their direction decides the arcs'.
   const left = pieces.map((p) => ({ points: [...p.points], reversible: !!p.reversible, key: p.key }));
   left.sort((a, b) => Number(a.reversible) - Number(b.reversible));
   type P = (typeof left)[number];
-  const out: { points: [number, number][]; key?: string }[] = [];
+  const out: { points: [number, number][]; key?: string; pieces: number }[] = [];
   const near = (a: [number, number], b: [number, number]) => dist(a, b) <= tol;
   const first = (p: { points: [number, number][] }) => p.points[0]!;
   const last = (p: { points: [number, number][] }) => p.points[p.points.length - 1]!;
@@ -878,7 +1005,7 @@ function joinPieces(pieces: Piece[], tol: number): { points: [number, number][];
       for (let j = i ? 1 : 0; j < part.length; j++) points.push(part[j]!);
     });
     for (const part of after) for (const p of part) points.push(p);
-    out.push({ points, key });
+    out.push({ points, key, pieces: 1 + before.length + after.length });
   }
   return out;
 }

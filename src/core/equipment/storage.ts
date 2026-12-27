@@ -5,11 +5,52 @@ import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Activity, ActivityWork, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, assertBounded, assertType, assertSizes, checkPolicy, warnUnknownKeys } from './check.js';
-import { SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { BAND_KEYS, SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { type AisleLimits, TimeSplit, aisleLimits } from './storage-limits.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
   handlingTime: number;
+  /**
+   * An aisle's shuttle only (since 1.4; docs/equipment.md, "Shuttles that serve several levels"): each shuttle serves
+   * a band of this many adjacent levels, counted from the bottom (the top band may be shorter). Default 1, a shuttle
+   * per level.
+   */
+  levels?: number;
+  /** An aisle's shuttle only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
+  bands?: [number, number][];
+  /**
+   * An aisle's shuttle only (since 1.4): how a shuttle changes level within its band. "lift": it rides the aisle's
+   * lift. "climb": it climbs the rack where it stands (`climbSpeed`, `climbAccel`). Default "lift".
+   */
+  change?: 'lift' | 'climb';
+  /**
+   * An aisle's shuttle only (since 1.4): seconds to get on or off the lift when it changes level, or (`change:
+   * "climb"`) to latch onto the level it climbed to. Default 5.
+   */
+  changeTime?: number;
+  /** An aisle's shuttle only, with `change: "climb"` (since 1.4): climbing top speed in m/s. Default 1 (an assumption: docs/defaults.md). */
+  climbSpeed?: number;
+  /** An aisle's shuttle only, with `change: "climb"` (since 1.4): climbing acceleration and deceleration in m/s². Default 1 (an assumption). */
+  climbAccel?: number;
+  /**
+   * An aisle's shuttle only (since 1.4): shuttles in each band, at most its levels; no two are ever on one level (each
+   * holds a lock on its level, and a climbing one on every level it passes). Default 1.
+   */
+  perBand?: number;
+  /**
+   * An aisle's shuttle only, with `change: "lift"` (since 1.4; docs/equipment.md, "A lift for shuttles only"): a
+   * dedicated lift at one end of the aisle that carries shuttles changing level and never loads; shuttles book it in
+   * place of the aisle's lifts. `speed` and `accel` default to the aisle's `lift`, `transferTime` (seconds to get on or
+   * off it) to `changeTime`, `position` to "front-end" (by the load lifts; "far-end": beyond the rack's far end). Left out,
+   * shuttles ride the aisle's lifts.
+   */
+  changeLift?: { speed?: number; accel?: number; transferTime?: number; position?: 'front-end' | 'far-end' };
+  /**
+   * An aisle's shuttle only (since 1.4; docs/equipment.md, "Racks more than one load deep"): extra seconds per position
+   * deeper, at each end of a move to or from a slot (the telescope reaching in). Default 0.
+   */
+  deepTime?: number;
 }
 
 /** A level an inbound load can go to, with the slot the built-in rule would use there. */
@@ -50,6 +91,69 @@ export interface StoragePolicy {
    * null to wait. Built-in: alternate store and retrieve, requests in order.
    */
   shuttle?(obs: ShuttleDecision, ctx: DecisionContext): 'store' | number | null | undefined;
+  /**
+   * With front lanes (`front`): whether a load that entered at lane `from` and whose `dest` is reached from lane `to`
+   * passes through without being stored. Return false to store it instead (to buffer it); asked once, when the load
+   * enters. Built-in: it passes through.
+   */
+  passThrough?(obs: { aisle: StorageAisle; load: Load; from: string; to: string }, ctx: DecisionContext): boolean | undefined;
+}
+
+/** One front lane of an aisle (`StorageAisleOptions.front`): a conveyor at the front at its own height. */
+export interface FrontLaneOptions {
+  /** Height of the lane in metres, in the aisle's frame (as `transferHeight`): 0 up to the top of the rack. */
+  height: number;
+  /** "in": loads enter the aisle here; "out": they leave here; "both": either (an in-feed and, opposite, an out-feed). */
+  role: 'in' | 'out' | 'both';
+  /** The aisle lift that serves this lane (an index, from 0; with `lifts: 2`, 0 is the in lift and 1 the out lift). Default: every lift whose role fits. */
+  lift?: number;
+  /** The side (+1 or −1 on the aisle's local z) the lane is on; for "both", its in-feed (the out-feed is opposite). Default: the side of its lift (`inSide` for in, the other side for out). */
+  inSide?: 1 | -1;
+  /** Metres along the aisle from the lift to the lane's first place. Default: as `feedX` gives (0.8 without it). */
+  distance?: number;
+  /** Queue places on the lane, each way. Default `queueCapacity`. */
+  queueCapacity?: number;
+  /** Where loads leaving at this lane go. Default: the aisle's `output`. Can be set later (`aisle.front[k].output`). */
+  output?: FlowNode;
+}
+
+/** A front lane of a built aisle (`aisle.front`). */
+export interface AisleFrontLane {
+  /** "F1", "F2", … */
+  readonly name: string;
+  readonly height: number;
+  readonly role: 'in' | 'out' | 'both';
+  readonly lift?: number;
+  /** Where tracks hand loads in at this lane, id "<aisle>.F<k>.in" (null for an "out" lane). */
+  readonly port: FlowNode | null;
+  /** Where loads leaving at this lane go (undefined: the aisle's `output`). */
+  output: FlowNode | undefined;
+  /** Loads waiting on the lane's in-feed and out-feed now. */
+  readonly waiting: { in: number; out: number };
+  /** Loads that entered at this lane and left at another without being stored, by that lane's name. */
+  readonly passedTo: Readonly<Record<string, number>>;
+}
+
+/**
+ * Where one shuttle of an aisle is, for drawing (`aisle.shuttleStates()`, since 1.4), in the aisle's frame: `x` along
+ * the aisle, `y` the height of the level its deck runs on (between levels while it climbs or rides a lift), `z` across.
+ */
+export interface AisleShuttleState {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** The level it is on (while it changes level, the one it left). */
+  readonly level: number;
+}
+
+/** One shuttle of an aisle whose shuttles serve several levels (`aisle.shuttleBands`, since 1.4). */
+export interface AisleShuttleBand {
+  /** The levels it serves, [from, to] inclusive. */
+  readonly band: readonly [number, number];
+  /** The level it is on now (the one it is going to, while it rides the lift). */
+  readonly level: number;
+  /** Level changes it has made. */
+  readonly changes: number;
 }
 
 /** What a lift sequencing policy sees. */
@@ -94,7 +198,10 @@ export interface StorageAisleOptions {
   levels?: number;
   /** Bays along the aisle, per side. Default 20. */
   bays?: number;
-  /** Loads per bay per side: 1 single-deep, 2 double-deep. Default 1. */
+  /**
+   * Loads per bay per side: 1 single-deep, 2 double-deep. Default 1. Since 1.4 up to 8 (docs/equipment.md, "Racks more
+   * than one load deep"); the type stays `1 | 2` within 1.x, so cast a deeper one (`depth: 3 as number as 2`).
+   */
   depth?: 1 | 2;
   /** Bay length along the aisle in metres. Default 0.75. */
   bayPitch?: number;
@@ -129,7 +236,12 @@ export interface StorageAisleOptions {
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it (a front that moves totes sideways). Default false: it turns where it enters the rack's buffers. */
   frontCrosswise?: boolean;
-  /** Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 3 s. */
+  /**
+   * Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 3 s. Since 1.4, also the levels each shuttle serves
+   * (`levels` or `bands`) and how it changes level (`change`, `changeTime`): docs/equipment.md, "Shuttles that serve
+   * several levels". Those need the banded-shuttle module, which the Node entry (the CLI and the npm package) loads;
+   * in the standalone scripts (openflow3d.js, the workers, the pages) an aisle with them throws.
+   */
   shuttle?: Partial<HandlerSpec>;
   /** Lift motion and handling. Defaults: 3 m/s, 2 m/s², 1.5 s. */
   lift?: Partial<HandlerSpec>;
@@ -149,6 +261,26 @@ export interface StorageAisleOptions {
   queueCapacity?: number;
   /** Where retrieved loads are sent. */
   output?: FlowNode;
+  /**
+   * Where a new load goes (since 1.4; docs/equipment.md, "Racks more than one load deep"). "front-first": the first
+   * lane from the front of the aisle with room, as deep in it as it can reach. "by-class": by `load.data.class` (A, B or
+   * C): A loads in front positions near the lift, C loads in rear positions far from it, B (and loads with none) as
+   * "front-first". "same-sku": a lane whose loads all have the load's `data.sku`, else an empty lane, else as
+   * "front-first". Default "front-first".
+   */
+  placement?: 'front-first' | 'by-class' | 'same-sku';
+  /**
+   * Where a load in front of a deeper one being retrieved is moved to (since 1.4): "first", the first free place on
+   * the level from the front of the aisle; "nearest", the free place nearest it (ties to the lower slot). Default
+   * "first".
+   */
+  rehandleTo?: 'first' | 'nearest';
+  /**
+   * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (docs/equipment.md,
+   * "Front lanes at several heights"). The aisle's own lifts reach every lane. Needs the front-lane module, which
+   * `openflow3d` (and the worker.js and worker-extra.js scripts) load; without it an aisle with `front` throws.
+   */
+  front?: FrontLaneOptions[];
   onStored?: (load: Load, sim: Simulation) => void;
   onRetrieved?: (load: Load, sim: Simulation) => void;
   /** Decisions to replace (docs/policies.md). */
@@ -181,6 +313,7 @@ interface Lift {
   readonly role: 'both' | 'in' | 'out';
   readonly z: number;
   readonly busy: BusyTracker;
+  readonly split: TimeSplit;
   active: boolean;
   preferOut: boolean;
   down: boolean;
@@ -189,6 +322,7 @@ interface Lift {
 interface Shuttle {
   readonly mover: Mover;
   readonly busy: BusyTracker;
+  readonly split: TimeSplit;
   readonly retrieveQueue: Load[];
   active: boolean;
   preferRetrieve: boolean;
@@ -215,6 +349,17 @@ const LIFT_PITCH = 0.65;
 const QUEUE_SPEED = 0.5;
 
 /**
+ * @internal Set by storage-front.ts, storage-bands.ts and storage-deep.ts when they are loaded, so scripts that never
+ * need front lanes, banded shuttles or racks more than two deep leave them out.
+ */
+export const aisleExtensions: {
+  front?: (aisle: StorageAisle, lanes: readonly FrontLaneOptions[]) => void;
+  bands?: (aisle: StorageAisle, shuttle: Partial<HandlerSpec>) => void;
+  /** storage-deep.ts: racks more than two deep, `placement`, `rehandleTo` and `shuttle.deepTime`. */
+  deep?: (aisle: StorageAisle, opts: StorageAisleOptions) => void;
+} = {};
+
+/**
  * An automated storage aisle: a rack on both sides, one shuttle per level, one or
  * two lifts at the front, in-rack buffers between lifts and shuttles, and infeed
  * and outfeed queues at conveyor height.
@@ -226,6 +371,8 @@ const QUEUE_SPEED = 0.5;
  * one is free, and retrieving a deep load first moves the load in front of it
  * to another slot on the same level (counted in `<id>.relocations`). New loads
  * never take a level's last free slot, so there is always one to move it to.
+ * Racks up to 8 deep, `placement`, `rehandleTo` and `shuttle.deepTime` (since
+ * 1.4): docs/equipment.md, "Racks more than one load deep".
  *
  * Failures: `setShuttleDown(level)` stops one level (the others carry on);
  * `setLiftDown(i)` parks a lift at the bottom and any remaining lift serves
@@ -255,6 +402,15 @@ export class StorageAisle implements FlowNode {
   readonly liftLoads: number;
   /** Where retrieved loads are sent. Can be set after construction. */
   output: FlowNode | undefined;
+  /** The front lanes, when given (`StorageAisleOptions.front`). */
+  declare readonly front?: readonly AisleFrontLane[];
+  /** With shuttles that serve several levels (`shuttle.levels` or `shuttle.bands`): each shuttle, from the bottom band. */
+  declare readonly shuttleBands?: readonly AisleShuttleBand[];
+  /**
+   * With shuttles that climb the rack (`shuttle.change: "climb"`, since 1.4): metres climbed upwards so far by shuttles
+   * arriving at `level` (a climb is counted on the level it ends at). Energy counts `perMetreUp` for each.
+   */
+  declare readonly climbedTo?: (level: number) => number;
   private downFlag = false;
   /**
    * True while the whole aisle is failed. Routing avoids it. Setting it directly works like
@@ -309,6 +465,12 @@ export class StorageAisle implements FlowNode {
   private reservedCount = 0;
   /** Loads on a shuttle between two slots: stored, but in none (the place they go to is reserved). */
   private aloft = 0;
+  // What limits the aisle (storage-limits.ts): read-only bookkeeping.
+  private readonly startedAt: number;
+  private readonly inSplit: TimeSplit;
+  private readonly outSplit: TimeSplit;
+  private readonly storedBy: number[];
+  private readonly retrievedBy: number[];
 
   /** The policy in use, if any (`StorageAisleOptions.policy`). */
   readonly policy: StoragePolicy | null;
@@ -325,8 +487,8 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
-    for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy', 'placement', 'rehandleTo']);
+    for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])]);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
     assertFinite(id, 'yaw', opts.yaw);
@@ -338,7 +500,7 @@ export class StorageAisle implements FlowNode {
     for (const h of ['shuttle', 'lift'] as const) if (opts[h] !== undefined && (opts[h] === null || typeof opts[h] !== 'object')) throw new TypeError(`"${id}": ${h} must be { speed?, accel?, handlingTime? }`);
     assertType(id, 'onStored', opts.onStored, 'function');
     assertType(id, 'onRetrieved', opts.onRetrieved, 'function');
-    if (opts.depth !== undefined && opts.depth !== 1 && opts.depth !== 2) throw new Error(`"${id}": depth must be 1 or 2 (got ${opts.depth})`);
+    assertBounded(id, 'depth', opts.depth, 1, 8);
     if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
     for (const k of ['bayPitch', 'slotDepth', 'levelHeight', 'tierHeight', 'aisleWidth'] as const) assertPositive(id, k, opts[k]);
     assertBounded(id, 'tiers', opts.tiers, 1, 8);
@@ -353,7 +515,7 @@ export class StorageAisle implements FlowNode {
       assertPositive(id, `${h}.accel`, opts[h]?.accel);
       assertNonNegative(id, `${h}.handlingTime`, opts[h]?.handlingTime);
     }
-    this.policy = checkPolicy((m) => sim.warn(m), `StorageAisle "${id}"`, id, opts.policy, ['store', 'retrieve', 'lift', 'shuttle']);
+    this.policy = checkPolicy((m) => sim.warn(m), `StorageAisle "${id}"`, id, opts.policy, ['store', 'retrieve', 'lift', 'shuttle', 'passThrough']);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = opts.levels ?? 8;
     this.bays = opts.bays ?? 20;
@@ -393,6 +555,11 @@ export class StorageAisle implements FlowNode {
     this.outBuf = Array.from({ length: this.levels }, () => []);
     this.inBufReserved = new Array<number>(this.levels).fill(0);
     this.outBufReserved = new Array<number>(this.levels).fill(0);
+    this.startedAt = sim.time;
+    this.inSplit = new TimeSplit(sim.time);
+    this.outSplit = new TimeSplit(sim.time);
+    this.storedBy = Array.from({ length: this.levels }, () => 0);
+    this.retrievedBy = Array.from({ length: this.levels }, () => 0);
 
     const liftCount = opts.lifts ?? 1;
     const mkLift = (role: Lift['role'], z: number): Lift => ({
@@ -400,6 +567,7 @@ export class StorageAisle implements FlowNode {
       role,
       z,
       busy: new BusyTracker(sim.time),
+      split: new TimeSplit(sim.time),
       active: false,
       preferOut: false,
       down: false,
@@ -409,12 +577,29 @@ export class StorageAisle implements FlowNode {
     this.shuttleList = Array.from({ length: this.levels }, () => ({
       mover: new Mover(this.handoverX, this.shuttleSpec),
       busy: new BusyTracker(sim.time),
+      split: new TimeSplit(sim.time),
       retrieveQueue: [],
       active: false,
       preferRetrieve: true,
       down: false,
     }));
     sim.add(this);
+    if (opts.front !== undefined) {
+      const f = aisleExtensions.front;
+      if (!f) throw new Error(`"${id}": front lanes are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)`);
+      f(this, opts.front);
+    }
+    const sb = opts.shuttle;
+    if (opts.depth! > 2 || opts.placement || opts.rehandleTo || sb?.deepTime !== undefined) {
+      const f = aisleExtensions.deep;
+      if (!f) throw new Error(`"${id}": racks more than two deep, placement, rehandleTo and shuttle.deepTime are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)`);
+      f(this, opts);
+    }
+    if (sb && BAND_KEYS.some((k) => sb[k] !== undefined)) {
+      const f = aisleExtensions.bands;
+      if (!f) throw new Error(`"${id}": shuttles that serve several levels are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)`);
+      f(this, sb);
+    }
   }
 
   // ------------------------------------------------------------ geometry
@@ -539,6 +724,22 @@ export class StorageAisle implements FlowNode {
     return this.shuttleList.map((s) => s.mover.positionAt(t));
   }
 
+  /**
+   * Each shuttle, for drawing (since 1.4): one per level, or with shuttles that serve several levels one per shuttle in
+   * `shuttleBands` order, climbing the rack or riding a lift between levels.
+   */
+  shuttleStates(): AisleShuttleState[] {
+    return this.shuttlePositions().map((x, level) => ({ x, y: this.levelY(level), z: 0, level }));
+  }
+
+  /**
+   * The lift for shuttles only (`shuttle.changeLift`, since 1.4), for drawing: where it stands along the aisle and the
+   * height of the level its deck is at, in the aisle's frame; null without one.
+   */
+  shuttleLiftState(): { x: number; y: number } | null {
+    return null;
+  }
+
   /** Seconds a lift has been busy so far. */
   liftBusyTime(i: number): number {
     return this.liftList[i]?.busy.busyTime(this.sim.time) ?? 0;
@@ -559,7 +760,32 @@ export class StorageAisle implements FlowNode {
     return s ? s.busy.utilisation(this.sim.time) : 0;
   }
 
-  /** Where a load is inside this aisle (or null if it is not here). */
+  /**
+   * What limits the aisle so far: each shuttle's, lift's and front place's time split into busy, blocked, starved,
+   * waiting and down; each group's score (busy plus blocked share of its most active member); `limitedBy`, the group
+   * with the highest score and any other within `margin` (default 0.05, five percentage points), or `['work']` when
+   * none is busy or blocked half the time; and storages and retrievals per hour per level and per shuttle
+   * (docs/equipment.md, "What limits an aisle").
+   */
+  limits(opts: { margin?: number } = {}): AisleLimits {
+    const t = this.sim.time;
+    return aisleLimits({
+      aisle: this.id, elapsed: t - this.startedAt, margin: opts.margin,
+      shuttles: this.shuttleList.map((s) => s.split.read(t)), lifts: this.liftList.map((l) => l.split.read(t)),
+      infeed: this.inSplit.read(t), outfeed: this.outSplit.read(t),
+      stored: this.storedBy.slice(), retrieved: this.retrievedBy.slice(),
+    });
+  }
+
+  /**
+   * With front lanes (since 1.4): the name of the lane ("F2") whose in- or out-feed `load` is on, where `locate` says
+   * `infeed` or `outfeed`; else null.
+   */
+  laneOf(_load: Load): string | null {
+    return null;
+  }
+
+  /** Where a load is inside this aisle (or null if it is not here). With front lanes, `index` is the place on its lane (`laneOf`). */
   locate(load: Load): AisleSpot | null {
     const s = this.spot.get(load);
     if (!s) return null;
@@ -953,11 +1179,26 @@ export class StorageAisle implements FlowNode {
   // ------------------------------------------------------------ dispatching
 
   private dispatch(): void {
-    for (const lift of this.liftList) if (!lift.active && !lift.down) this.dispatchLift(lift);
+    const t = this.sim.time;
+    for (const lift of this.liftList) {
+      if (!lift.active && !lift.down) this.dispatchLift(lift);
+      else if (!lift.active) lift.split.set(t, 'down');
+    }
     for (let lv = 0; lv < this.levels; lv++) {
       const sh = this.shuttleList[lv] as Shuttle;
       if (!sh.active && !sh.down) this.dispatchShuttle(sh, lv);
+      else if (!sh.active) sh.split.set(t, 'down');
     }
+    this.trackFront();
+  }
+
+  /** The infeed waits while it holds loads; the outfeed is blocked while `output` won't take its first load, busy while that place clears. */
+  private trackFront(): void {
+    const t = this.sim.time;
+    this.inSplit.set(t, this.infeed.length ? 'waiting' : 'starved');
+    if (this.outfeed.length) this.outSplit.set(t, 'blocked');
+    else if (t < this.outClearAt) this.outSplit.set(t, 'busy', this.outClearAt);
+    else this.outSplit.set(t, 'starved');
   }
 
   /** Announce a shuttle's or a lift's move of `load` within the aisle. */
@@ -1069,14 +1310,19 @@ export class StorageAisle implements FlowNode {
     }
     const canIn = inProbe;
     const canOut = outLevels.length > 0;
-    if (!canIn && !canOut) return;
+    if (!canIn && !canOut) {
+      // waiting: a load on the infeed with no level to go to yet, or loads in the out-buffers and no room at the outfeed
+      const wait = (role !== 'out' && this.infeed.some((l) => !this.claimed.has(l))) || (role !== 'in' && outRoom <= 0 && this.outBuf.some((b) => b.some((l) => !this.claimed.has(l))));
+      lift.split.set(this.sim.time, wait ? 'waiting' : 'starved');
+      return;
+    }
     let doOut = canOut && (!canIn || lift.preferOut);
     if (this.policy?.lift) {
       const pick = this.policy.lift(
         { aisle: this, lift: liftIdx, role, height: y, canIn, canOut, infeedWaiting: this.infeed.filter((l) => !this.claimed.has(l)).length, outLevels: outLevels.slice(), alternate: doOut ? 'out' : 'in' },
         this.context('lift'),
       );
-      if (pick === null) return;
+      if (pick === null) return lift.split.set(this.sim.time, 'waiting');
       if (pick !== undefined) {
         if ((pick === 'out' && !canOut) || (pick === 'in' && !canIn) || (pick !== 'in' && pick !== 'out')) throw new Error(`${this.id}: lift policy chose "${String(pick)}", which is not possible now`);
         doOut = pick === 'out';
@@ -1085,6 +1331,7 @@ export class StorageAisle implements FlowNode {
     lift.preferOut = !doOut;
     lift.active = true;
     lift.busy.set(this.sim.time, true);
+    lift.split.set(this.sim.time, 'busy');
     const h = this.liftSpec.handlingTime;
 
     if (!doOut) {
@@ -1176,6 +1423,7 @@ export class StorageAisle implements FlowNode {
             }, picks.map((x) => x.load));
             this.liftDone(lift);
             this.releaseOutfeed();
+            this.trackFront();
           });
         });
         return;
@@ -1186,8 +1434,13 @@ export class StorageAisle implements FlowNode {
       // at feedX), it takes nothing there until the outfeed is empty and its last load has moved clear
       const shared = Math.abs(this.levelY(level) + this.slotOffset - this.transferHeight) < 0.3 && Math.abs(this.liftX - this.feedX) < BUFFER_PITCH && Math.abs(lift.z + this.inZ) < 0.3;
       const clear = (go: () => void): void => {
-        if (shared && (this.outfeed.length > 0 || this.sim.time < this.outClearAt)) this.after(Math.max(0.05, this.outClearAt - this.sim.time), () => clear(go));
-        else go();
+        if (shared && (this.outfeed.length > 0 || this.sim.time < this.outClearAt)) {
+          lift.split.set(this.sim.time, 'blocked');
+          this.after(Math.max(0.05, this.outClearAt - this.sim.time), () => clear(go));
+        } else {
+          lift.split.set(this.sim.time, 'busy');
+          go();
+        }
       };
       this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => clear(() => {
         this.note(on, 'reached');
@@ -1212,6 +1465,7 @@ export class StorageAisle implements FlowNode {
   private liftDone(lift: Lift): void {
     lift.active = false;
     lift.busy.set(this.sim.time, false);
+    lift.split.set(this.sim.time, 'starved');
     if (lift.down) this.park(lift);
     this.dispatch();
   }
@@ -1256,6 +1510,8 @@ export class StorageAisle implements FlowNode {
     const canRetrieve = sh.retrieveQueue.length > 0 && outRoom && !stuck;
     const canStore = !!inbound;
     if (!canRetrieve && !canStore) {
+      // waiting: requests it cannot serve yet (out-buffer full, deep loads walled in); else starved
+      sh.split.set(this.sim.time, sh.retrieveQueue.length ? 'waiting' : 'starved');
       this.compact(sh, level);
       return;
     }
@@ -1265,7 +1521,7 @@ export class StorageAisle implements FlowNode {
         { aisle: this, level, canStore, canRetrieve, inbound: inbound ?? null, retrieveQueue: sh.retrieveQueue.slice(), alternate: doRetrieve ? 'retrieve' : 'store' },
         this.context('shuttle'),
       );
-      if (pick === null) return;
+      if (pick === null) return sh.split.set(this.sim.time, 'waiting');
       if (pick !== undefined) {
         if (pick === 'store') {
           if (!canStore) throw new Error(`${this.id}: shuttle policy chose to store on level ${level}, but nothing is waiting`);
@@ -1280,6 +1536,7 @@ export class StorageAisle implements FlowNode {
     sh.preferRetrieve = !doRetrieve;
     sh.active = true;
     sh.busy.set(this.sim.time, true);
+    sh.split.set(this.sim.time, 'busy');
     const h = this.shuttleSpec.handlingTime;
 
     if (!doRetrieve && inbound) {
@@ -1309,6 +1566,7 @@ export class StorageAisle implements FlowNode {
               this.spot.set(load, { k: 'slot', slot });
               load.log(this.sim.time, this.id, 'stored');
               this.sim.metrics.mark(`${this.id}.stored`, this.sim.time);
+              this.storedBy[level]!++;
               this.opts.onStored?.(load, this.sim);
               this.shuttleDone(sh);
             });
@@ -1325,6 +1583,7 @@ export class StorageAisle implements FlowNode {
       this.requested.delete(load);
       sh.active = false;
       sh.busy.set(this.sim.time, false);
+      sh.split.set(this.sim.time, 'starved');
       this.dispatchShuttle(sh, level);
       return;
     }
@@ -1342,6 +1601,7 @@ export class StorageAisle implements FlowNode {
           q.unshift(blocker, load);
           sh.active = false;
           sh.busy.set(this.sim.time, false);
+          sh.split.set(this.sim.time, 'starved');
           this.dispatchShuttle(sh, level);
           return;
         }
@@ -1351,6 +1611,7 @@ export class StorageAisle implements FlowNode {
           sh.retrieveQueue.unshift(load);
           sh.active = false;
           sh.busy.set(this.sim.time, false);
+          sh.split.set(this.sim.time, 'waiting');
           return;
         }
         this.relocate(sh, level, front, to, () => this.retrieveFrom(sh, level, load, slot));
@@ -1377,6 +1638,7 @@ export class StorageAisle implements FlowNode {
         if (!load || this.reserved[front] || this.slots[back] || this.reserved[back] || this.requested.has(load)) continue;
         sh.active = true;
         sh.busy.set(this.sim.time, true);
+        sh.split.set(this.sim.time, 'busy');
         this.sim.metrics.inc(`${this.id}.compactions`);
         this.relocate(sh, level, front, back, () => this.shuttleDone(sh));
         return;
@@ -1438,6 +1700,7 @@ export class StorageAisle implements FlowNode {
             this.note(act, 'ended');
             this.outBufReserved[level] = (this.outBufReserved[level] as number) - 1;
             this.shifting(buf, () => { buf.push(load); this.spot.set(load, { k: 'outBuffer', level }); }, [load]);
+            this.retrievedBy[level]!++;
             this.shuttleDone(sh);
           });
         });
@@ -1448,6 +1711,7 @@ export class StorageAisle implements FlowNode {
   private shuttleDone(sh: Shuttle): void {
     sh.active = false;
     sh.busy.set(this.sim.time, false);
+    sh.split.set(this.sim.time, 'starved');
     this.dispatch();
   }
 }

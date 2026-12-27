@@ -15,6 +15,8 @@ import { type Strings, clock, defaultStrings, validLocale } from '../three/strin
 import type { SceneData } from './scene-data.js';
 import type { KpiUnit } from '../core/export.js';
 import { sceneWork } from './budget.js';
+// Aisles' front lanes, banded and climbing shuttles and deep racks, for every page script that runs a scenario.
+import './aisle-stages.js';
 
 const PALETTE = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x5c8a1f, 0x1f7a9c, 0xa8781a];
 

@@ -142,13 +142,22 @@ export const defaultEditorStrings: EditorStrings = {
   nothingToUndo: 'Nothing to undo',
 };
 
-/** The English text with the given entries in its place; `who` is named in errors. */
-export function editorStrings(given: Partial<EditorStrings> | undefined, who = 'LayoutEditor'): EditorStrings {
+/**
+ * The English text with the given entries in its place. An unknown key throws
+ * a RangeError, unless `ignoreUnknown` is true: then a host app's whole
+ * catalogue can be passed, and only the editor's keys are taken. `who` (or
+ * the string given instead of options) is named in errors.
+ */
+export function editorStrings(given: Partial<EditorStrings> | undefined, who?: string): EditorStrings;
+export function editorStrings(given: Partial<EditorStrings> | Record<string, unknown> | undefined, opts: { who?: string; ignoreUnknown?: boolean }): EditorStrings;
+export function editorStrings(given: Partial<EditorStrings> | Record<string, unknown> | undefined, opts: string | { who?: string; ignoreUnknown?: boolean } = 'LayoutEditor'): EditorStrings {
+  const { who = 'LayoutEditor', ignoreUnknown = false } = typeof opts === 'string' ? { who: opts } : opts;
   if (given === undefined) return defaultEditorStrings;
   if (!given || typeof given !== 'object' || Array.isArray(given)) throw new TypeError(`${who}: strings must be an object of key: text, got ${String(given)}`);
   const out = { ...defaultEditorStrings } as Record<string, unknown>;
   for (const [k, v] of Object.entries(given)) {
     const was = (defaultEditorStrings as unknown as Record<string, unknown>)[k];
+    if (was === undefined && ignoreUnknown) continue;
     if (was === undefined) throw new RangeError(`${who}: strings.${k} is not an editor string (see EditorStrings)`);
     if (v === undefined) continue;
     if (typeof v !== typeof was) throw new TypeError(`${who}: strings.${k} must be ${typeof was === 'function' ? 'a function' : typeof was === 'object' ? 'an object of type: name' : 'text'}, got ${typeof v}`);

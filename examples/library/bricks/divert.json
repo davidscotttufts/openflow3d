@@ -1,0 +1,159 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "divert",
+  "version": "1.0.0",
+  "title": "Divert, side exit at 90°",
+  "description": "One belt onto two: straight on, and off to the side round a quarter turn. A load goes the way that leads to its destination. Invented figures (an assumption), not any maker's equipment.",
+  "category": "conveyor",
+  "tags": [
+    "conveyor",
+    "divert"
+  ],
+  "keywords": [
+    "junction",
+    "split",
+    "sort"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "speed": {
+        "type": "number",
+        "title": "Speed (m/s)",
+        "default": 1,
+        "minimum": 0.1,
+        "maximum": 3
+      }
+    }
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Divert",
+    "nodes": [
+      {
+        "type": "track",
+        "id": "in",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 1.5
+            }
+          ]
+        },
+        "speed": 1,
+        "exits": [
+          "straight",
+          "side"
+        ]
+      },
+      {
+        "type": "track",
+        "id": "straight",
+        "path": {
+          "start": [
+            1.5,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 1.5
+            }
+          ]
+        },
+        "speed": 1
+      },
+      {
+        "type": "track",
+        "id": "side",
+        "path": {
+          "start": [
+            1.5,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "arc": [
+                1,
+                90
+              ]
+            }
+          ]
+        },
+        "speed": 1
+      }
+    ]
+  },
+  "bind": [
+    {
+      "pointer": "/fragment/nodes/0/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/fragment/nodes/1/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/fragment/nodes/2/speed",
+      "param": "speed"
+    }
+  ],
+  "ports": [
+    {
+      "id": "in",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "in"
+    },
+    {
+      "id": "out",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        3,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "straight"
+    },
+    {
+      "id": "side",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        2.5,
+        0.8,
+        1
+      ],
+      "heading": 90,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "side"
+    }
+  ],
+  "models": []
+}

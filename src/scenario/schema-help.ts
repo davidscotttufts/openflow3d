@@ -5,6 +5,9 @@
 // `scenarioJsonSchema` stays as released and the no-bundler tools script
 // (which carries the bare schema for the editor) stays small.
 
+import { BANDS, BAND_SHAPES, LIFT_GROUPS } from './limits.js';
+import { fullSchema } from './schema.js';
+
 const SECONDS_DIST = 'a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …)';
 
 /** Top-level properties. */
@@ -42,7 +45,11 @@ const LOAD: Record<string, string> = {
   height: 'Height in metres. Default 0.3.',
   color: '"#rrggbb", or a number 0xRRGGBB.',
   data: 'Free-form data carried by each load (e.g. { sku: "A1" }), copied to every load made.',
+  route:
+    'Stops to visit in order, 1 to 16, instead of dest: each a node id, or a list of ids from which one is drawn when the load is made. Stations and workstation ports ("<id>.order", "<id>.source") anywhere; a sink or any other node only as the last stop. dest is the current stop; it moves on when the stop is over (a station: processing ends; an order port: the order is complete; a source port: nothing more is picked from it). Counted per source as "<source>.stop<k>", with stats "<source>.leg<k>" and "<source>.at<k>".',
 };
+/** The shape of a load's `route` (since 1.4), which the compact schema leaves out. */
+const ROUTE = { type: 'array', minItems: 1, maxItems: 16, items: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }] } };
 
 /** Properties of a shuttle or lift (`shuttle`, `lift` of an aisle). */
 const HANDLER = (speed: number, accel: number, handling: number): Record<string, string> => ({
@@ -107,15 +114,28 @@ const NODES: Record<string, Record<string, string>> = {
     id: ID,
     position: '[x, y, z] in metres: the front centre of the aisle at floor level. The aisle runs along its local +x (turned by yaw).',
     yaw: YAW,
-    levels: 'Storage levels, each with its own shuttle: 1 to 200. Default 8.',
+    levels: 'Storage levels: 1 to 200. Default 8. Each has its own shuttle, unless shuttle.levels or shuttle.bands give a shuttle several.',
     bays: 'Bays along the aisle, per side: 1 to 5000. Default 20.',
-    depth: 'Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1.',
+    depth: 'Loads per bay per side: 1 (single-deep), 2 (double-deep), up to 8. Default 1.',
+    placement: 'Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: "front-first" (the first lane from the front with room), "by-class" (by the load\'s data.class: A in front positions near the lift, C in rear positions, B as front-first) or "same-sku" (a lane holding the load\'s data.sku only, else an empty one). Default "front-first".',
+    rehandleTo: 'Where a load in front of a deeper one being retrieved is moved: "first" (the first free place on the level from the front) or "nearest" (the nearest free place). Default "first".',
     lifts: '1 lift serving both directions, or 2 (one inbound, one outbound). Default 1.',
     bayPitch: 'Bay length along the aisle in metres. Default 0.75.',
     levelHeight: 'Vertical distance between levels in metres. Default 0.5.',
     firstLevel: 'Height of level 0 in metres. Default 0.6.',
     transferHeight: 'Height of the infeed and outfeed conveyors at the front, in metres. Default 0.8.',
-    shuttle: 'Shuttle motion and handling, per level.',
+    inSide: 'Side (1 or -1, local z) of the in-feed, in-buffers and in-lift; the out ones are opposite. Default -1.',
+    feedX: "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8.",
+    frontCrosswise: 'true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false.',
+    front: 'Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at transferHeight (no lane is needed there). Tracks feed lane k through the node "<aisle id>.F<k>.in"; the aisle\'s own lifts reach every lane. Default: one lane F1 at transferHeight, both ways.',
+    'front[].height': 'Height of the lane in metres, as transferHeight (the aisle\'s own y): from 0 to the top of the rack.',
+    'front[].role': '"in": loads enter here; "out": they leave here; "both": either.',
+    'front[].lift': 'The aisle lift that serves it, from 0 (with lifts 2, 0 is the in lift and 1 the out lift). Default: by role.',
+    'front[].inSide': 'Side (1 or -1, local z) of the lane; for "both", of its in-feed (its out-feed is opposite). Default: the side of its lift.',
+    'front[].distance': 'Metres along the aisle from the lift to the lane\'s first place. Default: as feedX gives (0.8 without it).',
+    'front[].queueCapacity': 'Queue places on the lane, each way. Default: the aisle\'s queueCapacity.',
+    'front[].output': 'Id of the node loads leaving at this lane go to. Default: the aisle\'s output.',
+    shuttle: 'Shuttle motion and handling, and the levels each shuttle serves (levels or bands; one each by default).',
     lift: 'Lift motion and handling.',
     output: 'Id of the node retrieved loads go to (usually a track).',
     fill: 'Stock at the start: count loads, or a share of the storage positions, spread over skus SKUs.',
@@ -123,6 +143,24 @@ const NODES: Record<string, Record<string, string>> = {
     'fill.share': 'Share of the storage positions to fill at the start, 0 to 1.',
     'fill.skus': 'Number of SKUs the stock is spread over, each one at least once before any twice; each load gets data.sku. Default: one SKU per load.',
     'fill.load': 'What the stored loads look like. Default kind "tote".',
+  },
+  lift: {
+    type: 'A vertical lift: a carriage between conveyor levels. Tracks feed level k (from 1) through the node "<lift id>.L<k>.in"; loads leave at a level\'s output.',
+    id: ID,
+    position: '[x, y, z] in metres: the foot of the mast. Loads pass along its local x.',
+    yaw: YAW,
+    levels: 'The levels, L1 first, each at its own height (any order).',
+    'levels[].height': 'Height of the level in metres (world y).',
+    'levels[].output': 'Id of the node loads leaving here go to. None: loads only board here.',
+    'levels[].to': 'Level ("L3") loads boarding here leave at when their dest does not decide. Default: the first other level with an output.',
+    carriage: 'Loads the carriage takes at once, and their pitch.',
+    'carriage.loads': '1 to 3, when they leave at the same level. Default 1.',
+    'carriage.pitch': 'Metres between loads on the carriage. Default 0.7.',
+    speed: 'Carriage top speed in m/s. Default 2.',
+    accel: 'Carriage acceleration and deceleration in m/s². Default 2.',
+    transferTime: 'Seconds to move one load onto or off the carriage. Default 1.5.',
+    queueCapacity: 'Loads that may wait at each level\'s inlet. Default 2.',
+    boardingWait: 'With room left on the carriage, wait up to this many seconds for the next load at its level. Default: none.',
   },
   source: {
     type: 'Makes new loads and puts them on its output.',
@@ -168,6 +206,8 @@ const NODES: Record<string, Record<string, string>> = {
     orderOutput: 'Id of the node complete order loads go to. Without one they are removed.',
     operator: 'Who picks, for display: "human" (default) or "robot".',
     operatorAt: "Where the operator (or robot) stands, [x, z] in metres in the station's own frame. Default [0.95, 0] ([0.75, 0] for a robot).",
+    passThrough:
+      'Let loads bound elsewhere pass (a station on a through lane): a load whose dest is set and is neither this workstation nor the port it enters goes straight to that port\'s output, with no pick, holding a place at the port until the output takes it. Counted in "<id>.passed", "<id>.passed.order" and "<id>.passed.source". Default false: every load that enters is worked on.',
   },
   fleet: {
     type: 'A fleet of vehicles (AMRs, AGVs, forklifts) that carry loads from pickups to dropoffs.',
@@ -249,7 +289,7 @@ const ORDERS: Record<string, string> = {
   'skus.zipf': 'Zipf exponent of SKU popularity: 0 = all equally popular, 1 = classic long tail. Default 1.',
   release: 'Goods-to-person release: totes with the SKUs an order needs are retrieved from the from aisles and sent to the to stations.',
   'release.from': 'Ids of the aisles totes are retrieved from.',
-  'release.to': 'Ids of the stations totes are sent to.',
+  'release.to': 'Ids of the stations or workstations totes are sent to. A workstation\'s totes go to its source port and keep that dest until it is finished with them.',
   'release.wip': 'Totes sent to a station and not yet picked (on the way or there), at most. Default 3.',
   'release.returnTo': 'Where a picked tote goes: "any" (default; the first open way back) or "origin" (the aisle it came from, needed with several aisles on one loop).',
   'release.aisleChoice': '"rotate" (default) spreads retrievals over aisles whose queues are equally short; "first" takes aisles in from order.',
@@ -324,8 +364,12 @@ function describeParts(s: Schema): void {
   if (typeof type === 'string') describe(s.properties!.type, `"${type}".`);
   for (const form of s.properties?.policy?.oneOf ?? []) describeAll(form, POLICY);
   for (const form of s.properties?.release?.properties?.policy?.oneOf ?? []) describeAll(form, POLICY);
-  for (const k of ['load', 'pallet', 'case']) if (s.properties?.[k]) describeAll(s.properties[k], LOAD);
-  if (s.properties?.fill?.properties?.load) describeAll(s.properties.fill.properties.load, LOAD);
+  // A load's route (since 1.4) is left out of the compact schema; it comes here.
+  for (const l of [s.properties?.load, s.properties?.pallet, s.properties?.case, s.properties?.fill?.properties?.load])
+    if (l) {
+      l.properties!.route = structuredClone(ROUTE) as Schema;
+      describeAll(l, LOAD);
+    }
   if (s.properties?.path) describeAll(s.properties.path, PATH);
   for (const v of Object.values(s.properties ?? {})) if (v.oneOf?.some((f) => f.properties?.exp)) describeDist(v);
 }
@@ -337,7 +381,7 @@ function describeParts(s: Schema): void {
  * are kept.
  */
 export function describeScenarioSchema<T extends object>(schema: T): T {
-  const s = JSON.parse(JSON.stringify(schema)) as Schema;
+  const s = fullSchema(schema) as Schema;
   describeAll(s, TOP);
   for (const node of s.properties?.nodes?.items?.oneOf ?? []) {
     const type = node.properties?.type?.const;
@@ -345,10 +389,14 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
     // `type` describes the node itself; the property is its own const.
     const { type: what, ...props } = NODES[type] ?? {};
     if (what) describe(node, what);
+    // A workstation's passThrough (since 1.4) is left out of the compact schema, like the aisle's band fields below.
+    if (type === 'workstation') node.properties!.passThrough = { type: 'boolean' } as Schema;
     describeAll(node, props);
     describeParts(node);
     if (type === 'aisle') {
-      describeAll(node.properties?.shuttle, HANDLER(2, 2, 3));
+      // The shuttle's band fields and the deep-rack fields (v1.4) are field detail in the compact schema (schema.ts):
+      // fullSchema put them back above, so schema/scenario-v1.json and scenario_schema with type "aisle" have them.
+      describeAll(node.properties?.shuttle, { ...HANDLER(2, 2, 3), ...BANDS });
       describeAll(node.properties?.lift, HANDLER(3, 2, 1.5));
     }
   }
@@ -361,5 +409,19 @@ export function describeScenarioSchema<T extends object>(schema: T): T {
   if (failure) describeParts(failure);
   describeAll(s.properties?.kpis?.items, KPI);
   describeAll(s.properties?.equipment?.items, EQUIPMENT);
+  // Lifts that share traffic (v1.4), left out of the compact schema: their module gives the shape when loaded.
+  if (LIFT_GROUPS.shape) (s.properties as Record<string, unknown>).liftGroups = structuredClone(LIFT_GROUPS.shape);
   return s as T;
+}
+
+/**
+ * @internal One node type's part of a described scenario schema (`scenario_schema` with `type`): every field with
+ * its detail and description, as schema/scenario-v1.json has it. Throws naming the types for one it doesn't have.
+ */
+export function nodeTypeSchema(described: object, type: unknown): object {
+  const list = ((described as Schema).properties?.nodes?.items?.oneOf ?? []) as Schema[];
+  const types = list.map((n) => n.properties?.type?.const).filter((t): t is string => typeof t === 'string');
+  const node = list.find((n) => n.properties?.type?.const === type);
+  if (!node) throw new Error(`type must be a node type: ${types.join(', ')} (got ${JSON.stringify(type)})`);
+  return node;
 }

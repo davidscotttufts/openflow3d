@@ -28,6 +28,11 @@ export interface PowerFigures {
   perMetre?: number;
   /** Joules for each time a vehicle picks a load up or sets one down. */
   perLift?: number;
+  /**
+   * Joules for each metre a shuttle climbs upwards (shuttles that climb the rack, `shuttle.change: "climb"`; since 1.4),
+   * on top of its `busy` watts while it climbs.
+   */
+  perMetreUp?: number;
   /** Vehicles with a battery (an operations fleet with `battery`): the battery's size in kWh. */
   batteryKWh?: number;
   /** Vehicles with a battery: the share of the energy from the grid that ends up in the battery, above 0 and at most 1. */
@@ -90,7 +95,7 @@ export interface EnergyIssue {
   message: string;
 }
 
-const FIGURES = ['busy', 'travel', 'idle', 'standby', 'perLoad', 'perMetre', 'perLift', 'batteryKWh', 'chargeEfficiency'] as const;
+const FIGURES = ['busy', 'travel', 'idle', 'standby', 'perLoad', 'perMetre', 'perLift', 'perMetreUp', 'batteryKWh', 'chargeEfficiency'] as const;
 const BATTERY = new Set(['batteryKWh', 'chargeEfficiency']);
 
 /**
@@ -100,17 +105,17 @@ const BATTERY = new Set(['batteryKWh', 'chargeEfficiency']);
  * Conveyor watts are per metre of conveyor.
  */
 export const DEFAULT_ENERGY_FIGURES: Readonly<Record<EnergyKind, Readonly<Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>> & Pick<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>>>> = Object.freeze({
-  conveyor: { busy: 40, travel: 0, idle: 20, standby: 1, perLoad: 50, perMetre: 0, perLift: 0 },
-  shuttle: { busy: 1500, travel: 0, idle: 100, standby: 90, perLoad: 2000, perMetre: 0, perLift: 0 },
-  lift: { busy: 6000, travel: 0, idle: 300, standby: 120, perLoad: 11000, perMetre: 0, perLift: 0 },
-  vehicle: { busy: 300, travel: 150, idle: 100, standby: 30, perLoad: 0, perMetre: 400, perLift: 6000, batteryKWh: 24, chargeEfficiency: 0.85 },
-  person: { busy: 1, travel: 1, idle: 0.3, standby: 0, perLoad: 0, perMetre: 0, perLift: 0 },
-  station: { busy: 500, travel: 0, idle: 100, standby: 20, perLoad: 0, perMetre: 0, perLift: 0 },
-  workstation: { busy: 800, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 },
-  sorter: { busy: 8000, travel: 0, idle: 4000, standby: 200, perLoad: 500, perMetre: 0, perLift: 0 },
-  palletizer: { busy: 5000, travel: 0, idle: 500, standby: 100, perLoad: 300, perMetre: 0, perLift: 0 },
-  dock: { busy: 1500, travel: 0, idle: 100, standby: 50, perLoad: 0, perMetre: 0, perLift: 0 },
-  other: { busy: 1000, travel: 0, idle: 100, standby: 50, perLoad: 0, perMetre: 0, perLift: 0 },
+  conveyor: { busy: 40, travel: 0, idle: 20, standby: 1, perLoad: 50, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  shuttle: { busy: 1500, travel: 0, idle: 100, standby: 90, perLoad: 2000, perMetre: 0, perLift: 0, perMetreUp: 1200 },
+  lift: { busy: 6000, travel: 0, idle: 300, standby: 120, perLoad: 11000, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  vehicle: { busy: 300, travel: 150, idle: 100, standby: 30, perLoad: 0, perMetre: 400, perLift: 6000, perMetreUp: 0, batteryKWh: 24, chargeEfficiency: 0.85 },
+  person: { busy: 1, travel: 1, idle: 0.3, standby: 0, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  station: { busy: 500, travel: 0, idle: 100, standby: 20, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  workstation: { busy: 800, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  sorter: { busy: 8000, travel: 0, idle: 4000, standby: 200, perLoad: 500, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  palletizer: { busy: 5000, travel: 0, idle: 500, standby: 100, perLoad: 300, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  dock: { busy: 1500, travel: 0, idle: 100, standby: 50, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 },
+  other: { busy: 1000, travel: 0, idle: 100, standby: 50, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 },
 });
 
 /**
@@ -124,8 +129,8 @@ export const DEFAULT_ENERGY_FIGURES: Readonly<Record<EnergyKind, Readonly<Requir
  * - `vehicle.forklift`: a battery counterbalance forklift with a 24 kWh battery.
  */
 export const VEHICLE_ENERGY_FIGURES: Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>> = Object.freeze({
-  'vehicle.robot': Object.freeze({ busy: 150, travel: 100, idle: 74, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, batteryKWh: 1.5, chargeEfficiency: 0.85 }),
-  'vehicle.forklift': Object.freeze({ busy: 7000, travel: 7000, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, batteryKWh: 24, chargeEfficiency: 0.85 }),
+  'vehicle.robot': Object.freeze({ busy: 150, travel: 100, idle: 74, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0, batteryKWh: 1.5, chargeEfficiency: 0.85 }),
+  'vehicle.forklift': Object.freeze({ busy: 7000, travel: 7000, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0, batteryKWh: 24, chargeEfficiency: 0.85 }),
 });
 
 /**
@@ -135,9 +140,9 @@ export const VEHICLE_ENERGY_FIGURES: Readonly<Record<VehicleEnergyKind, Readonly
  * lifting, a train's round), so their per-load figures are 0.
  */
 export const EXTRA_ENERGY_FIGURES: Readonly<Record<ExtraEnergyKind, Readonly<Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>>>>> = Object.freeze({
-  stacker: Object.freeze({ busy: 6000, travel: 0, idle: 500, standby: 50, perLoad: 0, perMetre: 0, perLift: 0 }),
-  cubegrid: Object.freeze({ busy: 150, travel: 0, idle: 74, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 }),
-  tugger: Object.freeze({ busy: 3000, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 }),
+  stacker: Object.freeze({ busy: 6000, travel: 0, idle: 500, standby: 50, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 }),
+  cubegrid: Object.freeze({ busy: 150, travel: 0, idle: 74, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 }),
+  tugger: Object.freeze({ busy: 3000, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, perMetreUp: 0 }),
 });
 
 /** Figures with every field set, as the meter uses them. */

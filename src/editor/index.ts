@@ -2,7 +2,7 @@
 // TypeScript with no DOM and no three.js, so it runs and is tested in Node.
 // The browser editor is in openflow3d/editor/three (mountLayoutEditor) and
 // openflow3d/editor/react (<LayoutEditor>). docs/editor.md
-export { LayoutModel, TrackDraft, emptyLayout, type LayoutModelOptions, type HistoryEntry, type EditorIssue, type Connection, type Junction, type Port, type SnapResult, type Hit, type ItemShape } from './model.js';
+export { LayoutModel, TrackDraft, emptyLayout, type LayoutModelOptions, type HistoryEntry, type EditorIssue, type EditorIssueCode, type Connection, type Junction, type Port, type SnapResult, type Hit, type ItemShape } from './model.js';
 export { applyEdit, type Edit } from './edits.js';
 export { PALETTE_KINDS, template, freshId, usedIds, registerPaletteKind, paletteKinds, extraPaletteKind, type PaletteKind, type ExtraPaletteKind } from './palette.js';
 export { fieldsFor, fieldText, parseField, refOptions, type FieldSpec, type FieldKind } from './fields.js';

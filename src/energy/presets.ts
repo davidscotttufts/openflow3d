@@ -11,7 +11,7 @@ export type EnergyEnd = 'low' | 'high';
 
 type Figures = Readonly<Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>> & Pick<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>>;
 
-const f = (busy: number, travel: number, idle: number, standby: number, perLoad: number, perMetre: number, perLift: number): Figures => ({ busy, travel, idle, standby, perLoad, perMetre, perLift });
+const f = (busy: number, travel: number, idle: number, standby: number, perLoad: number, perMetre: number, perLift: number, perMetreUp = 0): Figures => ({ busy, travel, idle, standby, perLoad, perMetre, perLift, perMetreUp });
 
 /**
  * The default figures at the low and the high end of their published ranges
@@ -32,7 +32,7 @@ export const ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ kinds: Readon
   low: Object.freeze({
     kinds: Object.freeze({
       conveyor: f(20, 0, 20, 0.5, 25, 0, 0),
-      shuttle: f(750, 0, 50, 45, 1000, 0, 0),
+      shuttle: f(750, 0, 50, 45, 1000, 0, 0, 600),
       lift: f(3000, 0, 150, 60, 10000, 0, 0),
       vehicle: { ...f(150, 100, 74, 15, 0, 200, 3000), batteryKWh: 24, chargeEfficiency: 0.95 },
       person: f(0.3, 0.3, 0.07, 0, 0, 0, 0),
@@ -47,7 +47,7 @@ export const ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ kinds: Readon
   high: Object.freeze({
     kinds: Object.freeze({
       conveyor: f(80, 0, 37, 2, 100, 0, 0),
-      shuttle: f(3000, 0, 200, 180, 4000, 0, 0),
+      shuttle: f(3000, 0, 200, 180, 4000, 0, 0, 2400),
       lift: f(12000, 0, 600, 240, 12000, 0, 0),
       vehicle: { ...f(10000, 10000, 200, 60, 0, 800, 12000), batteryKWh: 24, chargeEfficiency: 0.7 },
       person: f(1.5, 1.5, 1.5, 0, 0, 0, 0),

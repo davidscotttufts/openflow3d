@@ -350,6 +350,8 @@ describe('loadFmu', () => {
     await expect(loadFmu(other, { allowNativeCode: true, runtime })).rejects.toThrow(/no binary for this platform.*It has binaries for: someos64\. It has sources\/: build the binary/);
     const me = writeFmu([['modelDescription.xml', fixture('tank2.xml').replace(/<CoSimulation[^>]*\/>/, '<ModelExchange modelIdentifier="tank2"/>')]]);
     await expect(loadFmu(me, { allowNativeCode: true, runtime })).rejects.toThrow(/model-exchange FMU only.*export a co-simulation FMU/);
+    const path = writeFmu([['modelDescription.xml', fixture('tank2.xml').replace(/modelIdentifier="tank2"/, 'modelIdentifier="../../x"')]]);
+    await expect(loadFmu(path, { allowNativeCode: true, runtime })).rejects.toThrow(/modelIdentifier "\.\.\/\.\.\/x" is not a C identifier/);
     const v1 = writeFmu([['modelDescription.xml', '<fmiModelDescription fmiVersion="1.0" modelName="m" guid="g"/>']]);
     await expect(loadFmu(v1, { allowNativeCode: true, runtime })).rejects.toThrow(/FMI version "1.0" is not supported/);
     await expect(loadFmu(writeFmu([['readme.txt', 'x']]), { allowNativeCode: true, runtime })).rejects.toThrow(/no modelDescription.xml/);

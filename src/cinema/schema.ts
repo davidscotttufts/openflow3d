@@ -3,19 +3,38 @@
 // schema can (names in the scenario, overlapping shots); keep the two in step.
 import { LOOK_NAMES, LOOK_RANGES } from './look.js';
 import { EASES } from './math.js';
+import { PHYSICAL_RANGES, SENSOR_NAMES } from './physical.js';
 import { QUALITY_NAMES } from './quality.js';
 import { DEFAULT_COLORS, SURFACE_NAMES } from './theme.js';
 
 const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 };
 const aim = { anyOf: [point, { type: 'string', minLength: 1 }], description: 'A point [x, y, z], or the name of something that moves: "node:<id>", "load:<id>", "vehicle:<fleet>/<i>", "truck:<dock id>", "loader:<dock id>", "selected".' };
 const ease = { enum: [...EASES] };
+const ranged = (description: string, [minimum, maximum]: readonly [number, number]) => ({ anyOf: [{ type: 'number', minimum, maximum }, { type: 'array', items: { type: 'array', prefixItems: [{ type: 'number' }, { type: 'number', minimum, maximum }], items: false, minItems: 2, maxItems: 2 }, minItems: 1 }], description });
 const keyedNumber = (description: string) => ({ anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, minItems: 1 }], description });
 const shotBase = {
   start: { type: 'number', description: 'Simulation time the shot starts (seconds).' },
   end: { type: 'number', description: 'Simulation time the shot ends; it then holds its last pose until the next shot.' },
   ease: { ...ease, description: 'How the move is timed. Default "smooth".' },
   transition: { anyOf: [{ const: 'cut' }, { type: 'object', required: ['blend'], additionalProperties: false, properties: { blend: { type: 'number', minimum: 0 }, ease, arc: { type: 'number' } } }], description: 'A cut (default), or a blend from the shot before over some seconds.' },
-  fov: keyedNumber('Vertical field of view, degrees.'),
+  fov: keyedNumber('Vertical field of view, degrees. Not used when the shot has a focalLength.'),
+  focalLength: ranged('Focal length, mm: a number, or [time, mm] pairs. Sets the field of view with the sensor, and wins over fov.', PHYSICAL_RANGES.focalLength),
+  sensor: {
+    anyOf: [{ enum: [...SENSOR_NAMES] }, { type: 'array', items: { type: 'number', minimum: PHYSICAL_RANGES.sensor[0], maximum: PHYSICAL_RANGES.sensor[1] }, minItems: 2, maxItems: 2 }],
+    description: 'The sensor: a named format, or [widthMm, heightMm]. Default "full-frame".',
+  },
+  fStop: ranged('The f-stop: a number, or [time, f-stop] pairs. With focalLength it gives the depth of field, in place of the look\'s blur. Needs focalLength.', PHYSICAL_RANGES.fStop),
+  focus: {
+    anyOf: [
+      { type: 'number', minimum: PHYSICAL_RANGES.focus[0], maximum: PHYSICAL_RANGES.focus[1] },
+      { type: 'array', items: { type: 'array', prefixItems: [{ type: 'number' }, { type: 'number', minimum: PHYSICAL_RANGES.focus[0], maximum: PHYSICAL_RANGES.focus[1] }], items: false, minItems: 2, maxItems: 2 }, minItems: 1 },
+      point,
+      { type: 'string', minLength: 1 },
+    ],
+    description: 'What is sharp: a distance from the camera in metres, [time, metres] pairs, or a point [x, y, z] or named target to focus on. Default: what the shot looks at.',
+  },
+  shutterAngle: ranged('Shutter angle, degrees (180 is the film standard): a number, or [time, degrees] pairs. How long each frame is exposed, for motion blur.', PHYSICAL_RANGES.shutterAngle),
+  roll: ranged('Roll about the viewing direction, degrees: a number, or [time, degrees] pairs. Positive turns the camera clockwise, seen from behind it.', PHYSICAL_RANGES.roll),
   title: { type: 'string' },
   caption: { type: 'string' },
   fallback: { ...point, description: 'Where to aim when a named target is not there.' },

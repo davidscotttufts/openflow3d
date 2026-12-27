@@ -279,6 +279,7 @@ The figures, all 0 or more:
 | `perLoad` | J | Each load moved or worked on; a conveyor: each load that comes onto it |
 | `perMetre` | J/m | Each metre a vehicle drives or a person walks |
 | `perLift` | J | Each time a vehicle picks a load up or sets one down |
+| `perMetreUp` | J/m | Each metre a shuttle climbs upwards (shuttles that climb the rack, `shuttle.change: "climb"`; since 1.4), on top of its `busy` watts while climbing. Default 1,200 for shuttles, 0 for the rest |
 | `batteryKWh` | kWh | Vehicles with a battery: its size (above 0) |
 | `chargeEfficiency` | share | Vehicles with a battery: above 0, at most 1 |
 

@@ -14,7 +14,7 @@ npx openflow3d build scenario.json -o scene.html --models models.json --heat uti
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:
 ```
 
-Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). `-o` must name an `.html` file other than the scenario, `--models` or `--strings` file: `build` refuses to write the page over one of its inputs. The runtime is about 945 KiB, or about 270 KiB gzipped (measured on 21 December 2026; the build fails past 285 KiB gzipped). Most of that is three.js. The runtime leaves the scenario validator out: `build` validates the scenario before it writes the page. The goods-to-person example page is about 952 KiB without models and about 1,006 KiB with the four sample models.
+Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). `-o` must name an `.html` file other than the scenario, `--models` or `--strings` file: `build` refuses to write the page over one of its inputs. The runtime is about 990 KiB, or about 287 KiB gzipped (measured on 26 December 2026; the build fails past 301 KiB gzipped). Most of that is three.js. The runtime leaves the scenario validator out: `build` validates the scenario before it writes the page. The goods-to-person example page is about 995 KiB without models and about 1,050 KiB with the four sample models.
 
 `models.json` maps model slots to files next to it, in the same format as `loadModels` (see [assets.md](assets.md)). Meshopt-compressed models add `'wasm-unsafe-eval'` to the policy, because the decoder is WebAssembly. Draco and KTX2 files need external decoder files, so `build` refuses them. Use `assets optimize` without `--ktx2` for embedded scenes.
 
@@ -133,10 +133,10 @@ Without React, the same two callbacks are `FlowView` options.
 | Setting | high | medium | low | What it does |
 |---|---|---|---|---|
 | `shadows` | on | on | off | Sun shadows (also need `theme.shadows` and a lighting preset with a sun) |
-| `shadowMapSize` | 2048 | 1024 | 1024 | Shadow map size, px |
-| `pixelRatio` | 2 | 1.5 | 1 | Highest device pixel ratio drawn (at 1 or below, exactly that ratio) |
-| `anisotropy` | 0 | 0 | 0 | Anisotropic filtering of model textures, capped at the GPU's maximum; 0 leaves textures as loaded |
-| `lodScale` | 1 | 0.75 | 1 | Multiplies the `lod` distances of load models: below 1, simpler models nearer the camera |
+| `shadowMapSize` | 2048 | 1024 | 1024 | Shadow map size, px: a power of two from 256 to 8192, drawn at most at the GPU's largest texture size |
+| `pixelRatio` | 2 | 1.5 | 1 | Highest device pixel ratio drawn, 0.25 to 4 (at 1 or below, exactly that ratio) |
+| `anisotropy` | 0 | 0 | 0 | Anisotropic filtering of model textures, 0 to 16, capped at the GPU's maximum; 0 leaves textures as loaded |
+| `lodScale` | 1 | 0.75 | 1 | Multiplies the `lod` distances of load models, 0.05 to 20: below 1, simpler models nearer the camera |
 
 Antialiasing and the GPU power preference follow the preset the view is built with ('low': no antialiasing, low power) and do not change later. 'high' and 'low' render exactly as `quality` always did. Equipment has no level of detail of its own (only load model slots have `lod`), and the view draws no post-processing of its own: to add some, draw through `view.renderWith(fn)`. `view.qualitySettings` gives the settings in use.
 

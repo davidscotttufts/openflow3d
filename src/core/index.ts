@@ -23,7 +23,20 @@ export {
   type ShuttleDecision,
   type StoreOption,
   type RetrieveOption,
+  type FrontLaneOptions,
+  type AisleFrontLane,
+  type AisleShuttleBand,
+  type AisleShuttleState,
 } from './equipment/storage.js';
+export {
+  AISLE_WORK_THRESHOLD,
+  type AisleLimits,
+  type AisleTimeSplit,
+  type AisleMemberLimits,
+  type AisleGroupLimits,
+  type AisleRates,
+  type AisleGroup,
+} from './equipment/storage-limits.js';
 export { LoopSorter, SorterInduct, type LoopSorterOptions, type InductOptions, type ChuteOptions, type SorterPolicy } from './equipment/sorter.js';
 export { Workstation, WorkstationPort, type WorkstationOptions } from './equipment/workstation.js';
 export {
@@ -43,6 +56,7 @@ export {
 export { Palletizer, Depalletizer, palletPattern, type PalletStack, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
 export { DOCK_HEIGHT, TruckDock, type TruckDockOptions } from './equipment/dock.js';
 export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/lift.js';
+export { liftGroup, liftGroupsOf, registerLiftGroupRule, liftGroupRules, type LiftGroup, type LiftGroupOptions, type LiftGroupRule, type LiftGroupChoice, type LiftGroupCandidate, type LiftGroupReport } from './lift-groups.js';
 export { Crew, type CrewOptions, type CrewTask, type CrewMember, type CrewPolicy, type WaitingTask } from './equipment/crew.js';
 export { Buffer, type BufferOptions } from './equipment/buffer.js';
 
@@ -59,6 +73,7 @@ export {
   type OrderStreamOptions,
   type PickReleaseOptions,
   type ReleasePolicy,
+  type ReleaseTarget,
 } from './demand.js';
 export { Failures, failures, type FailureTarget, type FailureEvent, type RandomFailureOptions, type RandomFailureHandle } from './failures.js';
 export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
@@ -71,7 +86,7 @@ export type { Activity, ActivityWork, SimEvents, HistoryRow } from './simulation
 export { equipmentPose, type EquipmentPose, type VehiclePose, type FleetPose, type DockPose, type SorterPose, type StoragePose, type ShuttlePose, type StackerPose, type LoadHandlerPose, type WorkstationPose } from './pose.js';
 export * from '../scenario/index.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 export { LiveFleet, type LiveFleetOptions, type LiveVehicle, type VehicleReport } from './live.js';
 export { vda5050Report, vda5050Topic, type Vda5050State, type Vda5050Options } from './vda5050.js';
 export { connectWebSocket, connectMqtt, mqttConnect, mqttSubscribe, type LiveConnection, type ConnectOptions, type MqttOptions } from './connect.js';
