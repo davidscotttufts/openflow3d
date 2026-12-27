@@ -639,7 +639,7 @@ A carriage running up and down a mast between transfer levels. In a scenario it 
 ```
 
 - **Levels** are named `L1`, `L2`, … in list order, each at its own `height` (metres, world y; any order, but the static checks warn when they are not lowest first). `output` is where loads that leave at the level go; a level without one only takes loads on.
-- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
+- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. A load's `dest` is the other way round: the lift (`"vl"`), never a level end. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
 - **Where a load leaves**, at any of N levels: toward its `dest` (the level whose output is the dest, or the one fewest hops from it); a load without a dest leaves at its level's `to` (`"L3"`, which must have an output) if it has one, else at the first other level with an output.
 - **Options** as the class's: `carriage` (`loads` 1–3, `pitch`), `speed`, `accel`, `transferTime`, `queueCapacity` (each level's inlet), `boardingWait`. Each is checked with its path (`nodes[4].levels[1].height: is 0.8 m, as levels[0] is; each level needs its own height`).
 - **Figures:** `{ "utilisation": "vl" }` is the carriage's busy share, as for other equipment; counter `vl.moved`; the lift's id is a failure target.

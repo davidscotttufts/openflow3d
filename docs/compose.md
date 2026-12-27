@@ -106,6 +106,11 @@ starts with `/` names a node of the whole site by its composed id:
 - Once the site is composed, each one is looked up. A node that is not there
   is an error with the fragment's own field:
   `fragments.infeed.nodes[0].load.dest: "/pack:bnch" names a node the composed site does not have (did you mean "/pack:bench"?)`.
+- A load is sent to a node: to a lift, `"/cell:vl"`, never to one of its
+  level ends (`"/cell:vl.L2.in"` is refused, naming the lift; the scenario's
+  checks refuse a plain `"vl.L2.in"` as a destination too).
+- `/id` is at most 512 characters after the `/`; a longer one is refused
+  before anything else, and quoted only in part.
 - It is read nowhere else. In an exit, an output, a chute, a crew, a failure,
   a KPI or an equipment record it is an error: tracks join only through
   ports.

@@ -4,8 +4,9 @@ import { composeScenario, validateComposeFile } from '../compose/compose.js';
 import { ComposeError } from '../compose/error.js';
 import { DEFAULT_TOLERANCE } from '../compose/limits.js';
 import type { FragmentSpec, PortSpec } from '../compose/spec.js';
-import { angleBetween, pathEnds } from '../compose/transform.js';
+import { angleBetween, nodeRefs, pathEnds } from '../compose/transform.js';
 import { canonicalJson, sha256Hex } from '../scenario/fingerprint.js';
+import { validateScenario } from '../scenario/validate.js';
 import type { PathSpec, Point } from '../scenario/spec.js';
 import { badSdName } from '../sd/expr.js';
 import { libraryPath, libraryUrl } from './ref.js';
@@ -22,6 +23,7 @@ import {
   LIBRARY_LIMITS,
   BRICK_PARAM_TYPES,
   PORT_KINDS,
+  isNodeParam,
   type Brick,
   type BrickBasis,
   type BrickFigure,
@@ -122,9 +124,6 @@ function reference(o: Obj, at: string, err: Err): void {
 }
 
 /** Is `v` a sound value for the parameter? The reason it is not, or null. */
-/** A `node` parameter. (`BrickParam.type` says `ParamType` until 2.0; a library may also give `node`.) */
-const isNodeParam = (p: BrickParam | undefined): boolean => (p?.type as BrickParamType | undefined) === 'node';
-
 function valueProblem(p: BrickParam, v: unknown): string | null {
   if (p.type === 'boolean') return typeof v === 'boolean' ? null : `must be true or false, got ${show(v)}`;
   if (isNodeParam(p)) {
@@ -154,7 +153,7 @@ function valueProblem(p: BrickParam, v: unknown): string | null {
 }
 
 const B = BRICK_BASIS_LIMITS;
-const DATE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const DATE = /^(?!0000)(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 /** The checks of a basis: where a figure comes from. */
 function checkBasis(v: unknown, at: string, err: Err): void {
@@ -171,7 +170,12 @@ function checkBasis(v: unknown, at: string, err: Err): void {
     if (!m || new Date(`${v.date}T00:00:00Z`).getUTCDate() !== Number(m[3])) err(`${at}.date`, `must be a date YYYY-MM-DD, got ${show(v.date)}`);
   }
   if (text(v.url, `${at}.url`, B.maxUrl, err)) {
-    if (!/^https:\/\/[^\s@/?#]+([/?#]\S*)?$/i.test(v.url)) err(`${at}.url`, `must be an https URL with no user name or password, got ${show(v.url)}`);
+    const m = /^https:\/\/([^\s@/?#]+)([/?#]\S*)?$/i.exec(v.url);
+    const port = m && /:(\d*)$/.exec(m[1]!);
+    if (!m) err(`${at}.url`, `must be an https URL with no user name or password, got ${show(v.url)}`);
+    // eslint-disable-next-line no-control-regex
+    else if (/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(v.url)) err(`${at}.url`, 'must not hold a control character or a bidirectional-text mark');
+    else if (port && !(Number(port[1]) >= 1 && Number(port[1]) <= 65535)) err(`${at}.url`, `has port ${show(port[1])}: a port is a number from 1 to 65535`);
   }
 }
 
@@ -394,6 +398,27 @@ function checkPorts(ports: unknown, fragment: unknown, at: string, err: Err): vo
 const NODE_REF_AT = /^fragment\/.*(\/dest(\/(0|[1-9][0-9]*))?|\/release\/(from|to)\/(0|[1-9][0-9]*))$/;
 
 /**
+ * Why `parts` (a pointer that NODE_REF_AT takes) is no place where compose
+ * reads a node of the site, or null when it is one: a load's destination of
+ * a node of a type that sends loads, or a release of the fragment's demand.
+ */
+function notSentTo(brick: Obj, parts: string[]): string | null {
+  const f = brick.fragment as Obj;
+  if (parts[1] === 'demand') return /^fragment\/demand\/(0|[1-9][0-9]*)\/release\/(from|to)\/(0|[1-9][0-9]*)$/.test(parts.join('/')) ? null : 'an order stream is released only through its "release"';
+  const n = parts[1] === 'nodes' && Array.isArray(f.nodes) ? f.nodes[Number(parts[2])] : undefined;
+  if (!isObj(n)) return 'it goes only into a node\'s destination or a release of the fragment\'s demand';
+  // Where compose looks: set a mark there, and see whether it reads it as a destination.
+  const copy = clone(n);
+  const rest = parts.slice(3);
+  const { parent, key } = followPointer(copy, rest);
+  (parent as Obj)[key as string] = '/';
+  const want = rest.reduce((p, part) => (/^(0|[1-9][0-9]*)$/.test(part) ? `${p}[${part}]` : `${p}.${part}`), '');
+  let found = false;
+  nodeRefs(copy, '', (v, path) => ((found ||= path === want && /\.dest(\[\d+\])?$/.test(path)), v));
+  return found ? null : `${String(n.type)} ${show(n.id)} sends no load from "/${rest.join('/')}": it goes only into a load's "dest" (a source's "load", a dock's "load", an aisle's "fill.load", a palletizer's "pallet", a depalletizer's "case")`;
+}
+
+/**
  * The whole pointer of a `bind` entry that names its node or port by id.
  * `parts` starts inside that node or port, or is the whole pointer already
  * (it starts with "fragment" for a node, "ports" for a port) and must then
@@ -420,6 +445,10 @@ function withinById(brick: Obj, kind: 'node' | 'port', id: unknown, parts: strin
   }
   return parts;
 }
+
+/** The placed id and fragment of the sinks that stand in for the nodes a brick names when it is composed alone. */
+const STUB = 'site';
+const STUB_FRAGMENT = 'site-nodes';
 
 /** Stands where a value was left out, until `sweep` takes it away. */
 const GONE = { gone: true };
@@ -498,6 +527,10 @@ function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err:
         if (numeric && t !== 'number' && t !== 'integer') e(`${ba}.param`, `a port's position and heading are numbers; "${b.param}" is a ${t}`);
         else if (numeric && params.get(b.param)!.optional) e(`${ba}.param`, `"${b.param}" is optional, and a port's position and heading can't be left out`);
         else if (t === 'node' && parts.length && !NODE_REF_AT.test(parts.join('/'))) e(`${ba}.pointer`, `"${b.param}" is a node parameter: it goes only where a load is sent ("…/dest", "…/dest/0") or orders are released ("…/release/to/0", "…/release/from/0")`);
+        else if (t === 'node' && ok) {
+          const wrong = notSentTo(brick, parts);
+          if (wrong) e(`${ba}.pointer`, `"${b.param}" is a node parameter, and ${wrong}`);
+        }
         one.param = b.param;
       }
     } else if (text(b.expr, `${ba}.expr`, L.maxExpr, e, true)) {
@@ -706,7 +739,11 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
     try {
       ends = pathEnds(track.path as PathSpec);
     } catch (e) {
-      return err(field, `the path of track ${show(def.track)} can't be followed: ${reason(e)}`);
+      // What is wrong with the path, as the scenario's checks say it (a value left out can take a segment's only field).
+      const why = validateScenario({ version: 1, nodes: [track] } as never).filter((i) => i.path.startsWith('nodes[0].path'));
+      const index = (fragment.nodes as unknown[]).indexOf(track);
+      for (const i of why) err(at(`fragment.nodes[${index}]${i.path.slice('nodes[0]'.length)}`), `${i.message} (with these values)`);
+      return err(field, `the path of track ${show(def.track)} can't be followed${why.length ? '' : `: ${e instanceof TypeError ? 'it is not a sound path' : reason(e)}`}`);
     }
     const pos = direction === 'in' ? ends.start : ends.end;
     const heading = direction === 'in' ? ends.startHeading : ends.endHeading;
@@ -731,18 +768,30 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
   if (Object.keys(fragPorts).length) fragment.ports = fragPorts;
   const fragmentName = fragmentNameOf(brick.id, brick.version, values);
   // Placed alone in a site it must compose: that runs the scenario's own checks over its nodes.
-  // Not when it names a node of the site: there is no such node until the site is composed (`composeBricks` checks it then).
-  if (nodes.size && !nodeRefs.length) {
+  // A node of the site it names is not there until the site is (`composeBricks` checks that): a sink stands in for each.
+  if (nodes.size) {
+    const named = [...new Set(nodeRefs.map((r) => r.node))];
+    const stub = new Map(named.map((n, k) => [n, `${STUB}:n${k + 1}`]));
+    const alone = named.length ? (JSON.parse(JSON.stringify(fragment, (_k, v: unknown) => (typeof v === 'string' && stub.has(v.slice(1)) && v[0] === '/' ? `/${stub.get(v.slice(1))}` : v))) as Obj) : fragment;
+    const fragments: Obj = { [fragmentName]: alone };
+    const use = [{ id: 'brick', fragment: fragmentName }];
+    if (named.length) {
+      fragments[STUB_FRAGMENT] = { compose: 1, kind: 'fragment', nodes: named.map((_, k) => ({ type: 'sink', id: `n${k + 1}` })) };
+      use.push({ id: STUB, fragment: STUB_FRAGMENT });
+    }
     try {
-      composeScenario({ compose: 1, kind: 'site', fragments: { [fragmentName]: fragment }, use: [{ id: 'brick', fragment: fragmentName }] });
+      composeScenario({ compose: 1, kind: 'site', fragments, use } as never);
     } catch (e) {
       if (!(e instanceof ComposeError)) throw e;
       const inside = `fragments.${fragmentName}.`;
-      for (const i of e.issues) {
-        if (i.path.startsWith(inside)) err(at(`fragment.${i.path.slice(inside.length)}`), i.message);
-        else err(at('fragment'), `${i.path}: ${i.message.split(inside).join('fragment.')}`);
+      // What only the stand-ins bring (a sink where an aisle is named) is for the site to say: the rest is the brick's.
+      const back = (m: string) => m.replace(/\bsite:n([1-9]\d*)(?!\d)/g, (x, k: string) => named[Number(k) - 1] ?? x);
+      const own = e.issues.filter((i) => !named.length || !(/\bsite:n[1-9]/.test(i.message) || i.path.includes(STUB_FRAGMENT) || i.message.includes(`fragments.${STUB_FRAGMENT}`)));
+      for (const i of own) {
+        if (i.path.startsWith(inside)) err(at(`fragment.${i.path.slice(inside.length)}`), back(i.message));
+        else err(at('fragment'), `${i.path}: ${back(i.message).split(inside).join('fragment.')}`);
       }
-      return null;
+      if (own.length) return null;
     }
   }
   const out: InstantiatedBrick = { id: brick.id, version: brick.version, title: brick.title, values, fragment: fragment as unknown as FragmentSpec, fragmentName, ports, models, nodeRefs };
@@ -780,8 +829,10 @@ export function brickIssues(json: unknown, base: string): LibraryIssue[] {
   if (!checked) return issues;
   // Filled in with its defaults, when every parameter has one: what only shows then (a port off its track's end).
   const brick = json as Brick;
-  if ([...checked.params.values()].every((p) => p.default !== undefined || p.optional === true) && !requiredOf(brick).length) {
+  // A required node parameter names a node of the site: a stand-in, so the rest of the brick is checked too.
+  if ([...checked.params.values()].every((p) => p.default !== undefined || p.optional === true || isNodeParam(p)) && requiredOf(brick).every((n) => isNodeParam(checked.params.get(n)))) {
     const values = resolveValues(checked.params, [], undefined, join(base, 'values'), () => undefined);
+    for (const [name, p] of checked.params) if (isNodeParam(p) && p.optional !== true) values[name] = name;
     build(brick, checked, values, base, issues);
   }
   return issues;
@@ -837,8 +888,11 @@ export function instantiateBrick(brick: Brick, values?: BrickValues): Instantiat
 /**
  * What is odd about a valid brick but allowed, each with its path: a
  * parameter nothing uses, no ports at all, a model or thumbnail fetched over
- * plain http. Gives nothing for a brick `validateBrick` refuses. `base` goes
- * in front of every path (`bricks[2]`).
+ * plain http, and one line ("2 of the 3 parameters have no basis") for a
+ * brick that gives a basis or figures but leaves some parameters without a
+ * basis (`node` parameters are ids, not figures, and are not counted). Gives
+ * nothing for a brick `validateBrick` refuses. `base` goes in front of every
+ * path (`bricks[2]`).
  */
 export function brickWarnings(json: unknown, base = ''): LibraryIssue[] {
   const scratch: LibraryIssue[] = [];
@@ -864,6 +918,11 @@ export function brickWarnings(json: unknown, base = ''): LibraryIssue[] {
     if (typeof m.url === 'string' && /^http:/i.test(m.url)) out.push({ path: at(`models[${i}].url`), message: 'is fetched over plain http: use https' });
   });
   if (typeof brick.thumbnail?.url === 'string' && /^http:/i.test(brick.thumbnail.url)) out.push({ path: at('thumbnail.url'), message: 'is fetched over plain http: use https' });
+  // A brick that says where some of its figures come from, and not others: one line for the brick. A node parameter is an id, no figure.
+  const names = [...checked.params.keys()].filter((n) => !isNodeParam(checked.params.get(n)));
+  const bare = names.filter((n) => !checked.params.get(n)!.basis);
+  if (bare.length && (bare.length < names.length || brick.figures?.length))
+    out.push({ path: at('params'), message: `${bare.length} of the ${names.length} parameters have no basis (${bare.slice(0, 8).join(', ')}${bare.length > 8 ? ', …' : ''}): say where their figures come from` });
   return out;
 }
 

@@ -134,6 +134,16 @@ export function nodeParam(options: { title?: string; description?: string; optio
   return { ...options, type: 'node' as BrickParamType as ParamType };
 }
 
+/**
+ * True when `p` is a `node` parameter: `{ type: "node" }`, as `nodeParam`
+ * makes it. `p.type === 'node'` does not compile while `BrickParam.type` says
+ * `ParamType`; this does, for a parameter from a brick or from any JSON.
+ * (A plain boolean, not a type guard: no type of 1.x says `type: "node"`.)
+ */
+export function isNodeParam(p: unknown): boolean {
+  return !!p && typeof p === 'object' && (p as { type?: unknown }).type === 'node';
+}
+
 /** The most a brick's `figures` and a basis may hold. */
 export const BRICK_BASIS_LIMITS = {
   /** Figures of a brick. */

@@ -59,7 +59,7 @@ describe('the yielding helpers run the same steps as the direct calls', () => {
 const LONG_RUNNING = /\b(runScenario|runOperations|operationsTimeline|scenarioTimeline|tryChanges|calibrate|delayImpact|delayTimelines|planAgainstActual|compareSites|sweepSite|optimizeSite|proveScenario|proveSite|forecast)\(|\.(run|advanceTo|seek)\(/;
 const MEASURED_FAST = new Set<string>([
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
-  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
+  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts', 'compose-site-ids.test.ts',
   'conservation-proof-fail.test.ts', 'engine-studio.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'view-seek.test.ts', 'editor-host.test.ts', 'motion-timing.test.ts', 'view-imported.test.ts', 'motion-visual.test.ts', 'host-mount.test.tsx', 'cosim-fmu.test.ts', 'cosim-rpc.test.ts', 'cosim-topple.test.ts', 'cosim.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
   'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts', 'emulate.test.ts',
