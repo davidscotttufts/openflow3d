@@ -180,6 +180,14 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
   const room = (L: Lane) => L.cap - L.outQ.length - L.outRes;
   const outputOf = (L: Lane) => L.output ?? A.output;
   const outs = lanes.filter((L) => L.gives);
+  // Retrieved loads leave at an out or both lane: an aisle with an output, or asked for a load, needs one.
+  const noOut = () => {
+    throw new Error(`"${id}": front has no out or both lane for retrieved loads`);
+  };
+  if (!outs.length) {
+    if (A.output) noOut();
+    a.retrieve = noOut;
+  }
   /** Of `list`, the lane whose output is fewest hops from `dest` (ties: the lower lane), or undefined when none leads there. */
   const nearest = (list: Lane[], dest: string): Lane | undefined => {
     let best: Lane | undefined, bh = Infinity;
@@ -195,7 +203,7 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
     if (typeof d === 'string' && d !== id && !lanes.some((L) => L.port?.id === d)) return nearest(outs.filter((L) => L !== from), d);
   };
   /** The lane a retrieved load leaves at: the one leading to its dest, else the first with an output, else the first out lane. */
-  const outLane = (load: Load): Lane => (typeof load.dest === 'string' && nearest(outs, load.dest)) || outs.find(outputOf) || outs[0]!;
+  const outLane = (load: Load): Lane => (typeof load.dest === 'string' && nearest(outs, load.dest)) || outs.find(outputOf) || outs[0] || noOut();
   /** True if `lift` serves lane L in direction `dir` now (a named lift that is down hands its lanes to the others). */
   const serves = (lift: Lift, L: Lane, dir: 'in' | 'out') => {
     const r = A.roleOf(lift), named = A.liftList[L.lift ?? -1];

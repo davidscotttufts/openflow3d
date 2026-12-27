@@ -360,8 +360,11 @@ built exactly as before.
   `infeed` and `outfeed`; an in end waits while it holds loads, an out end is blocked while its output won't take
   the first load.
 - **Checks.** The validator reports, with paths, a lane outside the rack's height, a wrong role, a lift the aisle
-  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, and two lanes
-  too close on one side. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
+  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, two lanes
+  too close on one side, a front with no out or both lane on an aisle that retrieves (it has an output, or an order
+  release takes stock from it), a front with no in or both lane on an aisle something sends loads to, and loads
+  sent to the aisle's own id (F1's in end) when F1 is an out lane. The aisle throws when it has an output and no out
+  or both lane, and when it is asked for a load with none. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
   node that brings loads to an in lane at that lane's height (the lifting may be counted twice: the aisle's own lift
   already reaches that height).
 - **Where it runs.** Everywhere: Node (`openflow3d`), `openflow3d.js`, every worker script (`worker.js`,
@@ -440,7 +443,8 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   the shuttle serving that level, so failing one level stops its band.
 - **What limits it.** `limits()` has one member per shuttle in the `shuttles` group (`shuttle/<i>`, from the bottom
   band); a shuttle that has booked the lift and is waiting for it counts as `waiting`. Each lift member has
-  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles, and
+  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles (a lift that
+  reaches a shuttle's level before the shuttle counts the wait as `waiting`, as the shuttle lift does), and
   `levelChanges` gives the count and the lift time moving shuttles as a share of the run. When level changes take up
   the lift, `limitedBy` moves to `lifts`. `perShuttle` adds up each band's levels: with two levels per shuttle a level
   gets about half its shuttle's cycles, so `perShuttle` is about twice `perLevel`. A per-level figure set against a
@@ -456,7 +460,7 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
   `change` other than `"lift"` or `"climb"`; a `changeTime` that isn't 0 to 3600 s; `climbSpeed` (above 0, at most
   20 m/s) or `climbAccel` (above 0, at most 50 m/s²) without `change: "climb"` or out of range; `perBand` above the
-  smallest band's levels; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
+  smallest band's levels, or above 1 without `levels` or `bands`; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
   unknown field, or with `speed` (above 0, at most 20 m/s), `accel` (above 0, at most 50 m/s²), `transferTime` (0 to
   3600 s) or `position` (`"front-end"` or `"far-end"`) out of range. The aisle throws the same, naming the field.
 - **Where it runs.** Everywhere, `changeLift` included: Node (the CLI and the npm package), `openflow3d.js`, every
