@@ -4,7 +4,7 @@ import { composeScenario, validateComposeFile } from '../compose/compose.js';
 import { ComposeError } from '../compose/error.js';
 import { DEFAULT_TOLERANCE } from '../compose/limits.js';
 import type { FragmentSpec, PortSpec } from '../compose/spec.js';
-import { angleBetween, nodeRefs, pathEnds } from '../compose/transform.js';
+import { angleBetween, endOf, liftEnd, nodeRefs, pathEnds } from '../compose/transform.js';
 import { canonicalJson, sha256Hex } from '../scenario/fingerprint.js';
 import { validateScenario } from '../scenario/validate.js';
 import type { PathSpec, Point } from '../scenario/spec.js';
@@ -732,6 +732,21 @@ function build(brick: Brick, checked: Checked, values: BrickValues, base: string
     if (p.port === undefined) fragPorts[name] = { direction, track: p.track! };
     const def = fragPorts[name]!;
     const field = p.port === undefined ? `${pa}.track` : `${pa}.port`;
+    // One level's end of a lift, or one front lane's end of an aisle (docs/compose.md): only its height is fixed by the node.
+    const le = nodes.has(def.track) ? null : liftEnd(def.track);
+    const host = le ? nodes.get(le.lift) : undefined;
+    if (le && host) {
+      const kind = le.lane ? 'an aisle with front lanes' : 'a lift';
+      const end = endOf(host, le);
+      if (!end) return err(field, `${show(def.track)}: ${show(le.lift)} is not ${kind} (type ${show(host.type)})`);
+      if ('problem' in end) return err(field, end.problem);
+      if (le.direction !== direction) return err(`${pa}.kind`, `${show(def.track)} is an ${le.direction} end: the port must be flow-${le.direction}`);
+      if (!Number.isFinite(end.height)) return err(field, `the height of ${end.name} of ${show(le.lift)} is not a finite number`);
+      const off = Math.abs(end.height - p.position[1]);
+      if (off > p.tolerance.distance) err(`${pa}.position`, `is ${round(off)} m from the height of ${end.name} of ${show(le.lift)}, ${round(end.height)} m (tolerance ${p.tolerance.distance} m)`);
+      const { track: _end, ...rest } = p;
+      return void ports.push({ ...rest, position: [p.position[0], clean(end.height), p.position[2]], port: name });
+    }
     const track = nodes.get(def.track);
     if (!track) return err(field, `the fragment has no node ${show(def.track)}${near(def.track, nodes.keys())}`);
     if (track.type !== 'track') return err(field, `${show(def.track)} is a ${String(track.type)}: a flow port is the end of a track`);
