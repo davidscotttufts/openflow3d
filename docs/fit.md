@@ -62,8 +62,10 @@ triangles came from which named node.
 
 A file that is not sound is refused, with the reason: a node with two parents,
 an accessor that does not fit its buffer view, a stride shorter than one
-element, a negative offset, a mode glTF does not define, or an extension the
-file needs and the reader does not read.
+element, a negative offset, a mode glTF does not define, a value where glTF has
+a list, or an extension the file needs and the reader does not read. So is a
+file with more than 20 million triangles or 250,000 instanced copies, before
+any of them is made.
 
 ### Which way a triangle faces
 

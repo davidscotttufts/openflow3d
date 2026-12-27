@@ -104,6 +104,11 @@ const COMPONENT: Record<number, [size: number, read: (v: DataView, o: number) =>
 };
 const WIDTH: Record<string, number> = { SCALAR: 1, VEC3: 3, VEC4: 4 };
 
+/** Copies of meshes (EXT_mesh_gpu_instancing) in one file. A copy takes 3 bytes of a file, so the file's size says little about them. */
+const MAX_COPIES = 250_000;
+/** Primitives met on the way through the scene, those without triangles too. */
+const MAX_PRIMITIVES = 1_000_000;
+
 /** Extensions that leave the triangles as they are (how a surface looks, lights, notes), or that this reader reads. */
 const HARMLESS = /^(KHR_materials_|KHR_texture_|EXT_texture_|MSFT_texture_|KHR_lights_|KHR_animation_pointer$|KHR_xmp_json_ld$|KHR_mesh_quantization$|EXT_mesh_gpu_instancing$)/;
 const COMPRESSED: Record<string, string> = { KHR_draco_mesh_compression: 'Draco-compressed', EXT_meshopt_compression: 'meshopt-compressed', KHR_meshopt_compression: 'meshopt-compressed' };
@@ -139,17 +144,23 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
   }
   if (!json) return fail('the file has no JSON part');
   const g: Gltf = json;
-  const nodes = g.nodes ?? [];
+  // A list where glTF has one, or nothing: `nodes: 5` is a broken file, and says so.
+  const list = <T>(value: readonly T[] | undefined, what: string): readonly T[] => {
+    if (value === undefined) return [];
+    return Array.isArray(value) ? value : fail(`${what} must be a list`);
+  };
+  for (const k of ['accessors', 'bufferViews', 'buffers', 'meshes', 'materials', 'scenes'] as const) list<unknown>(g[k], k);
+  const nodes = list(g.nodes, 'nodes');
   const skipped = new Map<string, number>();
   const skip = (why: string) => skipped.set(why, (skipped.get(why) ?? 0) + 1);
   const shown = (name: unknown) => JSON.stringify(String(name).slice(0, maxName));
 
   const packed = (name: string) => fail(`the file is ${COMPRESSED[name]}; decompress it first (gltf-transform copy, see docs/assets.md)`);
-  for (const name of g.extensionsRequired ?? []) {
+  for (const name of list(g.extensionsRequired, 'extensionsRequired')) {
     if (Object.hasOwn(COMPRESSED, name)) packed(name);
     if (!HARMLESS.test(name)) fail(`the file needs the extension ${shown(name)}, which this reader does not read`);
   }
-  for (const name of new Set(g.extensionsUsed ?? [])) {
+  for (const name of new Set(list(g.extensionsUsed, 'extensionsUsed'))) {
     if (!HARMLESS.test(name) && !Object.hasOwn(COMPRESSED, name)) skip(`extension ${shown(name)}, not read: it may change what the model shows`);
   }
   // A negative offset reads another part of the file, and a stride under one element makes elements overlap.
@@ -191,27 +202,34 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
     };
   };
 
-  /** The places of a node's copies (EXT_mesh_gpu_instancing), under the node; one place when it has none. */
-  const copies = (n: Node, ni: number, m: M4): M4[] => {
+  /** A node's copies (EXT_mesh_gpu_instancing): how many, and the place of each under the node, worked out when it is asked for. One when it has none. */
+  let copied = 0;
+  const copies = (n: Node, ni: number, m: M4): { count: number; at: (i: number) => M4 } => {
+    const one = { count: 1, at: () => m };
     const at = n.extensions?.EXT_mesh_gpu_instancing?.attributes;
-    if (!at) return [m];
+    if (!at) return one;
     const what = (k: string) => `node ${ni} instances ${k}`;
     const t = at.TRANSLATION === undefined ? null : readAccessor(at.TRANSLATION, what('TRANSLATION'), ['VEC3']);
     const r = at.ROTATION === undefined ? null : readAccessor(at.ROTATION, what('ROTATION'), ['VEC4']);
     const s = at.SCALE === undefined ? null : readAccessor(at.SCALE, what('SCALE'), ['VEC3']);
     const given = [t, r, s].filter((a) => a !== null);
-    if (!given.length) return [m];
+    if (!given.length) return one;
     const count = given[0]!.count;
     if (given.some((a) => a.count !== count)) fail(`node ${ni} has instance attributes of different lengths (${given.map((a) => a.count).join(', ')})`);
-    if (count > maxTriangles) throw new RangeError(`${where}: node ${ni} has ${count} copies; at most ${maxTriangles}`);
+    copied += count;
+    if (copied > MAX_COPIES) throw new RangeError(`${where}: node ${ni} brings the instanced copies to ${copied}; at most ${MAX_COPIES} in a file`);
     const row = (a: typeof t, i: number, w: number) => (a ? Array.from({ length: w }, (_, k) => a.get(i, k)) : undefined);
-    return Array.from({ length: count }, (_, i) => mul(m, trs(row(t, i, 3), row(r, i, 4), row(s, i, 3))));
+    return { count, at: (i) => mul(m, trs(row(t, i, 3), row(r, i, 4), row(s, i, 3))) };
   };
 
-  const chunks: { positions: Float32Array; indices: Uint32Array; twoSided: boolean }[] = [];
+  // First everything is counted and checked; the triangles are written once, into arrays of the right size.
+  interface Shape { local: Float32Array; tri: Uint32Array; twoSided: boolean }
+  const shapes = new Map<Primitive, Shape>();
+  const jobs: { shape: Shape; places: ReturnType<typeof copies> }[] = [];
   const parts: GlbTriangleRead['parts'] = [];
   let triangles = 0;
   let vertices = 0;
+  let met = 0;
   let anyTwoSided = false;
 
   const addMesh = (n: Node, ni: number, m: M4): void => {
@@ -219,8 +237,12 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
     if (!mesh) return fail(`node ${ni} names mesh ${n.mesh}, which the file does not have`);
     const first = triangles;
     const places = copies(n, ni, m);
-    (mesh.primitives ?? []).forEach((prim, pi) => {
+    const primitives = list(mesh.primitives, `mesh ${n.mesh} primitives`);
+    met += primitives.length;
+    if (met > MAX_PRIMITIVES) throw new RangeError(`${where}: the scene draws more than ${MAX_PRIMITIVES} primitives`);
+    primitives.forEach((prim, pi) => {
       const what = `mesh ${n.mesh} primitive ${pi}`;
+      if (!prim || typeof prim !== 'object') return fail(`${what} is not an object`);
       for (const name of Object.keys(prim.extensions ?? {})) if (Object.hasOwn(COMPRESSED, name)) packed(name);
       const mode = prim.mode ?? 4;
       if (![0, 1, 2, 3, 4, 5, 6].includes(mode)) fail(`${what} has mode ${String(mode)}, which glTF does not define`);
@@ -232,29 +254,28 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
       const corners = ia ? ia.count : pos.count;
       const count = mode === 4 ? Math.floor(corners / 3) : Math.max(0, corners - 2);
       // Counted before anything is made: a small file can ask for many copies.
-      triangles += count * places.length;
-      vertices += pos.count * places.length;
+      triangles += count * places.count;
+      vertices += pos.count * places.count;
       if (triangles > maxTriangles) throw new RangeError(`${where}: more than ${maxTriangles} triangles`);
       if (vertices > 3 * maxTriangles) throw new RangeError(`${where}: more than ${3 * maxTriangles} vertices`);
-      const local = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) for (let k = 0; k < 3; k++) local[i * 3 + k] = pos.get(i, k);
-      const corner = (i: number) => (ia ? ia.get(i, 0) : i);
-      const tri = new Uint32Array(count * 3);
-      for (let i = 0; i < count; i++) {
-        const [a, b, c] = mode === 4 ? [i * 3, i * 3 + 1, i * 3 + 2] : mode === 6 ? [0, i + 1, i + 2] : i % 2 ? [i + 1, i, i + 2] : [i, i + 1, i + 2];
-        tri[i * 3] = corner(a);
-        tri[i * 3 + 1] = corner(b);
-        tri[i * 3 + 2] = corner(c);
+      let shape = shapes.get(prim);
+      if (!shape) {
+        const local = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) for (let k = 0; k < 3; k++) local[i * 3 + k] = pos.get(i, k);
+        const corner = (i: number) => (ia ? ia.get(i, 0) : i);
+        const tri = new Uint32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const [a, b, c] = mode === 4 ? [i * 3, i * 3 + 1, i * 3 + 2] : mode === 6 ? [0, i + 1, i + 2] : i % 2 ? [i + 1, i, i + 2] : [i, i + 1, i + 2];
+          tri[i * 3] = corner(a);
+          tri[i * 3 + 1] = corner(b);
+          tri[i * 3 + 2] = corner(c);
+        }
+        for (let i = 0; i < tri.length; i++) if (tri[i]! >= pos.count) fail(`${what} indices name vertex ${tri[i]}; the primitive has ${pos.count}`);
+        shape = { local, tri, twoSided: prim.material !== undefined && g.materials?.[prim.material]?.doubleSided === true };
+        shapes.set(prim, shape);
       }
-      for (let i = 0; i < tri.length; i++) if (tri[i]! >= pos.count) fail(`${what} indices name vertex ${tri[i]}; the primitive has ${pos.count}`);
-      let turned: Uint32Array | null = null;
-      const twoSided = prim.material !== undefined && g.materials?.[prim.material]?.doubleSided === true;
-      anyTwoSided ||= twoSided && count > 0;
-      for (const place of places) {
-        const positions = new Float32Array(local.length);
-        transformInto(positions, 0, local, place);
-        chunks.push({ positions, indices: mirrors(place) ? (turned ??= turnedRound(tri)) : tri, twoSided });
-      }
+      anyTwoSided ||= shape.twoSided && count > 0 && places.count > 0;
+      if (pos.count && places.count) jobs.push({ shape, places });
     });
     if (triangles > first) parts.push({ name: typeof n.name === 'string' ? n.name.slice(0, maxName) : '', first, count: triangles - first });
   };
@@ -262,7 +283,7 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
   // In glTF the nodes are trees: a node has one parent at most. Without that check, a few nodes that share children stand for billions.
   const parent = new Int32Array(nodes.length).fill(-1);
   nodes.forEach((n, i) => {
-    for (const c of n?.children ?? []) {
+    for (const c of list(n?.children, `node ${i} children`)) {
       if (!nodes[c]) fail(`node ${i} names child ${c}, which the file does not have`);
       if (parent[c] !== -1) fail(`node ${c} has two parents (${parent[c]} and ${i}); a glTF node has one`);
       parent[c] = i;
@@ -277,26 +298,36 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
     seen[ni] = 1;
     const m = mul(above, n.matrix && n.matrix.length === 16 ? n.matrix : trs(n.translation, n.rotation, n.scale));
     if (n.mesh !== undefined) addMesh(n, ni, m);
-    for (const c of n.children ?? []) walk(c, m, depth + 1);
+    for (const c of list(n.children, `node ${ni} children`)) walk(c, m, depth + 1);
   };
   if (g.scene !== undefined && !g.scenes?.[g.scene]) fail(`the file's scene is ${String(g.scene)}, which it does not have`);
   const scene = g.scenes?.[g.scene ?? 0];
-  const roots = scene ? (scene.nodes ?? []) : nodes.map((_, i) => i).filter((i) => parent[i] === -1);
+  const roots = scene ? list(scene.nodes, 'the nodes of the scene') : nodes.map((_, i) => i).filter((i) => parent[i] === -1);
   if (!scene && nodes.length && !roots.length) fail('every node has a parent: the nodes form a loop');
   for (const r of roots) walk(r, root, 0);
   if (!scene) for (let i = 0; i < nodes.length; i++) if (!seen[i]) skip('nodes in a loop');
 
-  const positions = new Float32Array(chunks.reduce((n, c) => n + c.positions.length, 0));
+  const positions = new Float32Array(vertices * 3);
   const indices = new Uint32Array(triangles * 3);
   const both = anyTwoSided ? new Uint8Array(triangles) : undefined;
   let po = 0;
   let io = 0;
-  for (const c of chunks) {
-    positions.set(c.positions, po);
-    for (let i = 0; i < c.indices.length; i++) indices[io + i] = c.indices[i]! + po / 3;
-    if (both && c.twoSided) both.fill(1, io / 3, (io + c.indices.length) / 3);
-    po += c.positions.length;
-    io += c.indices.length;
+  for (const { shape: { local, tri, twoSided }, places } of jobs) {
+    for (let k = 0; k < places.count; k++) {
+      const place = places.at(k);
+      transformInto(positions, po, local, place);
+      // A mirrored triangle runs the other way round: its last two corners change places (as `turnedRound` does).
+      const [second, third] = mirrors(place) ? [2, 1] : [1, 2];
+      const base = po / 3;
+      for (let i = 0; i < tri.length; i += 3) {
+        indices[io + i] = tri[i]! + base;
+        indices[io + i + 1] = tri[i + second]! + base;
+        indices[io + i + 2] = tri[i + third]! + base;
+      }
+      if (both && twoSided) both.fill(1, io / 3, (io + tri.length) / 3);
+      po += local.length;
+      io += tri.length;
+    }
   }
   return { positions, indices, twoSided: both, parts, skipped: [...skipped].map(([why, n]) => `${n} × ${why}`) };
 }

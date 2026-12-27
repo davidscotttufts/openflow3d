@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { boxMesh } from '../src/assets/index.js';
 import { type FitVec3, buildSurfaceIndex, centreAlong, fitMesh, gapReport, guideCentre, joinMeshes, meshBounds, meshFromGlb, meshFromParts, placeMesh, restHeight } from '../src/fit/index.js';
+import { polyline, polylineAt } from '../src/fit/polyline.js';
 
 /** A GLB from its JSON (or a text in its place) and binary part. */
 function glb(json: unknown, bin: Uint8Array = new Uint8Array(4)): Uint8Array {
@@ -181,6 +182,76 @@ describe('the GLB reader', () => {
     expect(() => read({ ...file, accessors: uneven, nodes: node({ TRANSLATION: 1, SCALE: 3 }) }, extra)).toThrow(/different lengths \(3, 2\)/);
   });
 
+  it('many copies: refused before they are made, and written straight into place', () => {
+    // A copy is 3 bytes here, as small as a file can make one.
+    const copies = (count: number, nodes = 1, vertices = 3) => {
+      const bin = new Uint8Array(36 + count * 3);
+      bin.set(new Uint8Array(new Float32Array(TRI).buffer));
+      for (let i = 0; i < count; i++) bin[36 + i * 3] = i % 100;
+      return glb({
+        asset: { version: '2.0' },
+        scenes: [{ nodes: Array.from({ length: nodes }, (_, i) => i) }],
+        nodes: Array.from({ length: nodes }, () => ({ mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 1 } } } })),
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: vertices, type: 'VEC3' }, { bufferView: 1, componentType: 5120, count, type: 'VEC3' }],
+        bufferViews: [{ byteLength: 36 }, { byteOffset: 36, byteLength: count * 3 }],
+        buffers: [{ byteLength: bin.length }],
+      }, bin);
+    };
+    const got = meshFromGlb(copies(250_000));
+    expect(got.mesh.indices.length).toBe(750_000);
+    expect(got.parts).toEqual([{ name: '', first: 0, count: 250_000 }]);
+    // Copy 199,999 stands at x = 99, with its own three corners.
+    expect([...got.mesh.indices.subarray(599_997, 600_000)]).toEqual([599_997, 599_998, 599_999]);
+    expect([...got.mesh.positions.subarray(599_997 * 3, 600_000 * 3)]).toEqual([99, 1, 0, 99, 1, 2, 101, 1, 0]);
+    const before = performance.now();
+    expect(() => meshFromGlb(copies(3_000_000))).toThrow(/^meshFromGlb: node 0 brings the instanced copies to 3000000; at most 250000 in a file/);
+    // Also counted over the nodes of a file, and when the mesh has nothing to draw.
+    expect(() => meshFromGlb(copies(100_000, 3))).toThrow(/^meshFromGlb: node 2 brings the instanced copies to 300000/);
+    expect(() => meshFromGlb(copies(3_000_000, 1, 0))).toThrow(/copies to 3000000/);
+    expect(performance.now() - before).toBeLessThan(5000);
+  }, 60_000);
+
+  it('says what is wrong with a file whose JSON has the wrong shape, wherever it is', () => {
+    expect(() => read({ nodes: 5 as never })).toThrow('meshFromGlb: nodes must be a list');
+    expect(() => read({ nodes: [{ mesh: 0, children: 3 }] })).toThrow('meshFromGlb: node 0 children must be a list');
+    expect(() => read({ scenes: [{ nodes: 5 }] })).toThrow('meshFromGlb: the nodes of the scene must be a list');
+    expect(() => read({ meshes: [{ primitives: 5 }] })).toThrow('meshFromGlb: mesh 0 primitives must be a list');
+    expect(() => read({ meshes: [{ primitives: [null] }] })).toThrow('meshFromGlb: mesh 0 primitive 0 is not an object');
+    expect(() => read({ extensionsRequired: 5 })).toThrow('meshFromGlb: extensionsRequired must be a list');
+    // Every value of a file in turn, replaced by each kind of wrong value: it is read or refused with a reason, never a bare TypeError.
+    const extra = [0, 0, 0, 10, 0, 0, 20, 0, 0];
+    const { json, bin } = triangleFile({
+      scene: 0, extensionsUsed: ['EXT_mesh_gpu_instancing'], extensionsRequired: ['EXT_mesh_gpu_instancing'], materials: [{ doubleSided: true }],
+      nodes: [{ name: 'a', mesh: 0, children: [1], translation: [0, 0, 1], rotation: [0, 0, 0, 1], scale: [1, 1, 1] }, { mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 1 } } } }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0, mode: 4 }] }],
+      accessors: [{ bufferView: 0, byteOffset: 0, componentType: 5126, count: 3, type: 'VEC3', max: [2, 1, 2] }, { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' }],
+      bufferViews: [{ buffer: 0, byteLength: 36, byteStride: 12 }, { byteOffset: 36, byteLength: 36 }],
+    }, extra);
+    let tried = 0;
+    const bare: string[] = [];
+    const each = (at: Record<string, unknown>, path: string) => {
+      for (const key of Object.keys(at)) {
+        const was = at[key];
+        for (const wrong of [null, 5, -1, 1.5, 'length', '', true, [], {}, [null], [5]]) {
+          at[key] = wrong;
+          tried++;
+          try {
+            meshFromGlb(glb(json, bin));
+          } catch (e) {
+            if (!/^(meshFromGlb|fitMesh): \S/.test((e as Error).message)) bare.push(`${path}${key} = ${JSON.stringify(wrong)}: ${(e as Error).message}`);
+          }
+        }
+        at[key] = was;
+        if (was && typeof was === 'object') each(was as Record<string, unknown>, `${path}${key}.`);
+      }
+    };
+    each(json, '');
+    expect(bare).toEqual([]);
+    expect(tried).toBeGreaterThan(600);
+    expect(meshFromGlb(glb(json, bin)).mesh.indices.length).toBe(12);
+  }, 60_000);
+
   it('refuses an extension the file needs, and names one it only uses', () => {
     expect(() => read({ extensionsUsed: ['ACME_mesh_magic'], extensionsRequired: ['ACME_mesh_magic'] })).toThrow(/needs the extension "ACME_mesh_magic"/);
     expect(read({ extensionsUsed: ['ACME_mesh_magic', 'KHR_materials_clearcoat'] }).skipped).toEqual(['1 × extension "ACME_mesh_magic", not read: it may change what the model shows']);
@@ -204,4 +275,24 @@ describe('the GLB reader', () => {
     for (const mode of [7, -1, 4.5]) expect(() => read({ meshes: [{ primitives: [{ attributes: { POSITION: 0 }, mode }] }] })).toThrow(/has mode .*, which glTF does not define/);
     expect(() => read({ nodes: [{ mesh: 4 }] })).toThrow(/node 0 names mesh 4/);
   });
+});
+
+describe('the direction of a path that climbs', () => {
+  it('is that of the nearest stretch with one, the earlier of two as near', () => {
+    // Up, along x, up three, along z, up.
+    const line = polyline('t', [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 2, 0], [1, 3, 0], [1, 4, 0], [1, 4, 1], [1, 5, 1]]);
+    expect([...line.heading]).toEqual([1, 1, 1, 1, 5, 5, 5]);
+    expect(polylineAt(line, 0.5).tangent).toEqual([1, 0]);
+    expect(polylineAt(line, 4.5).tangent).toEqual([0, 1]);
+    expect(polylineAt(polyline('t', [[0, 0, 0], [0, 1, 0]]), 0.5).tangent).toEqual([1, 0]);
+  });
+
+  it('costs no more on a long vertical path', () => {
+    const line = polyline('t', Array.from({ length: 99_999 }, (_, i) => [0, i / 1000, 0]));
+    const before = performance.now();
+    let seg = 0;
+    for (let i = 0; i <= 100_000; i++) seg = polylineAt(line, (line.length * i) / 100_000, seg).segment;
+    // The search over every point took about 1.8 ms a sample: three minutes.
+    expect(performance.now() - before).toBeLessThan(5000);
+  }, 60_000);
 });
