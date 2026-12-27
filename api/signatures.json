@@ -16281,7 +16281,7 @@
       "fragmentName: string",
       "id: string",
       "models: BrickModel[]",
-      "nodeRefs: BrickNodeRef[]",
+      "nodeRefs?: BrickNodeRef[]",
       "ports: BrickPort[]",
       "title: string",
       "values: BrickValues",

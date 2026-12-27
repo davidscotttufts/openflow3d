@@ -22,7 +22,7 @@ Open work for openflow3d, as of December 26, 2026 (1.3.0). The current state is 
 ## After the 1.2.0 release (the maintainer)
 
 - [x] `next` moved to 1.2.0 by the maintainer (25 December 2026); `latest` and `next` are both 1.2.0
-- [ ] Optionally remove the repository variable `NPM_PRERELEASE_TAG` (it sent release candidates to `latest`); a later release candidate would then go to `next`
+- [x] The repository variable `NPM_PRERELEASE_TAG` is removed (25 December 2026): a later release candidate goes to `next`
 
 ## Assistant benchmark
 

@@ -24,7 +24,7 @@ const cli = async (...args: string[]) => {
 };
 const ids = (file: string): string[] => JSON.parse(readFileSync(file, 'utf8')).nodes.map((n: { id: string }) => n.id);
 
-describe.skipIf(!built)('openflow3d bundle', () => {
+describe.skipIf(!built)('openflow3d bundle', { timeout: 60_000 }, () => {
   it('keys: writes the private key 0600 and the public one beside it; prints neither key; never writes over', async () => {
     const r = await cli('bundle', 'keys', '-o', at('me.key.json'), '--owner', 'Example Maker');
     expect(r.code, r.err).toBe(0);

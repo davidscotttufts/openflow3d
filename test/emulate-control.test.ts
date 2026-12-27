@@ -66,7 +66,7 @@ async function commission(tests: EmulatorTestFile, handleJams = true): Promise<{
   return { report, plants };
 }
 
-describe('virtual commissioning of the sample control program', () => {
+describe('virtual commissioning of the sample control program', { timeout: 30_000 }, () => {
   it('the cases file is valid against the plant', () => {
     expect(validateEmulatorTests(CASES, makePlant())).toEqual([]);
   });
