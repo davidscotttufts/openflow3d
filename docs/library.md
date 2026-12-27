@@ -512,6 +512,8 @@ A fragment names only its own nodes. That is not enough for a brick whose
 loads are bound for a station elsewhere, or whose orders are released to one:
 an infeed that sends its totes to a chosen packing bench, a storage aisle
 that delivers to a chosen station. A parameter of type `node` is for that. In TypeScript, write it with `nodeParam()`: `BrickParam.type` keeps its 1.0 list until 2.0.
+For the same reason `p.type === 'node'` does not compile: test a parameter with
+`isNodeParam(p)`, which takes a parameter from a brick or any JSON value.
 Its value is the id of a node as it is in the composed site:
 `"<the brick's id in the site>:<node>"` for a node of another brick
 (`"pack:bench"`), or the plain id of one of the site's own nodes.
@@ -559,19 +561,21 @@ The rules:
 - A `node` parameter goes in through a `bind` entry with `param`, never
   inside a text or an expression, and only where a load is sent (a `dest`,
   or one entry of a `dest` list) or where orders are released
-  (`release.to`, `release.from` of the fragment's `demand`). Tracks still
+  (`release.to`, `release.from` of the fragment's `demand`). The `dest` must
+  be one the node's type has: a source's or a dock's `load`, an aisle's
+  `fill.load`, a palletizer's `pallet`, a depalletizer's `case`. Tracks still
   join only through ports.
 - It has no default and no `enum`: a library cannot know the ids of a site.
   It is in `required`, or `optional`.
-- `instantiateBrick` checks the value's form only. A brick that names a node
-  is **not** composed alone, because the node is not there until the site
-  is: the rest of its checks (the fragment as compose reads it, every port
-  against its track) still run. `nodeRefs` of the result lists what it
-  names.
+- `instantiateBrick` checks the value's form only: the node is not there
+  until the site is. The brick is composed alone with a sink standing in for
+  each node it names, so the rest of it gets the scenario's checks, with the
+  brick's own paths; `validateBrick` and `validateLibrary` do the same for a
+  required `node` parameter. `nodeRefs` of the result lists what it names.
 - The check comes when the site is composed. `nodeRefIssues(site, bricks)`
   lists every node a placed brick names that the site does not have, and
-  `composeBricks(site, bricks)` throws a `LibraryError` with them when the
-  site does not compose. Each message names the brick, its id in the site, the parameter
+  `composeBricks(site, bricks)` throws a `LibraryError` with them, and
+  everything else composing found, when the site does not compose. Each message names the brick, its id in the site, the parameter
   and the id. These are errors, never warnings.
 - A value that is a placed brick's id rather than a node's (`"pack"`) is
   refused as well, with that brick's nodes listed: it does not say which node
@@ -665,8 +669,8 @@ A basis has the fields of an equipment record's `basis`
 |---|---|
 | `confidence` | `"measured"` (on site), `"datasheet"`, `"estimate"` (the equipment records' words, `EquipmentConfidence`), or `"model"`: read from the 3D model, kept apart from measured. Any other word is an error with its path: `params.properties.speed.basis.confidence: "guess" is not one of …`. `BRICK_CONFIDENCE` lists them. |
 | `source` | What the figure is taken from, at most 200 characters. Needed unless the confidence is `"estimate"`. |
-| `date` | `YYYY-MM-DD`, a real date. |
-| `url` | Where to read the source: https only, at most 500 characters, no user name or password. Named, never fetched. |
+| `date` | `YYYY-MM-DD`, a real date (not year 0000). |
+| `url` | Where to read the source: https only, at most 500 characters, no user name or password, no control character or bidirectional-text mark, and a port, if any, from 1 to 65535. Named, never fetched. |
 | `note` | Wording that must stay with the figure, like "a maximum". At most 200 characters. |
 
 `figures` holds at most 64 figures. Each has an `id` (letters, digits, `_`
@@ -683,11 +687,12 @@ Where it shows:
 - `brickProvenance(brick)` and `libraryProvenance(library, id, version?)`
   give `{ id, version, figures, params, unsourced }`: the figures, each
   parameter's basis, and the parameters that have none.
-- `libraryWarnings` gives one line for a brick that has a basis or figures
-  but leaves some parameters without a basis
-  (`bricks[0].params: 1 of the 2 parameters have no basis (length): …`). A
-  brick that says nothing about its figures gets no line, so a library from
-  before warns as it did.
+- `brickWarnings` (and so `libraryWarnings`) gives one line for a brick
+  that has a basis or figures but leaves some parameters without a basis
+  (`bricks[0].params: 1 of the 2 parameters have no basis (length): …`).
+  `node` parameters are ids, not figures, and are not counted. A brick that
+  says nothing about its figures gets no line, so a library from before
+  warns as it did.
 
 The example library's bricks carry no basis: their figures are assumptions.
 

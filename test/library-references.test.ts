@@ -133,7 +133,7 @@ describe('a node parameter', () => {
     expect(instantiateBrick(source(), { dest: 'pack:bench' })).toEqual(made);
   });
 
-  it('is exempt from the check of the brick alone: the node is not there yet', () => {
+  it('is not looked for when the brick is checked alone: the node is not there yet', () => {
     // Composing the fragment alone would refuse "pack:bench"; instantiating does not.
     const made = instantiateBrick(source(), { dest: 'pack:bench' });
     expect(messages(() => composeScenario(applyPlacement(SITE, placeAt({ instance: 'a', brick: made }, { at: [0, 0, 0], rotate: 0 }))))[0]).toContain('"/pack:bench" names a node the composed site does not have');

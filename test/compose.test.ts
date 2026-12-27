@@ -383,11 +383,14 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     expect((composeScenario(nested) as Loose).nodes[0].load.dest).toBe('far:inner:done');
   });
 
-  it('names a lift level end of the site as "/<id>.L<k>.in"', () => {
+  it('sends no load to a lift level end of the site, "/<id>.L<k>.in": to the lift, "/<id>"', () => {
     const s = site();
     s.nodes = [...(s.nodes ?? []), { type: 'lift', id: 'up', position: [8, 0, 0], levels: [{ height: 0.8 }, { height: 3.8, output: 'top' }] }, { type: 'sink', id: 'top' }];
+    s.fragments.feed.nodes[0].load.dest = '/up';
+    expect((composeScenario(s) as Loose).nodes.find((n: Loose) => n.load)?.load.dest).toBe('up');
+    // The engine routes to nodes: a level's in end is none, so 1.3 composed it and the run ignored it.
     s.fragments.feed.nodes[0].load.dest = '/up.L1.in';
-    expect((composeScenario(s) as Loose).nodes.find((n: Loose) => n.load)?.load.dest).toBe('up.L1.in');
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.dest: "/up.L1.in" is a lift level\'s in end, which a load can\'t be sent to: send it to the lift, "/up"']);
     s.fragments.feed.nodes[0].load.dest = '/up.L3.in';
     expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.dest: "/up.L3.in" names a node the composed site does not have (did you mean "/up.L1.in"?)']);
   });
