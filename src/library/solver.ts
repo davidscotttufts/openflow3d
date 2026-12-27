@@ -170,6 +170,11 @@ export function place(a: PlacedBrick, portA: string, b: BrickInstance, portB: st
   const meeting = options.meeting;
   if (meeting === undefined || meeting === false) return out;
   if (meeting !== true && !Array.isArray(meeting)) fail('options.meeting', 'must be true, or the list of placed bricks to look at');
+  if (Array.isArray(meeting))
+    meeting.forEach((x: PlacedBrick, i) => {
+      checkInstance(x, `options.meeting[${i}]`);
+      checkTransform(x, `options.meeting[${i}]`);
+    });
   // Every other pair of ports that stands together once `b` is there: joined too.
   const others = meeting === true ? [a] : [a, ...(meeting as readonly PlacedBrick[]).filter((x) => x !== a && x.instance !== a.instance)];
   const here: PlacedBrick = { ...b, ...transform, taken: [portB] };

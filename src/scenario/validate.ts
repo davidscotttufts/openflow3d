@@ -127,8 +127,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (v.dest !== undefined) {
       if (Array.isArray(v.dest)) {
         if (!v.dest.length) err(`${path}.dest`, 'must list at least one node id');
-        v.dest.forEach((d, j) => ref(d, `${path}.dest[${j}]`));
-      } else ref(v.dest, `${path}.dest`);
+        v.dest.forEach((d, j) => sentTo(d, `${path}.dest[${j}]`));
+      } else sentTo(v.dest, `${path}.dest`);
     }
     const r = v.route;
     if (r !== undefined) {
@@ -139,7 +139,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       else r.forEach((x, j) => {
         const stop = (d: unknown, at: string) => {
           const n = issues.length;
-          ref(d, at);
+          sentTo(d, at);
           if (n === issues.length && j < r.length - 1 && ids.get(d as string) !== 'station' && !wsPorts.has(d as string)) err(at, 'must be a station or a workstation port: other nodes only as the last stop');
         };
         if (!Array.isArray(x)) stop(x, `${rp}[${j}]`);
@@ -229,6 +229,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   // Ids first, so references can be checked in any order.
   const ids = new Map<string, string>(); // id -> type
   const wsPorts = new Set<string>();
+  /** A lift level's in end, "<lift>.L<k>.in", and its lift's id: a load is never sent there. */
+  const liftEnds = new Map<string, string>();
   const levelsOf = new Map<string, number>();
   const liftsOf = new Map<string, number>();
   const partsOf = new Map<string, [string, number]>();
@@ -276,6 +278,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         const pid = `${n.id}.L${k}.in`;
         if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its level ${k} inlet) is already an id`);
         ids.set(pid, 'port');
+        liftEnds.set(pid, n.id);
       }
     // An aisle's in and both lanes are fed through "<aisle>.F<k>.in" (k from 1).
     if (n.type === 'aisle' && Array.isArray(n.front)) fronts.set(n.id, [p, n]);
@@ -316,6 +319,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       if (f?.[0]?.role === 'out')
         err(path, `"${v}" is F1's in end, an out lane: send loads to an in or both lane${f.map((x, k) => (x?.role === 'in' || x?.role === 'both' ? ` ("${v}.F${k + 1}.in")` : '')).join('')}`);
     }
+  };
+  /** Where a load is sent: a node, never a lift level's in end (the engine routes to nodes, and the lift is the node). */
+  const sentTo = (v: unknown, path: string) => {
+    const lift = typeof v === 'string' ? liftEnds.get(v) : undefined;
+    if (lift === undefined) return ref(v, path);
+    err(path, `"${v as string}" is a lift level's in end, which a load can't be sent to: send it to the lift, "${lift}"`);
   };
   const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock', ...nodeKinds().flatMap((k) => k.targets ?? [])];
   const out = (o: Obj, key: string, path: string) => {

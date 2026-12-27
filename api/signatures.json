@@ -16287,6 +16287,9 @@
       "values: BrickValues",
       "version: string"
     ],
+    "isNodeParam": [
+      "(p: unknown) => boolean"
+    ],
     "joinPorts": [
       "(a: BrickInstance, portA: string, b: BrickInstance, portB: string) => ConnectionSpec[]"
     ],

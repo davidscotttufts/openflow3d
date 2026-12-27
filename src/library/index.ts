@@ -22,6 +22,7 @@ export {
   LIBRARY_LIMITS,
   LIBRARY_VERSION,
   PARAM_TYPES,
+  isNodeParam,
   nodeParam,
   PORT_KINDS,
 } from './spec.js';
