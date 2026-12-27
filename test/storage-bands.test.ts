@@ -70,8 +70,10 @@ describe('a level change by hand', () => {
     expect(lim.levelChanges!.count).toBe(1);
     expect(lim.groups.shuttles.members.map((m) => m.id)).toEqual(['shuttle/0']);
     // the lift was booked when the shuttle set off back (it was already at level 0, from the inbound trip): it waited
-    // 6 s for the shuttle, then on, across, off
-    expect(Math.abs(lim.groups.lifts.members[0]!.movingShuttles! - (6 + 4 + 3.5 + 4))).toBeLessThan(3 * DT);
+    // 6 s for the shuttle, counted as waiting (as the lift for shuttles only counts it), then on, across, off
+    const lift = lim.groups.lifts.members[0]!;
+    expect(Math.abs(lift.movingShuttles! - (4 + 3.5 + 4))).toBeLessThan(3 * DT);
+    expect(Math.abs(lift.waiting - 6)).toBeLessThan(3 * DT);
     expect(lim.perShuttle.shuttles).toBe(1);
   });
 
