@@ -2672,6 +2672,7 @@
     "findBrick": "function",
     "instantiateBrick": "function",
     "InstantiatedBrick": "interface",
+    "isNodeParam": "function",
     "joinPorts": "function",
     "Library": "interface",
     "LIBRARY_BUNDLE_FILE": "const",

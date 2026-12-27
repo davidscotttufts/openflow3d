@@ -17,6 +17,8 @@ const NAME = /^[A-Za-z0-9_-]+$/;
 /** What separates an instance's prefix from the ids inside it ("cell:belt"). Node ids may not contain "/", so not that. */
 export const SEPARATOR = ':';
 
+/** The longest id a "/id" may give: checked first, so a huge one costs nothing and is not quoted whole. */
+const MAX_SITE_REF = 512;
 /**
  * A reference to a node of the whole site: "/" and the node's composed id
  * ("/pack:bench", "/cell:line:bench", "/bench" for one of the site's own).
@@ -414,7 +416,8 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const local = (v: string, path: string) => {
         if (v.startsWith('/')) {
           // "/id" where a load is sent or an order released: a node of the whole site, checked once it is composed.
-          if (!SITE_REF_AT.test(path)) err(path, `"${v}" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports`);
+          if (v.length > MAX_SITE_REF + 1) err(path, `"${v.slice(0, 40)}…" is ${v.length - 1} characters after the "/": a node's id in the composed site is at most ${MAX_SITE_REF}`);
+          else if (!SITE_REF_AT.test(path)) err(path, `"${v}" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports`);
           else if (!isComposedId(v.slice(1))) err(path, `"${v}" must be "/" and a node's id in the composed site, like "/pack:bench": the ids of the placed fragments joined by ":", then the node's id`);
           else siteRefs.push({ ref: v, path });
           return v;
@@ -449,8 +452,12 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   // A fragment's "/id" that names nothing is reported first, with the fragment's own field.
   const composed = composedIds(top.nodes);
   const missing = new Map<string, ComposeIssue>();
+  // A lift level's in end is no node a load can be sent to: the lift is.
+  const liftOf = new Map(top.nodes.flatMap((n) => (n.type === 'lift' ? portIds(n).map((e) => [e, String(n.id)] as const) : [])));
   for (const { ref, path } of siteRefs) {
-    if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed, '/')}` });
+    const lift = liftOf.get(ref.slice(1));
+    if (lift !== undefined && /\.dest(\[\d+\])?$/.test(path)) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" is a lift level's in end, which a load can't be sent to: send it to the lift, "/${lift}"` });
+    else if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed, '/')}` });
   }
   if (missing.size) throw new ComposeError([...missing.values()]);
   const whole = (v: string, path: string) => (v.startsWith('/') && SITE_REF_AT.test(path) && isComposedId(v.slice(1)) ? v.slice(1) : v);
