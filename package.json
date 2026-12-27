@@ -244,6 +244,10 @@
       "types": "./dist/twin/index.d.ts",
       "import": "./dist/twin/index.js"
     },
+    "./plan": {
+      "types": "./dist/plan/index.d.ts",
+      "import": "./dist/plan/index.js"
+    },
     "./timeline": {
       "types": "./dist/timeline/index.d.ts",
       "import": "./dist/timeline/index.js"

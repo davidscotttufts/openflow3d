@@ -340,7 +340,7 @@ export class VerticalLift implements FlowNode, BusySource {
       return;
     }
     if (!this.atLevel(pick.level)) {
-      this.fetch(pick.loads[0] as Load, pick);
+      this.fetchLoad(pick.loads[0] as Load, pick);
       this.moveTo(pick.level);
       return;
     }
@@ -348,7 +348,7 @@ export class VerticalLift implements FlowNode, BusySource {
   }
 
   /** The record of fetching `load`; one begun for another load that it turned from is given up. */
-  private fetch(load: Load, inl: LiftInlet): Activity | undefined {
+  private fetchLoad(load: Load, inl: LiftInlet): Activity | undefined {
     if (this.fetching && this.fetching.load !== load.id) {
       this.fetching.ended = this.sim.time;
       this.fetching.dropped = true;
@@ -378,7 +378,7 @@ export class VerticalLift implements FlowNode, BusySource {
     }
     this.phase = 'transfer';
     this.busy.set(sim.time, true);
-    const act = this.fetch(load, inl);
+    const act = this.fetchLoad(load, inl);
     if (act) act.reached = sim.time;
     sim.schedule(this.transferTime, () => {
       this.fetching = undefined;
