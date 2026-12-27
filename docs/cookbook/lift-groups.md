@@ -23,5 +23,5 @@ upper → main ─┬─ to-a → lift a (L2 → L1) → lift-a-low → join ─
   plant's; `openflow3d run lift-groups.json --limits` prints what each lift was
   given, what waits at it and how busy it is. See docs/equipment.md, "Lifts that
   share traffic".
-- Run it with the CLI (`openflow3d run`, `openflow3d check`) or the npm package;
-  the worker scripts and built pages refuse a scenario with lift groups.
+- It runs the same with the CLI (`openflow3d run`, `openflow3d check`), the npm
+  package, `openflow3d.js`, the worker scripts and built pages (`openflow3d build`).
