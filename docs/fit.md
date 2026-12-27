@@ -77,6 +77,9 @@ the side its corners run counter-clockwise on, as in glTF and three.js.
   nothing, and say why: `undersides` is above 0 in a rest result and true in
   the gap report's `uncovered` entry. Mark the material double-sided, or pass
   `{ twoSided: true }` to `fitMesh(positions, indices, options)`.
+- Some exports mark **every** material double-sided although the triangles are
+  wound correctly. Then undersides count again. If you trust the winding, drop
+  the mark: `fitMesh(mesh.positions, mesh.indices)`.
 
 ### Where the model stands
 
@@ -199,6 +202,12 @@ move the middle.
 The point should lie on the conveying surface and between the sides. The rays
 start 20 mm to 100 mm above it (`heights`), which is over the rollers and
 under the top of a low guide. For a low guide, lower the second number.
+
+If sides are found at few places, the sides are probably lower than the rays.
+Many conveyors have side frames that end at the roller tops, or a centimetre or
+two above them. Try `heights: [0.01, 0.04]`, or look just below the tops, at the
+ends of the rollers: `heights: [-0.05, -0.01]`. `width` is then the length of
+the rollers.
 
 A lane without guides may still have something on both sides: a wall, or the
 next line. Give `maxWidth` to rule that out. Sides further apart than that
