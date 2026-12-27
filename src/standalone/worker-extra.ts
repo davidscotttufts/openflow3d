@@ -7,6 +7,8 @@ import { registerNodeKind } from '../scenario/kinds.js';
 import { cubeGridKind, stackerKind, tuggerKind } from '../equipment-extra/kinds.js';
 import { serveRuns } from '../worker/run.js';
 import { serveLive } from '../worker/live-serve.js';
+// Aisles' front lanes, banded and climbing shuttles and deep racks.
+import './aisle-stages.js';
 
 for (const k of [stackerKind, cubeGridKind, tuggerKind]) registerNodeKind(k);
 serveRuns();

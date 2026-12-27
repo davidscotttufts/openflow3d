@@ -6,7 +6,7 @@ import { validateScenario } from '../scenario/validate.js';
 import { ComposeError, type ComposeIssue } from './error.js';
 import { COMPOSE_LIMITS, DEFAULT_TOLERANCE } from './limits.js';
 import type { FragmentSpec, SiteSpec } from './spec.js';
-import { angleBetween, isObj, nodeRefs, ownIds, pathEnds, placeNode, renameOwn, type Placement } from './transform.js';
+import { angleBetween, composedIds, endOf, isObj, liftEnd, nodeRefs, ownIds, pathEnds, placeNode, portIds, renameOwn, type Placement } from './transform.js';
 
 type Obj = Record<string, unknown>;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -16,6 +16,23 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x
 const NAME = /^[A-Za-z0-9_-]+$/;
 /** What separates an instance's prefix from the ids inside it ("cell:belt"). Node ids may not contain "/", so not that. */
 export const SEPARATOR = ':';
+
+/** The longest id a "/id" may give: checked first, so a huge one costs nothing and is not quoted whole. */
+const MAX_SITE_REF = 512;
+/**
+ * A reference to a node of the whole site: "/" and the node's composed id
+ * ("/pack:bench", "/cell:line:bench", "/bench" for one of the site's own).
+ * Read only where a load is sent (`dest`, an entry of a `dest` list) and
+ * where orders are released (`release.from`, `release.to`): tracks still
+ * join only through ports.
+ */
+const SITE_REF_AT = /(\.dest(\[\d+\])?|(^|\.)release\.(from|to)\[\d+\])$/;
+/** What follows the "/": placed fragments' ids joined by ":", then a node's id, which holds no "/" and no ":". */
+const isComposedId = (v: string): boolean => {
+  const parts = v.split(SEPARATOR);
+  const node = parts.pop()!;
+  return node !== '' && node === node.trim() && !node.includes('/') && parts.every((part) => NAME.test(part));
+};
 
 const PART_KEYS = ['nodes', 'demand', 'failures', 'kpis', 'equipment', 'use', 'connect'];
 const KEYS = {
@@ -33,8 +50,8 @@ export interface ComposeOptions {
   load?: (ref: string, name: string) => unknown;
 }
 
-/** " (did you mean "x"?)" for a close match, else "". */
-function suggest(word: string, options: Iterable<string>): string {
+/** " (did you mean "x"?)" for a close match, else "" (`prefix` goes before the match, as "/" for a site-wide id). */
+function suggest(word: string, options: Iterable<string>, prefix = ''): string {
   let best = '';
   let bestD = Infinity;
   for (const o of options) {
@@ -44,7 +61,7 @@ function suggest(word: string, options: Iterable<string>): string {
       best = o;
     }
   }
-  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${best}"?)` : '';
+  return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${prefix}${best}"?)` : '';
 }
 
 /**
@@ -210,6 +227,8 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   let stop = false;
 
   /** Expand `part` (at file path `at`), reached through the fragments in `chain`. */
+  /** Each "/id" a fragment holds, with the field it is in: checked against the composed site. */
+  const siteRefs: { ref: string; path: string }[] = [];
   const expand = (part: FragmentSpec | SiteSpec, at: string, chain: string[]): Expanded | null => {
     const pre = (p: string) => (at ? `${at}.${p}` : p);
     const out: Expanded = { nodes: [], from: [], demand: [], failures: [], kpis: [], equipment: [] };
@@ -223,7 +242,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
         if (ids.has(id)) err(pre(path), `duplicate id "${id}" (also ${ids.get(id)})`);
         ids.set(id, path);
       }
-      if (node.type === 'workstation' && typeof node.id === 'string') for (const port of ['source', 'order']) ids.set(`${node.id}.${port}`, `nodes[${i}].id`);
+      for (const pid of portIds(node)) ids.set(pid, `nodes[${i}].id`);
       out.nodes.push(node);
       out.from.push(pre(`nodes[${i}]`));
     });
@@ -275,7 +294,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       }
       place(inner, u.id, { at: u.at ?? [0, 0, 0], rotate: u.rotate ?? 0 });
       for (const n of inner.nodes) for (const { id } of ownIds(n, '')) ids.set(id, p);
-      for (const n of inner.nodes) if (n.type === 'workstation' && typeof n.id === 'string') for (const port of ['source', 'order']) ids.set(`${n.id}.${port}`, p);
+      for (const n of inner.nodes) for (const pid of portIds(n)) ids.set(pid, p);
       out.nodes.push(...inner.nodes);
       out.from.push(...inner.from);
       for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) out[k].push(...inner[k]);
@@ -295,15 +314,41 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const def = Object.hasOwn(ports, port) ? ports[port] : undefined;
       if (!def) return err(path, `"${inst}" (fragment "${pl.name}") has no port "${port}"${suggest(port, Object.keys(ports))}; its ports: ${Object.keys(ports).join(', ') || 'none'}`), null;
       if (def.direction !== want) return err(path, `"${ref}" is an ${def.direction} port; ${want === 'out' ? '"from" must be an out port' : '"to" must be an in port'}`), null;
+      // A lift's end ("<lift>.L<k>.in" or ".out") or an aisle lane's ("<aisle>.F<k>.in" or ".out"): only its height can be matched.
+      const le = liftEnd(def.track);
+      const host = le && byId.get(`${inst}${SEPARATOR}${le.lift}`);
+      const end = le && host ? endOf(host, le) : undefined;
+      if (end) return 'problem' in end ? null : { level: end.level, id: end.id, height: end.height, ref };
       const track = byId.get(`${inst}${SEPARATOR}${def.track}`);
       if (!track) return null; // reported when the fragment was expanded
-      return { track, ref };
+      return { track, id: track.id as string, ref };
     };
     (part.connect ?? []).forEach((c, i) => {
       const p = pre(`connect[${i}]`);
       const a = portOf(c.from, `${p}.from`, 'out');
       const b = portOf(c.to, `${p}.to`, 'in');
       if (!a || !b) return;
+      if (!a.track || !b.track) {
+        // A lift or lane end: the heights must meet (the track runs up to the carriage or lane from the side).
+        let ya = a.height, yb = b.height;
+        try {
+          if (a.track) ya = pathEnds(a.track.path as PathSpec).end[1];
+          if (b.track) yb = pathEnds(b.track.path as PathSpec).start[1];
+        } catch (e) {
+          return err(p, `a joined track's path can't be followed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        const dy = Math.abs(ya! - yb!);
+        if (dy > tolerance.gap) return err(p, `port mismatch: "${c.from}" is at height ${+ya!.toFixed(3)} m, "${c.to}" at ${+yb!.toFixed(3)} m: ${+dy.toFixed(3)} m apart (tolerance ${tolerance.gap} m)`);
+        if (a.track) {
+          const exits = Array.isArray(a.track.exits) ? (a.track.exits as string[]) : [];
+          if (exits.includes(b.id)) return err(p, `"${c.from}" already leads to "${b.id}"`);
+          a.track.exits = [...exits, b.id];
+        } else {
+          if (a.level!.output !== undefined) return err(p, `"${c.from}" already leads to "${a.level!.output as string}"`);
+          a.level!.output = b.id;
+        }
+        return;
+      }
       let ea, eb;
       try {
         ea = pathEnds(a.track.path as PathSpec);
@@ -329,6 +374,17 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       const frag = part as FragmentSpec;
       for (const [pn, port] of Object.entries(frag.ports ?? {})) {
         const p = pre(`ports.${pn}.track`);
+        const le = liftEnd(port.track);
+        const host = le && byId.get(le.lift);
+        const end = le && host ? endOf(host, le) : undefined;
+        if (le && end) {
+          const what = le.lane ? 'aisle' : 'lift';
+          if ('problem' in end) err(p, end.problem);
+          else if (le.direction !== port.direction) err(pre(`ports.${pn}.direction`), `"${port.track}" is the ${what}'s ${le.direction} end at ${end.name}; the port's direction must be "${le.direction}"`);
+          else if (port.position !== undefined && Math.abs(port.position[1] - end.height) > tolerance.gap)
+            err(pre(`ports.${pn}.position`), `port mismatch: ${end.name} of ${what} "${le.lift}" is at height ${end.height} m, not ${port.position[1]} m (tolerance ${tolerance.gap} m)`);
+          continue;
+        }
         const t = byId.get(port.track);
         if (!t) {
           err(p, `fragment "${name}" has no node "${port.track}"${suggest(port.track, byId.keys())}`);
@@ -358,6 +414,14 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
         }
       }
       const local = (v: string, path: string) => {
+        if (v.startsWith('/')) {
+          // "/id" where a load is sent or an order released: a node of the whole site, checked once it is composed.
+          if (v.length > MAX_SITE_REF + 1) err(path, `"${v.slice(0, 40)}…" is ${v.length - 1} characters after the "/": a node's id in the composed site is at most ${MAX_SITE_REF}`);
+          else if (!SITE_REF_AT.test(path)) err(path, `"${v}" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports`);
+          else if (!isComposedId(v.slice(1))) err(path, `"${v}" must be "/" and a node's id in the composed site, like "/pack:bench": the ids of the placed fragments joined by ":", then the node's id`);
+          else siteRefs.push({ ref: v, path });
+          return v;
+        }
         if (!ids.has(v)) err(path, `unknown node "${v}" in fragment "${name}"${suggest(v, ids.keys())}; a fragment names only its own nodes, and reaches others through its ports`);
         return v;
       };
@@ -384,6 +448,25 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   scenario.nodes = top.nodes;
   for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) if (top[k].length || s[k] !== undefined) scenario[k] = top[k];
 
+  // "/id" in a destination or a release names a node of the whole site: now there is one, it is a plain id.
+  // A fragment's "/id" that names nothing is reported first, with the fragment's own field.
+  const composed = composedIds(top.nodes);
+  const missing = new Map<string, ComposeIssue>();
+  // A lift level's in end is no node a load can be sent to: the lift is.
+  const liftOf = new Map(top.nodes.flatMap((n) => (n.type === 'lift' ? portIds(n).map((e) => [e, String(n.id)] as const) : [])));
+  for (const { ref, path } of siteRefs) {
+    const lift = liftOf.get(ref.slice(1));
+    if (lift !== undefined && /\.dest(\[\d+\])?$/.test(path)) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" is a lift level's in end, which a load can't be sent to: send it to the lift, "/${lift}"` });
+    else if (!composed.has(ref.slice(1))) missing.set(`${path}\n${ref}`, { path, message: `"${ref}" names a node the composed site does not have${suggest(ref.slice(1), composed, '/')}` });
+  }
+  if (missing.size) throw new ComposeError([...missing.values()]);
+  const whole = (v: string, path: string) => (v.startsWith('/') && SITE_REF_AT.test(path) && isComposedId(v.slice(1)) ? v.slice(1) : v);
+  for (const n of top.nodes) nodeRefs(n, '', whole);
+  for (const d of top.demand) {
+    const r = d.release;
+    if (isObj(r)) for (const k of ['from', 'to']) if (Array.isArray(r[k])) r[k] = (r[k] as unknown[]).map((v, j) => (typeof v === 'string' ? whole(v, `release.${k}[${j}]`) : v));
+  }
+
   const found = validateScenario(scenario);
   if (found.length) {
     // Say which file a node came from: "nodes[7].output … (from fragments.cell.nodes[2])".
@@ -407,7 +490,7 @@ function place(x: Expanded, prefix: string, at: Placement): void {
   const ids = new Set<string>();
   for (const n of x.nodes) {
     for (const { id } of ownIds(n, '')) ids.add(id);
-    if (n.type === 'workstation' && typeof n.id === 'string') for (const port of ['source', 'order']) ids.add(`${n.id}.${port}`);
+    for (const pid of portIds(n)) ids.add(pid);
   }
   const ren = (v: string) => (ids.has(v) ? `${prefix}${SEPARATOR}${v}` : v);
   for (const n of x.nodes) {

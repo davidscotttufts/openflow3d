@@ -59,6 +59,9 @@ export const TILE_MANIFEST_SCHEMA = 'https://github.com/davidscotttufts/openflow
 /** The most tiles a manifest may list. */
 export const MAX_MANIFEST_TILES = 100_000;
 
+/** The most node ids a manifest's `covers` may list (internal). */
+const MAX_COVERS = 100_000;
+
 const KEYS = ['$schema', 'version', 'tiles', 'far', 'enter', 'exit', 'maxTiles', 'covers', 'note'];
 const xyz = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 } as const;
 
@@ -108,7 +111,7 @@ export const tileManifestJsonSchema = {
     enter: { type: 'number', exclusiveMinimum: 0, description: 'Load a tile within this many metres of its box. Default 60.' },
     exit: { type: 'number', exclusiveMinimum: 0, description: 'Unload a tile beyond this many metres (>= enter). Default 1.25 × enter.' },
     maxTiles: { type: 'integer', minimum: 1, maximum: 10000, description: 'Tiles held at once. Default 16.' },
-    covers: { type: 'array', items: { type: 'string', minLength: 1 }, description: 'Node ids the plant model draws.' },
+    covers: { type: 'array', maxItems: MAX_COVERS, items: { type: 'string', minLength: 1, maxLength: 200 }, description: 'Node ids the plant model draws.' },
     note: { type: 'string', maxLength: 2000 },
   },
 } as const;
@@ -165,7 +168,8 @@ export function checkTileManifest(m: unknown): TileManifestIssue[] {
       if (num(f.near) && num(f.distance) && f.near > f.distance) bad('far.near', `must not be above far.distance (${f.distance}), got ${f.near}`);
     }
   }
-  if (o.covers !== undefined && !(Array.isArray(o.covers) && o.covers.every((c) => typeof c === 'string' && c.length > 0))) bad('covers', 'must be a list of node ids');
+  if (o.covers !== undefined && !(Array.isArray(o.covers) && o.covers.length <= MAX_COVERS && o.covers.every((c) => typeof c === 'string' && c.length > 0 && c.length <= 200)))
+    bad('covers', `must be a list of node ids (at most ${MAX_COVERS}, each 1 to 200 characters)`);
   return out;
 }
 
@@ -183,7 +187,7 @@ export function tileLimits(m: Pick<TileManifest, 'enter' | 'exit' | 'maxTiles'> 
   const maxTiles = over.maxTiles ?? m.maxTiles ?? 16;
   if (!(num(enter) && enter > 0)) throw new RangeError(`tiles: enter must be a number > 0, got ${String(enter)}`);
   if (!(num(exit) && exit >= enter)) throw new RangeError(`tiles: exit must be a number >= enter (${enter}), got ${String(exit)}`);
-  if (!(Number.isInteger(maxTiles) && maxTiles >= 1)) throw new RangeError(`tiles: maxTiles must be a whole number >= 1, got ${String(maxTiles)}`);
+  if (!(Number.isInteger(maxTiles) && maxTiles >= 1 && maxTiles <= 10000)) throw new RangeError(`tiles: maxTiles must be a whole number from 1 to 10000, got ${String(maxTiles)}`);
   return { enter, exit, maxTiles };
 }
 

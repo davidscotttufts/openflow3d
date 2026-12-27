@@ -1,0 +1,193 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "work-spur",
+  "version": "1.0.0",
+  "title": "Workstation on the line",
+  "description": "A belt in, a station that works on each load for a set time, and a belt out. A platform mounts beside the station. Invented figures (an assumption), not any maker's equipment.",
+  "category": "station",
+  "tags": [
+    "station",
+    "manual"
+  ],
+  "keywords": [
+    "pack",
+    "work",
+    "operator"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "processTime": {
+        "type": "number",
+        "title": "Time per load (s)",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 600
+      },
+      "speed": {
+        "type": "number",
+        "title": "Speed (m/s)",
+        "default": 1,
+        "minimum": 0.1,
+        "maximum": 3
+      }
+    }
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Workstation",
+    "ports": {
+      "in": {
+        "direction": "in",
+        "track": "in-belt"
+      },
+      "out": {
+        "direction": "out",
+        "track": "out-belt"
+      }
+    },
+    "nodes": [
+      {
+        "type": "track",
+        "id": "in-belt",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 2
+            }
+          ]
+        },
+        "speed": 1,
+        "exits": [
+          "work"
+        ]
+      },
+      {
+        "type": "station",
+        "id": "work",
+        "position": [
+          2.6,
+          0.8,
+          0
+        ],
+        "processTime": 12,
+        "output": "out-belt"
+      },
+      {
+        "type": "track",
+        "id": "out-belt",
+        "path": {
+          "start": [
+            3.2,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 2
+            }
+          ]
+        },
+        "speed": 1
+      }
+    ],
+    "kpis": [
+      {
+        "name": "Station busy",
+        "utilisation": "work"
+      }
+    ]
+  },
+  "bind": [
+    {
+      "pointer": "/fragment/nodes/1/processTime",
+      "param": "processTime"
+    },
+    {
+      "pointer": "/fragment/nodes/0/speed",
+      "param": "speed"
+    },
+    {
+      "pointer": "/fragment/nodes/2/speed",
+      "param": "speed"
+    }
+  ],
+  "ports": [
+    {
+      "id": "in",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "port": "in"
+    },
+    {
+      "id": "out",
+      "kind": "flow-out",
+      "key": "belt-600",
+      "position": [
+        5.2,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "port": "out"
+    },
+    {
+      "id": "operator",
+      "kind": "mount",
+      "key": "platform-1200",
+      "position": [
+        2.6,
+        0,
+        0.6
+      ],
+      "heading": 90,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "title": "Operator side"
+    },
+    {
+      "id": "busy",
+      "kind": "signal",
+      "key": "signal-lamp",
+      "position": [
+        2.6,
+        1.6,
+        0
+      ],
+      "heading": 90,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "title": "Busy lamp"
+    }
+  ],
+  "models": [
+    {
+      "url": "https://example.com/library/models/workstation.glb",
+      "node": "work"
+    }
+  ]
+}

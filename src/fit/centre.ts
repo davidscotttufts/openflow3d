@@ -13,6 +13,13 @@ export interface CentreOptions {
   rays?: number;
   /** Length along the path over which the rays are spread, metres. Default 0.2. */
   span?: number;
+  /**
+   * The widest a conveyor here can be, metres. Sides further apart than this
+   * are not its own guides (a wall, the next line beside a lane without
+   * guides): `width` still says how far apart they are, `offset` and `move`
+   * are null. Default: no limit.
+   */
+  maxWidth?: number;
 }
 
 /** What `guideCentre` found. */
@@ -25,10 +32,11 @@ export interface CentreResult {
   width: number | null;
   /**
    * How far the point is from the middle, metres: move it this far to its
-   * right to centre it (negative: to its left). Null when a side is missing.
+   * right to centre it (negative: to its left). Null when a side is missing or
+   * they are further apart than `maxWidth`.
    */
   offset: number | null;
-  /** The move that centres the point, in the plan: [x, 0, z]. Null when a side is missing. */
+  /** The move that centres the point, in the plan: [x, 0, z]. Null when `offset` is. */
   move: FitVec3 | null;
 }
 
@@ -38,6 +46,7 @@ interface Centre {
   reach: number;
   rays: number;
   span: number;
+  maxWidth: number;
 }
 
 /** @internal */
@@ -50,7 +59,7 @@ export function centreOptions(where: string, o: CentreOptions): Centre {
     lo = numberOption(where, 'heights[0]', o.heights[0], lo, -1e3, 1e3);
     hi = numberOption(where, 'heights[1]', o.heights[1], hi, lo, 1e3);
   }
-  return { lo, hi, reach: numberOption(where, 'reach', o.reach, 1.5, 1e-3, 1e4), rays: Math.round(numberOption(where, 'rays', o.rays, 5, 1, 1000)), span: numberOption(where, 'span', o.span, 0.2, 0, 100) };
+  return { lo, hi, reach: numberOption(where, 'reach', o.reach, 1.5, 1e-3, 1e4), rays: Math.round(numberOption(where, 'rays', o.rays, 5, 1, 1000)), span: numberOption(where, 'span', o.span, 0.2, 0, 100), maxWidth: numberOption(where, 'maxWidth', o.maxWidth, Infinity, 1e-3, 1e4) };
 }
 
 const median = (v: number[]): number => {
@@ -77,6 +86,7 @@ export function centreAt(index: SurfaceIndex, point: FitVec3, tangent: readonly 
   }
   const [left, right] = sides as [number | null, number | null];
   if (left === null || right === null) return { left, right, width: null, offset: null, move: null };
+  if (left + right > o.maxWidth) return { left, right, width: left + right, offset: null, move: null };
   const offset = (right - left) / 2;
   return { left, right, width: left + right, offset, move: [rx * offset, 0, rz * offset] };
 }
@@ -110,7 +120,7 @@ export interface CentreSample extends CentreResult {
   s: number;
   /** The path's own point there. */
   point: FitVec3;
-  /** The centred point: the path's point moved to the middle. Null when a side is missing. */
+  /** The centred point: the path's point moved to the middle. Null when `offset` is. */
   centre: FitVec3 | null;
 }
 

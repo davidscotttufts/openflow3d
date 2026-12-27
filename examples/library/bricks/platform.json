@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "platform",
+  "version": "1.0.0",
+  "title": "Operator platform",
+  "description": "A platform 1.2 m wide that mounts beside a station. It is drawn only: it has no nodes. Invented figures (an assumption), not any maker's equipment.",
+  "category": "station",
+  "tags": [
+    "platform"
+  ],
+  "keywords": [
+    "step",
+    "stand"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {}
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Operator platform"
+  },
+  "ports": [
+    {
+      "id": "station",
+      "kind": "mount",
+      "key": "platform-1200",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "heading": 270,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "title": "Station side"
+    }
+  ],
+  "models": [
+    {
+      "url": "https://example.com/library/models/platform.glb",
+      "title": "Platform"
+    }
+  ]
+}

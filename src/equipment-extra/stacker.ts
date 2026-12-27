@@ -110,6 +110,8 @@ export class StackerCrane implements FlowNode, BusySource, FailableParts {
   private x1 = 0;
   private y1 = 0;
   private t0 = 0;
+  /** The forks' side and reach (m, ±z) and the load of the pick or set-down under way (read by `equipmentPose`). */
+  private hand: [number, Load | null] = [0, null];
 
   constructor(
     readonly sim: Simulation,
@@ -476,6 +478,7 @@ export class StackerCrane implements FlowNode, BusySource, FailableParts {
     this.phase = 'pick';
     const load = this.input.shift()!;
     this.carried = load;
+    this.hand = [-0.7, load];
     return this.handlingTime;
   }
 
@@ -483,6 +486,7 @@ export class StackerCrane implements FlowNode, BusySource, FailableParts {
     this.hold();
     this.phase = 'drop';
     const load = this.carried!;
+    this.hand = [this.where(slot).side ? 1.25 : -1.25, load];
     // The load is in its place once the forks are back: count it from now.
     this.sim.schedule(this.handlingTime, () => {
       this.reserved[slot] = false;
@@ -498,6 +502,7 @@ export class StackerCrane implements FlowNode, BusySource, FailableParts {
     this.hold();
     this.phase = 'pick';
     const load = this.slots[slot]!;
+    this.hand = [this.where(slot).side ? 1.25 : -1.25, load];
     this.slots[slot] = null;
     this.reserved[slot] = false;
     this.carried = load;
@@ -508,6 +513,7 @@ export class StackerCrane implements FlowNode, BusySource, FailableParts {
     this.hold();
     this.phase = 'drop';
     const load = this.carried!;
+    this.hand = [0.7, load];
     this.sim.schedule(this.handlingTime, () => {
       this.carried = null;
       this.outReserved--;

@@ -36,6 +36,9 @@ async function until(cond: () => boolean, ms = 5000, what = 'condition'): Promis
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+// How long to wait for something that must happen. Generous: a loaded CI machine can take seconds to
+// connect and subscribe, and waiting longer only slows a failing run (the tests' own limit is 30 s).
+const WAIT = 15_000;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const cleanup: (() => Promise<void> | void)[] = [];
@@ -169,7 +172,7 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
     const bridge = opcuaClient(fastMap(plc.endpoint), { onMessage: (m) => sent.push(m), onStatus: (s, d) => statuses.push(`${s} ${d}`), ...PKI });
     cleanup.push(() => bridge.stop());
     await bridge.opened();
-    await until(() => sent.length >= CLIENT_MAP.points.length, 5000, 'the first values');
+    await until(() => sent.length >= CLIENT_MAP.points.length, WAIT, 'the first values');
     expect(statuses[0]).toBe(`connecting ${plc.endpoint}`);
     expect(statuses[1]).toBe(`open ${plc.endpoint} (15 nodes)`);
     for (const m of sent) expect(checkControllerMessage(m)).toBeNull();
@@ -190,7 +193,7 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
     plc.set('Hub1.CV04.PE1Clear', false);
     plc.set('Hub1.Counters.Shipped', 4_000_000_000);
     plc.set('Hub1.Counters.Packed', 2 ** 40 + 7); // a UInt64 above 32 bits
-    await until(() => sent.length >= n + 6, 5000, 'the changes');
+    await until(() => sent.length >= n + 6, WAIT, 'the changes');
     await pause(100);
     const after = sent.slice(n);
     expect(after.filter((m) => (m as { tag?: string }).tag === 'HUB1.CV04.STATE')).toEqual([expect.objectContaining({ state: 3, reason: 'E07' })]);
@@ -207,9 +210,9 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
     // A Bad value is not known: nothing is sent and it is counted; an Uncertain one is sent.
     const j = sent.length;
     plc.set('Hub1.CV03.PE1', true, 'bad');
-    await until(() => bridge.stats.bad >= 1, 5000, 'the bad value');
+    await until(() => bridge.stats.bad >= 1, WAIT, 'the bad value');
     plc.set('Hub1.CV03.State', 2, 'uncertain');
-    await until(() => sent.length > j, 5000, 'the uncertain value');
+    await until(() => sent.length > j, WAIT, 'the uncertain value');
     await pause(100);
     expect(sent.slice(j)).toEqual([expect.objectContaining({ tag: 'HUB1.CV03.STATE', state: 2 })]);
     expect(bridge.stats).toMatchObject({ bad: 1, uncertain: 1, connects: 1, monitored: 15, refused: 0 });
@@ -224,7 +227,7 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
     const bridge = opcuaClient(map, { onMessage: (m) => sent.push(m), ...PKI });
     cleanup.push(() => bridge.stop());
     await bridge.opened();
-    await until(() => sent.length >= 2, 5000, 'the first values');
+    await until(() => sent.length >= 2, WAIT, 'the first values');
     await pause(450);
     const k = sent.length;
     const notes = bridge.stats.dataChanges;
@@ -232,7 +235,7 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
     await pause(60);
     plc.set('Hub1.CV02.State', 2);
     plc.set('Hub1.CV01.State', 1);
-    await until(() => sent.length >= k + 3, 5000, 'the short fault');
+    await until(() => sent.length >= k + 3, WAIT, 'the short fault');
     expect(sent.slice(k).map((m) => `${(m as { tag: string }).tag}=${(m as { state: number }).state}`)).toEqual(['HUB1.CV01.STATE=3', 'HUB1.CV01.STATE=1', 'HUB1.CV02.STATE=2']);
     expect(bridge.stats.dataChanges - notes).toBe(3);
   });
@@ -250,7 +253,7 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
     const bridge = opcuaClient(map, { onMessage: (m) => sent.push(m), ...PKI });
     cleanup.push(() => bridge.stop());
     await bridge.opened();
-    await until(() => sent.length >= 1, 5000, 'the value');
+    await until(() => sent.length >= 1, WAIT, 'the value');
     expect(sent).toEqual([expect.objectContaining({ node: 'main', state: 'running' })]);
     expect(bridge.stats).toMatchObject({ monitored: 1, refused: 2 });
     const reasons = bridge.problems.map((p) => `${p.point}: ${p.reason}`).join('\n');
@@ -269,14 +272,14 @@ describe('OpcUaClientBridge against a simulated PLC', { timeout: 30_000 }, () =>
       const bridge = opcuaClient(fastMap(plc.endpoint), { live, ...PKI });
       cleanup.push(() => bridge.stop());
       await bridge.opened();
-      await until(() => live.stats.applied >= CLIENT_MAP.points.length, 5000, 'the first values');
+      await until(() => live.stats.applied >= CLIENT_MAP.points.length, WAIT, 'the first values');
       sim.advanceTo(30);
       expect(alarms).toEqual([]);
       plc.set('Hub1.CV04.Fault', 'E07');
       plc.set('Hub1.CV04.State', 3);
       plc.set('Hub1.Pal.Fault', 5);
       plc.set('Hub1.Pal.State', 4);
-      await until(() => live.equipment.filter((e) => e.state === 'faulted').length === 2, 5000, 'both faults');
+      await until(() => live.equipment.filter((e) => e.state === 'faulted').length === 2, WAIT, 'both faults');
       sim.advanceTo(40);
       expect(live.equipment.find((e) => e.target === 'main2')).toMatchObject({ state: 'faulted', reason: 'Jam at photo-eye PE-41', tag: 'HUB1.CV04.STATE' });
       expect(live.equipment.find((e) => e.target === 'pal')).toMatchObject({ kind: 'station', state: 'faulted', reason: 'Stretch wrapper fault' });
@@ -343,17 +346,17 @@ describe('reconnecting after the server restarts', () => {
     const bridge = opcuaClient(fastMap(plc.endpoint), { onMessage: (m) => sent.push(m), onStatus: (s) => statuses.push(s), ...PKI });
     cleanup.push(() => bridge.stop());
     await bridge.opened();
-    await until(() => sent.length >= CLIENT_MAP.points.length, 5000, 'the first values');
+    await until(() => sent.length >= CLIENT_MAP.points.length, WAIT, 'the first values');
     const first = sent.length;
 
     await plc.close();
-    await until(() => !bridge.connected, 5000, 'the drop');
+    await until(() => !bridge.connected, WAIT, 'the drop');
     // Down for a while: the bridge keeps trying (failures), and changes are made meanwhile.
-    await until(() => bridge.stats.failures >= 2, 5000, 'two failed tries');
+    await until(() => bridge.stats.failures >= 2, WAIT, 'two failed tries');
     plc.set('Hub1.CV04.State', 3);
     await plc.listen(); // the same port
     await bridge.opened();
-    await until(() => sent.length >= first + CLIENT_MAP.points.length, 5000, 'every value again');
+    await until(() => sent.length >= first + CLIENT_MAP.points.length, WAIT, 'every value again');
     const again = sent.slice(first);
     // Every point is sent again (the receiver may have missed changes), with the new state among them.
     expect(new Set(again.map((m) => (m as { tag?: string; node?: string }).tag ?? (m as { node?: string }).node)).size).toBe(CLIENT_MAP.points.length);
@@ -381,7 +384,7 @@ describe('security: Basic256Sha256', () => {
       const sent: ControllerMessage[] = [];
       const bridge = opcuaClient(fastMap(plc.endpoint), { onMessage: (m) => sent.push(m), security: { policy: 'Basic256Sha256', mode }, ...PKI });
       await bridge.opened();
-      await until(() => sent.length >= CLIENT_MAP.points.length, 5000, 'the first values');
+      await until(() => sent.length >= CLIENT_MAP.points.length, WAIT, 'the first values');
       expect([bridge.securityPolicy, bridge.securityMode]).toEqual(['Basic256Sha256', mode]);
       await bridge.stop();
     }
@@ -429,7 +432,7 @@ describe('credentials', () => {
       // Right password: it opens and reads.
       const ok = opcuaClient(fastMap(plc.endpoint), { onMessage: (m) => seen.push(JSON.stringify(m)), onStatus: (s, d) => seen.push(`${s} ${d}`), identity: { type: 'username', username: USER, password: PASSWORD }, ...PKI });
       await ok.opened();
-      await until(() => ok.stats.messages > 0, 5000, 'a message');
+      await until(() => ok.stats.messages > 0, WAIT, 'a message');
       await ok.stop();
       seen.push(JSON.stringify(ok.problems), JSON.stringify(ok.stats));
       // Wrong password, and none: refused, reported, retried.
@@ -471,7 +474,7 @@ describe('credentials', () => {
     const seen: string[] = [];
     const bridge = opcuaClient(fastMap(plc.endpoint), { onMessage: (m) => seen.push(JSON.stringify(m)), onStatus: (st, d) => seen.push(`${st} ${d}`), identity: { type: 'certificate', certificate, privateKey }, ...PKI });
     await bridge.opened();
-    await until(() => bridge.stats.messages > 0, 5000, 'a message');
+    await until(() => bridge.stats.messages > 0, WAIT, 'a message');
     await bridge.stop();
     seen.push(JSON.stringify(bridge), inspect(bridge, { depth: 10, showHidden: true }), JSON.stringify(bridge.problems));
     for (const text of seen) expect(text).not.toContain(keyBody);

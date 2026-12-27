@@ -152,10 +152,11 @@ export class LoadLayer {
     if (camera) camera.getWorldPosition(_cam);
     let n = 0;
     let restart = false;
-    sim.forEachLoad((load, pose) => {
+    sim.forEachLoad((load, simPose) => {
       if (restart) return;
       if (this.skip?.(load)) return;
-      this.motion?.(load, pose, sim);
+      // A custom motion may return a pose of its own instead of changing the one given.
+      const pose = this.motion ? this.motion(load, simPose, sim) : simPose;
       let model: PreparedModel | null = models?.forLoadOf(load) ?? null;
       if (model && model.far.length && camera) {
         const dx = pose.x - _cam.x;

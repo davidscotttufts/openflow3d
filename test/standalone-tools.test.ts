@@ -107,7 +107,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   it('the global provides every name the tools use (pinned, so a change shows here)', async () => {
     const { meta, provided } = await tooling();
     expect(tools.neededFromGlobal(meta, root)).toEqual([
-      'BusyTracker', 'Crew', 'FILE_UNITS', 'Fleet', 'RESOURCE_STATES', 'SCENARIO_LIMITS', 'Simulation', 'Station', 'StorageAisle', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'failures', 'glbProblem', 'nodeKind',
+      'BAND_SHAPES', 'BusyTracker', 'Crew', 'FILE_UNITS', 'Fleet', 'RESOURCE_STATES', 'SCENARIO_LIMITS', 'Simulation', 'Station', 'StorageAisle', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'failures', 'glbProblem', 'nodeKind',
     ]);
     expect(tools.missingFromGlobal(meta, root, provided)).toEqual([]);
   }, 120_000);

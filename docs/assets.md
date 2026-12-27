@@ -46,7 +46,17 @@ A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `
 - **Origin:** with fit `none` the model's origin goes to the node's position. `offset` (metres, after scale and turns) moves a model whose base is not on y = 0, or whose origin is at a corner.
 - **Fit `unit`** (loads, shuttles, lifts): the model is scaled to a 1 × 1 × 1 box, base centred on the origin, then stretched to each load's `length × height × width` or to the part's size. One tote model serves every tote size.
 - **Fit `none`** (stations, operators, whole nodes): the model is used at its own size, placed at the node's frame. `offset` shifts it.
-- **Colour:** loads are tinted by their colour (`colorOf`, `load.color` or the theme), by multiplying the model's colours. Make tintable parts light grey. For textured models set `tint: false`: they keep their look, and only selection and hover tint them.
+- **Colour:** loads are tinted by their colour (`colorOf`, `load.color` or the theme), by multiplying the model's colours. Make tintable parts light grey. For textured models set `tint: false`: they keep their look, and only selection and hover tint them. A textured or brightly coloured model with the default `tint: true` looks washed out or off-colour, because its colours are multiplied by the load colour. `tint` is on by default and stays so (changing it would change every existing scene), but it only applies to load slots (`load`, `load:<kind>`). `node:<id>`, `vehicle:<kind>` and the fixed slots always draw the model's own colours, so they need no `tint: false`:
+
+  ```ts
+  import { loadModels } from 'openflow3d/three';
+
+  const models = await loadModels({
+    'load:carton': { src: '/models/carton-textured.glb', tint: false }, // keeps its printed texture
+    load: '/models/tote-grey.glb', // light grey, so each load shows its colour
+    'node:pack': { src: '/models/bench.glb', scale: 0.001, up: 'z' }, // its own colours, no tint option needed
+  });
+  ```
 
 ## Animation
 
@@ -111,6 +121,33 @@ Only load slots (`load` and `load:<kind>`) use `lod`. Equipment, people and vehi
 
    `--simplify 0.5` keeps about half the triangles (a number > 0 and <= 1); use it to make `lod` versions. `--ktx2` converts textures to KTX2/Basis, which use much less GPU memory. `--keep-names` keeps node and material names. Before running gltfpack the command checks that the input is an existing `.glb`/`.gltf` file, that the output ends in `.glb` or `.gltf`, is not the input and goes into a folder that exists. Without gltfpack it says how to install it and prints the exact command it would have run. If gltfpack fails, or writes nothing, the command fails too. The tests check all of this with a stand-in gltfpack; the real one isn't installed in CI.
 4. Load the compressed files with `loadModels`. The meshopt decoder is built in and needs no network. For KTX2 textures pass `ktx2: { transcoderPath, renderer }`, and for Draco geometry (for example from `gltf-transform draco`) pass `dracoDecoderPath`. Both point at decoder files that you host. KTX2 needs the npm package: the no-bundler script (`openflow3d.js`) leaves the KTX2 loader out and says so if you pass `ktx2`.
+
+### Draco and KTX2
+
+The package ships no Draco or KTX2 decoder: they are large, and a page fetches them from wherever it hosts them. There are two ways to give `loadModels` decoders:
+
+- **Paths:** `dracoDecoderPath` (a folder with `draco_decoder.js`, `.wasm` and `draco_wasm_wrapper.js`, from `three/examples/jsm/libs/draco/`) and `ktx2: { transcoderPath, renderer }` (a folder with `basis_transcoder.js` and `.wasm`, from `three/examples/jsm/libs/basis/`, and the renderer the models are drawn with). `loadModels` then sets up three.js's `DRACOLoader` and `KTX2Loader` itself.
+- **Your own loader:** pass `loader`, a `GLTFLoader` you have configured. Every file is read with it, and `loadModels` sets nothing on it, so `meshopt`, `dracoDecoderPath` and `ktx2` are ignored. Use it to share one decoder between several libraries, to serve decoders from your own store, or to add other plugins.
+
+<!-- ts-prelude
+declare const renderer: import('three').WebGLRenderer;
+-->
+
+```ts
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { loadModels } from 'openflow3d/three';
+
+const loader = new GLTFLoader()
+  .setDRACOLoader(new DRACOLoader().setDecoderPath('/decoders/draco/'))
+  .setKTX2Loader(new KTX2Loader().setTranscoderPath('/decoders/basis/').detectSupport(renderer))
+  .setMeshoptDecoder(MeshoptDecoder); // your own loader gets no meshopt decoder unless you set it
+const models = await loadModels({ 'node:press': '/models/press-draco.glb' }, { loader });
+```
+
+Without a decoder, a file that needs one fails to load with an error that names its slot and file. A host that can't host decoders can refuse such files at upload: `inspectGltf` (in `openflow3d/assets`) lists the extensions a file needs (`extensionsRequired`, such as `KHR_draco_mesh_compression` or `KHR_texture_basisu`).
 
 **Budgets that work well in the browser:** loads under 1,000 triangles and no textures, or one small texture; equipment under 50,000 triangles each; the whole scene under 1–2 million triangles and 100 MB of GPU texture memory.
 
@@ -196,7 +233,7 @@ await plant.ready;
 
 - **Tiles.** A tile is loaded when the camera comes within `enter` metres of its box (default 60), and let go beyond `exit` (default 1.25 × `enter`). The gap between the two keeps a tile from flickering in and out at one distance. At most `maxTiles` are held at once (default 16), the nearest first, and `concurrency` (default 2) load at a time. A tile that is let go has its geometries, materials and textures freed. A tile that fails to load is reported (`plant.failed`, `onError`) and not asked for again until the camera has gone beyond `exit` and come back. In the plan view the distance is that of the 3D camera seeing the same span from above, as for load models' `lod`.
 - **Far model.** `far` is a low-detail stand-in for the whole plant. It shows when the camera is farther than `far.distance` from the plant's box, and gives way to tiles inside `far.near` (default 0.85 × `distance`). It stays until the tiles near the camera have arrived, so there is never a gap.
-- **Covers.** The nodes in `covers` (and in the `covers` option) step aside once the far model or the first tile shows. They come back if the manifest or the far model fails, and on `plant.dispose()`.
+- **Covers.** The nodes in `covers` (and in the `covers` option) step aside once the far model or the first tile shows. They come back if the manifest fails, whenever nothing of the plant would draw them (no tile near and no far model showing, say zoomed out with no far model or after it failed to load), and on `plant.dispose()`; they step aside again when a tile arrives.
 - **Merging.** With `merge: true`, static meshes that share a material are merged into one geometry per material when a model or tile loads: a few draw calls instead of thousands. Each merged mesh remembers which triangles came from which node, so picking still names the node. Transparent, skinned, morphing and multi-material meshes are left as they are, and merged copies keep only position, normal, UVs and colour. `merge: { cell: 40 }` merges per 40 m square instead, so the camera can still skip parts out of view. `mergeByMaterial(root)` does the same to any three.js object.
 
 The view follows the camera every frame and when the controls move it while paused. `plant.update()` chooses tiles again after you move the camera some other way. `plant.loaded`, `plant.loading` and `plant.farVisible` say what shows, and `onChange` is called when that changes. A `load(url, signal)` option loads the files yourself, from a cache for example.

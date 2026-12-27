@@ -6,10 +6,15 @@
 /** A point or a vector: x, y, z in metres. */
 export type FitVec3 = [number, number, number];
 
-/** Triangles: `positions` holds x, y, z per vertex; `indices` three vertex numbers per triangle. */
+/**
+ * Triangles: `positions` holds x, y, z per vertex; `indices` three vertex
+ * numbers per triangle, counter-clockwise seen from its front.
+ */
 export interface FitMesh {
   positions: Float32Array;
   indices: Uint32Array;
+  /** 1 for each triangle that counts from both sides (a double-sided material). Left out when none does. */
+  twoSided?: Uint8Array;
 }
 
 /** A box around a mesh. */

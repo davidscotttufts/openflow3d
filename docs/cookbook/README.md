@@ -20,10 +20,17 @@ all). Each has a short page saying when to use it and what to change.
 | [Divert](divert.md) | [divert.json](divert.json) | One line splitting into lanes by destination |
 | [Recirculating loop](loop.md) | [loop.json](loop.json) | Loads that find their spur full go round again |
 | [Storage aisle](storage-aisle.md) | [storage-aisle.json](storage-aisle.json) | A shuttle aisle feeding a pick station, orders released from stock |
+| [Storage aisle with front lanes](storage-aisle-lanes.md) | [storage-aisle-lanes.json](storage-aisle-lanes.json) | An aisle fed and emptied at three heights, with loads passing between lanes unstored |
+| [Storage aisle with a shuttle per two levels](storage-aisle-bands.md) | [storage-aisle-bands.json](storage-aisle-bands.json) | The pick-station aisle with 8 levels, each shuttle serving two and changing level by the lift |
+| [Storage aisle with climbing shuttles, two per band](storage-aisle-climb.md) | [storage-aisle-climb.json](storage-aisle-climb.json) | The pick-station aisle with two bands of four levels, two shuttles in each climbing the rack, never two on one level |
+| [Storage aisle three loads deep](storage-aisle-deep.md) | [storage-aisle-deep.json](storage-aisle-deep.json) | The pick-station aisle with racks three loads deep, the loads in front moved aside to the nearest free place |
 | [AMR fleet](amr-fleet.md) | [amr-fleet.json](amr-fleet.json) | Mobile robots carrying loads from a conveyor end to a drop point |
 | [Dock](dock.md) | [dock.json](dock.json) | Inbound trucks unloaded onto a conveyor that loads outbound trucks |
 | [Crew and stations](crew-stations.md) | [crew-stations.json](crew-stations.json) | Fewer people than stations: one operator walking between two |
 | [Stations along a line](stations-along-line.md) | [stations-along-line.json](stations-along-line.json) | Several stations along one conveyor, each on its own spur |
+| [Order totes with two stops](order-stops.md) | [order-stops.json](order-stops.json) | A load that visits a pick station, then the way out (`route`) |
+| [Stations on a through lane](pass-through.md) | [pass-through.json](pass-through.json) | Pick stations in a row on one lane, totes for the next passing through (`passThrough`) |
+| [Lifts that share traffic](lift-groups.md) | [lift-groups.json](lift-groups.json) | Two lifts down to the same floor, loads spread between them by a rule instead of all taking the nearest |
 
 Stacker cranes, cube-grid storage and tugger trains (`openflow3d/equipment-extra`, experimental) have their examples in [examples/equipment-extra/](../../examples/equipment-extra/), described in [equipment-extra.md](../equipment-extra.md).
 

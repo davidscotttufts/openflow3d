@@ -1,3 +1,11 @@
+// Aisles' front lanes at several heights, shuttles that serve several levels and racks more than two deep: registered
+// on import (the Node entry and openflow3d.js have them through here; the worker scripts and the page runtime import
+// them through src/standalone/aisle-stages.ts).
+import '../core/equipment/storage-front.js';
+import '../core/equipment/storage-bands.js';
+import '../core/equipment/storage-deep.js';
+// Lifts that share traffic (`liftGroups`): registered on import, likewise.
+import '../core/lift-groups.js';
 export type * from './spec.js';
 export { validateScenario, assertScenario, ScenarioError, SCENARIO_LIMITS, type ScenarioIssue } from './validate.js';
 export { buildScenario, buildPath, kpiDef, scenarioTimeline, runScenario, type BuiltScenario, type BuildOptions } from './build.js';
@@ -7,7 +15,7 @@ export { capacitySweep, type SweepOptions, type SweepSample, type SweepPoint, ty
 export { scenarioJsonSchema } from './schema.js';
 export { registerNodeKind, registerNodeSchema, registeredNodeSchemas, nodeKind, type NodeKind, type NodeKindCheck, type NodeKindBuild, type NodeKindLive } from './kinds.js';
 export { validateKpis } from './kpicheck.js';
-export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer } from './layout.js';
+export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, checkDxfSignature, DxfFormatError, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer, type DxfLayerRole, type DxfImportReport, type ImportWarning, type ImportWarningCode } from './layout.js';
 export { conveyorGraph, graphToScenario, type ConveyorGraph, type ConveyorGraphInput, type ConveyorGraphOptions, type ConveyorRun, type GraphSegment, type GraphScenarioOptions } from './graph.js';
 export { staticChecks, type StaticCheck } from './static-checks.js';
 export { sha256Hex, canonicalJson, scenarioDigest, runFingerprint, runState, type RunState } from './fingerprint.js';

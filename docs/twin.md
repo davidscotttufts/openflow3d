@@ -24,7 +24,7 @@ Other top-level fields are allowed and ignored, so a host can add its own.
 
 ## Checking a payload
 
-`validateTwinArtifact(payload, { type? })` returns every problem with a path, empty when the viewer can show it: scenario problems under `scenario` (`scenario.nodes[1].speed`, as `validateScenario` gives them), then `view.heat`, `models.load.src` (a name not in `files`), `files["box.glb"]`, and `type` (the host's type id, or the payload's, when it is neither id). The viewer runs the same check and shows the first problems in its frame.
+`validateTwinArtifact(payload, { type?, hostedViewer? })` returns every problem with a path: scenario problems under `scenario` (`scenario.nodes[1].speed`, as `validateScenario` gives them), then `view.heat`, `models.load.src` (a name not in `files`), `files["box.glb"]`, and `type` (the host's type id, or the payload's, when it is neither id). Model settings are checked as the viewer's `loadModels` checks them (`models.load.scale`), and each file must be base64 a browser decodes (not empty). With `{ hostedViewer: true }` the list is empty exactly when `openwop-viewer.js` can show the artifact: it also reports nodes of `openflow3d/equipment-extra` at `scenario.nodes[i].type`, which the hosted viewer does not draw (a page made with `openflow3d build` does). The viewer runs that check and shows the first problems in its frame.
 
 ```ts run
 import { TWIN_ARTIFACT_TYPES, validateTwinArtifact } from 'openflow3d/twin';

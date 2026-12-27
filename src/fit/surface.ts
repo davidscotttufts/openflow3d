@@ -48,11 +48,25 @@ export class SurfaceIndex {
    * The height of the highest surface straight under (or over) the point
    * x, z, or null where there is none. `below` and `above` bound the answer:
    * only surfaces with above ≤ y ≤ below count, so `below` set under a roof or
-   * a mezzanine skips it.
+   * a mezzanine skips it. Only surfaces that face up count: the underside of
+   * a slab is not a place to rest on (see `underside`).
    */
   down(x: number, z: number, below = Infinity, above = -Infinity): number | null {
-    finite('SurfaceIndex.down', 'x', x);
-    finite('SurfaceIndex.down', 'z', z);
+    return this.cast('SurfaceIndex.down', x, z, below, above, 1);
+  }
+
+  /**
+   * The same for surfaces that face down: the height of the highest one, or
+   * null. Where `down` finds nothing and this does, the model has only an
+   * underside there, or its triangles are wound the wrong way round.
+   */
+  underside(x: number, z: number, below = Infinity, above = -Infinity): number | null {
+    return this.cast('SurfaceIndex.underside', x, z, below, above, -1);
+  }
+
+  private cast(where: string, x: number, z: number, below: number, above: number, facing: 1 | -1): number | null {
+    finite(where, 'x', x);
+    finite(where, 'z', z);
     const { bounds, cell, nx, nz, start, items } = this;
     const cx = Math.floor((x - bounds.min[0]) / cell);
     const cz = Math.floor((z - bounds.min[2]) / cell);
@@ -61,6 +75,7 @@ export class SurfaceIndex {
     const c = Math.min(cz, nz - 1) * nx + Math.min(cx, nx - 1);
     const p = this.mesh.positions;
     const idx = this.mesh.indices;
+    const both = this.mesh.twoSided;
     let best = -Infinity;
     for (let k = start[c]!; k < start[c + 1]!; k++) {
       const t = items[k]! * 3;
@@ -76,6 +91,8 @@ export class SurfaceIndex {
       const det = e1x * e2z - e1z * e2x;
       // A triangle that stands upright has no area in the plan: nothing rests on it.
       if (det > -1e-14 && det < 1e-14) continue;
+      // Seen from above, a triangle that faces up has a negative determinant here (x to the right, z towards the viewer).
+      if (det * facing > 0 && !both?.[items[k]!]) continue;
       const px = x - ax;
       const pz = z - az;
       const u = (px * e2z - pz * e2x) / det;
@@ -189,6 +206,7 @@ export class SurfaceIndex {
 export function buildSurfaceIndex(mesh: FitMesh, opts: SurfaceIndexOptions = {}): SurfaceIndex {
   if (!mesh || !(mesh.positions instanceof Float32Array) || !(mesh.indices instanceof Uint32Array)) throw new TypeError('buildSurfaceIndex: mesh must be a FitMesh (fitMesh, meshFromGlb and meshFromParts make one)');
   const n = mesh.indices.length / 3;
+  if (mesh.twoSided !== undefined && !(mesh.twoSided instanceof Uint8Array && mesh.twoSided.length === n)) throw new TypeError('buildSurfaceIndex: mesh.twoSided must hold one number per triangle');
   if (n > FIT_LIMITS.maxTriangles) throw new RangeError(`buildSurfaceIndex: ${n} triangles; at most ${FIT_LIMITS.maxTriangles}`);
   const bounds = meshBounds(mesh) ?? { min: [0, 0, 0], max: [0, 0, 0] };
   const w = bounds.max[0] - bounds.min[0];

@@ -70,6 +70,9 @@ interface Carrier {
   target: Chute | null;
   laps: number;
   inductAt: number;
+  /** When it last discharged a load, and at which chute (for `equipmentPose`). */
+  tiltAt: number;
+  tiltChute: number;
   /** The record of its ride. */
   act?: Activity;
 }
@@ -159,7 +162,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     const len = this.path.length;
     this.carrierCount = Math.max(1, opts.carriers ?? Math.floor(len / (opts.pitch ?? 1)));
     this.pitch = len / this.carrierCount;
-    this.carriers = Array.from({ length: this.carrierCount }, () => ({ load: null, target: null, laps: 0, inductAt: 0 }));
+    this.carriers = Array.from({ length: this.carrierCount }, () => ({ load: null, target: null, laps: 0, inductAt: 0, tiltAt: -Infinity, tiltChute: 0 }));
     sim.add(this);
   }
 
@@ -327,6 +330,8 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
         if (chute.node.canAccept(load)) {
           c.load = null;
           c.target = null;
+          c.tiltAt = sim.time;
+          c.tiltChute = ci;
           if (c.act) {
             c.act.to = chute.node.id;
             c.act.delivered = c.act.ended = sim.time;

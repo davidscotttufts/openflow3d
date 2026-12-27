@@ -1,0 +1,285 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Two lifts sharing the traffic down",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "upper",
+      "output": "main",
+      "rate": 360,
+      "load": {
+        "kind": "tote",
+        "dest": "ship"
+      }
+    },
+    {
+      "type": "track",
+      "id": "main",
+      "path": {
+        "start": [
+          0,
+          4.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              6,
+              4.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "to-a",
+        "on"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "to-a",
+      "path": {
+        "start": [
+          6,
+          4.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              6,
+              4.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "lift-a.L2.in"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "on",
+      "path": {
+        "start": [
+          6,
+          4.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              16,
+              4.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "to-b"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "to-b",
+      "path": {
+        "start": [
+          16,
+          4.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              16,
+              4.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "lift-b.L2.in"
+      ]
+    },
+    {
+      "type": "lift",
+      "id": "lift-a",
+      "position": [
+        6.8,
+        0,
+        2.8
+      ],
+      "levels": [
+        {
+          "height": 0.8,
+          "output": "lift-a-low"
+        },
+        {
+          "height": 4.8
+        }
+      ],
+      "speed": 1,
+      "accel": 1,
+      "transferTime": 3
+    },
+    {
+      "type": "lift",
+      "id": "lift-b",
+      "position": [
+        16.8,
+        0,
+        2.8
+      ],
+      "levels": [
+        {
+          "height": 0.8,
+          "output": "lift-b-low"
+        },
+        {
+          "height": 4.8
+        }
+      ],
+      "speed": 1,
+      "accel": 1,
+      "transferTime": 3
+    },
+    {
+      "type": "track",
+      "id": "lift-a-low",
+      "path": {
+        "start": [
+          8,
+          0.8,
+          2.8
+        ],
+        "segments": [
+          {
+            "to": [
+              9,
+              0.8,
+              2.8
+            ]
+          },
+          {
+            "to": [
+              9,
+              0.8,
+              6
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "join"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "join",
+      "path": {
+        "start": [
+          9,
+          0.8,
+          6
+        ],
+        "segments": [
+          {
+            "to": [
+              20,
+              0.8,
+              6
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ship"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "lift-b-low",
+      "path": {
+        "start": [
+          18,
+          0.8,
+          2.8
+        ],
+        "segments": [
+          {
+            "to": [
+              19,
+              0.8,
+              2.8
+            ]
+          },
+          {
+            "to": [
+              19,
+              0.8,
+              5
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "ship"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "ship",
+      "position": [
+        21,
+        0.8,
+        6
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Shipped",
+      "count": "ship.consumed"
+    },
+    {
+      "name": "Lift a",
+      "utilisation": "lift-a"
+    },
+    {
+      "name": "Lift b",
+      "utilisation": "lift-b"
+    },
+    {
+      "name": "Given to the group",
+      "count": "down.assigned"
+    },
+    {
+      "name": "Wait for the carriage, s",
+      "mean": "down.wait"
+    }
+  ],
+  "liftGroups": [
+    {
+      "id": "down",
+      "members": [
+        "lift-a.L2.in",
+        "lift-b.L2.in"
+      ],
+      "rule": "shortestQueue"
+    }
+  ]
+}

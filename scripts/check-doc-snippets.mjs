@@ -214,7 +214,12 @@ try {
   // 2. Run every page headless against dist/.
   for (const [i, p] of (process.env.DOCS_NO_RUN ? [] : pages).entries()) {
     const { imports, body } = split(p.code);
-    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(live\/node|usd\/import|[\w-]+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, `dist/${sub ?? 'core'}/index.js`)).href}'`);
+    // An entry point whose built file is not dist/<sub>/index.js (openflow3d/rig/three is dist/rig/three.js) is found through package.json's exports.
+    const built = (sub) => {
+      const own = sub && sub.includes('/') ? exportsMap[`./${sub}`]?.import : undefined;
+      return typeof own === 'string' && existsSync(join(root, own)) ? own : `dist/${sub ?? 'core'}/index.js`;
+    };
+    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(live\/node|usd\/import|rig\/three|[\w-]+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, built(sub))).href}'`);
     const { code } = await transform(src, { loader: 'ts', format: 'esm', target: 'node20' });
     const file = join(dir, `page${i}.mjs`);
     writeFileSync(file, code);

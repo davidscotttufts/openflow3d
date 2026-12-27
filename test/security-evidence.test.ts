@@ -238,17 +238,17 @@ describe('each check catches a break', () => {
       'ci.yml: unknown permission scope "content"',
     ]);
     expect(problemsOf(broken('ci.yml', (s) => s.replace('      - run: npm ci\n', '      - run: echo "${{ github.event.pull_request.title }}"\n')))).toEqual(
-      expect.arrayContaining(['ci.yml: job check, step 3: run pastes ${{ github.event.pull_request.title }} into the shell; pass it through env instead']),
+      expect.arrayContaining(['ci.yml: job build, step 3: run pastes ${{ github.event.pull_request.title }} into the shell; pass it through env instead']),
     );
   });
 
   it('a malformed job or step', () => {
     expect(problemsOf(broken('ci.yml', (s) => s.replace('      - run: npm ci\n', '      - run: npm ci\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n')))).toEqual([
-      'ci.yml: job check, step 3: needs exactly one of "uses" and "run"',
+      'ci.yml: job build, step 3: needs exactly one of "uses" and "run"',
     ]);
     expect(problemsOf(broken('ci.yml', (s) => s.replace('      - run: npm ci\n', '      - runs: npm ci\n')))).toEqual([
-      'ci.yml: job check, step 3: unknown step key "runs"',
-      'ci.yml: job check, step 3: needs exactly one of "uses" and "run"',
+      'ci.yml: job build, step 3: unknown step key "runs"',
+      'ci.yml: job build, step 3: needs exactly one of "uses" and "run"',
     ]);
     expect(problemsOf(broken('pages.yml', (s) => s.replace('    needs: build', '    needs: biuld')))).toEqual(['pages.yml: job deploy: needs "biuld", which is not a job here']);
     expect(problemsOf(broken('pages.yml', (s) => s.replace('  build:\n    runs-on: ubuntu-latest\n', '  build:\n')))).toEqual(['pages.yml: job build: no runs-on']);

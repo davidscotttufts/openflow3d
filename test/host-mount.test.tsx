@@ -22,6 +22,8 @@ const fake = vi.hoisted(() => {
     renders = 0;
     disposed = 0;
     contextLosses = 0;
+    /** applyLighting makes an environment map only for a WebGL renderer. */
+    readonly isWebGLRenderer = true;
     constructor(readonly params: Record<string, unknown> = {}) {
       made.push(this);
     }
@@ -39,9 +41,25 @@ const fake = vi.hoisted(() => {
       this.contextLosses++;
     }
   }
-  return { made, FakeRenderer };
+  /** three's environment-map generator, recording what is made and freed (it needs a real GL context). */
+  const envs: { generator: FakePMREM; texture: { dispose(): void; disposed: number } }[] = [];
+  class FakePMREM {
+    disposed = 0;
+    constructor(readonly renderer: unknown) {}
+    fromScene() {
+      const texture = { isTexture: true, disposed: 0, dispose() {
+        this.disposed++;
+      } };
+      envs.push({ generator: this, texture });
+      return { texture };
+    }
+    dispose() {
+      this.disposed++;
+    }
+  }
+  return { made, FakeRenderer, envs, FakePMREM };
 });
-vi.mock('three', async (importOriginal) => ({ ...(await importOriginal<object>()), WebGLRenderer: fake.FakeRenderer }));
+vi.mock('three', async (importOriginal) => ({ ...(await importOriginal<object>()), WebGLRenderer: fake.FakeRenderer, PMREMGenerator: fake.FakePMREM }));
 
 const { Mesh, MeshStandardMaterial, BoxGeometry, Texture } = await import('three');
 const { FlowView } = await import('../src/three/view.js');
@@ -207,6 +225,39 @@ describe('a FlowView in a host app', () => {
     expect(v.playing).toBe(false);
     expect(r.renders).toBe(before + 1);
     v.dispose();
+  });
+
+  it('paused while the context is lost, it stays paused when the context comes back (round 17)', () => {
+    const v = new FlowView({ container: box(), source: sim(), autoplay: true });
+    const r = lastRenderer();
+    r.domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    v.pause();
+    r.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    expect(v.playing).toBe(false);
+    // Played again while lost: plays on when it comes back.
+    r.domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    v.play();
+    r.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    expect(v.playing).toBe(true);
+    v.dispose();
+  });
+
+  it("restored with an environment map, the view makes it again and leaves the lost context's alone (round 17)", () => {
+    fake.envs.splice(0);
+    const v = new FlowView({ container: box(), source: sim(), autoplay: false, lighting: 'studio' });
+    const r = lastRenderer() as unknown as { domElement: HTMLCanvasElement; isWebGLRenderer?: boolean };
+    expect(fake.envs).toHaveLength(1);
+    const old = fake.envs[0]!;
+    expect(v.scene.environment).toBe(old.texture);
+    r.domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    r.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    // A new map from a new generator; the old ones are let go of, not freed (their GL objects belong to the lost context).
+    expect(fake.envs).toHaveLength(2);
+    expect(v.scene.environment).toBe(fake.envs[1]!.texture);
+    expect([old.texture.disposed, old.generator.disposed]).toEqual([0, 0]);
+    v.dispose();
+    // Disposing the view frees the new ones only.
+    expect([fake.envs[1]!.texture.disposed, fake.envs[1]!.generator.disposed, old.texture.disposed]).toEqual([1, 1, 0]);
   });
 
   it('two views on one page share no geometry or material (disposing one cannot free what the other draws)', () => {
@@ -397,5 +448,26 @@ describe('quality settings', () => {
     warn.mockRestore();
     v.dispose();
     expect(() => v.setQuality('low')).toThrow(/disposed/);
+  });
+
+  it('number settings have bounds; the shadow map is a power of two, drawn at most at the GPU maximum (round 17)', () => {
+    const v = new FlowView({ container: box(), source: sim(), autoplay: false });
+    const r = lastRenderer();
+    expect(() => v.setQuality({ pixelRatio: 1e-9 })).toThrow(/pixelRatio must be from 0\.25 to 4, got 1e-9/);
+    expect(() => v.setQuality({ pixelRatio: 8 })).toThrow(/pixelRatio must be from 0\.25 to 4/);
+    expect(() => v.setQuality({ shadowMapSize: 32768 })).toThrow(/shadowMapSize must be a power of two from 256 to 8192, got 32768/);
+    expect(() => v.setQuality({ shadowMapSize: 1000 })).toThrow(/power of two/);
+    expect(() => v.setQuality({ shadowMapSize: 128 })).toThrow(/power of two from 256/);
+    expect(() => v.setQuality({ anisotropy: 64 })).toThrow(/anisotropy must be from 0 to 16/);
+    expect(() => v.setQuality({ lodScale: 1e-6 })).toThrow(/lodScale must be from 0\.05 to 20/);
+    expect(v.qualitySettings.pixelRatio).toBe(2);
+    v.setQuality({ pixelRatio: 0.25, shadowMapSize: 8192 });
+    expect(r.pixelRatio).toBe(0.25);
+    const sun = v.scene.getObjectByName('sun') as unknown as { shadow: { mapSize: { x: number } } };
+    expect(sun.shadow.mapSize.x).toBe(8192);
+    (r.capabilities as { maxTextureSize?: number }).maxTextureSize = 4096;
+    v.setQuality({ shadowMapSize: 8192, pixelRatio: 1 });
+    expect([sun.shadow.mapSize.x, v.qualitySettings.shadowMapSize]).toEqual([4096, 8192]);
+    v.dispose();
   });
 });

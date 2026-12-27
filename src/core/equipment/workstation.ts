@@ -1,4 +1,4 @@
-import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js';
+import { type BusySource, type Failable, type FlowNode, type Load, type LoadSize, stopOver } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
@@ -41,6 +41,13 @@ export interface WorkstationOptions {
   holdSource?: boolean | ((source: Load, sim: Simulation) => boolean);
   /** Longest a source load is held for an inbound order, in seconds. Default 120. */
   maxHold?: number;
+  /**
+   * Let loads bound elsewhere pass: a load whose `dest` is set and is neither this station's id nor the port's
+   * own id goes straight to that port's output (`orderOutput` or `sourceOutput`), with no pick, holding a place
+   * at the port while it waits for room. Counted in `<id>.passed`, `<id>.passed.order` and `<id>.passed.source`.
+   * Default false: every load that enters is worked on.
+   */
+  passThrough?: boolean;
   /** Who picks, for display. Default "human". */
   operator?: 'human' | 'robot';
   /** Where the operator (or robot) stands, in the station's frame as [x, z]. Default [0.95, 0] ([0.75, 0] for a robot). */
@@ -95,6 +102,10 @@ export class Workstation implements BusySource, Failable {
     if (!down) this.kick();
   }
   private working = false;
+  /** The pick under way: when it started, seconds per unit, units (read by `equipmentPose`). */
+  private pickStart = 0;
+  private pickEach = 0;
+  private pickUnits = 0;
   private readonly visits = new WeakMap<Load, number>();
   private readonly leaving: { load: Load; to: FlowNode | undefined; from: WorkstationPort }[] = [];
 
@@ -103,7 +114,7 @@ export class Workstation implements BusySource, Failable {
     private readonly opts: WorkstationOptions,
   ) {
     this.id = assertId('Workstation', opts);
-    warnUnknownKeys((m) => sim.warn(m), `Workstation "${opts.id}"`, opts, ['id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'pickTime', 'picks', 'orderDone', 'sourceOutput', 'orderOutput', 'holdSource', 'maxHold', 'operator', 'operatorAt']);
+    warnUnknownKeys((m) => sim.warn(m), `Workstation "${opts.id}"`, opts, ['id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'pickTime', 'picks', 'orderDone', 'sourceOutput', 'orderOutput', 'holdSource', 'maxHold', 'passThrough', 'operator', 'operatorAt']);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'orderPorts', opts.orderPorts);
@@ -118,6 +129,7 @@ export class Workstation implements BusySource, Failable {
     assertType(opts.id, 'picks', opts.picks, 'function');
     assertType(opts.id, 'orderDone', opts.orderDone, 'function');
     if (typeof opts.holdSource !== 'function') assertType(opts.id, 'holdSource', opts.holdSource, 'boolean');
+    assertType(opts.id, 'passThrough', opts.passThrough, 'boolean');
     if (opts.maxHold !== undefined && !opts.holdSource) sim.warn(`"${opts.id}": maxHold does nothing without holdSource`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
@@ -209,6 +221,9 @@ export class Workstation implements BusySource, Failable {
         const each = typeof pt === 'number' ? pt : checkTime(this.id, 'pickTime', pt(source, order, this.sim), ` (returned for source load ${source.id}, order load ${order.id})`);
         checkTime(this.id, 'picks', n, ` (for source load ${source.id}, order load ${order.id})`);
         this.working = true;
+        this.pickStart = this.sim.time;
+        this.pickEach = each;
+        this.pickUnits = n;
         this.heldSince.delete(source);
         this.busy.set(this.sim.time, true);
         const { sku } = source.data;
@@ -274,9 +289,27 @@ export class Workstation implements BusySource, Failable {
     this.kick();
   }
 
+  /** Called with each source load the station is finished with, before it leaves (an order release that sent it). */
+  private srcDone?: (load: Load) => void;
+
+  /** A load bound elsewhere passes (`passThrough`): no pick; it leaves by the port's output. */
+  private pass(load: Load, port: WorkstationPort): void {
+    const sim = this.sim;
+    const p = `${this.id}.passed`;
+    const to = port.outlets()[0];
+    sim.metrics.mark(p, sim.time);
+    sim.metrics.mark(`${p}.${port.role}`, sim.time);
+    load.log(sim.time, port.id, 'passed');
+    if (!to) sim.warn(`"${port.id}": a passing load has no output and is removed`);
+    this.leaving.push({ load, to, from: port });
+    this.release();
+  }
+
   private send(load: Load, from: 'source' | 'order'): void {
     const port = from === 'source' ? this.sourcePort : this.orderPort;
     port.take(load);
+    stopOver(this.sim, load, port.id);
+    if (from === 'source') this.srcDone?.(load);
     if (from === 'order') this.sim.metrics.mark(`${this.id}.orders`, this.sim.time);
     else this.sim.metrics.mark(`${this.id}.sources`, this.sim.time);
     this.leaving.push({ load, to: from === 'source' ? this.opts.sourceOutput : this.opts.orderOutput, from: port });
@@ -357,11 +390,15 @@ export class WorkstationPort implements FlowNode {
   }
 
   accept(load: Load): void {
-    if (this.role === 'order') this.station.checkNeed(load);
+    const st = this.station;
+    const d = load.dest;
+    const pass = st['opts'].passThrough && d && d !== st.id && d !== this.id;
+    if (this.role === 'order' && !pass) st.checkNeed(load);
     load.holder = this;
-    load.log(this.station.sim.time, this.id, 'enter');
+    load.log(st.sim.time, this.id, 'enter');
+    if (pass) return st['pass'](load, this);
     this.loads.push(load);
-    this.station.kick();
+    st.kick();
   }
 
   take(load: Load): void {

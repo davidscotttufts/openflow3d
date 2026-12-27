@@ -133,6 +133,89 @@ Problems update as you edit. Each is tied to its item and, where there is one, t
 
 Run builds the edited scenario and plays it in the same place, starting in the same plan view. The palette and panels hide, and the toolbar shows the run controls ([View controls](#view-controls)): play and pause, speed, the clock, Restart, and Plan, 3D or Walk. Back to editing returns. Run refuses while there are errors, says how many, and moves to the problems.
 
+## In a host app
+
+An app that has its own toolbar and panels can mount the plan alone and drive it through the handle and `editor.model`:
+
+```ts
+import { mountLayoutEditor } from 'openflow3d/editor/three';
+import { FlowView } from 'openflow3d/three';
+
+const editor = mountLayoutEditor(document.getElementById('editor')!, {
+  parts: { toolbar: false, palette: false, side: false }, // each defaults to true
+  theme: 'dark', // or 'light' (default); the 3D view's colours are viewOptions.theme
+  // Your own view factory can still draw on the editor's one renderer (one WebGL context for every view).
+  createView: (options) => new FlowView(options),
+  shareRenderer: true, // options.renderer is the editor's one renderer
+});
+
+editor.model.place('station', [4, 2]); // edits go through the model; the plan redraws
+if (editor.run()) {
+  const view = editor.view as FlowView; // a FlowView while running (createView above makes one)
+  view.speed = 10;
+  view.pause();
+  view.setView('orbit');
+  editor.restart(); // from time 0 again, same speed and view
+}
+editor.edit();
+editor.dispose(); // also releases the editor's renderer
+```
+
+**Parts.** `parts` leaves out the toolbar (`toolbar: false`), the palette (`palette: false`) or the side panel with items, properties and problems (`side: false`). The plan fills the room they leave. Everything they do is on the handle (`setTool`, `run`, `edit`, `restart`, `fit`) and the model (`place`, `undo`, `redo`, `select`, `setField`, `issues`, `fields`, `exportScenario`).
+
+**Run controls.** While running, `editor.view` is the `FlowView` (unless your `createView` returns something else): `play()`, `pause()`, `playing`, `speed`, `time`, `seek(t)` (forward only: a run is a live simulation) and `setView('plan' | 'orbit' | 'walk')`, with `on('frame', …)` to follow it. `editor.restart()` starts the run again from time 0, keeping the speed and the view, and returns false when not running. `editor.view` changes on every `run()`, `restart()` and rebuild of the preview, so read it each time rather than keeping it.
+
+**One renderer.** The editor makes one `WebGLRenderer` and draws every view on it. With your own `createView`, `options` has no renderer unless you set `shareRenderer: true`: then `options.renderer` is the editor's, so your views share its one WebGL context too, however often the layout is rebuilt. `dispose()` disposes it and gives its WebGL context back.
+
+**Colours.** The plan and the panels take their colours from CSS custom properties, which you can set on the container (or on `.of3d-ed` to change the dark preset):
+
+| Property | Light default | What it colours |
+|---|---|---|
+| `--of3d-ed-text` | `#1d2733` | Panel text |
+| `--of3d-ed-bg` | `#f4f6f8` | Behind the panels |
+| `--of3d-ed-panel` | `#fff` | Toolbar, palette, side panel, buttons and fields |
+| `--of3d-ed-line` | `#c9d1da` | Panel borders |
+| `--of3d-ed-muted` | `#46525e` | Headings and help text |
+| `--of3d-ed-warning-text` | `#7a4d00` | Warnings in the side panel |
+| `--of3d-ed-stage` | `#e9edf1` | Behind the plan when there is no 3D view |
+| `--of3d-ed-grid` | `#9aa5b1` | Plan grid |
+| `--of3d-ed-ink` | `#2f3b47` | Items in the plan |
+| `--of3d-ed-accent` | `#1f5fae` | The selected item, the track being drawn, pressed buttons |
+| `--of3d-ed-error` | `#b3261e` | Items with errors, error text |
+| `--of3d-ed-warning` | `#a86b00` | Items with warnings |
+| `--of3d-ed-link` | `#5b6876` | Dashed links between items that do not touch |
+| `--of3d-ed-paper` | `#fff` | Port and marker fills, label halos |
+
+`theme: 'dark'` sets dark values for all of them. The plan reads them each time it is drawn. The class names (`.of3d-ed`, `.of3d-ed-bar` and so on) are not part of the API and may change in a minor release: use `parts` and these properties instead.
+
+**Translation.** `editorStrings` makes `EditorStrings` from your entries and throws a RangeError on a key that is not an editor string, which catches typos. To pass a whole app catalogue, say so:
+
+```ts
+import { editorStrings } from 'openflow3d/editor';
+import { mountLayoutEditor } from 'openflow3d/editor/three';
+
+const catalogue: Record<string, unknown> = { run: 'Starten', edit: 'Bearbeiten', appTitle: 'Studio' };
+mountLayoutEditor(document.getElementById('editor')!, {
+  strings: editorStrings(catalogue, { ignoreUnknown: true }), // appTitle is left out
+});
+```
+
+Problems (`model.issues()`) keep their English `message`, and each also has a stable `code` and `params` for your own text:
+
+| `code` | Severity | `params` |
+|---|---|---|
+| `required` | error | `key`: the missing field |
+| `unknownField` | error | `key`: the field the format does not have |
+| `unknownNode` | error | `key`, `value`: the id named that is not there |
+| `duplicateId` | error | `key`, `value`: the id used twice |
+| `invalid` | error | `key`: any other value the validator turns down (show `message`, or your own text for the field) |
+| `buildFailed` | error | none: building failed in another way |
+| `trackNotJoined` | warning | `to`: the track it ends on but does not lead into |
+| `trackLeadsNowhere` | warning | none |
+| `nothingLeadsIn` | warning | none |
+
+`key` is the last name in `path`; the issue's `id` and `field` say which item and field it is about. Codes are stable in 1.x: new ones may be added, none renamed. The schema's help for a field (`model.fields(id)`, `description`) comes with `code`, `<node type>.<key>` such as `track.speed`, to look a translation up by; `min`, `max` and `options` are the numbers and choices it may mention.
+
 ## The model
 
 `LayoutModel` (from `openflow3d/editor`) is the editor without a page. Every change is an `Edit`, plain data: `add`, `remove`, `set`, `move`, `rotate`, `moveEnd`, `extend`, `connect`, `disconnect` and `scenario`. `applyEdit(scenario, edit)` gives a new scenario and leaves the old one as it was. The model keeps the steps for undo and redo, and `history` lists them as labels and edits, so replaying them on the loaded scenario gives the current one. That holds while there have been at most `historyLimit` steps (default 500): past that, the oldest steps are dropped and can no longer be replayed or undone.
@@ -170,7 +253,7 @@ console.log(`${spur} carried loads to ${pack}:`, sim.metrics.snapshot()[`${pack}
 
 Changes that belong together are one undo step: call `begin(label)`, make the changes (a drag calls `dragEnd` or `move` on every pointer move), then `commit()`, or `cancel()` to go back. `snapTo` snaps a point to the nearest port (a track's start or end, a station's in or out, a sink) and else to the grid; `hitTest` finds the item under a point; `ports`, `connections`, `junctions`, `shapes` and `bounds` describe the layout for drawing.
 
-`mountLayoutEditor` takes the model's options (`grid`, `snap`, `snapRadius`, `height`, `historyLimit`) and also `strings` (every visible text, for translation, as `EditorStrings`), `preview: false` (no 3D view under the plan), `viewOptions` (models, lighting, theme and so on for the views it makes), `createView` (your own view factory), `onChange`, `onExport` (default: download `<name>.json`) and `settle`.
+`mountLayoutEditor` takes the model's options (`grid`, `snap`, `snapRadius`, `height`, `historyLimit`) and also `strings` (every visible text, for translation, as `EditorStrings`), `preview: false` (no 3D view under the plan), `viewOptions` (models, lighting, theme and so on for the views it makes), `createView` (your own view factory), `shareRenderer` (pass your factory the editor's renderer), `parts`, `theme`, `onChange`, `onExport` (default: download `<name>.json`) and `settle`.
 
 ## More equipment in the palette
 

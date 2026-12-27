@@ -2,6 +2,7 @@
 // Plain JSON in, plain JSON out: the nodes are copies the caller owns.
 import { vec3 } from '../core/math.js';
 import { Path } from '../core/path.js';
+import { nodeKind } from '../scenario/kinds.js';
 import type { PathSpec } from '../scenario/spec.js';
 
 type Obj = Record<string, unknown>;
@@ -89,6 +90,12 @@ export function placeNode(n: Obj, p: Placement): void {
     case 'sink':
       if (n.position !== undefined) n.position = m.point(n.position);
       break;
+    case 'lift':
+      n.position = m.point(n.position);
+      if (turned) n.yaw = m.heading(n.yaw ?? 0);
+      // Level heights are world heights: they rise with the placement.
+      if (p.at[1] !== 0 && Array.isArray(n.levels)) for (const l of n.levels) if (isObj(l) && isNum(l.height)) l.height = clean(l.height + p.at[1]);
+      break;
     case 'crew':
       n.home = m.point(n.home);
       if (isObj(n.walkGraph)) points(n.walkGraph.waypoints);
@@ -133,6 +140,7 @@ export function nodeRefs(n: Obj, at: string, f: (v: string, path: string) => str
     case 'aisle':
       one(n, 'output', at);
       if (isObj(n.fill)) dest(n.fill.load, `${at}.fill.load`, f);
+      if (Array.isArray(n.front)) n.front.forEach((x, j) => isObj(x) && one(x, 'output', `${at}.front[${j}]`));
       break;
     case 'source':
       one(n, 'output', at);
@@ -161,7 +169,44 @@ export function nodeRefs(n: Obj, at: string, f: (v: string, path: string) => str
       one(n, 'output', at);
       dest(n.load, `${at}.load`, f);
       break;
+    case 'lift':
+      if (Array.isArray(n.levels)) n.levels.forEach((x, j) => isObj(x) && one(x, 'output', `${at}.levels[${j}]`));
+      break;
   }
+}
+
+/** The ids of a node's named ends that others send loads to: a workstation's "<id>.source" and "<id>.order", a lift's "<id>.L<k>.in", an aisle's in and both lanes' "<id>.F<k>.in". */
+export function portIds(n: Obj): string[] {
+  if (typeof n.id !== 'string') return [];
+  if (n.type === 'workstation') return [`${n.id}.source`, `${n.id}.order`];
+  if (n.type === 'lift' && Array.isArray(n.levels)) return n.levels.map((_, k) => `${n.id}.L${k + 1}.in`);
+  if (n.type === 'aisle' && Array.isArray(n.front)) return n.front.flatMap((l, k) => (isObj(l) && l.role === 'out' ? [] : [`${n.id}.F${k + 1}.in`]));
+  return [];
+}
+
+/**
+ * A lift end or an aisle lane end a fragment port can name, "<lift>.L<k>.in" or ".out", "<aisle>.F<k>.in" or ".out":
+ * the node's id (`lift`), the level or lane (from 1), the direction, and `lane` for an aisle's.
+ */
+export function liftEnd(ref: string): { lift: string; level: number; direction: 'in' | 'out'; lane: boolean } | null {
+  const m = /^(.+)\.([LF])([1-9]\d*)\.(in|out)$/.exec(ref);
+  return m ? { lift: m[1]!, level: Number(m[3]), direction: m[4] as 'in' | 'out', lane: m[2] === 'F' } : null;
+}
+
+/**
+ * The level of a lift or the lane of an aisle that `e` names on node `n`: the object (its `output` is the out end),
+ * the in end's id, its world height and its name ("L2", "F3"); null when `n` has no such level or lane (`problem`
+ * says why); undefined when `n` is not a lift (L) or an aisle with front lanes (F).
+ */
+export function endOf(n: Obj, e: { level: number; direction: 'in' | 'out'; lane: boolean }): { level: Obj; id: string; height: number; name: string } | { problem: string } | undefined {
+  const list = e.lane ? (n.type === 'aisle' ? n.front : undefined) : n.type === 'lift' ? n.levels : undefined;
+  if (!Array.isArray(list)) return undefined;
+  const c = e.lane ? 'F' : 'L', name = `${c}${e.level}`, level = list[e.level - 1];
+  const what = e.lane ? 'aisle' : 'lift', kind = e.lane ? 'lanes' : 'levels';
+  if (!isObj(level)) return { problem: `${what} "${String(n.id)}" has ${kind} ${c}1 to ${c}${list.length}, not ${name}` };
+  if (e.lane && (level.role === 'out' ? 'in' : level.role === 'in' ? 'out' : '') === e.direction) return { problem: `${name} of aisle "${String(n.id)}" is an ${String(level.role)} lane, so it has no ${e.direction} end` };
+  const y0 = e.lane && Array.isArray(n.position) && isNum(n.position[1]) ? n.position[1] : 0;
+  return { level, id: `${String(n.id)}.${name}.in`, height: y0 + (level.height as number), name };
 }
 
 /** The ids a node brings: its own, and those of its inducts, pickups, drop-offs and workstation ports. */
@@ -175,6 +220,27 @@ export function ownIds(n: Obj, at: string): { id: string; path: string }[] {
   if (n.type === 'fleet') {
     sub(n.pickups, 'pickups');
     sub(n.dropoffs, 'dropoffs');
+  }
+  return out;
+}
+
+/**
+ * Every id a reference may name among these nodes, as the scenario's checks
+ * count them: the nodes, their inducts, pickups and drop-offs, a
+ * workstation's two ports, and the ids a registered kind of node brings.
+ */
+export function composedIds(nodes: readonly Obj[]): Set<string> {
+  const out = new Set<string>();
+  for (const n of nodes) {
+    if (!isObj(n)) continue;
+    for (const { id } of ownIds(n, '')) out.add(id);
+    if (typeof n.id !== 'string') continue;
+    for (const id of portIds(n)) out.add(id); // a workstation's "<id>.source" and "<id>.order", a lift's "<id>.L<k>.in"
+    try {
+      for (const [id] of nodeKind(n.type)?.ids?.(n) ?? []) out.add(id);
+    } catch {
+      // a node its kind cannot read: the scenario's checks say what is wrong with it
+    }
   }
   return out;
 }

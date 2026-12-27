@@ -3,7 +3,7 @@
 // a node. No DOM and no three.js.
 import { DEG } from '../core/math.js';
 import { Path } from '../core/path.js';
-import type { NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
+import type { LiftSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
 import { extraPaletteKind } from './palette.js';
 
 /** A point on the floor, [x, z] in metres (x to the right, z down the screen in the plan). */
@@ -146,6 +146,8 @@ export function footprint(n: NodeSpec): Footprint | null {
     case 'dock':
       return box(n.position, n.yaw, 3, 3.5);
     default: {
+      const l = n as unknown as LiftSpec;
+      if (l.type === 'lift') return box(l.position, l.yaw, 1.6, 1.4);
       // A registered palette kind (openflow3d/equipment-extra's): its size at its position.
       const o = n as unknown as { type: string; position?: Point; yaw?: number };
       const k = extraPaletteKind(o.type);

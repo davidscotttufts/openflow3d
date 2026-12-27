@@ -363,6 +363,8 @@ export async function loadFmu(path: string, options: LoadFmuOptions): Promise<Fm
     // The shared library for this platform.
     const plat = fmuPlatform(proc.platform, proc.arch);
     const folders = (description.fmiVersion === '3.0' ? [plat.fmi3] : [plat.fmi2, plat.fmi3]).filter((f): f is string => !!f);
+    // FMI requires a C identifier here; anything else (a path such as "../x") would load a library from outside the FMU.
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,255}$/.test(cs.modelIdentifier)) throw new FmuError(`loadFmu: modelIdentifier ${JSON.stringify(cs.modelIdentifier.slice(0, 80))} is not a C identifier (letters, digits and _), as FMI requires`);
     const file = `${cs.modelIdentifier}${plat.extension}`;
     const libraryPath = folders.map((f) => nodePath.join(dir, 'binaries', f, file)).find((p) => fs.statSync(p, { throwIfNoEntry: false })?.isFile());
     if (!libraryPath) {

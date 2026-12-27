@@ -1,9 +1,10 @@
 // The JSON Schema of a twin artifact's payload (schema/twin-artifact-v1.json,
 // written by scripts/gen-scenarios.mjs). The scenario is a $ref to the
 // scenario schemas, so node kinds are listed once, there.
-import { TWIN_ARTIFACT_TYPES } from './types.js';
+import { BASE64_PATTERN, TWIN_ARTIFACT_TYPES } from './types.js';
 
 const flag = (description: string) => ({ type: 'boolean', description });
+const vec3 = (description: string) => ({ type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description });
 
 /** JSON Schema of a twin artifact's payload (experimental): `schema/twin-artifact-v1.json`. */
 export const twinArtifactJsonSchema: Record<string, unknown> = {
@@ -39,8 +40,18 @@ export const twinArtifactJsonSchema: Record<string, unknown> = {
       additionalProperties: {
         type: 'object',
         required: ['src'],
+        additionalProperties: false,
         properties: {
           src: { type: 'string', minLength: 1, description: 'Name of an entry of files.' },
+          fit: { enum: ['unit', 'none'] },
+          scale: { oneOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }] },
+          rotateY: { type: 'number', description: 'Degrees.' },
+          up: { enum: ['y', 'z'] },
+          rotation: vec3('Degrees about x, y and z.'),
+          offset: vec3('Metres.'),
+          tint: { type: 'boolean' },
+          animation: { type: 'object', additionalProperties: false, properties: { clip: { type: 'string' }, states: { type: 'object', additionalProperties: { type: 'string' } } } },
+          variants: { type: 'array', items: { type: 'string', minLength: 1 } },
           lod: {
             type: 'array',
             items: { type: 'object', required: ['distance', 'src'], additionalProperties: false, properties: { distance: { type: 'number', minimum: 0 }, src: { type: ['string', 'null'] } } },
@@ -49,7 +60,7 @@ export const twinArtifactJsonSchema: Record<string, unknown> = {
         },
       },
     },
-    files: { type: 'object', additionalProperties: { type: 'string', pattern: '^[A-Za-z0-9+/]*={0,2}$' }, description: 'Embedded files, base64, by name.' },
+    files: { type: 'object', additionalProperties: { type: 'string', minLength: 2, pattern: BASE64_PATTERN }, description: 'Embedded files, base64, by name: not empty, decodable by a browser (atob).' },
     meshopt: flag('Decode meshopt-compressed models (needs WebAssembly). Default false.'),
     type: { enum: [...TWIN_ARTIFACT_TYPES], description: 'The artifact type id, when the payload carries it.' },
   },

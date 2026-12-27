@@ -64,6 +64,12 @@ export interface FitGap {
   at: FitVec3;
   /** The same difference as a vector from the layout to the model. */
   vector: FitVec3;
+  /**
+   * True for a difference in height that nearly fills the height window
+   * (`above`, `below`): the surface found may be another one, such as the
+   * level above. Look before following the suggestion.
+   */
+  atEdge: boolean;
   suggestion: FitSuggestion;
 }
 
@@ -77,6 +83,8 @@ export interface FitUncovered {
   length: number;
   /** The layout's point in the middle of the stretch. */
   at: FitVec3;
+  /** True when the model has surfaces along at least half of it, but only ones that face down: an underside, or triangles wound the wrong way round. */
+  undersides: boolean;
 }
 
 /** What was measured for one item. */
@@ -200,7 +208,10 @@ export function gapReport(index: SurfaceIndex, items: readonly FitItem[], opts: 
       const half = samples.length > 1 ? (samples[1]!.s - samples[0]!.s) / 2 : 0;
       const from = Math.max(0, samples[i]!.s - half);
       const to = Math.min(line.length, samples[j]!.s + half);
-      if (kind !== 'track' || to - from >= minUncovered) add(uncovered, { id, kind, from, to, length: to - from, at: layoutPoint(samples[(i + j) >> 1]!) });
+      if (kind !== 'track' || to - from >= minUncovered) {
+        const under = samples.slice(i, j + 1).filter((m) => m.undersides > 0).length;
+        add(uncovered, { id, kind, from, to, length: to - from, at: layoutPoint(samples[(i + j) >> 1]!), undersides: under * 2 >= j + 1 - i });
+      }
       i = j + 1;
     }
 
@@ -238,6 +249,7 @@ export function gapReport(index: SurfaceIndex, items: readonly FitItem[], opts: 
           to: whole ? line.length : samples[j]!.s,
           at: layoutPoint(samples[worst]!),
           vector: [0, w, 0],
+          atEdge: samples[worst]!.atEdge,
           suggestion: whole || kind !== 'track' ? { change: 'move', id, by: [0, by, 0] } : { change: 'heights', id, points: fitted },
         });
         i = j + 1;
@@ -290,6 +302,7 @@ export function gapReport(index: SurfaceIndex, items: readonly FitItem[], opts: 
             to: whole ? line.length : samples[j]!.s,
             at: layoutPoint(m),
             vector: [-m.tangent[1] * w, 0, m.tangent[0] * w],
+            atEdge: false,
             suggestion: { change: 'shift', id, right: whole ? median(have) : median(stretch), from: whole ? 0 : samples[i]!.s, to: whole ? line.length : samples[j]!.s },
           });
           i = j + 1;

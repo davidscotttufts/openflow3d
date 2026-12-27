@@ -2,6 +2,7 @@
 // per property of a node type, with its kind, choices, limits and description.
 import { point, scenarioJsonSchema } from '../scenario/schema.js';
 import type { NodeSpec, ScenarioSpec } from '../scenario/spec.js';
+import { liftEnds } from './palette.js';
 
 /**
  * How a field is edited: a number, a whole number, text, one of a list
@@ -18,8 +19,14 @@ export interface FieldSpec {
   kind: FieldKind;
   /** The scenario format requires it. */
   required: boolean;
-  /** From the schema's description, if it has one. */
+  /** From the schema's description (English), if it has one. */
   description?: string;
+  /**
+   * With `description`: a stable key to look a translation of it up by,
+   * `<node type>.<key>` ("track.speed"). The numbers a translation may need
+   * are `min`, `max` and `options`.
+   */
+  code?: string;
   /** For `choice`: the allowed values. For `ref` and `refs`: the ids it may name. */
   options?: readonly string[];
   /** Limits from the schema, for number inputs. */
@@ -59,6 +66,7 @@ export function refOptions(spec: ScenarioSpec, what: 'flow' | 'track' | 'crew', 
     if (n.type === 'sorter') for (const x of n.inducts ?? []) out.push(x.id);
     if (n.type === 'fleet') for (const x of n.pickups ?? []) out.push(x.id);
     if (n.type === 'workstation') out.push(`${n.id}.source`, `${n.id}.order`);
+    out.push(...liftEnds(n));
   }
   return out;
 }
@@ -76,7 +84,7 @@ export function fieldsFor(node: NodeSpec, spec: ScenarioSpec): FieldSpec[] {
   for (const [key, p] of Object.entries(schema.properties)) {
     if (key === 'type') continue;
     const f: FieldSpec = { key, kind: 'json', required: required.has(key) };
-    if (p.description) f.description = p.description;
+    if (p.description) (f.description = p.description), (f.code = `${node.type}.${key}`);
     if (key === 'exits' && node.type === 'track') {
       f.kind = 'refs';
       f.options = refOptions(spec, 'flow', node.id);

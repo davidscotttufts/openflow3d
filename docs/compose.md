@@ -50,9 +50,81 @@ A port is one end of a track:
 | `track` | The id of a track in the fragment. A track of a fragment it places is `"<instance>:<id>"` |
 | `position`, `heading` | Optional. Where the track end is and which way loads travel there (degrees from +x toward +z). They are worked out from the track; if you give them, they are checked against it, so a port that drifts after an edit of the track is an error |
 
+### A lift level as a port
+
+Since 1.4 a port can also be one level's end of a `lift` in the fragment
+(docs/equipment.md, "Vertical lift"), so a brick that is a lift can be joined
+to tracks at any of its heights:
+
+```json
+{
+  "compose": 1,
+  "kind": "fragment",
+  "nodes": [{ "type": "lift", "id": "vl", "position": [0, 0, 0], "levels": [{ "height": 0.8 }, { "height": 3.8 }, { "height": 6.8 }] }],
+  "ports": {
+    "in1": { "direction": "in", "track": "vl.L1.in" },
+    "out3": { "direction": "out", "track": "vl.L3.out" }
+  }
+}
+```
+
+- `"<lift>.L<k>.in"` is an in port: joined from an out port, that track's exits
+  get the node `"<instance>:<lift>.L<k>.in"`, where loads board at level k.
+- `"<lift>.L<k>.out"` is an out port: joined to an in port, level k's `output`
+  becomes that port's track (or another lift's level end). A level that already
+  has an `output` can't be joined.
+- Only heights are matched at a lift end: the track's end (or start) must be
+  within `tolerance.gap` of the level's height. Where the track meets the mast on
+  the floor, and its heading, are not checked. A `position` on such a port is
+  checked for its height only.
+- The direction must match the end (`ports.in1.direction: "vl.L1.in" is the
+  lift's in end at L1; the port's direction must be "in"`), and the level must
+  exist (`lift "vl" has levels L1 to L3, not L5`).
+- A placed lift's level heights rise with the placement's `at` (they are world
+  heights), and its `"<lift>.L<k>.in"` ends get the instance prefix like a
+  workstation's ports.
+
 A fragment names only its own nodes. It reaches the rest of the site only
 through its ports, so a track exit or an output naming a node it doesn't have
 is an error that names the fragment and the field.
+
+There is one exception, for where a load is going rather than which track it
+runs onto. In a destination (`load.dest`, also an entry of a `dest` list) and
+in an order release (`release.from`, `release.to` of `demand`), an id that
+starts with `/` names a node of the whole site by its composed id:
+
+```json
+{ "type": "source", "id": "arrivals", "output": "belt", "rate": 120, "load": { "dest": "/pack:bench" } }
+```
+
+- After the `/` comes the id as the composed scenario has it: the ids of the
+  placed fragments joined by `:`, then the node's id (`/pack:bench`,
+  `/cell:line:bench`, `/bench` for one of the site's own nodes). `/`, `//x`
+  and `/a/b` are errors.
+- It is not renamed when the fragment is placed, and the `/` is taken off in
+  the scenario.
+- Once the site is composed, each one is looked up. A node that is not there
+  is an error with the fragment's own field:
+  `fragments.infeed.nodes[0].load.dest: "/pack:bnch" names a node the composed site does not have (did you mean "/pack:bench"?)`.
+- A load is sent to a node: to a lift, `"/cell:vl"`, never to one of its
+  level ends (`"/cell:vl.L2.in"` is refused, naming the lift; the scenario's
+  checks refuse a plain `"vl.L2.in"` as a destination too).
+- `/id` is at most 512 characters after the `/`; a longer one is refused
+  before anything else, and quoted only in part.
+- It is read nowhere else. In an exit, an output, a chute, a crew, a failure,
+  a KPI or an equipment record it is an error: tracks join only through
+  ports.
+
+A brick's `node` parameter
+([library.md](library.md#naming-a-node-of-the-site)) is written this way.
+
+### An aisle's front lane as a port
+
+Since 1.4 a port can also be one end of a storage aisle's front lane
+(docs/equipment.md, "Front lanes at several heights"): `"<aisle>.F<k>.in"`
+(an in or both lane; an in port) or `"<aisle>.F<k>.out"` (an out or both lane;
+an out port, whose joined track becomes the lane's `output`). As at a lift end,
+only heights are matched: the aisle's height plus the lane's.
 
 ## A site
 
@@ -94,8 +166,8 @@ their ports as its own: `"track": "a:belt"`. Ids nest: `line:cell:pack`.
 For each placed fragment, in `use` order:
 
 1. **Ids** get the instance id and `:` in front: `pack` becomes `cell:pack`, also
-   in inducts, pickups and drop-offs, and in a workstation's ports
-   (`cell:ws.source`). Node ids may not contain `:` (nor `/`, which failure
+   in inducts, pickups and drop-offs, in a workstation's ports
+   (`cell:ws.source`) and in a lift's level ends (`cell:vl.L1.in`). Node ids may not contain `:` (nor `/`, which failure
    targets use), so a composed id can't clash with one written by hand.
 2. **References** are rewritten: exits, outputs, chutes, crews, load
    destinations, order release lists, failure targets (`cell:aisle/lift/0`),
@@ -145,6 +217,8 @@ its path, for example:
 | Fragments in a loop | `fragments.b.use[0].fragment: fragments use each other in a loop: a → b → a` |
 | Limits (`COMPOSE_LIMITS`) | nested more than 16 deep; more than 10,000 fragments placed in all; more than 100,000 nodes; more than 1,000 fragments in `fragments` |
 | A fragment naming a node it doesn't have | `fragments.belt.nodes[0].exits[0]: unknown node "nowhere" in fragment "belt"; a fragment names only its own nodes, and reaches others through its ports` |
+| A `/id` that names no node of the composed site | `fragments.infeed.nodes[0].load.dest: "/pack:bnch" names a node the composed site does not have (did you mean "/pack:bench"?)` |
+| A `/id` where it is not read | `fragments.belt.nodes[0].exits[0]: "/pack:in" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports` |
 
 `validateComposeFile(file)` checks the shape of one site or fragment file on its
 own, without composing.

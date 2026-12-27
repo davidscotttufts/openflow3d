@@ -58,7 +58,12 @@ export interface ModelSpec {
   rotation?: [number, number, number];
   /** Shift after fitting, in metres (or unit-box units with fit 'unit'). */
   offset?: [number, number, number];
-  /** Multiply the model's colours by the load colour. Default true; turn off for textured models. */
+  /**
+   * Multiply the model's colours by the load colour. Default true; turn off for textured models,
+   * which otherwise look washed out or off-colour. Only load slots (`load`, `load:<kind>`) are
+   * tinted: `node:<id>`, `vehicle:<kind>` and the fixed slots always draw the model's own colours,
+   * whatever this says.
+   */
   tint?: boolean;
   /**
    * Simpler versions for far away: used beyond `distance` metres from the camera.
@@ -290,7 +295,11 @@ export const defaultDrive: AnimationDrive = (node, sim, d) => {
 
 /** Options for loading model files. */
 export interface ModelLoaderOptions {
-  /** Your own configured GLTFLoader, if you need more control. */
+  /**
+   * Your own configured GLTFLoader, if you need more control: every file is read with it, and
+   * nothing is set on it (`meshopt`, `dracoDecoderPath` and `ktx2` are then ignored). This is how
+   * a host supplies its own Draco and KTX2 decoders (see docs/assets.md, "Draco and KTX2").
+   */
   loader?: GLTFLoader;
   /**
    * Decode meshopt-compressed geometry (EXT_meshopt_compression). Default true;

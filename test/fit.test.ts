@@ -149,7 +149,7 @@ describe('meshes', () => {
     const draco = { asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, extensions: { KHR_draco_mesh_compression: {} } }] }] };
     expect(() => meshFromGlb(glb(draco, new Uint8Array(4)))).toThrow(/Draco-compressed; decompress it first/);
     const past = { asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], accessors: [{ bufferView: 0, componentType: 5126, count: 99, type: 'VEC3' }], bufferViews: [{ buffer: 0, byteLength: 36 }], buffers: [{ byteLength: 36 }] };
-    expect(() => meshFromGlb(glb(past, new Uint8Array(36)))).toThrow(/reaches past the end/);
+    expect(() => meshFromGlb(glb(past, new Uint8Array(36)))).toThrow(/accessor 0 has count 99, which needs 1,188 bytes, but its bufferView 0 has 36/);
     const loop = { asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ children: [1] }, { children: [0] }] };
     expect(() => meshFromGlb(glb(loop, new Uint8Array(4)))).toThrow(/loop/);
   });
@@ -194,7 +194,7 @@ describe('meshes', () => {
 describe('the surface index', () => {
   it('casts down onto a tilted triangle, inside a height window', () => {
     // y = 1 + x/2 over a triangle, and a roof 5 m up.
-    const mesh = fitMesh([0, 1, 0, 4, 3, 0, 0, 1, 4, 0, 5, 0, 4, 5, 0, 0, 5, 4]);
+    const mesh = fitMesh([0, 1, 0, 0, 1, 4, 4, 3, 0, 0, 5, 0, 0, 5, 4, 4, 5, 0]);
     const index = buildSurfaceIndex(mesh);
     expect(index.triangles).toBe(2);
     expect(index.down(1, 1)).toBe(5);
@@ -567,7 +567,7 @@ describe('the gap report', () => {
     expect(r.gaps.map((g) => [g.id, g.direction, +g.distance.toFixed(2), g.suggestion.change])).toEqual([['high', 'down', 0.03, 'move'], ['low', 'up', 0.1, 'move'], ['rack', 'down', 0.04, 'move']]);
     const low = r.gaps[1]!.suggestion;
     expect(low.change === 'move' && Math.abs(low.by[1] - 0.1) < 0.003 && low.by[0] === 0 && low.by[2] === 0).toBe(true);
-    expect(r.uncovered).toEqual([{ id: 'nowhere', kind: 'station', from: 0, to: 0, length: 0, at: [30, 1, 30] }]);
+    expect(r.uncovered).toEqual([{ id: 'nowhere', kind: 'station', from: 0, to: 0, length: 0, at: [30, 1, 30], undersides: false }]);
     // Positions 30 mm above the surface by design: `lift` says so. The station at 0.83 is then right, the rack only 10 mm off.
     expect(report(items, 0.001, { lift: 0.03 }).gaps.map((g) => [g.id, +g.distance.toFixed(2)])).toEqual([['low', 0.13]]);
   });

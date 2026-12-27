@@ -1,0 +1,81 @@
+{
+  "$schema": "../../../schema/library-v1.json",
+  "id": "sink",
+  "version": "1.0.0",
+  "title": "Outfeed",
+  "description": "1 m of belt to where loads leave the model, counted an hour. Invented figures (an assumption), not any maker's equipment.",
+  "category": "flow",
+  "tags": [
+    "sink"
+  ],
+  "keywords": [
+    "dispatch",
+    "outfeed",
+    "end"
+  ],
+  "params": {
+    "type": "object",
+    "properties": {}
+  },
+  "fragment": {
+    "compose": 1,
+    "kind": "fragment",
+    "name": "Outfeed",
+    "nodes": [
+      {
+        "type": "track",
+        "id": "belt",
+        "path": {
+          "start": [
+            0,
+            0.8,
+            0
+          ],
+          "segments": [
+            {
+              "straight": 1
+            }
+          ]
+        },
+        "speed": 1,
+        "exits": [
+          "out"
+        ]
+      },
+      {
+        "type": "sink",
+        "id": "out",
+        "position": [
+          1.6,
+          0.8,
+          0
+        ]
+      }
+    ],
+    "kpis": [
+      {
+        "name": "Out / h",
+        "rate": "out.consumed"
+      }
+    ]
+  },
+  "ports": [
+    {
+      "id": "in",
+      "kind": "flow-in",
+      "key": "belt-600",
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "heading": 0,
+      "tolerance": {
+        "distance": 0.01,
+        "angle": 1
+      },
+      "track": "belt"
+    }
+  ],
+  "models": []
+}

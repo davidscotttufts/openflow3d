@@ -4,15 +4,17 @@ import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
-import { SCENARIO_LIMITS } from './limits.js';
+import { BAND_KEYS, LIFT_GROUPS, SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
 import { buildPath } from './build-path.js';
+import { frontLaneCheck } from './aisle-checks.js';
 
 export { ScenarioError, type ScenarioIssue };
 
 export { SCENARIO_LIMITS } from './limits.js';
+export { frontLaneCheck };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -25,26 +27,27 @@ const pointMsg = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every(
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
-const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
+const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'lift'];
 
 const KNOWN: Record<string, string[]> = {
-  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
+  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema', 'liftGroups'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'mergeClearance', 'mergeSweep', 'transferTime', 'transferAccel', 'handoverTime'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
-  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
+  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'passThrough', 'operator', 'operatorAt'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
+  lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
   orders: ['type', 'id', 'rate', 'lines', 'skus', 'release'],
   failure: ['target', 'at', 'duration', 'mtbf', 'mttr'],
   kpi: ['name', 'count', 'rate', 'mean', 'utilisation'],
-  load: ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'],
+  load: ['kind', 'length', 'width', 'height', 'dest', 'route', 'color', 'data'],
 };
 
 /**
@@ -124,8 +127,25 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (v.dest !== undefined) {
       if (Array.isArray(v.dest)) {
         if (!v.dest.length) err(`${path}.dest`, 'must list at least one node id');
-        v.dest.forEach((d, j) => ref(d, `${path}.dest[${j}]`));
-      } else ref(v.dest, `${path}.dest`);
+        v.dest.forEach((d, j) => sentTo(d, `${path}.dest[${j}]`));
+      } else sentTo(v.dest, `${path}.dest`);
+    }
+    const r = v.route;
+    if (r !== undefined) {
+      const rp = `${path}.route`;
+      if (v.dest !== undefined) err(rp, 'and dest together: give one');
+      if (!Array.isArray(r) || !r.length || r.length > 16) err(rp, 'must list 1 to 16 stops');
+      // Stations and workstation ports anywhere; a sink, or any node dest allows, only last.
+      else r.forEach((x, j) => {
+        const stop = (d: unknown, at: string) => {
+          const n = issues.length;
+          sentTo(d, at);
+          if (n === issues.length && j < r.length - 1 && ids.get(d as string) !== 'station' && !wsPorts.has(d as string)) err(at, 'must be a station or a workstation port: other nodes only as the last stop');
+        };
+        if (!Array.isArray(x)) stop(x, `${rp}[${j}]`);
+        else if (!x.length) err(`${rp}[${j}]`, 'must list at least one node id');
+        else x.forEach((d, q) => stop(d, `${rp}[${j}][${q}]`));
+      });
     }
     if (v.color !== undefined && !(isNum(v.color) || (typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color))))
       err(`${path}.color`, 'must be "#rrggbb" or a number');
@@ -208,6 +228,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
 
   // Ids first, so references can be checked in any order.
   const ids = new Map<string, string>(); // id -> type
+  const wsPorts = new Set<string>();
+  /** A lift level's in end, "<lift>.L<k>.in", and its lift's id: a load is never sent there. */
+  const liftEnds = new Map<string, string>();
   const levelsOf = new Map<string, number>();
   const liftsOf = new Map<string, number>();
   const partsOf = new Map<string, [string, number]>();
@@ -242,11 +265,28 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       partsOf.set(n.id, ['vehicle', isNum(n.vehicles) ? n.vehicles : 0]);
     }
     if (n.type === 'crew') crewSize.set(n.id, isNum(n.size) ? n.size : 1);
+    // Each level of a lift is fed through "<lift>.L<k>.in" (k from 1).
+    if (n.type === 'lift' && Array.isArray(n.levels))
+      for (let k = 1; k <= Math.min(n.levels.length, L.maxLevels); k++) {
+        const pid = `${n.id}.L${k}.in`;
+        if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its level ${k} inlet) is already an id`);
+        ids.set(pid, 'port');
+        liftEnds.set(pid, n.id);
+      }
+    // An aisle's in and both lanes are fed through "<aisle>.F<k>.in" (k from 1).
+    if (n.type === 'aisle' && Array.isArray(n.front))
+      n.front.slice(0, L.maxLevels).forEach((f, k) => {
+        if (!isObj(f) || f.role === 'out') return;
+        const pid = `${n.id}.F${k + 1}.in`;
+        if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its lane F${k + 1}'s in end) is already an id`);
+        ids.set(pid, 'port');
+      });
     if (n.type === 'workstation') {
       for (const port of ['source', 'order']) {
         const pid = `${n.id}.${port}`;
         if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its ${port} port) is already an id`);
         ids.set(pid, 'port');
+        wsPorts.add(pid);
       }
     }
     const k = nodeKind(n.type);
@@ -263,7 +303,13 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (typeof v !== 'string') return err(path, 'must be a node id');
     const t = ids.get(v);
     if (!t) return err(path, `unknown node "${v}"${suggest(v, [...ids.keys()])}`);
-    if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}`);
+    if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}${t === 'lift' ? ` (a lift is fed at a level: "${v}.L1.in")` : ''}`);
+  };
+  /** Where a load is sent: a node, never a lift level's in end (the engine routes to nodes, and the lift is the node). */
+  const sentTo = (v: unknown, path: string) => {
+    const lift = typeof v === 'string' ? liftEnds.get(v) : undefined;
+    if (lift === undefined) return ref(v, path);
+    err(path, `"${v as string}" is a lift level's in end, which a load can't be sent to: send it to the lift, "${lift}"`);
   };
   const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock', ...nodeKinds().flatMap((k) => k.targets ?? [])];
   const out = (o: Obj, key: string, path: string) => {
@@ -412,7 +458,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         placed(n, p);
         positive(n, 'levels', p, { int: true, min: 1, max: L.maxLevels });
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
-        if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
+        const deep = frontLaneCheck.deep;
+        if (deep) deep(n, (q, m) => err(p + q, m));
+        else if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2 in this script (up to 8 in Node)');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
         positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
@@ -423,16 +471,27 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         for (const k of ['slotDepth', 'transferHeight', 'frontLength']) long(num(k, 0), `${p}.${k}`);
         positive(n, 'bufferCapacity', p, cap);
         positive(n, 'queueCapacity', p, cap);
+        if (n.inSide !== undefined && n.inSide !== 1 && n.inSide !== -1) err(`${p}.inSide`, 'must be 1 or -1 (the side of the aisle, on its local z, the in-feed is on)');
+        if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
+        if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
           if (v === undefined) continue;
           if (!isObj(v)) err(`${p}.${h}`, 'must be { speed?, accel?, handlingTime? }');
           else {
-            closed(v, ['speed', 'accel', 'handlingTime'], `${p}.${h}`);
+            // (banded shuttles: checked by their module; a script without it refuses them when it builds the aisle)
+            if (h > 'm') frontLaneCheck.bands?.(v, num('levels', 8), (q, m) => err(`${p}.shuttle${q}`, m));
+            closed(v, ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])], `${p}.${h}`);
             for (const k of ['speed', 'accel', 'handlingTime']) positive(v, k, `${p}.${h}`);
           }
         }
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
+        if (n.front !== undefined) {
+          const check = frontLaneCheck.fn;
+          if (!check) err(`${p}.front`, 'front lanes are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)');
+          else check(n.front, { levels: num('levels', 8), levelHeight: num('levelHeight', 0.5), firstLevel: num('firstLevel', 0.6), lifts: n.lifts === 2 ? 2 : 1, inSide: n.inSide === 1 ? 1 : -1 }, (q, m) => err(`${p}.front${q}`, m));
+          if (Array.isArray(n.front)) n.front.forEach((x, j) => isObj(x) && x.role !== 'in' && out(x, 'output', `${p}.front[${j}]`));
+        }
         if (n.fill !== undefined) {
           if (!isObj(n.fill)) err(`${p}.fill`, 'must be { count | share, skus?, load? }');
           else {
@@ -443,6 +502,42 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             load(n.fill.load, `${p}.fill.load`);
           }
         }
+        break;
+      }
+      case 'lift': {
+        unknownKeys(n, 'lift', p);
+        placed(n, p);
+        for (const k of ['speed', 'accel']) positive(n, k, p);
+        positive(n, 'transferTime', p, { min: 0 });
+        positive(n, 'queueCapacity', p, cap);
+        positive(n, 'boardingWait', p, { min: 0, max: 86400 });
+        if (n.carriage !== undefined) {
+          if (!isObj(n.carriage)) err(`${p}.carriage`, 'must be { loads?, pitch? }');
+          else {
+            closed(n.carriage, ['loads', 'pitch'], `${p}.carriage`);
+            positive(n.carriage, 'loads', `${p}.carriage`, { int: true, min: 1, max: 3 });
+            positive(n.carriage, 'pitch', `${p}.carriage`);
+          }
+        }
+        const lv = list(n.levels, `${p}.levels`, 'levels { height, output?, to? }');
+        if (Array.isArray(n.levels) && n.levels.length > L.maxLevels) err(`${p}.levels`, `has ${n.levels.length} levels; at most ${L.maxLevels}`);
+        const heights = new Map<number, number>();
+        lv.forEach((x) => {
+          const j = (n.levels as unknown[]).indexOf(x);
+          const at = `${p}.levels[${j}]`;
+          closed(x, ['height', 'output', 'to'], at);
+          if (!(isNum(x.height) && Math.abs(x.height) <= L.maxExtent)) err(`${at}.height`, x.height === undefined ? 'is required (metres, world y)' : `must be a height in metres within ±${L.maxExtent} m`);
+          else if (heights.has(x.height)) err(`${at}.height`, `is ${x.height} m, as levels[${heights.get(x.height)}] is; each level needs its own height`);
+          else heights.set(x.height, j);
+          out(x, 'output', at);
+          if (x.to !== undefined) {
+            const m = typeof x.to === 'string' ? /^L([1-9]\d*)$/.exec(x.to) : null;
+            const t = m ? (n.levels as unknown[])[+m[1]! - 1] : undefined;
+            if (!m) err(`${at}.to`, `must name a level of this lift, "L1" to "L${(n.levels as unknown[]).length}"`);
+            else if (!t) err(`${at}.to`, `"${x.to}" is not a level of "${n.id}": it has L1 to L${(n.levels as unknown[]).length}`);
+            else if (!isObj(t) || t.output === undefined) err(`${at}.to`, `${x.to} has no output, so loads sent there could never leave`);
+          }
+        });
         break;
       }
       case 'source':
@@ -513,7 +608,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'orderPorts', p, { int: true, min: 1, max: 1000 });
         positive(n, 'sourcePorts', p, { int: true, min: 1, max: 1000 });
         positive(n, 'maxHold', p);
-        if (n.holdSource !== undefined && typeof n.holdSource !== 'boolean') err(`${p}.holdSource`, 'must be true or false');
+        for (const k of ['holdSource', 'passThrough']) if (n[k] !== undefined && typeof n[k] !== 'boolean') err(`${p}.${k}`, 'must be true or false');
         if (n.pickTime !== undefined) dist(n.pickTime, `${p}.pickTime`);
         out(n, 'sourceOutput', p);
         out(n, 'orderOutput', p);
@@ -661,8 +756,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           closed(r, ['from', 'to', 'wip', 'returnTo', 'aisleChoice', 'policy'], `${p}.release`);
           if (!Array.isArray(r.from) || !r.from.length) err(`${p}.release.from`, 'must list at least one aisle');
           else r.from.forEach((a, j) => ref(a, `${p}.release.from[${j}]`, ['aisle']));
-          if (!Array.isArray(r.to) || !r.to.length) err(`${p}.release.to`, 'must list at least one station');
-          else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station']));
+          if (!Array.isArray(r.to) || !r.to.length) err(`${p}.release.to`, 'must list at least one station or workstation');
+          else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station', 'workstation']));
           positive(r, 'wip', `${p}.release`, { int: true, min: 1 });
           if (r.returnTo !== undefined && r.returnTo !== 'any' && r.returnTo !== 'origin') err(`${p}.release.returnTo`, 'must be "any" or "origin"');
           if (r.aisleChoice !== undefined && r.aisleChoice !== 'first' && r.aisleChoice !== 'rotate') err(`${p}.release.aisleChoice`, 'must be "first" (aisles in "from" order) or "rotate" (spread over every aisle)');
@@ -718,6 +813,13 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       });
   }
 
+  // Lifts that share traffic (src/core/lift-groups.ts checks them when it is loaded).
+  if (s.liftGroups !== undefined) {
+    const f = LIFT_GROUPS.check;
+    if (f) f(s.liftGroups, ids, err, suggest);
+    else err('$.liftGroups', 'lift groups are not in this script; run the scenario with the npm package (or the CLI)');
+  }
+
   // Equipment records the node values were taken from (see applyEquipment): a note the build does not read.
   if (s.equipment !== undefined) {
     if (!Array.isArray(s.equipment)) err('$.equipment', 'must be a list of { node, id, version, digest }');
@@ -749,7 +851,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           const at = `${p}.utilisation`;
           const [id = '', part, idx, ...rest] = str(k.utilisation).split('/');
           const before = issues.length;
-          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew', ...nodeKinds().map((k) => k.type)]);
+          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew', 'lift', ...nodeKinds().map((k) => k.type)]);
           if (part !== undefined && issues.length === before) {
             // Only aisles, fleets and crews have parts; one that doesn't exist would read 0.
             const t = ids.get(id);

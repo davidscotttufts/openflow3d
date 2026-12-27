@@ -1,4 +1,4 @@
-import { STATION_COST, type FlowNode, type Load, type LoadSize } from '../load.js';
+import { STATION_COST, type FlowNode, type Load, type LoadSize, stopOver } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Activity, Simulation } from '../simulation.js';
@@ -191,6 +191,8 @@ export class Station implements FlowNode {
 
   /** The position each load holds, from when it arrives until it leaves. */
   private readonly slots = new Map<Load, number>();
+  /** The position each load handed on held, so poseOf can still say where it left from (the 3D view's station-exit motion). */
+  private readonly left = new WeakMap<Load, number>();
 
   accept(load: Load): void {
     const sim = this.sim;
@@ -259,6 +261,7 @@ export class Station implements FlowNode {
     if (i >= 0) this.processing.splice(i, 1);
     if (!this.processing.length) this.busy.set(sim.time, false);
     load.log(sim.time, this.id, 'processed');
+    stopOver(sim, load, this.id);
     sim.metrics.mark(`${this.id}.processed`, sim.time);
     this.opts.onDone?.(load, sim);
     sim.emit('processed', { station: this.id, load });
@@ -280,6 +283,7 @@ export class Station implements FlowNode {
       this.finished.shift();
       // Hand over before letting go of the position, so the next holder can see where it was.
       out.accept(load);
+      this.left.set(load, this.slots.get(load)!);
       this.slots.delete(load);
     }
   }
@@ -304,8 +308,9 @@ export class Station implements FlowNode {
     return this.served;
   }
 
+  /** Where `load` stands: its position in the grid; for a load handed on, the position it left from. */
   poseOf(load: Load, out: Pose): Pose {
-    const idx = this.slots.get(load) ?? 0;
+    const idx = this.slots.get(load) ?? this.left.get(load) ?? 0;
     // A grid: `columns` across (x), rows along z.
     const pitch = this.slotPitch;
     const cols = this.columns;

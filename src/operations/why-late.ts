@@ -211,7 +211,7 @@ export class Look {
     const at = this.doorOf(v);
     const yard = this.built.yards.find((y) => y.visits.includes(v));
     // The doors it fits don't depend on where its loads go or on their colour.
-    const booking = b && { ...b.a, load: b.a.load && { ...b.a.load, dest: undefined, color: undefined } };
+    const booking = b && { ...b.a, load: b.a.load && { ...b.a.load, dest: undefined, route: undefined, color: undefined } };
     const doors = yard ? yard.doors.filter((d) => suits(d, booking)) : at ? [at] : [];
     const out: LateCause[] = [];
     for (const d of doors) {

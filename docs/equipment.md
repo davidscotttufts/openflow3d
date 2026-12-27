@@ -14,7 +14,7 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | `dock` | `TruckDock` | Inbound or outbound truck door |
 | `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
 | (code only) | `Buffer` | A waiting area with no travel time |
-| (code only) | `VerticalLift` | A vertical conveyor between levels |
+| `lift` | `VerticalLift` | A vertical conveyor lift between conveyor levels (in the scenario format since 1.4) |
 | `stacker` | `StackerCrane` | Unit-load stacker crane, one per aisle, from `openflow3d/equipment-extra` (experimental; [equipment-extra.md](equipment-extra.md)) |
 | `cubegrid` | `CubeGrid` | Cube-grid storage: stacked bins, robots on top, ports at the edge, from `openflow3d/equipment-extra` (experimental) |
 | `tugger` | `TuggerTrain` | Tugger (milk-run) trains on a fixed route, on a timetable or when full, from `openflow3d/equipment-extra` (experimental) |
@@ -31,7 +31,7 @@ They check the rest of their options the same way:
 - **Distributions are valid.** A dock's `interval`, an order stream's `lines`, random failures' `mtbf` and `mttr`, and every distribution in a scenario go through `checkDist(d, { nonNegative: true })`: they are times or counts, so a distribution that can draw below 0 (`{ uniform: [-10, -5] }`, a `triangular` or `choice` below 0) throws too. `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning NaN; for general use it lets `uniform`, `triangular` and `choice` describe negative quantities, while a plain number, `const` and `exp` are never negative. `rng.chance(NaN)` throws.
 - **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load. A source `interval` function that returns 0 a thousand times in a row throws too (it would run the source every microsecond); a few zeros in a row, for loads that arrive together, are fine. A source keeps at least 1 µs between arrivals: a gap shorter than that (0 included) is kept as 1 µs, and a constant `interval` below 1 µs throws. A vertical lift's `output` function that returns something other than a node (or nothing) throws when the lift is built.
 - **Callbacks are functions.** `onDone` (station), `onStored` and `onRetrieved` (storage aisle), `picks` and `orderDone` (workstation), `make`, `output` and `route` throw when built if given as anything but a function, rather than failing at the first load.
-- **Flags are true or false.** A crew's `returnHome`, a workstation's `holdSource` (or a function) and a sorter chute's `reject` throw on a string such as `"no"`, which would otherwise count as true. In a scenario file, `validateScenario` reports it first, with the path.
+- **Flags are true or false.** A crew's `returnHome`, a workstation's `holdSource` (or a function) and `passThrough` and a sorter chute's `reject` throw on a string such as `"no"`, which would otherwise count as true. In a scenario file, `validateScenario` reports it first, with the path.
 - **Nested options have the right shape.** A dock's `trailer`, an aisle's `shuttle` and `lift`, a crew's `walkGraph` (`waypoints` an object of points, `lanes` a list of `[from, to]`) and each fleet lane (`[from, to]` or `[from, to, "one-way"]`) throw when they are not, naming the field.
 - **Sizes are bounded.** A storage aisle takes at most 200 `levels` and 5,000 `bays`, and at most 100,000 for `bufferCapacity`, `queueCapacity` and `liftLoads` (the scenario limits), and its front may not be longer than 100 km; a typo is an error, not an out-of-memory crash. A station's `capacity` must be a whole number: each place is drawn, so unlike a source's or a buffer's it can't be `Infinity`.
 - **Option names are spelt right.** An option a piece of equipment doesn't know (also inside `shuttle`, `lift`, `carriage`, `carry`, a crew's `walkGraph`, a palletizer's `pallet` and a depalletizer's `case`, and on fleet pickups and drop-offs, sorter inducts and chutes) raises a warning, with a suggestion when one is close (`Source "s": unknown option "limt" is ignored (did you mean "limit"?)`).
@@ -67,6 +67,8 @@ Give their ids wherever a node id is expected.
 - **Merge policy:** `mergePolicy` on the track the others lead into says who goes first when loads wait on two approaches at once. `"first-come"` (the default up to 1.0.0-rc.8) keeps the merge for the approach whose load got there first; on a saturated merge its loads keep coming, so another approach can wait a long time (at 0°/90° with mixed sizes and a load offered every 0.5 s on each, 345 loads against 0 in 5 minutes). `"alternate"` (the default) makes the approaches take turns, in proportion to each feeder's `mergeWeight` (default 1; weight 2 gets two turns for every one), which gives 140 against 138 in the same case (`test/merge-policy.test.ts` pins both figures). Taking turns costs a saturated merge some capacity, because its loads can't follow each other closely (see Capacity above). `"priority"` lets the feeder with the higher `mergePriority` (default 0) go first whenever its loads wait or are coming up to the end; the others get the gaps. Under every policy a load already in another approach's way finishes crossing first, so the policies never lock a merge up. Where two approaches share two exits with different policies, each load follows the policy of the exit it takes. A `Source` that outputs onto a track that other tracks also lead into waits while a load coming off one of them, or one that just turned off at a divert there, would touch its load.
 - **Merge clearance:** `mergeClearance` (m, 0 to 1, default 0) on the track the others lead into keeps that much extra clear gap around loads in its merge zone: a load waiting on one approach stops that much further short of a load on another approach, or of one that has just landed on the merge. Use it where loads are drawn turning as they come in, whose corners swing beyond their box: a 0.6 × 0.4 m tote turning on the spot reaches 0.06 m past its length. In the scenario format too. What changes: timing (the gaps a merge accepts).
 - **Swept merge clearance:** `mergeSweep: true` on the track the others lead into keeps each load in its merge zone clear as a square as wide as its diagonal D = √(length² + width²), all it sweeps turning on the spot, instead of its box: a side load then enters the merge (D − length) / 2 earlier (0.06 m for a 0.6 × 0.4 m tote); `mergeClearance` adds to that on every side. A side load meeting a load that has just landed on the exit enters the merge zone (D + W) / 2 before the junction, where W is the landed load's width (`test/motion-timing.test.ts` checks this to the 5 cm the zone is found in). Default `false`. What changes: timing.
+- **Arrivals that find no room:** a source keeps one arrival waiting while its output has no room, and drops the arrivals that come meanwhile (counted in `<source>.blocked`; the check "arrivals turned away" warns). A track takes the next load from a source once the one ahead is its length plus `spacing` on: 0.81 s for a 0.6 m tote at the default 0.8 m/s and 0.05 m. Random arrivals bunch, so at 360 an hour (one every 10 s on average) about three arrivals in a thousand come as the third within that time and are dropped, on a line with plenty of room. To keep them, put a station with a `capacity` (the places to wait) and `processTime: 0` between the source and the belt as a queue; the "station places" check leaves such a station out. A faster first belt or a smaller `spacing` there makes fewer drops but doesn't stop them at higher rates: over five one-hour runs of 0.6 m totes onto a 10 m belt, 900 arrivals an hour dropped 84 with nothing in front, 30 with the belt at 1.6 m/s instead of 0.8, and none with a queue of 10 places; 1800 an hour dropped 665, 193 and none. Many dropped arrivals mean the line after the source is full.
+- **A track with no exits** keeps every load that reaches its end: it fills, then holds up whatever feeds it. `staticChecks` warns about a track with no `exits` that something leads into (`settings`). An aisle's outfeed doesn't count as leading in unless an order stream releases from that aisle (`release.from`), as that is the only way loads leave an aisle in a scenario. Give it exits, a sink if loads should leave the model.
 
 **Motion timing** (opt-in: each is off by default, and off changes nothing: every example scenario gives the same KPIs, events and run fingerprint, and proofs made by 1.2 still verify). Each changes timing, so a scenario that sets one has a different digest and its results differ:
 
@@ -118,6 +120,23 @@ Utilisation is the share of carriers that are loaded.
 - **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function. With several source ports, a held source doesn't hold up the others: the operator picks from any source an order at the station needs, oldest first.
 - **Checked quantities:** with the built-in `picks` or `orderDone`, an order whose `data.need` is not an object, or lists a quantity that is not a finite number (NaN, `"3"`), throws when it reaches the order port, naming the station, the load and the SKU.
 - **Failures:** the station's id is a failure target. While it is down, no new pick starts and the ports take nothing; a pick under way finishes. Picking resumes on repair.
+- **Totes from an order release:** a `release.to` may list workstations as well as stations. A tote for a workstation goes to `<id>.source` and keeps that `dest` until the workstation is finished with it (nothing more is picked from it); that counts as its line picked, and then its `dest` is set as for a station (cleared, or its aisle with `returnTo: "origin"`) before it leaves by `sourceOutput`. In code, `PickReleaseOptions.stations` takes a `Workstation` too (the type `ReleaseTarget`).
+
+### Workstations on a through lane
+
+```json
+{ "type": "workstation", "id": "ws1", "position": [7, 0.8, 0], "pickTime": 8, "orderOutput": "mid", "passThrough": true }
+```
+
+Stations stand along a line that goes on only through each station's own lanes: a tote for the second station goes through the first, and the picker there leaves it alone. With `passThrough: true` (default `false`), a load that enters a port is worked on only when its `dest` is the workstation (`ws1`), that port (`ws1.order` or `ws1.source`), or not set. Any other load **passes**:
+
+- It leaves by that port's own output (`orderOutput` or `sourceOutput`) as soon as the output can take it: no pick, no visit, no `processed` event, no busy time. Its `data.need` is not checked and `holdSource` does not see it.
+- It takes a place at the port while it is there, since the lane is real: with the port full, the next load waits on the track in front, as every load does. It does not go round or jump the queue. With more than one place (`orderPorts` above 1), a load that passes may leave before one waiting for its pick.
+- A workstation that is down lets nothing pass. Routing costs are as before.
+- At a port with no output, a load that passes is removed, with a warning (`"ws1.order": a passing load has no output and is removed`). Give each port that a track feeds an output if loads bound elsewhere can reach it.
+- Counted in `<id>.passed`, `<id>.passed.order` and `<id>.passed.source`, and in the load's history as `passed`. Passing loads are not in `<id>.orders`, `.sources`, `.picks` or `.lines`.
+
+A tote bound for `ws1` that `ws1` finished goes on by `mid` with its `dest` still `ws1.order`, so it passes `ws2`. Stock totes for a workstation from an order release keep `dest` at `<id>.source` until it is finished with them (above), so the stations in a row pick only from their own. With `returnTo: "any"` a finished tote has no `dest` and the next workstation works on it: use `"origin"` when workstations stand in a row on the stock lane. Example: [docs/cookbook/pass-through.json](cookbook/pass-through.md).
 
 ## Station
 
@@ -133,6 +152,25 @@ Utilisation is the share of carriers that are loaded.
 - **Entry motion:** `entryTime` (s, 0 or more; up to 600 in the scenario format) and `entrySpeed` (m/s, above 0; up to 10) make each load take `entryTime` + length / `entrySpeed` seconds to move into its place before work starts. It holds its place meanwhile (it counts against `capacity`) but the station isn't busy yet, and a crew is called only once it is in. A station of capacity 1 fed without a gap then finishes 3600 / (process time + entry) loads an hour. Default: none. What changes: timing.
 - **Tracks into a station:** while the station can't take it, the next load waits on its track clear of each load at the station (at that load's own size and position) and of where those loads will leave along the station's `output`. With `capacity` above 1, a load counts the places the loads ahead of it on the track will take, so the one behind waits too. Lay the track out to end a load length short of the station (half a load where the station turns the load across the track, as in the goods-to-person and fulfilment-centre examples), and the `output` to start as far past it: then the next load waits right beside the one being processed. A track that ends at the station's position makes each load wait that far back and come up after the station frees, which costs throughput (598 → 545 loads an hour for a 6 s process fed at 1 m/s with 0.6 m loads, pinned in `test/equipment-r7.test.ts`). With `capacity` above 1, end the track clear of the grid of places, not only of the station's position: a track that ends among them makes each load brush a held load for a moment as it arrives.
 - **Routing through stations:** a station's `output` counts as its exit for routing by destination, so a load for a node beyond two parallel stations goes to one that is up, and a failed station is routed around. A way through a station counts 1000 extra hops, so a load is sent through one only when no way around leads to its destination. `new Simulation({ routeThroughStations: false })` routes as 1.0-rc.5 and earlier did: routing stops at a station.
+
+## Loads with stops in sequence
+
+```json
+{ "type": "source", "id": "orders-in", "output": "in", "rate": 60,
+  "load": { "kind": "order", "route": [["ws1.order", "ws2.order"], "ship"] } }
+```
+
+An order tote comes in, goes to one of several pick stations, is picked into, and leaves at a way out: one load that visits two places in order. `route` (on a scenario load, or `LoadInit.route` in code) lists 1 to 16 stops instead of `dest`; giving both is an error.
+
+- **A stop** is a node id, or a list of ids from which one is drawn when the load is made, as `dest` does. Each stop is drawn on its own, all when the load is made, from the stream `dest` uses (nothing is chosen at the first stop), and nothing is drawn without `route`.
+- **Which nodes:** stations and workstation ports (`<id>.order`, `<id>.source`) anywhere; a sink, or any other node `dest` allows, only as the last stop. Others are refused with the path (`nodes[0].load.route[0]: must be a station or a workstation port: other nodes only as the last stop`).
+- **While it travels**, `load.dest` is its current stop, so routing, sorters, lifts and `holdSource` work as with `dest`.
+- **When a stop is over:** at a station when processing ends; at a workstation's order port when the order is complete (not after each pick); at its source port when nothing more is picked from it; at a sink when it is consumed. `dest` moves to the next stop before the load is handed on, so the first divert after already sees it. A stop is over only at the node it names: a station the load merely passes does not count. After the last stop `dest` stays where it is.
+- If a stop is down, the load waits or is routed as with that `dest`: it does not skip the stop or draw again.
+- **Counted**, for a load made by source `orders-in`, with k from 1: counter `orders-in.stop<k>` (loads that finished stop k; for a sink, were consumed), stat `orders-in.leg<k>` (seconds from the end of the stop before, or from creation, to entering stop k) and stat `orders-in.at<k>` (seconds from entering stop k to its end; none for a sink). Both stats are recorded when the stop is over. The history gets `{ at: "ws1.order", event: "stop" }`.
+- **In code:** `load.route` (read-only) and `load.stop` (the index of the current stop; `route.length` once the last is over).
+
+Example: [docs/cookbook/order-stops.json](cookbook/order-stops.md). With workstations in a row, combine it with [`passThrough`](#workstations-on-a-through-lane): a tote picked at `ws1` is bound for the way out and passes `ws2`.
 
 ## Fleet (AMRs, AGVs, forklifts)
 
@@ -262,9 +300,10 @@ unloaded and loaded again, see [operations](operations.md).
 ```
 
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
-- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
+- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side; up to 8 in Node, see "Racks more than one load deep"), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay). `frontLength` is at least as long as the lifts and in-rack buffers plus 0.5 m; a shorter one, 0 included, is raised to that without a warning.
 - **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
 - **Checked options:** `yaw` must be finite and `output` a node; `shuttle` and `lift` must be objects, `onStored` and `onRetrieved` functions; `levels`, `bays` and the capacities are bounded (see the checks at the top). `aisle.fits(size)` throws for a size that isn't one. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
+- **Feed side and place** (in the scenario format since 1.4): `inSide` (1 or −1, default −1) is the side of the aisle, on its local z, that the in-feed, in-buffers and in-lift are on; the out ones are on the other side. `feedX` (metres along the front from the aisle's start, default −0.8) is where the feeds' first place is (later places queue towards the start); given, the lift(s) stand there too and the feeds hand over to them sideways. `frontCrosswise` (default false): a load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it. Left out, the aisle is built exactly as before.
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3). The queues are drawn 0.7 m apart from x = −0.8 in the aisle's frame, so end the feeding track, and start the output track, at x = −(1.2 + 0.7 × (`queueCapacity` − 1)) or further out: −2.6 for 3 places, −4.7 for 6. A track that reaches further in is drawn under the queue; results are the same.
 - **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load. That happens when the level was full to start with (`place`, `fill`), and also in ordinary running when the level's free slots are all held for loads already on their way in from the infeed; the deep load is then served once one of those loads is stored or another slot frees up. New loads never take the last free slot on a level of a double-deep aisle, and they never go in front of a requested deep load, so this wait does not turn into a deadlock. A double-deep aisle so takes one load per level fewer from its infeed than it has slots; `freePlaces` still counts every empty slot.
@@ -276,6 +315,267 @@ unloaded and loaded again, see [operations](operations.md).
 - **Inbound:** a trip drops loads at each of their levels on the way up.
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
+
+### Front lanes at several heights
+
+`front` (since 1.4; core option `front` and the scenario field of the same name) gives an aisle several in- and
+out-lanes at different heights, in place of its one infeed and outfeed at `transferHeight`. Left out, the aisle is
+built exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 10, "bays": 16, "lifts": 2,
+  "front": [
+    { "height": 0.8, "role": "in" }, { "height": 2.8, "role": "in" }, { "height": 4.8, "role": "in" },
+    { "height": 0.8, "role": "out", "output": "low-out" }, { "height": 2.8, "role": "out", "output": "mid-out" },
+    { "height": 4.8, "role": "out", "output": "ship-out" } ] }
+```
+
+- **Lanes and their ends.** The lanes are named F1, F2, … in order. Each is `{ height, role, lift?, inSide?, distance?,
+  queueCapacity?, output? }`: `height` in metres in the aisle's frame (as `transferHeight`), from 0 to the top of the
+  rack; `role` `"in"`, `"out"` or `"both"`. Tracks feed an in or both lane through the node `"<aisle>.F<k>.in"` (the
+  aisle's own id is F1's in end); an out or both lane hands loads to its `output`, else the aisle's. In compose
+  fragments `"<aisle>.F<k>.in"` and `"<aisle>.F<k>.out"` can be ports; only heights are matched there.
+- **Which lift serves a lane.** By role: with two lifts the in lift (0) serves the in lanes and the out lift (1) the
+  out lanes; one lift serves them all. `lift: k` names the lift; it has to be able to (lift 1 can't serve an in
+  lane). A named lift that is down hands its lanes to the other lift if that one can serve them.
+- **Side and place.** A lane's places are on its lift's side by default: the in side (`inSide` of the aisle) for in
+  and both lanes, the other side for out lanes; a both lane takes loads in on one side and sets them down on the
+  other. The lane's `inSide` (1 or −1) puts it on the other side. `distance` (metres, default the feed's distance) is
+  how far the lane's first place is from the lift; later places queue away from it, 0.7 m apart, `queueCapacity`
+  of them (default the aisle's). Two lanes on one side must be at least 0.3 m apart in height. `aisle.locate(load)` gives
+  a load's place on its lane (`infeed` or `outfeed`, `index`) and `aisle.laneOf(load)` the lane ("F2"); `aisle.front`
+  lists the lanes (`name`, `height`, `role`, `lift`, `port`, `output`, `waiting`, `passedTo`).
+- **Lift time uses the lane's height.** A lift goes from where it is to the lane's height, takes loads over in
+  `lift.handlingTime`, and goes on to their levels (one stop per level, in one sweep); out of the rack, it collects
+  from the levels nearest first and sets the loads down at their lane. No lane is needed at `transferHeight`: the
+  lifts wait there at the start and then wherever their last trip ended.
+- **Which lane a load leaves at.** The out lane whose output is fewest hops from the load's `dest` (ties: the lower
+  lane), else the first out lane with an output.
+- **Passing through without being stored.** A load that comes in at one lane with a `dest` that another lane leads
+  to (not the aisle itself) rides the lift from its lane to that lane and leaves without being stored: lift time
+  only, no shuttle time. It is counted in `<aisle>.passThrough` and `<aisle>.passThrough.F<a>-F<b>`, in each lane's
+  `passedTo` and in `limits().passThrough`; it is logged `passed`, not `retrieved`. A `StoragePolicy.passThrough(obs,
+  ctx)` hook is asked once per such load, `{ aisle, load, from, to }` with lane names; returning `false` stores it.
+- **What limits it.** `limits()` lists each lane end in the `front` group (`F<k>.in`, `F<k>.out`) in place of
+  `infeed` and `outfeed`; an in end waits while it holds loads, an out end is blocked while its output won't take
+  the first load.
+- **Checks.** The validator reports, with paths, a lane outside the rack's height, a wrong role, a lift the aisle
+  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, and two lanes
+  too close on one side. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
+  node that brings loads to an in lane at that lane's height (the lifting may be counted twice: the aisle's own lift
+  already reaches that height).
+- **Where it runs.** Everywhere: Node (`openflow3d`), `openflow3d.js`, every worker script (`worker.js`,
+  `live-worker.js`, `worker-extra.js`) and the page scripts (`openflow3d build`, `view.js`), with the same results
+  for a seed. The 3D view draws each lane's places at its height, on its in side and (out and both lanes) its out
+  side, in place of the one infeed and outfeed.
+
+See [docs/cookbook/storage-aisle-lanes.md](cookbook/storage-aisle-lanes.md): two lifts, three lanes a side, a
+crossdock flow passing through.
+
+### Shuttles that serve several levels
+
+`shuttle.levels` or `shuttle.bands` (since 1.4; core option and scenario field) give each shuttle a band of adjacent
+levels, in place of one shuttle per level. Left out (or one level each), the aisle is built and runs exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 8, "bays": 12, "output": "out",
+  "shuttle": { "levels": 2, "changeTime": 5 } }
+```
+
+- **Bands.** `levels: k`: each shuttle serves k adjacent levels, counted from the bottom; the top band may be shorter
+  (7 levels, `levels: 3`: bands 0–2, 3–5 and 6). Or `bands: [[0, 3], [4, 7]]`, inclusive level ranges that cover
+  every level once, in any order. Give one or the other. Shuttles are numbered from the bottom band;
+  `aisle.shuttleBands` lists them (`band`, the `level` each is on now, its `changes`). Each starts on its band's
+  lowest level.
+- **Changing level by the lift.** `change: "lift"` (the default). A shuttle with no work it can start on its level,
+  and work on another level of its band, books the aisle's lift: the first idle lift in index order (with `lifts: 2`,
+  the in lift when both are idle), and a lift serves a waiting shuttle before loads, bookings in the order they were
+  made. The shuttle drives empty to the front of its level (its handover) while the lift comes to that level; it gets
+  on (`changeTime`, default 5 s, an assumption: docs/defaults.md), the lift carries it to the other level, it gets off
+  (`changeTime`) and carries on. The lift carries no loads on that trip, so loads and shuttles share the lift's time.
+  A level change by hand: travel to the front, `changeTime`, the lift's trapezoid between the two levels,
+  `changeTime`, then the work on the new level (test/storage-bands.test.ts).
+- **A lift for shuttles only.** `changeLift: { speed?, accel?, transferTime?, position? }` (since 1.4, with
+  `change: "lift"`): a dedicated lift at one end of the aisle that carries shuttles changing level and never loads.
+  Shuttles book it instead of the aisle's lifts, bookings in the order they were made, and the aisle's lifts then
+  carry loads only. `speed` and `accel` default to the aisle's `lift`, `transferTime` (getting on or off it) to
+  `changeTime`; `position: "front-end"` (the default) stands it by the load lifts, so a shuttle drives to its handover as
+  above, `"far-end"` beyond the rack's far end, so a shuttle drives to the end of its level (`frontLength + rackLength`
+  along the aisle) and starts its next work from there. It starts at the lowest level and goes to a shuttle's level
+  while the shuttle drives to it. By hand (test/storage-change-lift.test.ts): a store at bay 0, then a retrieval on the
+  other level: back 10 m (6 s), on (2 s), the shuttle lift's trapezoid over 6 m at 1.5 m/s and 1 m/s² (5.5 s), off
+  (2 s), then the retrieval; the load lift spends nothing on it. In the test's aisle (8 levels, a shuttle per two,
+  `changeTime` 15 s, a retrieval every 5 s) the load lift goes from limiting the aisle at 334 retrievals an hour,
+  shared, to 504 with a shuttle lift, where the shuttles limit. It is refused with `change: "climb"` (a climbing
+  shuttle needs no lift) and without `levels` or `bands`; with one level per shuttle nothing changes level and the
+  aisle is today's. It can't be failed. The 3D view draws it as two pairs of masts by the rack's inner faces and a
+  carriage under the shuttle it carries (`aisle.shuttleLiftState()`).
+- **Climbing the rack.** `change: "climb"` (since 1.4): the shuttle climbs the rack where it stands, empty, with no
+  trip to the front and no lift. The climb is a rest-to-rest trapezoid at `climbSpeed` (default 1 m/s) and
+  `climbAccel` (default 1 m/s²) over the height between the levels; then it latches onto the new level
+  (`changeTime`). Both defaults are assumptions (docs/defaults.md; makers quote 1 to 1.5 m/s for climbing robots,
+  and 1 is the low end). By hand: a store at bay 0, a climb of 6 m at 1 m/s and 1 m/s² (6/1 + 1/1 = 7 s), latch
+  4 s, then the retrieval from bay 0 (test/storage-climb.test.ts). `aisle.climbedTo(level)` gives the metres
+  climbed upwards by shuttles arriving at that level.
+- **Several shuttles in a band.** `perBand` (since 1.4, default 1): shuttles in each band, at most the levels of the
+  smallest band. They start on the band's lowest levels, one each. No two are ever on one level: a shuttle holds a
+  lock on its level and on the level it is going to, and a climbing shuttle also on every level in between, so
+  climbing shuttles never pass each other; a shuttle only picks a level whose locks are free (the rule below, among
+  those levels). A level no shuttle is on reports its band's first shuttle for `isShuttleDown`, `setShuttleDown` and
+  the failure target. With `perBand` above 1, `shuttleBusyTime(level)` and `shuttleUtilisation(level)` count the time
+  a shuttle worked on that level (a level change counted on the level it goes to), so the levels add up to the
+  shuttles, and `limits().perShuttle` counts each shuttle's own storages and retrievals. Two shuttles in a 4-level
+  band move well over 1.3 times what one does in the test's saturated aisle.
+- **Energy.** A climb is shuttle `busy` watts while it climbs, plus `energy.shuttle.perMetreUp` (default 1,200 J per
+  metre up, an assumption: a 40 kg shuttle gains about 390 J of potential energy a metre, at about a third efficiency
+  overall) for each metre upwards, counted on the level it climbs to; climbing down costs only the watts. A ride on
+  the lift is lift `busy` watts.
+- **Which level next.** A shuttle stays on its level while the level has work that was waiting when the shuttle
+  came, or work older than any elsewhere in its band; otherwise it goes to the level of its band whose oldest work
+  (a load in the in-buffer, or the first request it can serve) has waited longest (ties: the nearer, then the lower).
+  So it serves a level's work as a batch, and no level waits for ever. A policy's `shuttle` decision is asked for the
+  level the shuttle is on.
+- **Per level, per shuttle.** Buffers, retrieval queues and inbound level choice stay per level. `shuttleUtilisation`,
+  `shuttleBusyTime`, `isShuttleDown`, `setShuttleDown(level)` and the failure target `"<aisle>/shuttle/<level>"` name
+  the shuttle serving that level, so failing one level stops its band.
+- **What limits it.** `limits()` has one member per shuttle in the `shuttles` group (`shuttle/<i>`, from the bottom
+  band); a shuttle that has booked the lift and is waiting for it counts as `waiting`. Each lift member has
+  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles, and
+  `levelChanges` gives the count and the lift time moving shuttles as a share of the run. When level changes take up
+  the lift, `limitedBy` moves to `lifts`. `perShuttle` adds up each band's levels: with two levels per shuttle a level
+  gets about half its shuttle's cycles, so `perShuttle` is about twice `perLevel`. A per-level figure set against a
+  published per-shuttle rate makes a banded aisle look k times slower (or, the other way round, a one-shuttle-per-level
+  model k times faster); count the same thing on both sides. `openflow3d run --limits` prints both, with the level
+  changes. With `changeLift`, the shuttle lift is its own group, `limits().shuttleLift`, with one member
+  `shuttle-lift` (busy fetching, carrying and setting down shuttles; waiting at a level for a shuttle still on its
+  way; starved idle). It is ranked with the other three, so `limitedBy` names `"shuttle-lift"` when it holds the
+  aisle back (ties keep the order shuttles, lifts, front, shuttle-lift); the `lifts` group is the load lifts only,
+  their `movingShuttles` 0, and `levelChanges.liftShare` 0. `openflow3d run --limits` adds the shuttle lift's busy
+  share.
+- **Checks.** The validator reports, with paths, bands that overlap ("overlaps band 0 at level 2"), leave a level
+  unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
+  `change` other than `"lift"` or `"climb"`; a `changeTime` that isn't 0 to 3600 s; `climbSpeed` (above 0, at most
+  20 m/s) or `climbAccel` (above 0, at most 50 m/s²) without `change: "climb"` or out of range; `perBand` above the
+  smallest band's levels; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
+  unknown field, or with `speed` (above 0, at most 20 m/s), `accel` (above 0, at most 50 m/s²), `transferTime` (0 to
+  3600 s) or `position` (`"front-end"` or `"far-end"`) out of range. The aisle throws the same, naming the field.
+- **Where it runs.** Everywhere, `changeLift` included: Node (the CLI and the npm package), `openflow3d.js`, every
+  worker script and the page scripts (`openflow3d build`, `view.js`), with the same results for a seed; their
+  validators and `openflow3d-tools.js`'s schema know every field. Energy still counts a shuttle per level. The 3D
+  view draws each shuttle where it is (`aisle.shuttleStates()`, one per shuttle, from the bottom band): on its level,
+  on the rack between levels while it climbs, in the lift while it rides one; a `WorkerTimeline` carries them.
+
+See [docs/cookbook/storage-aisle-bands.md](cookbook/storage-aisle-bands.md): the pick-station aisle with 8 levels
+and a shuttle per two. [docs/cookbook/storage-aisle-climb.md](cookbook/storage-aisle-climb.md): the same aisle with
+two climbing shuttles per four levels.
+
+### Racks more than one load deep
+
+`depth` up to 8, `placement`, `rehandleTo` and `shuttle.deepTime` (since 1.4; core options and scenario fields). Left
+out, the aisle is built and runs exactly as before: a double-deep aisle with none of the other three keeps the rules
+above (**Double-deep**).
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 6, "bays": 12, "output": "out",
+  "depth": 3, "rehandleTo": "nearest", "shuttle": { "deepTime": 1.5 } }
+```
+
+- **Lanes.** Each bay side is a lane of `depth` positions, 0 next to the aisle (`SlotAddress.deep`, which a `store`
+  policy also gets in `StoreOption.address.deep`). The shuttle reaches position d only past empty positions 0 to
+  d − 1, so a new load goes as deep into a lane as it can reach, and never in front of a load on its way in or (when
+  storing) one asked for.
+- **Retrieving.** To take out the load at position d, the shuttle first moves the loads in front of it, front first,
+  one trip each, to free places on the same level: each costs the travel there and back to the lane, two transfers,
+  and `deepTime` × its position at each end (picked from position j, set down at position k: `handlingTime + j ×
+  deepTime`, then `handlingTime + k × deepTime`). A load in front that was asked for too comes out first. Each move is
+  a `relocate` task (the Gantt shows it, and energy counts a shuttle `perLoad` for it). A hand-worked case,
+  three deep with two loads in front, is in test/storage-deep.test.ts.
+- **`rehandleTo`.** `"first"` (the default, the double-deep rule): the first free place on the level from the front of
+  the aisle (bays from the front, then tiers, then sides), as deep as it reaches. `"nearest"`: the free place nearest
+  along the aisle to the lane being emptied (shortest travel), ties to the lower slot. Deeper than two, a load moved
+  aside may be set in front of one asked for when there is no other place (it is moved again when that one's turn
+  comes); otherwise two requests, each with only the other's lane as room, would wait for ever.
+- **`shuttle.deepTime`.** Extra seconds per position deeper, at each end of a move to or from a slot (the telescope
+  reaching in). Default 0, the timing double-deep racks have always had; [EK16] works out about 3.2 s per position
+  (a 4 s transfer single-deep, 16.8 s five-deep), listed in docs/defaults.md as the proposed value for 2.0.
+- **`placement`.** `"front-first"` (default): the first lane from the front with room. `"by-class"`: by the load's
+  `data.class`: `"A"` (fast movers) goes to the front-most position on offer, nearest the lift; `"C"` (slow movers) to
+  the deepest, furthest from it; `"B"` and loads with none as front-first. `"same-sku"`: a lane whose loads all have
+  the load's `data.sku`, else an empty lane, else front-first; one SKU per lane means any load of it can come from the
+  front (`retrieveWhere` already prefers front positions). A lane with a load still on its way in takes nothing in
+  front of it, so a SKU arriving faster than its loads are stored spreads over more lanes. A `store` policy still
+  overrides placement.
+- **No deadlock.** New loads never take a level's last `depth − 1` free places (double-deep: the last one), so the
+  loads in front of the deepest load always have somewhere to go; the aisle so takes `depth − 1` loads per level fewer
+  from its infeed than it has places. An idle shuttle whose level has no reachable free place, or (deeper than two) a
+  request it cannot dig out, pushes a load back into empty positions behind it in its own lane (`<id>.compactions`),
+  so the free places are where the shuttle can reach them; a load asked for is pushed back too when nothing else can
+  be. A request whose loads in front have nowhere to go waits (`<id>.relocationBlocked`, and `waiting` in
+  `limits()`) while the shuttle serves others. test/storage-deep.test.ts runs full aisles, 3 to 8 deep, over several
+  seeds, asking for random loads (deep ones too) while new ones come in, and checks every request is served.
+- **Results.** `<id>.relocations` (every load moved aside or pushed back) as before; with any of these fields also
+  `<id>.rehandleTime`, the shuttle seconds spent on loads in front of a retrieval (from reaching the first of them to
+  being back at the lane), and the statistic `<id>.rehandlesPerRetrieval` (one sample per retrieval, its mean the loads
+  moved per retrieval).
+- **Checks.** The validator reports, with paths, a `depth` that isn't a whole number from 1 to 8, an unknown
+  `placement` or `rehandleTo`, and a `shuttle.deepTime` that isn't 0 to 3600 s; the aisle throws the same.
+- **Where it runs.** Everywhere, as banded shuttles: Node (the CLI and the npm package), `openflow3d.js`, every
+  worker script and the page scripts (`openflow3d build`, `view.js`), with the same results for a seed. The 3D view
+  draws the racks at their full depth, every slot inside them. In TypeScript, `StorageAisleOptions.depth` stays
+  `1 | 2` within 1.x (widening it would change the released type), so cast a deeper one: `depth: 3 as number as 2`;
+  the compact scenario schema keeps `depth` to 1 or 2 likewise, and its full form (`scenario_schema` with type
+  "aisle", schema/scenario-v1.json) allows up to 8.
+
+[EK16] Eder, M., Kartnig, G. (2016). *FME Transactions* 44, 174ff. https://doi.org/10.5937/fmet1602174E
+
+See [docs/cookbook/storage-aisle-deep.md](cookbook/storage-aisle-deep.md): the pick-station aisle three loads deep.
+
+### What limits an aisle
+
+`aisle.limits()` says which part of the aisle holds it back. `openflow3d run <scenario> --limits` prints it for every
+aisle, and with `--json` adds it as `"aisles": { "<id>": … }`. Without `--limits` the output is the same as before.
+
+```ts
+import type { StorageAisle } from 'openflow3d';
+declare const aisle: StorageAisle;
+
+const l = aisle.limits();                    // or aisle.limits({ margin: 0.1 })
+console.log(l.limitedBy, l.text);            // ['lifts', 'shuttles'] "lifts and shuttles, 81% vs 80%"
+console.log(l.groups.lifts.members[0]);      // { id: 'lift/0', busy, blocked, starved, waiting, down, utilisation, active }
+console.log(l.perLevel.retrievalsPerHour.mean, l.perShuttle.retrievalsPerHour.mean);
+```
+
+- **Time split.** Each shuttle (`shuttle/<level>`), lift (`lift/<i>`) and front place (`infeed`, `outfeed`) has its
+  seconds split five ways, adding up to the time since the aisle was built:
+  - **busy:** moving or handling a load;
+  - **blocked:** holding a finished load it cannot hand on: the outfeed while `output` won't take its first load, or a
+    lift at an outfeed place that is still taken. A shuttle or lift books the place it delivers to before it starts,
+    so a shuttle is never blocked;
+  - **starved:** idle with nothing to do;
+  - **waiting:** idle with work it cannot start because something else holds it up: a shuttle with requests but a full
+    out-buffer (waiting for the lift) or only walled-in deep loads; a lift with an infeed load but no level with
+    in-buffer room (waiting for the shuttles), or with out-buffer loads but no room at the outfeed; the infeed while it
+    holds loads (waiting for a lift); any of them when a policy chose to wait;
+  - **down:** out of service (`setShuttleDown`, `setLiftDown`, failures).
+  The outfeed is busy while its place clears (a load moving its own length away at the output's speed). The split is
+  bookkeeping only: it adds no events and draws no random numbers, so a run is the same with or without it.
+- **Groups and `limitedBy`.** Each group (`shuttles`, `lifts`, `front`) has a `score`: the busy plus blocked share of
+  its most active member (loads on one level can use only that level's shuttle, and an in-lift and an out-lift carry
+  different loads, so one saturated member already limits). `utilisation` gives the busy share's mean and maximum over
+  the members. `limitedBy` lists the group with the highest score, and any other within `margin` of it (default 0.05,
+  five percentage points), highest first, so `limitedBy[0]` is always the top group. When no group's score reaches
+  `AISLE_WORK_THRESHOLD` (0.5) it is `['work']`: no part is busy or blocked even half the time, the aisle is mostly
+  starved and would take more work.
+- **Rates per level and per shuttle.** `perLevel` and `perShuttle` give storages and retrievals per hour (mean, lowest
+  and highest), `storagesPerHour` and `retrievalsPerHour` the whole aisle's. With a shuttle per level the two are the
+  same. When one shuttle serves several levels ("Shuttles that serve several levels"), each level gets only its share
+  of that shuttle's cycles: before comparing a model with a quoted rate, check that both count the same thing.
+- **Cycle times.** test/storage-cycle.test.ts checks shuttle and lift cycles against hand-computed figures (trapezoid
+  t(d) = d/v + v/a when d ≥ v²/a, else 2√(d/a)). With the defaults: a retrieval 10 m from the handover takes
+  2 × 6 s + 2 × 3 s = 18 s; the mean single cycle over the default 15 m aisle is 16.29 s, 221 an hour per shuttle; a
+  lift's mean single cycle over 8 levels is 6.32 s, 570 an hour per lift. With 4 m/s, 2 m/s², 3 s and a 30 m rack, a
+  double cycle (store, then retrieve) is 4L/(3v) + 3v/a + 4 transfers = 28 s by the closed form, 27.9 s summed exactly
+  over every pair of slots: about 129 storages and 129 retrievals an hour per shuttle.
 
 ## Failures
 
@@ -326,7 +626,29 @@ const pool = new Buffer(sim, { id: 'pool', output: station, capacity: 50, positi
 
 ## Vertical lift
 
-A carriage running up and down a mast between transfer levels. Code only.
+A carriage running up and down a mast between transfer levels. In a scenario it is the node type `lift` (since 1.4); in code, the class `VerticalLift`.
+
+```json
+{ "type": "lift", "id": "vl", "position": [0, 0, 0], "yaw": 0,
+  "levels": [
+    { "height": 0.8, "output": "out-l1" },
+    { "height": 3.8, "output": "out-l2", "to": "L3" },
+    { "height": 6.8, "output": "out-l3" }
+  ],
+  "carriage": { "loads": 1, "pitch": 0.7 }, "speed": 2, "accel": 2, "transferTime": 1.5, "queueCapacity": 2 }
+```
+
+- **Levels** are named `L1`, `L2`, … in list order, each at its own `height` (metres, world y; any order, but the static checks warn when they are not lowest first). `output` is where loads that leave at the level go; a level without one only takes loads on.
+- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. A load's `dest` is the other way round: the lift (`"vl"`), never a level end. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
+- **Where a load leaves**, at any of N levels: toward its `dest` (the level whose output is the dest, or the one fewest hops from it); a load without a dest leaves at its level's `to` (`"L3"`, which must have an output) if it has one, else at the first other level with an output.
+- **Options** as the class's: `carriage` (`loads` 1–3, `pitch`), `speed`, `accel`, `transferTime`, `queueCapacity` (each level's inlet), `boardingWait`. Each is checked with its path (`nodes[4].levels[1].height: is 0.8 m, as levels[0] is; each level needs its own height`).
+- **Figures:** `{ "utilisation": "vl" }` is the carriage's busy share, as for other equipment; counter `vl.moved`; the lift's id is a failure target.
+- **Time for one load**, the carriage waiting at its level: `transferTime` on, the move, `transferTime` off. A move of d metres takes d / `speed` + `speed` / `accel` when d ≥ `speed`² / `accel`, else 2√(d / `accel`). With the defaults, 0.8 m → 6.8 m takes 1.5 + 4 + 1.5 = 7 s; one fetched from another level first adds that move (`test/scenario-lift.test.ts` checks six such trips between four levels).
+- **Static checks** (`openflow3d check`): levels out of height order, a level nothing feeds that has no output, and a lift with no output at all.
+- **Drawn** by the 3D view and the pages like a lift built in code. The layout editor shows its fields; it has no palette entry for it yet. A live view in a worker (`WorkerTimeline`) of a scenario with a lift needs `worker-extra.js` (`workerScriptFor(scenario, 'live')` says so): `live-worker.js` has no room for it, and its carriage does not move in a worker-driven view yet.
+- Example: [examples/scenarios/lift-three-levels.json](../examples/scenarios/lift-three-levels.json), three conveyor levels joined by one lift.
+
+In code:
 
 ```ts
 const lift = new VerticalLift(sim, { id: 'vl', position: vec3(5, 0, 0), levels: [0.8, 4.3, 7.8],
@@ -343,6 +665,46 @@ feed.connect(lift.inlet(0));
 - **No outlet:** a lift with no outlet at any level raises a warning when a load waits at an inlet, since nothing could ever leave; set one with `setOutput` and it carries on.
 - **Failures:** the lift's id is a failure target: inlets take nothing and the carriage stops after delivering what it carries.
 - Figures: counter `<id>.moved`, `lift.tripCount`, `lift.utilisation()`.
+
+### Lifts that share traffic
+
+Several lifts (or an aisle's front lanes) that lead to the same floor share the loads that could take any of them, by a rule (since 1.4). Without a group every load takes the way with the fewest hops, so one lift does all the work and the other stands idle. The choice is made at a divert, before a load reaches any lift, so it is not an option of a lift: a group stands beside the nodes, in the scenario's `liftGroups`.
+
+```json
+"liftGroups": [ { "id": "down", "members": ["lift-a.L2.in", "lift-b.L2.in"], "rule": "shortestQueue" } ]
+```
+
+- **Members:** two or more in ends that are ways to the same places: a lift's level (`"<lift>.L<k>.in"`) or an aisle's front lane (`"<aisle>.F<k>.in"`), mixed freely. A member belongs to one group. Which of an aisle's own lifts serves a lane stays the lane's `lift`.
+- **Which loads:** those whose way by the usual rule goes through a member. All others are left alone, among them loads bound for a member's own lift or aisle (a load whose `dest` is the aisle is going to be stored there).
+- **When:** once, at the first track with several exits from which two or more members can be reached and lead on to the load's `dest`. The load keeps its member and goes there first, then on to its `dest`. It is chosen again only if its member goes down before it has entered it (at a divert that still reaches another). If the chosen way is full, the load waits.
+- **Who can be chosen:** members that are up, can be reached from there and lead to the load's `dest`.
+
+| `rule` | Chooses |
+|---|---|
+| `"nearest"` | the fewest hops: the run is the one without the group |
+| `"shortestQueue"` (default) | the fewest loads given and not yet off the lift (on the way, waiting, riding); ties: fewer hops, then list order |
+| `"roundRobin"` | in turn, in list order, leaving out members that cannot be chosen |
+
+- **A rule of your own:** `registerLiftGroupRule("liftGroup.<name>", make)` registers one by name, and `"rule": "<name>"` picks it (as `"nearest"` is short for `"liftGroup.nearest"`). `make` is called once per group and returns a function of `{ group, load, members: [{ id, assigned, hops }], all, today }` (the members that can be chosen, the group's whole list, the member the usual rule takes) and a `DecisionContext`; it answers a member's id, or null for `today`. An answer that is not one of `members` throws, naming the group and the load. `liftGroupRules()` lists them.
+- **Figures:** counters `down.assigned` (loads given to the group) and `down.assigned.<member>` (to each; a load chosen again counts for the member it was given last, so `down.assigned` is their sum), `down.reassigned`, and the stat `down.wait` (seconds from entering the member to being on the carriage). `openflow3d run --limits` prints each group's members with loads given, loads waiting and the lift's busy share (`"liftGroups"` in `--json`); `liftGroupsOf(sim)` gives the groups, and `group.report()` the same figures. `aisle.limits()` is unchanged: a load that passes through an aisle's lift is in its `passThrough` already.
+- **Checks**, each with its path: a member in two groups (`liftGroups[1].members[0]: "lift-b.L2.in" is already in liftGroups[0]; a member belongs to one group`), one that is not a lift level's or a front lane's in end, a group of fewer than two, a group id that is a node id, an unknown rule.
+- **Where it runs:** the npm package, the CLI, `openflow3d.js`, every worker script (`worker.js`, `live-worker.js`, `worker-extra.js`) and every page script (built pages, `view.js`, `mcp-app.js`, `openwop-viewer.js`), with the same results for a seed. The 3D view draws the lifts as usual; a group has nothing of its own to draw.
+- Example: [docs/cookbook/lift-groups.json](cookbook/lift-groups.json): two lifts, 360 loads an hour down to one sink. Without the group lift a is 100% busy, lift b unused, 222 loads shipped and 115 arrivals turned away; with `shortestQueue`, 347 shipped and 2 turned away, lift a 90% busy and lift b 65%.
+
+In code, members are in ends: a lift's `inlet(level)` or an aisle lane's `port`, optionally named for the counters.
+
+<!-- ts-prelude
+declare const liftA: VerticalLift;
+declare const liftB: VerticalLift;
+-->
+
+```ts
+import { liftGroup, liftGroupsOf } from 'openflow3d';
+
+liftGroup(sim, { id: 'down', members: [{ id: 'lift-a.L2.in', node: liftA.inlet(1) }, liftB.inlet(1)], rule: 'shortestQueue' });
+sim.run(3600);
+console.log(liftGroupsOf(sim)[0]!.report()); // { group, rule, assigned, reassigned, wait, members: [{ id, assigned, waiting, busy }] }
+```
 
 ## Rates
 
@@ -370,6 +732,53 @@ Routes by destination are cached. Built-in equipment re-plans them whenever its 
 To draw it, add an `EquipmentRenderer` through the view's `renderers` option, or register it for every view with `registerRenderer(r)` (`openflow3d/three`).
 
 To make it a scenario node type, register it with `registerNodeKind({ type, check, build })` (experimental): `check(node, path, c)` reports problems through `c.err(path, message)` and checks references with `c.ref`, and `build(sim, node, b)` returns the node, using `b.later` for connections. The validator and the builder ask the registry about any type they don't know; `openflow3d/equipment-extra` adds its node types this way ([equipment-extra.md](equipment-extra.md)).
+
+## Equipment pose state
+
+`equipmentPose(sim, id)` says where the moving parts of a piece of equipment are at `sim.time`, for a rig that drives a model's joints (forks, doors, trays, arms) from the simulation, or for your own drawing. It reads only: it changes nothing and draws no random number, so a run's events, KPIs and fingerprint are the same whether or not you call it, and after a `Timeline` seek to a time it gives what a run that stepped there gives. To see another time, seek the timeline and call it on `timeline.sim`. It returns one record per `kind`, null for equipment with no such state (a conveyor, a station), and throws for an unknown id.
+
+Where the engine doesn't time a motion itself, the record shapes it from the phase the engine does time, and says so (`estimate`). Units: metres, seconds, radians; shares are 0–1.
+
+| Id | `kind` | Fields |
+|---|---|---|
+| a fleet | `fleet` | `vehicles`: one vehicle record per vehicle, by index |
+| `<fleet>/vehicle/<i>` | `forklift`, `amr` or `agv` (the fleet's `kind`) | `fleet`, `index`, `state` (`Vehicle.state`); `forkHeight` (m): the fork tops (forklift) or load deck (AMR, AGV) above the vehicle's floor position; `forkPhase`: `still`, `toLevel`, `atLevel`, `back`; `progress`: share of the loading or unloading time gone; `estimate` |
+| a truck dock | `dock` | `phase`: `empty`, `arriving`, `docked`, `leaving`; `truck`: 0 away to 1 at the door (`truckPosition`); `doorOpen`: 0 shut to 1 open; `leveller`: true while deployed |
+| a loop sorter | `sorter` | `style`; `discharge`: per carrier, −1 to 1 (+ to the right of travel); `tilt`: per tray, radians (`discharge` × 30°; 0 for cross-belt) |
+| a storage aisle | `storage` | `shuttles`: per level, `{ level, x, handler }` with `x` (m) along the aisle in its frame; `lifts`: per lift, `{ y }` (m) |
+| a stacker crane | `stacker` | `x`, `y` (m): the carriage in the crane's frame; `handler` |
+| a workstation | `workstation` | `operator`; `phase`: `idle`, `reach`, `grip`, `lift`, `place`; `progress`: share of the phase gone; `unit` (from 0) and `units` of the pick under way; `estimate` (always true) |
+
+A `handler` (a shuttle's telescopic arms, a stacker crane's forks) is `{ reach, extension, load, estimate }`: `reach` (m) across the aisle, + towards local +z; `extension`, |`reach`| as a share of the furthest it reaches (the centre of the deepest slot; 1.25 m for a stacker crane); `load`, the id of the load being handled, or null.
+
+What is taken from the engine and what is an estimate:
+
+- **Forks** (`estimate` true while loading or unloading). Driving or standing, `forkHeight` is the fleet's `carry.height`. The engine times loading and unloading as `handlingTime` seconds standing still and moves the load at the end; the forks go to the pick level (the pickup's place: the floor for a forklift, a stand at 0.38 m otherwise) or the put level (the start of the conveyor the drop-off hands to, else the floor) in the first 40% of that time, stay 20% (`atLevel`) and come back in the last 40%, smoothstep eased.
+- **Dock door and leveller** (estimates for the door's travel). `truck` and `phase` are the engine's. The door is open (1) and the leveller deployed while a truck is docked, and shut with none. The engine doesn't time the door: it opens over the last `min(5 s, maneuverTime / 2)` of the truck's arrival and shuts over the first as long of its departure.
+- **Sorter trays** (estimates). The engine hands a load to its chute in one step. From that moment the carrier's `discharge` goes to full over 0.2 s, holds 0.3 s and comes back over 0.5 s, towards the side the chute's conveyor leads off to (+ when it isn't a conveyor).
+- **Shuttle arms** (`estimate` false). While a shuttle moves a load between its deck and a slot or buffer, `reach` follows that load across the aisle as the engine moves it; otherwise the arms are in. The engine doesn't time the arms' empty strokes, so they are back in at once after a put and start out at a pick.
+- **Stacker forks** (`estimate` true). The engine times a pick or set-down as `handlingTime` seconds standing still; the forks go out in the first 40% (to 1.25 m towards a slot's side, 0.7 m to the P/D places), hold 20% and come back in the last 40%.
+- **Workstation** (estimates). openflow3d times a pick as one block of `units × pickTime` and computes no joint angles at a station. Each unit's time is split into reach (35%), grip (15%), lift (15%) and place (35%). For joint angles, drive an arm from `openflow3d/kinematics` (docs/kinematics.md) through these phases.
+
+```ts run
+import { Timeline, equipmentPose } from 'openflow3d'; // Simulation and buildScenario are imported in the block below
+
+// An invented dock: a truck backs up over 20 s, two pallets are unloaded a minute apart, and it leaves.
+const scenario = {
+  version: 1 as const,
+  nodes: [
+    { type: 'dock' as const, id: 'door', position: [0, 0, 0] as [number, number, number], mode: 'inbound' as const, interval: 1e6, capacity: 2, handlingTime: 60, maneuverTime: 20, output: 'out' },
+    { type: 'sink' as const, id: 'out' },
+  ],
+};
+const tl = new Timeline((sim: Simulation) => buildScenario(sim, scenario), { seed: 1 });
+tl.seek(60);
+console.log(equipmentPose(tl.sim, 'door')); // { kind: 'dock', phase: 'docked', truck: 1, doorOpen: 1, leveller: true }
+tl.seek(10);
+console.log(equipmentPose(tl.sim, 'door')?.kind); // 'dock': the door is still shut (doorOpen 0) while the truck backs up
+```
+
+The built-in 3D view doesn't draw these (its dock shutter and leveller lip switch with `docked`, and its forks stay at `carry.height`): drawing them would put this code in every page script, and some are at their size budget. A host that wants forks rising and doors opening reads `equipmentPose` each frame and moves its own model parts.
 
 ## Collision checks
 

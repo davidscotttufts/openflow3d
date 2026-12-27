@@ -427,7 +427,7 @@ export class Assistant {
       }
       const args = this.withDefaults(c.name, c.args);
       let out = await this.runner(c.name, args, { limits: { maxDuration: this.limits.maxDuration, maxRunMs: this.limits.maxRunMs }, signal });
-      // The schema with its descriptions (about 61,000 characters) when maxResultChars lets it through whole;
+      // The schema with its descriptions (about 66,000 characters) when maxResultChars lets it through whole;
       // else the schema without them (about 39,000), rather than JSON cut short.
       if (c.name === 'scenario_schema' && (JSON.stringify(out) ?? '').length > this.limits.maxResultChars) out = scenarioJsonSchema;
       this.update(entry, { status: 'ok', result: out });

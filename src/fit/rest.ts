@@ -52,7 +52,23 @@ export interface RestResult {
   coverage: number;
   /** Highest minus lowest height found, metres (0 with one or no hit): large over rollers, steps and edges. */
   spread: number;
+  /**
+   * The share of casts that met only a surface facing down, 0 to 1. Above 0
+   * with `y: null`, the model has something here, but only its underside (or
+   * triangles wound the wrong way round), and no load rests on that.
+   */
+  undersides: number;
+  /**
+   * True when the height found is within 50 mm of the end of the height
+   * window (`above`, `below`). It may then belong to something else, such as
+   * the level above: look at it, or search a smaller range. Always false
+   * without `near`.
+   */
+  atEdge: boolean;
 }
+
+/** How near the end of its height range a height is doubtful, metres. */
+const EDGE_BAND = 0.05;
 
 interface Rest {
   near: number | undefined;
@@ -147,6 +163,7 @@ export function restAt(index: SurfaceIndex, x: number, z: number, dir: readonly 
   let best: number | null = null;
   let hits = 0;
   let casts = 0;
+  let under = 0;
   let low = Infinity;
   let high = -Infinity;
   const all: number[] = [];
@@ -158,7 +175,10 @@ export function restAt(index: SurfaceIndex, x: number, z: number, dir: readonly 
       const at = o.casts > 1 ? (i / (o.casts - 1) - 0.5) * o.span : 0;
       const h = index.down(x + d[0] * at, z + d[1] * at, hi, lo);
       casts++;
-      if (h === null) continue;
+      if (h === null) {
+        if (index.underside(x + d[0] * at, z + d[1] * at, hi, lo) !== null) under++;
+        continue;
+      }
       f.push(at);
       y.push(h);
       if (h < low) low = h;
@@ -200,12 +220,12 @@ export function restAt(index: SurfaceIndex, x: number, z: number, dir: readonly 
     const here = hullAtCentre(f, y, hull, o.span / 4);
     if (here !== null && (best === null || here > best)) best = here;
   }
-  if (!hits) return { y: null, coverage: 0, spread: 0 };
+  if (!hits) return { y: null, coverage: 0, spread: 0, undersides: under / casts, atEdge: false };
   if (o.quantile !== undefined) {
     all.sort((a, b) => a - b);
     best = all[Math.min(all.length - 1, Math.round(o.quantile * (all.length - 1)))]!;
   }
-  return { y: best, coverage: hits / casts, spread: high - low };
+  return { y: best, coverage: hits / casts, spread: high - low, undersides: under / casts, atEdge: best !== null && (hi - best <= EDGE_BAND || best - lo <= EDGE_BAND) };
 }
 
 function unit(where: string, d: unknown): [number, number] | undefined {

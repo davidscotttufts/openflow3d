@@ -52,11 +52,31 @@ const index = buildSurfaceIndex(fromFile.mesh);
    coordinates) and its index. The fit tools never import three.js themselves.
 
 `meshFromGlb` reads plain GLB files: triangle lists, strips and fans, with
-float or quantized positions. It does not decompress. A file with Draco or
+float or quantized positions, and instanced copies
+(`EXT_mesh_gpu_instancing`). It does not decompress. A file with Draco or
 meshopt data throws and says so; decompress it first (see
 [assets.md](assets.md)). Skins and animations are ignored: the model is read as
-it stands in the file. `skipped` lists what was left out (lines and points),
-and `parts` says which triangles came from which named node.
+it stands in the file. `skipped` lists what was left out (lines, points, and
+extensions the file uses that the reader does not know), and `parts` says which
+triangles came from which named node.
+
+A file that is not sound is refused, with the reason: a node with two parents,
+an accessor that does not fit its buffer view, a stride shorter than one
+element, a negative offset, a mode glTF does not define, or an extension the
+file needs and the reader does not read.
+
+### Which way a triangle faces
+
+A load rests on a surface that faces **up**. The underside of a slab is not a
+place to rest, so `down` and the rest tools leave it out. A triangle's front is
+the side its corners run counter-clockwise on, as in glTF and three.js.
+
+- A mirroring scale (one or three negative factors) keeps fronts in front.
+- A double-sided material counts from both sides.
+- Some CAD exports wind triangles the wrong way round. Then the tools find
+  nothing, and say why: `undersides` is above 0 in a rest result and true in
+  the gap report's `uncovered` entry. Mark the material double-sided, or pass
+  `{ twoSided: true }` to `fitMesh(positions, indices, options)`.
 
 ### Where the model stands
 
@@ -76,6 +96,8 @@ linear in the number of triangles.
 - `index.down(x, z, below?, above?)` is the height of the highest surface
   under the point, or null. With `below` and `above`, only surfaces between
   them count. So a roof or a mezzanine over the conveyor is skipped.
+- `index.underside(x, z, below?, above?)` is the same for surfaces that face
+  down.
 - `index.ray(origin, direction, maxDistance?)` is the first hit of any ray, or
   null.
 
@@ -129,7 +151,13 @@ Options:
 | `step` | 0.25 | `restAlong` only: distance between samples, metres |
 
 The result also has `coverage` (the share of casts that met a surface) and
-`spread` (highest minus lowest height found).
+`spread` (highest minus lowest height found), `undersides` (the share of casts
+that met only a surface facing down) and `atEdge`.
+
+`atEdge` is true when the height found is within 50 mm of the end of the window
+(`near + above` or `near − below`). It may then belong to something else. With
+storage levels 0.7 m apart, a window of 0.5 m can reach the level above. Use a
+smaller window there, less than half the distance between the levels.
 
 Two things to know:
 
@@ -171,6 +199,10 @@ move the middle.
 The point should lie on the conveying surface and between the sides. The rays
 start 20 mm to 100 mm above it (`heights`), which is over the rollers and
 under the top of a low guide. For a low guide, lower the second number.
+
+A lane without guides may still have something on both sides: a wall, or the
+next line. Give `maxWidth` to rule that out. Sides further apart than that
+give a `width`, but no `offset` and no `move`.
 
 ## Height fit
 
@@ -236,8 +268,8 @@ The report has:
 
 | Field | Contents |
 |---|---|
-| `gaps` | Each place that is off by more than the tolerance: `id`, `kind`, `direction` (`up`, `down`, `left` or `right` of travel: the way the node should go), `distance`, the stretch `from`/`to` along the track, the point `at` and the `vector` from layout to model, and a `suggestion` |
-| `uncovered` | Tracks, or stretches of them at least `minUncovered` long (0.5 m), and positions with no model under them |
+| `gaps` | Each place that is off by more than the tolerance: `id`, `kind`, `direction` (`up`, `down`, `left` or `right` of travel: the way the node should go), `distance`, the stretch `from`/`to` along the track, the point `at` and the `vector` from layout to model, `atEdge` (a height at the end of the window, so perhaps another surface) and a `suggestion` |
+| `uncovered` | Tracks, or stretches of them at least `minUncovered` long (0.5 m), and positions with no model under them. `undersides` is true when the model has only surfaces that face down there |
 | `surfaces` | Model surfaces that look like conveyors and have no track: see below |
 | `items` | One line per item: samples, how many found a surface and both guides, and the largest difference in height and sideways |
 | `truncated` | True when a list was cut at `FIT_LIMITS.maxFindings` |
@@ -347,6 +379,7 @@ is not finite throws a `RangeError`.
 - It does not change a scenario. Applying a suggestion is your code.
 - It does not move a track in the plan to follow the model's line, only its
   heights and a sideways shift between guides.
-- It does not read Draco or meshopt files, skins or animations.
+- It does not read Draco or meshopt files, sparse accessors, skins or
+  animations.
 - It does not recognise equipment. "Looks like a conveyor" is shape only.
 - A storage aisle is checked at its position only, not level by level.
