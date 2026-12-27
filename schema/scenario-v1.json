@@ -840,7 +840,7 @@
                   1,
                   2
                 ],
-                "description": "1 lift serving both directions, or 2 (one inbound, one outbound). Default 1."
+                "description": "1 lift serving both directions, or 2 (one inbound, one outbound unless liftRoles is \"both\"). Default 1."
               },
               "liftLoads": {
                 "type": "integer",
@@ -1180,7 +1180,7 @@
                     "lift": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "The aisle lift that serves it, from 0 (with lifts 2, 0 is the in lift and 1 the out lift). Default: by role."
+                      "description": "The aisle lift that serves it, from 0 (with lifts 2, 0 is the in lift and 1 the out lift; with liftRoles \"both\", it serves the lane both ways). Default: by role."
                     },
                     "inSide": {
                       "enum": [
@@ -1220,6 +1220,13 @@
                   "nearest"
                 ],
                 "description": "Where a load in front of a deeper one being retrieved is moved: \"first\" (the first free place on the level from the front) or \"nearest\" (the nearest free place). Default \"first\"."
+              },
+              "liftRoles": {
+                "enum": [
+                  "split",
+                  "both"
+                ],
+                "description": "\"split\": with lifts 2, lift 0 stores and lift 1 retrieves. \"both\": every lift stores and retrieves, the oldest waiting job first (ties: a retrieval); of two idle lifts the nearer goes (ties: lift 0). Default \"split\"."
               }
             },
             "description": "An automated storage aisle: racks on both sides, a shuttle per level and a lift at the front."

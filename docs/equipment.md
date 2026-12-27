@@ -316,6 +316,42 @@ unloaded and loaded again, see [operations](operations.md).
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
 
+### Lifts that work both ways
+
+`liftRoles` (since 1.5; core option and scenario field) says what an aisle's lifts do. `"split"` (the default, the
+aisle as before): with `lifts: 2`, lift 0 only stores and lift 1 only retrieves. `"both"`: every lift stores and
+retrieves, as the two lifts of a real aisle do between floors. Left out, the aisle is built and runs exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 12, "bays": 16, "lifts": 2, "liftRoles": "both",
+  "output": "out" }
+```
+
+- **Which job a lift takes next.** Each idle lift takes the oldest waiting job: a store waits from when its load
+  entered the infeed (or its front lane), a retrieval from when its load reached its level's out-buffer. On a tie, the
+  retrieval, if one can go now; else the store. Of two idle lifts, the one nearer the job's height (the feed's or the
+  lane's height, or the level) goes first; on a tie, lift 0. A trip out of the rack starts at the level whose load
+  has waited longest and, with `liftLoads` above 1, collects from the nearest levels after it. The rule draws no
+  random numbers. A `StoragePolicy.lift` hook still decides: its `alternate` is what this rule would do.
+- **Where the lifts stand.** As with `"split"`: lift 0 on the in side, lift 1 on the other; each hands loads to and
+  from both feeds (the 3D view draws a lift where it stands; `liftStates()` gives `role: "both"` for each).
+- **Front lanes.** Every lift serves every lane both ways the lane's role allows. A lane's `lift: k` may name either
+  lift for any role; that lift then serves the lane in and out. A named lift that is down hands its lanes to the other.
+- **With one lift** the option changes only the rule: the lift takes the oldest job, not in and out in turn.
+- **Everything else is as with `"split"`:** a lift that is down leaves the work to the other; shuttles that change
+  level book the first idle lift in index order, before loads; a lift for shuttles only (`changeLift`) carries
+  shuttles only; `limits()` splits each lift's own time as before (`lift/0`, `lift/1`); lift groups, the browser
+  script, every worker script and the 3D view work the same.
+- **When it helps.** With a balanced load in and out, a lift that has just set a load down on a level can take a load
+  out of the rack on its way back instead of returning empty, so a lift-bound aisle does more in an hour: the
+  cookbook aisle below picks 488 lines an hour against 453 with `"split"`. With only stores (or only retrievals),
+  the second lift takes half that work instead of standing idle.
+- **Checks.** The validator and the aisle refuse a value other than `"split"` or `"both"`
+  (`nodes[0].liftRoles: must be "split" or "both"`).
+
+See [docs/cookbook/storage-aisle-lifts-both.md](cookbook/storage-aisle-lifts-both.md): a taller pick-station aisle
+whose two lifts are what limits it.
+
 ### Front lanes at several heights
 
 `front` (since 1.4; core option `front` and the scenario field of the same name) gives an aisle several in- and
@@ -337,7 +373,8 @@ built exactly as before.
   fragments `"<aisle>.F<k>.in"` and `"<aisle>.F<k>.out"` can be ports; only heights are matched there.
 - **Which lift serves a lane.** By role: with two lifts the in lift (0) serves the in lanes and the out lift (1) the
   out lanes; one lift serves them all. `lift: k` names the lift; it has to be able to (lift 1 can't serve an in
-  lane). A named lift that is down hands its lanes to the other lift if that one can serve them.
+  lane). A named lift that is down hands its lanes to the other lift if that one can serve them. With `liftRoles: "both"`
+  every lift serves every lane (see "Lifts that work both ways").
 - **Side and place.** A lane's places are on its lift's side by default: the in side (`inSide` of the aisle) for in
   and both lanes, the other side for out lanes; a both lane takes loads in on one side and sets them down on the
   other. The lane's `inSide` (1 or −1) puts it on the other side. `distance` (metres, default the feed's distance) is

@@ -75,7 +75,7 @@ const aisleShuttle = { type: 'object', additionalProperties: false, properties: 
 /** An aisle's depth: 1 or 2 in the compact schema and the exported type; up to 8 since v1.4 (`$full`, see `fullSchema`). */
 const aisleDepth = /* @__PURE__ */ withDetail({ enum: [1, 2] }, { $full: { type: 'integer', minimum: 1, maximum: 8 } }) as { readonly enum: readonly [1, 2] };
 /** An aisle's deep-rack fields (v1.4), as field detail: `depth` up to 8 is `aisleDepth`'s full form. */
-const aisleDeep = { placement: { enum: ['front-first', 'by-class', 'same-sku'] }, rehandleTo: { enum: ['first', 'nearest'] } };
+const aisleDeep = { placement: { enum: ['front-first', 'by-class', 'same-sku'] }, rehandleTo: { enum: ['first', 'nearest'] }, liftRoles: { enum: ['split', 'both'] } };
 const num = { type: 'number' };
 /** The aisle's feed fields (v1.4) and front lanes (v1.4); their descriptions are in schema-help.ts. */
 const aisleFeed = {
