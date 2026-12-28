@@ -35,7 +35,7 @@ describe('validator: order sizes are bounded (finding 1)', () => {
   it('refuses skus.count above maxSkus', () => {
     const s = g2p();
     s.demand[0].skus.count = 1e10;
-    expect(paths(s)).toEqual(['demand[0].skus.count: must be ≤ 10,000,000 (got 10,000,000,000); is there a typo?']);
+    expect(paths(s)).toEqual(['demand[0].skus.count: must be ≤ 10,000,000 (got 10000000000); is there a typo?']);
     s.demand[0].skus.count = SCENARIO_LIMITS.maxSkus;
     expect(paths(s)).toEqual([]);
   });

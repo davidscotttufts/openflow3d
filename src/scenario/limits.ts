@@ -110,3 +110,17 @@ export const LIFT_GROUPS: {
   check?: (groups: unknown, ids: ReadonlyMap<string, string>, err: (path: string, message: string) => void, suggest: (word: string, known: string[]) => string) => void;
   build?: (sim: import('../core/simulation.js').Simulation, groups: readonly { id: string; members: string[]; rule?: string }[], node: (id: string) => import('../core/load.js').FlowNode | undefined) => void;
 } = {};
+
+/**
+ * @internal What is wrong with a storage aisle's `bufferBeside` (metres from the aisle's centre), or '' when it fits:
+ * the aisle and the scenario validator give the same message. A buffer's load (up to slotDepth across) stands clear of
+ * the shuttle's lane (half the aisle's width, `half`, from the centre), no further out than the rack's back, and at most 10 m.
+ */
+export function bufferBesideProblem(v: unknown, half: number, slotDepth: number, depth: number, halfText: string): string {
+  const lo = half + slotDepth / 2, hi = Math.min(10, lo + (depth - 0.5) * slotDepth);
+  if (typeof v === 'number' && v > lo - 1e-9 && v < hi + 1e-9) return '';
+  let got: string;
+  try { got = `; got ${typeof v === 'number' ? String(v) : JSON.stringify(v) ?? typeof v}`; } catch { got = ''; }
+  if (lo > 10) return `can't be used with this rack: slotDepth ${slotDepth} is too deep for buffers in the rack line, which must stand clear of the shuttle's lane (from ${+lo.toFixed(3)} m out) and within 10 m of the aisle's centre; use a smaller slotDepth, or leave bufferBeside out${got}`;
+  return `must be ${+lo.toFixed(3)} to ${+hi.toFixed(3)} m (${halfText} + slotDepth / 2, clear of the shuttle's lane, to ${halfText} + depth × slotDepth, the rack's back; at most 10)${got}`;
+}

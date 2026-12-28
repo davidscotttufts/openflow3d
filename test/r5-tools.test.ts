@@ -131,9 +131,14 @@ describe('scenario format', () => {
     expect(props.curveSpacing.type).toBe('boolean');
     expect(props.spacing.maximum).toBe(SCENARIO_LIMITS.maxSpacing);
   });
+  it('quotes a value over its limit exactly, never rounded to the limit', () => {
+    // 100.0001 was quoted as "got 100", equal to the limit it breaks
+    expect(validateScenario(line({ spacing: 100.0001 }))).toEqual([{ path: 'nodes[1].spacing', message: 'must be ≤ 100 (got 100.0001); is there a typo?' }]);
+  });
+
   it('bounds spacing (1e9 was accepted)', () => {
     expect(SCENARIO_LIMITS.maxSpacing).toBe(100);
-    expect(validateScenario(line({ spacing: 1e9 }))).toEqual([{ path: 'nodes[1].spacing', message: 'must be ≤ 100 (got 1,000,000,000); is there a typo?' }]);
+    expect(validateScenario(line({ spacing: 1e9 }))).toEqual([{ path: 'nodes[1].spacing', message: 'must be ≤ 100 (got 1000000000); is there a typo?' }]);
     expect(validateScenario(line({ spacing: 100 }))).toEqual([]);
   });
   it('a bad rate profile names the bad point and says loads (sources) or orders (demand)', () => {

@@ -79,6 +79,20 @@ describe('StorageAisle bufferBeside', () => {
     expect(scen(1.8)).toEqual([]);
     expect(JSON.stringify(scenarioJsonSchema)).toContain('"bufferBeside":{"type":"number","minimum":0,"maximum":10}');
   });
+
+  // A rack too deep for any buffer in the rack line was told "must be 10.5 to 10 m"; and the aisle took more than 10 m.
+  it('says when the rack is too deep for buffers within 10 m, and caps them at 10 m in code too', () => {
+    const scen = (x: Record<string, unknown>) => validateScenario({ version: 1, nodes: [{ type: 'aisle', id: 'a', position: [0, 0, 0], levels: 3, bays: 8, ...x }] } as never).filter((i) => /bufferBeside/.test(i.path)).map((i) => i.message);
+    const deep = scen({ bufferBeside: 10, slotDepth: 20 });
+    expect(deep).toHaveLength(1);
+    expect(deep[0]).toMatch(/^can't be used with this rack: slotDepth 20 is too deep for buffers in the rack line/);
+    expect(deep[0]).not.toMatch(/to 10 m/);
+    expect(() => build({ bufferBeside: 10, slotDepth: 20 })).toThrow(`"a": bufferBeside ${deep[0]}`);
+    // depth 8 × slotDepth 2 puts the rack's back beyond 10 m: the range stops at 10 in the validator and in the aisle
+    expect(scen({ bufferBeside: 12, slotDepth: 2, depth: 8 })[0]).toMatch(/^must be 1\.5 to 10 m .*; got 12$/);
+    expect(() => build({ bufferBeside: 10.5, slotDepth: 2, depth: 8 })).toThrow(/bufferBeside must be 1\.5 to 10 m .*; got 10\.5$/);
+    expect(build({ bufferBeside: 10, slotDepth: 2, depth: 8 }).aisle.bufferZ).toBe(10);
+  });
 });
 
 // Loads overlapping (boxes more than 1 cm into each other each way; totes 0.6 × 0.4 × 0.25 m), sampled every 0.05 s,

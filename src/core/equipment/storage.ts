@@ -5,7 +5,7 @@ import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Activity, ActivityWork, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, assertBounded, assertType, assertSizes, checkPolicy, warnUnknownKeys } from './check.js';
-import { BAND_KEYS, SCENARIO_LIMITS } from '../../scenario/limits.js';
+import { BAND_KEYS, SCENARIO_LIMITS, bufferBesideProblem } from '../../scenario/limits.js';
 import { type AisleLimits, TimeSplit, aisleLimits } from './storage-limits.js';
 
 export interface HandlerSpec extends MotionLimits {
@@ -591,9 +591,9 @@ export class StorageAisle implements FlowNode {
     this.inZ = (opts.inSide ?? -1) * SIDE_OFFSET;
     this.beside = opts.bufferBeside !== undefined;
     this.bufferZ = opts.bufferBeside ?? SIDE_OFFSET;
-    // a buffer's load (at most slotDepth across) clear of the shuttle's lane, and the buffer no further out than the rack's back
-    const lo = this.aisleWidth / 2 + this.slotDepth / 2, hi = lo + (this.depth - 0.5) * this.slotDepth;
-    if (this.beside && !(this.bufferZ > lo - 1e-9 && this.bufferZ < hi + 1e-9)) throw new RangeError(`"${id}": bufferBeside must be ${+lo.toFixed(3)} to ${+hi.toFixed(3)} m (aisleWidth / 2 + slotDepth / 2, clear of the shuttle's lane, to aisleWidth / 2 + depth × slotDepth, the rack's back); got ${this.bufferZ}`);
+    // a buffer's load (at most slotDepth across) clear of the shuttle's lane, no further out than the rack's back, at most 10 m
+    const besideProblem = this.beside && bufferBesideProblem(this.bufferZ, this.aisleWidth / 2, this.slotDepth, this.depth, 'aisleWidth / 2');
+    if (besideProblem) throw new RangeError(`"${id}": bufferBeside ${besideProblem}`);
     this.bufferX = 0.8 + 2 * liftX0;
     this.handoverX = this.bufferX + this.bufferCapacity * BUFFER_PITCH;
     this.frontLength = Math.max(opts.frontLength ?? 3, this.handoverX + 0.5);

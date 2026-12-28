@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Small fixes after 1.6.0** (no simulation result changes): the validator quotes a value over its limit as given (`spacing: 100.0001` says "got 100.0001", not "got 100"); a storage aisle's `bufferBeside` is capped at 10 m in code too, with the scenario validator's message, and a rack too deep for buffers in the rack line within 10 m says so instead of an empty range ("10.5 to 10 m"); `drawPlan` moves a label that would overlap another below or above its box, or leaves it out; the compose gallery page sets its USDZ button's handler once. `test/r5-tools.test.ts`, `test/storage-buffer-beside.test.ts`, `test/plan.test.ts`.
+
 ## 1.6.0 (28 December 2026)
 
 A minor release, backwards compatible with 1.5.1: the core API and the scenario format only gain optional additions. It brings storage-aisle buffers in the rack line (`bufferBeside`) and telescopic shuttle arms (`shuttle.armSpeed`), lift groups inside compose fragments, lamps for films of a plant in the open at night (`sky.lamps`) and darker rain by day, six new gallery pages, and fixes from grading rounds 21 and 22. Every example and cookbook scenario gives the same results as 1.5.1, and proofs made with 1.5.1 still verify.

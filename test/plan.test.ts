@@ -171,6 +171,23 @@ describe('drawPlan', () => {
     expect(back.reverse()).toEqual(fwd);
   });
 
+  // Two small stations side by side drew their names over each other (the gallery's 2D plan, "in-dock" and "depal").
+  it('moves a label that would overlap another below or above its box, or leaves it out', () => {
+    const at = (nodes: PlanTrack['nodes']) => {
+      const r = recorder();
+      drawPlan(r.ctx, { ...track, nodes }, 30, { width: 800, height: 400, palette });
+      return r.log.filter((c) => c[0] === 'fillText').map((c) => [c[1], Math.round(c[2] as number), Math.round(c[3] as number)]);
+    };
+    const box = (id: string, x: number): PlanTrack['nodes'][number] => ({ id, type: 'station', live: false, box: [x, 0, 1, 1, 0] });
+    const apart = at([box('station-a', 0), box('station-b', 30)]);
+    expect(apart.map((l) => l[2])).toEqual([apart[0]![2], apart[0]![2]]); // both on their boxes
+    const [a, b, c] = at([box('station-a', 0), box('station-b', 0.5), box('station-c', 0.25)]);
+    expect([a![0], b![0], c![0]]).toEqual(['station-a', 'station-b', 'station-c']);
+    expect(b![2] as number).toBeGreaterThan(a![2] as number); // below its box
+    expect(c![2] as number).toBeLessThan(a![2] as number); // above
+    expect(at([box('station-a', 0), box('station-b', 0.5), box('station-c', 0.25), box('station-d', 0.1)]).map((l) => l[0])).toEqual(['station-a', 'station-b', 'station-c']);
+  });
+
   it('reducedMotion draws the nearest sample; labels, heat and palette are options; unknown options throw', () => {
     expect(draw(25.2, { reducedMotion: true }).quads).toEqual(draw(25).quads);
     expect(draw(25.3, { reducedMotion: true }).quads).toEqual(draw(25.5).quads);

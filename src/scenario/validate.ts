@@ -4,7 +4,7 @@ import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
-import { BAND_KEYS, LIFT_GROUPS, SCENARIO_LIMITS } from './limits.js';
+import { BAND_KEYS, LIFT_GROUPS, SCENARIO_LIMITS, bufferBesideProblem } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
@@ -85,7 +85,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     const min = opts.min ?? 0;
     if (!isNum(v) || v < min || (min === 0 && v === 0 && !('min' in opts)) || (opts.int && !Number.isInteger(v)))
       err(`${path}.${key}`, `must be ${opts.int ? 'a whole number' : 'a number'} ${'min' in opts ? `≥ ${min}` : '> 0'}${opts.max !== undefined ? ` and ≤ ${opts.max.toLocaleString('en-US')}` : ''}`);
-    else if (opts.max !== undefined && v > opts.max) err(`${path}.${key}`, `must be ≤ ${opts.max.toLocaleString('en-US')} (got ${v.toLocaleString('en-US')}); is there a typo?`);
+    else if (opts.max !== undefined && v > opts.max) err(`${path}.${key}`, `must be ≤ ${opts.max.toLocaleString('en-US')} (got ${String(v)}); is there a typo?`);
   };
   const L = SCENARIO_LIMITS;
   /** A length made from layout values must fit in the plant, like a coordinate. */
@@ -491,9 +491,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
         if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
         if (n.bufferBeside !== undefined) {
-          // as the aisle checks it: a buffer's load clear of the shuttle's 1 m lane, and no further out than the rack's back
-          const sd = num('slotDepth', 0.65), lo = 0.5 + sd / 2, hi = Math.min(10, lo + (num('depth', 1) - 0.5) * sd);
-          if (!(isNum(n.bufferBeside) && n.bufferBeside > lo - 1e-9 && n.bufferBeside < hi + 1e-9)) err(`${p}.bufferBeside`, `must be ${+lo.toFixed(3)} to ${+hi.toFixed(3)} m (0.5 + slotDepth / 2, clear of the shuttle's lane, to 0.5 + depth × slotDepth, the rack's back; at most 10)`);
+          // as the aisle checks it (aisleWidth 1 in a scenario): a buffer's load clear of the shuttle's lane, no further out than the rack's back
+          const m = bufferBesideProblem(n.bufferBeside, 0.5, num('slotDepth', 0.65), num('depth', 1), '0.5');
+          if (m) err(`${p}.bufferBeside`, m);
         }
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
