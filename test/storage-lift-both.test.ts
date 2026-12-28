@@ -190,7 +190,7 @@ describe('liftRoles in a scenario', () => {
   it('a balanced load (each picked tote stored again): more lines an hour than "split"', () => {
     const both = nodeRun(spec(), 3600), was = nodeRun(split(), 3600);
     const lines = (r: typeof both) => r.kpis.find((k) => k.name === 'Lines picked / h')!.value;
-    expect(lines(both)).toBe(488);
+    expect(lines(both)).toBe(492);
     expect(lines(was)).toBe(453);
     // as many in as out, to within the totes on their way
     expect(Math.abs((both.counters['aisle.stored'] as number) - (both.counters['aisle.retrieved'] as number))).toBeLessThan(20);

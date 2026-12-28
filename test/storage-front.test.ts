@@ -61,32 +61,36 @@ describe('StorageAisle front', () => {
   // A load the lift takes off an in-feed place stands in it until the lift has carried it away along the aisle or
   // lifted it a load's height: the next one waits for that (it used to roll into the leaving one). Main, before the
   // fix, took in 119, 119 and 194 loads in these 600 s.
-  const feedRun = (extra: Record<string, unknown>) => {
+  const feedRun = (extra: Record<string, unknown>, retrieveEvery = 0) => {
     const sim = new Simulation({ seed: 3 });
     const outTrack = sim.track({ id: 'outfeed', path: Path.line(vec3(-1, 0.8, 0.4), vec3(-4, 0.8, 0.4)) }).connect(new Sink(sim, { id: 'out' }));
     const aisle = new StorageAisle(sim, { id: 'a', position: vec3(0, 0, 0), levels: 6, bays: 40, depth: 1, bayPitch: 0.45, slotDepth: 0.65, lifts: 2, output: outTrack, feedX: 0.2, frontCrosswise: true, inSide: 1, ...extra });
     const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
-    let accepted = 0, overlaps = 0;
+    let accepted = 0, overlaps = 0, inOverlaps = 0, retrieved = 0;
+    const stock = retrieveEvery ? aisle.fill(120, () => ({ kind: 'tote', length: 0.6, width: 0.4, height: 0.25 })) : [];
+    const stocked = stock.slice();
     for (let t = 0.05; t < 600; t += 0.05) {
       sim.advanceTo(t);
+      if (retrieveEvery && Math.round(t * 20) % Math.round(retrieveEvery * 20) === 0 && stock.length) aisle.retrieve(stock.shift()!), retrieved++;
       const l = tote(sim);
       if (aisle.canAccept(l)) aisle.accept(l), accepted++;
-      const near: [number, number, number, number][] = [];
+      const near: [number, number, number, number, boolean][] = [];
       for (const x of sim.loads) {
         const at = x.holder === aisle && aisle.locate(x)?.at;
         if (!at || at === 'slot' || at === 'shuttle') continue;
         aisle.poseOf(x, p as never);
-        near.push([p.x, p.y, p.z, Math.abs(Math.sin(p.yaw))]);
+        near.push([p.x, p.y, p.z, Math.abs(Math.sin(p.yaw)), at === 'infeed']);
       }
       // boxes overlapping by more than 1 cm each way (totes 0.6 × 0.4 × 0.25 m)
       const half = (s: number) => [(0.6 * (1 - s) + 0.4 * s) / 2, (0.6 * s + 0.4 * (1 - s)) / 2];
       for (let i = 0; i < near.length; i++)
         for (let j = i + 1; j < near.length; j++) {
           const a = near[i]!, b = near[j]!, [ax, az] = half(a[3]), [bx, bz] = half(b[3]);
-          if (Math.abs(a[0] - b[0]) < ax! + bx! - 0.01 && Math.abs(a[2] - b[2]) < az! + bz! - 0.01 && Math.abs(a[1] - b[1]) < 0.24) overlaps++;
+          if (Math.abs(a[0] - b[0]) < ax! + bx! - 0.01 && Math.abs(a[2] - b[2]) < az! + bz! - 0.01 && Math.abs(a[1] - b[1]) < 0.24) overlaps++, (a[4] || b[4]) && inOverlaps++;
         }
     }
-    return { accepted, overlaps, slots: aisle.slots.map((l) => l?.id ?? 0).join() };
+    const out = stocked.filter((l) => l.holder !== aisle).length;
+    return { accepted, overlaps, inOverlaps, retrieved, out, slots: aisle.slots.map((l) => l?.id ?? 0).join() };
   };
 
   it('takes no load onto an in-feed place until the load lifted off it is clear, at about the same rate', () => {
@@ -111,5 +115,26 @@ describe('StorageAisle front', () => {
     // overlapping ones before
     expect(r.accepted).toBeGreaterThanOrEqual(175);
     expect(r.accepted).toBeLessThanOrEqual(194);
+  });
+
+  // With lifts serving both ways, a lift carrying loads comes to heights where loads wait to come in: it waits until
+  // no load waits in its places there, and no load is let in to them until it has handed its loads on. Before, in
+  // these 600 s: 1,323 overlaps with a load coming in on the in-feed and 1,282 on a both lane, with 133 and 134 loads
+  // taken in and 91 and 92 sent out; now 122 and 84 on both. (Overlaps between loads going out, at the out-buffers,
+  // are older and counted apart.)
+  it('with lifts serving both ways and loads going out, no load comes in under a lift carrying loads', () => {
+    const r = feedRun({ queueCapacity: 1, liftRoles: 'both' }, 3);
+    expect(r.inOverlaps).toBe(0);
+    expect(r.retrieved).toBe(120);
+    expect(r.out).toBeGreaterThanOrEqual(80);
+    expect(r.accepted).toBeGreaterThanOrEqual(115);
+    expect(feedRun({ queueCapacity: 1, liftRoles: 'both' }, 3)).toEqual(r);
+  });
+
+  it('with lifts serving both ways and loads going out, no load comes in under a lift on a both lane', () => {
+    const r = feedRun({ liftRoles: 'both', front: [{ height: 0.8, role: 'both', queueCapacity: 1 }] }, 3);
+    expect(r.inOverlaps).toBe(0);
+    expect(r.out).toBeGreaterThanOrEqual(80);
+    expect(r.accepted).toBeGreaterThanOrEqual(115);
   });
 });

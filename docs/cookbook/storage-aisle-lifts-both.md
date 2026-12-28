@@ -16,7 +16,7 @@ aisle → out → pick → back → aisle
   A lift that has just set a tote down on a level often takes one out of the rack
   on its way back down instead of returning empty.
 - With `"liftRoles": "split"` (the default) lift 0 only stores and lift 1 only
-  retrieves. The same run then picks 453 lines an hour against 488 with `"both"`;
+  retrieves. The same run then picks 453 lines an hour against 492 with `"both"`;
   both lifts are busy over 90% of the time either way, and demand is above what
   either can do, so the open orders grow.
 - See docs/equipment.md, "Lifts that work both ways".
