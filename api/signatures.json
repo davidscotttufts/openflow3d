@@ -8244,6 +8244,7 @@
       "ground: number",
       "horizon: number",
       "hour: number",
+      "rainColor?: number",
       "skyColor: number",
       "skyIntensity: number",
       "sun: SunPosition",

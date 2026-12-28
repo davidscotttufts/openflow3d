@@ -149,6 +149,7 @@ export class CinemaSky {
       }
     }
     this.placeRain(s.weather.rain, opts.still ? 0 : t, camera);
+    this.rain.material.color.setHex(s.rainColor!);
     return s;
   }
 

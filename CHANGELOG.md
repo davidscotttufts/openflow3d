@@ -6,6 +6,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ### Changes
 
+- **Rain is darker by day in films** (`openflow3d/cinema`, experimental; no simulation result changes). Rain streaks were one pale grey (`0xc4d0dc`) at every hour, so by day they were hard to see against the grey sky. By day they are now a dark, bluish grey taken from the air's own colour (with full rain at 13:00, `0x636f7c`), blending to the old pale grey as the sun goes down; at night they are as before. `SkyState` gains an optional `rainColor` (an addition). Only films with rain by day or at dusk change, and those became visible in 1.5.1 (#410); every other film's frames are the same. `test/cinema-rain.test.ts`.
 - **`check_scenario` says it gives the run's KPIs** (assistant tools and the MCP server; documentation and tests only, no result changes). Beside its `checks`, `check_scenario` returns `kpis`: the scenario's KPIs over the whole run, in the same shape as `run_scenario`'s and with the same values as `run_scenario` gives with no `warmup` on the same seed and duration. The field was always there but undocumented, so assistants ran the scenario again to quote figures. The tool description (both sides), docs/ai.md and docs/assistant.md now say so, and a test holds the two tools' KPIs equal.
 
 ## 1.5.1 (28 December 2026)
