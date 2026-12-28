@@ -114,11 +114,12 @@ export function placeNode(n: Obj, p: Placement): void {
   }
 }
 
-/** A load spec's `dest`, one id or a list. */
+/** Where a load spec sends its load: `dest`, one id or a list, and the stops of its `route`, each one id or a list. */
 function dest(load: unknown, at: string, f: (v: string, path: string) => string): void {
-  if (!isObj(load) || load.dest === undefined) return;
-  if (typeof load.dest === 'string') load.dest = f(load.dest, `${at}.dest`);
-  else if (Array.isArray(load.dest)) load.dest = load.dest.map((d, j) => (typeof d === 'string' ? f(d, `${at}.dest[${j}]`) : d));
+  if (!isObj(load)) return;
+  const ids = (v: unknown, p: string): unknown => (typeof v === 'string' ? f(v, p) : Array.isArray(v) ? v.map((d, j) => (typeof d === 'string' ? f(d, `${p}[${j}]`) : d)) : v);
+  if (load.dest !== undefined) load.dest = ids(load.dest, `${at}.dest`);
+  if (Array.isArray(load.route)) load.route = load.route.map((stop, i) => ids(stop, `${at}.route[${i}]`));
 }
 
 /**

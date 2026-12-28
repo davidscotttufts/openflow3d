@@ -395,7 +395,7 @@ function checkPorts(ports: unknown, fragment: unknown, at: string, err: Err): vo
 }
 
 /** Where a `node` parameter may go, as compose reads a reference to a node of the whole site. */
-const NODE_REF_AT = /^fragment\/.*(\/dest(\/(0|[1-9][0-9]*))?|\/release\/(from|to)\/(0|[1-9][0-9]*))$/;
+const NODE_REF_AT = /^fragment\/.*(\/(dest|route\/(0|[1-9][0-9]*))(\/(0|[1-9][0-9]*))?|\/release\/(from|to)\/(0|[1-9][0-9]*))$/;
 
 /**
  * Why `parts` (a pointer that NODE_REF_AT takes) is no place where compose
@@ -414,8 +414,8 @@ function notSentTo(brick: Obj, parts: string[]): string | null {
   (parent as Obj)[key as string] = '/';
   const want = rest.reduce((p, part) => (/^(0|[1-9][0-9]*)$/.test(part) ? `${p}[${part}]` : `${p}.${part}`), '');
   let found = false;
-  nodeRefs(copy, '', (v, path) => ((found ||= path === want && /\.dest(\[\d+\])?$/.test(path)), v));
-  return found ? null : `${String(n.type)} ${show(n.id)} sends no load from "/${rest.join('/')}": it goes only into a load's "dest" (a source's "load", a dock's "load", an aisle's "fill.load", a palletizer's "pallet", a depalletizer's "case")`;
+  nodeRefs(copy, '', (v, path) => ((found ||= path === want && /\.(dest|route\[\d+\])(\[\d+\])?$/.test(path)), v));
+  return found ? null : `${String(n.type)} ${show(n.id)} sends no load from "/${rest.join('/')}": it goes only into a load's "dest" or "route" (a source's "load", a dock's "load", an aisle's "fill.load", a palletizer's "pallet", a depalletizer's "case")`;
 }
 
 /**
@@ -526,7 +526,7 @@ function checkBind(brick: Obj, params: Map<string, BrickParam>, at: string, err:
         const t = params.get(b.param)!.type as BrickParamType;
         if (numeric && t !== 'number' && t !== 'integer') e(`${ba}.param`, `a port's position and heading are numbers; "${b.param}" is a ${t}`);
         else if (numeric && params.get(b.param)!.optional) e(`${ba}.param`, `"${b.param}" is optional, and a port's position and heading can't be left out`);
-        else if (t === 'node' && parts.length && !NODE_REF_AT.test(parts.join('/'))) e(`${ba}.pointer`, `"${b.param}" is a node parameter: it goes only where a load is sent ("…/dest", "…/dest/0") or orders are released ("…/release/to/0", "…/release/from/0")`);
+        else if (t === 'node' && parts.length && !NODE_REF_AT.test(parts.join('/'))) e(`${ba}.pointer`, `"${b.param}" is a node parameter: it goes only where a load is sent ("…/dest", "…/dest/0", "…/route/0") or orders are released ("…/release/to/0", "…/release/from/0")`);
         else if (t === 'node' && ok) {
           const wrong = notSentTo(brick, parts);
           if (wrong) e(`${ba}.pointer`, `"${b.param}" is a node parameter, and ${wrong}`);
