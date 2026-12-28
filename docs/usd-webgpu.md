@@ -259,10 +259,14 @@ openflow3d import-usd plant.usdz -o layout.json --scenario plant-again.json --ba
   `openflow3d/ifc` checks a scenario against them. What a mesh is comes from
   its prim's name or a parent's (`wall`, `column`/`pillar`, `rack`/`shelf`,
   `door`, `window`, `slab`/`floor`, `roof`, `beam`, `stair`/`ramp`); doors,
-  rooms and storeys are not read from USD. And `nodes`: every prim tagged
+  rooms and storeys are not read from USD. A static mesh of no known kind (a
+  machine, a mezzanine) stays in the backdrop and off the plan, and a warning
+  counts them; `otherObstacles: true` outlines them too, as obstacles of kind
+  `other` (as `importIfc` does). And `nodes`: every prim tagged
   `openflow3d:node`, with its type, its prims and where it stands
   (`from: 'spec'`, `'position'`, `'geometry'` (the bottom centre of its
-  meshes) or `'none'`).
+  meshes) or `'none'`). `layoutToScenario` takes this layout as it is and
+  passes over `building` and `nodes`.
 - `scenario`: when the stage carries one (`scenario: true` on export), the
   scenario rebuilt from its nodes' specs, in their order, checked with
   `validateScenario` (issues are `problems` whose path starts `scenario:`).
