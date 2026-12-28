@@ -400,7 +400,8 @@ describe('cinema scripts', () => {
     same(cinemaJsonSchema as unknown as S, CINEMA_FIELDS.script);
     same(p.camera!.oneOf[1]!, CINEMA_FIELDS.tour);
     same(p.camera!.oneOf[1]!.properties.tour!.items, CINEMA_FIELDS.poi);
-    same(p.sky!, CINEMA_FIELDS.sky);
+    same(p.sky!, [...CINEMA_FIELDS.sky, 'lamps']);
+    same(p.sky!.properties.lamps!.anyOf[1]!, CINEMA_FIELDS.lamps);
     same(p.sky!.properties.weather!, CINEMA_FIELDS.weather);
     same(p.building!, CINEMA_FIELDS.building);
     same(p.building!.properties.openings!.items, CINEMA_FIELDS.opening);

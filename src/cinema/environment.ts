@@ -30,6 +30,46 @@ export interface EnvironmentSpec {
   weather?: WeatherSpec;
   /** Seed for the weather's variation, lightning and rain. Default 1. */
   seed?: number;
+  /** Pole lamps, lit while the sun is down: for a plant with no building round it. true for the defaults. Default none. */
+  lamps?: boolean | LampsSpec;
+}
+
+/** Pole lamps round a plant in the open, lit from dusk to dawn. */
+export interface LampsSpec {
+  /** Where the poles stand, [x, z] each (on y = 0). Default: round the plant's bounds. */
+  at?: [number, number][];
+  /** Metres between poles round the bounds. Default 24. */
+  spacing?: number;
+  /** How far outside the bounds the poles stand, m. Default 4. */
+  margin?: number;
+  /** Pole height, m. Default 8. */
+  height?: number;
+  /** Lamp colour, 0xRRGGBB. Default 0xffd2a0 (warm white). */
+  color?: number;
+  /** Lamps with a real light, at most; the others glow and light a pool on the ground. Default 6. */
+  lights?: number;
+}
+
+/**
+ * Where the lamps' poles stand: `lamps.at`, or round a plant's bounds,
+ * `margin` outside them and about `spacing` apart (4 to 400 poles).
+ */
+export function lampPoints(lamps: LampsSpec, bounds?: { x0: number; x1: number; z0: number; z1: number } | null): [number, number][] {
+  if (lamps.at) return lamps.at.map(([x, z]) => [x, z]);
+  if (!bounds) return [];
+  const m = lamps.margin ?? 4;
+  const [x0, z0, w, d] = [bounds.x0 - m, bounds.z0 - m, bounds.x1 - bounds.x0 + 2 * m, bounds.z1 - bounds.z0 + 2 * m];
+  const n = Math.min(400, Math.max(4, Math.round((2 * (w + d)) / (lamps.spacing ?? 24))));
+  const out: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    // Walk the outline from the (x0, z0) corner.
+    let p = (i / n) * 2 * (w + d);
+    if (p < w) out.push([x0 + p, z0]);
+    else if ((p -= w) < d) out.push([x0 + w, z0 + p]);
+    else if ((p -= d) < w) out.push([x0 + w - p, z0 + d]);
+    else out.push([x0, z0 + d - (p - w)]);
+  }
+  return out;
 }
 
 /** Where the sun is. */
@@ -126,6 +166,10 @@ export interface SkyState {
   weather: WeatherState;
   /** The hour shown (0–24). */
   hour: number;
+  /** Rain streaks' colour: darker and bluish grey by day, pale at night. */
+  rainColor?: number;
+  /** How far pole lamps are on: 0 while the sun is up, 1 once it is down. */
+  lamps?: number;
 }
 
 /** Mix two 0xRRGGBB colours. */
@@ -180,5 +224,7 @@ export function skyAt(spec: EnvironmentSpec | undefined, t: number): SkyState {
   // Clear air reaches far; fog and rain bring it in.
   const fogReach = lerp(6, 0.35, clamp01(weather.fog * 0.9 + weather.rain * 0.35));
   const exposure = lerp(0.55, 1, day) * (1 - 0.1 * weather.cloud);
-  return { sun, zenith, horizon, ground: mixColor(0x1b1d22, 0x6f6a60, day), sunColor, sunIntensity, skyColor, skyIntensity, fogColor, fogReach, exposure, weather, hour };
+  // Rain by day is dark against the sky, a shade of the air's own grey; at night it stays pale.
+  const rainColor = mixColor(0xc4d0dc, mixColor(fogColor, 0x34404e, 0.6), day);
+  return { sun, zenith, horizon, ground: mixColor(0x1b1d22, 0x6f6a60, day), sunColor, sunIntensity, skyColor, skyIntensity, fogColor, fogReach, exposure, weather, hour, rainColor, lamps: 1 - smooth(-3, 1, el) };
 }
