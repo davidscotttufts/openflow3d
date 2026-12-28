@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: a 2D plan of a running plant</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1180px; padding: 18px 20px 40px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #e9f1ff; color: #1f4fa0; border-radius: 4px; padding: 3px 6px; }
+  .tag.inv { background: #fff4d6; color: #7a5200; }
+  canvas { display: block; width: 100%; max-width: 980px; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 8px; background: #f4f4f2; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 8px 0; }
+  .controls label { white-space: nowrap; }
+  select, button, input { font: inherit; }
+  select, button { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button[aria-pressed="true"] { background: #e7efff; border-color: #8fb0ef; }
+  input[type=range] { width: 320px; max-width: 60vw; vertical-align: middle; }
+  :focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
+  #say { min-height: 3em; background: var(--soft); border-radius: 6px; padding: 6px 10px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  code { font: 13px ui-monospace, Menlo, monospace; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<p><a href="gallery.html">← Examples</a></p>
+<h1>A 2D plan of a running plant</h1>
+<p><span class="tag inv">invented data</span> <span class="tag">openflow3d/plan · experimental</span></p>
+<p>An invented plant run once in this page by <code>recordPlan</code>, which keeps two minutes of it: every load’s place and each machine’s state, five samples a second, in typed arrays. <code>drawPlan</code> then draws any moment onto a plain 2D canvas as a pure function of the time, with no WebGL, the way a slide tool or a film renderer would draw each frame. Every figure is invented.</p>
+<div class="controls">
+  <label>Plant <select id="plant"><option value="dc">Distribution centre</option><option value="gtp">Goods-to-person aisle and stations</option><option value="lanes">Storage aisle with front lanes</option></select></label>
+  <button id="play" type="button">Pause</button>
+  <label>Time <input id="time" type="range" min="0" max="120" step="0.1" value="0" aria-describedby="clock" /></label>
+  <span id="clock"></span>
+</div>
+<div class="controls">
+  <button id="heat" type="button" aria-pressed="false">Heat: busy share</button>
+  <button id="labels" type="button" aria-pressed="true">Labels</button>
+  <button id="still" type="button" aria-pressed="false">Reduced motion</button>
+  <label>Speed <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="5">5×</option></select></label>
+</div>
+<canvas id="plan" width="1280" height="720" role="img" aria-describedby="say"></canvas>
+<p class="legend note">Equipment outline: <span style="background:#2f8f5b"></span>busy <span style="background:#c98a12"></span>blocked <span style="background:#c0392b"></span>down. Loads are drawn in their kind’s colour.</p>
+<h2>In words</h2>
+<p id="say" aria-live="polite"></p>
+<p class="note" id="stats"></p>
+<p class="note">The plants are <code>examples/scenarios/distribution-centre.json</code>, <code>goods-to-person.json</code> and <code>docs/cookbook/storage-aisle-lanes.json</code>, all invented. Vehicles and people are not recorded; loads they carry are drawn where they are carried. See <a href="docs/plan.html">A 2D plan of a running plant</a>.</p>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>
