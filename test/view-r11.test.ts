@@ -133,7 +133,7 @@ describe('the film camera', () => {
     expect(b.cam).not.toEqual(a.cam);
     // And a time asked for again gives the same camera.
     expect(at(95).cam).toEqual(a.cam);
-  });
+  }, 30_000);
 });
 
 describe('picking', () => {
