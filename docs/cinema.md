@@ -411,6 +411,9 @@ makes a script's `people`.
 
 `Dollhouse` and `WallFader` also work on your own building model: give them
 its parts. `CinemaSky` moves the lights that FlowView's lighting preset made.
+Rain falls as streaks round the camera: dark, bluish grey against a
+daylight sky (a shade of the air's own colour, `skyAt(...).rainColor`), pale
+at night.
 
 | Preset | Pixels | Shadows | For |
 |---|---|---|---|

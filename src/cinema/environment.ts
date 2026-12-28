@@ -126,6 +126,8 @@ export interface SkyState {
   weather: WeatherState;
   /** The hour shown (0–24). */
   hour: number;
+  /** Rain streaks' colour: darker and bluish grey by day, pale at night. */
+  rainColor?: number;
 }
 
 /** Mix two 0xRRGGBB colours. */
@@ -180,5 +182,7 @@ export function skyAt(spec: EnvironmentSpec | undefined, t: number): SkyState {
   // Clear air reaches far; fog and rain bring it in.
   const fogReach = lerp(6, 0.35, clamp01(weather.fog * 0.9 + weather.rain * 0.35));
   const exposure = lerp(0.55, 1, day) * (1 - 0.1 * weather.cloud);
-  return { sun, zenith, horizon, ground: mixColor(0x1b1d22, 0x6f6a60, day), sunColor, sunIntensity, skyColor, skyIntensity, fogColor, fogReach, exposure, weather, hour };
+  // Rain by day is dark against the sky, a shade of the air's own grey; at night it stays pale.
+  const rainColor = mixColor(0xc4d0dc, mixColor(fogColor, 0x34404e, 0.6), day);
+  return { sun, zenith, horizon, ground: mixColor(0x1b1d22, 0x6f6a60, day), sunColor, sunIntensity, skyColor, skyIntensity, fogColor, fogReach, exposure, weather, hour, rainColor };
 }
