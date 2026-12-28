@@ -560,7 +560,7 @@ The rules:
 
 - A `node` parameter goes in through a `bind` entry with `param`, never
   inside a text or an expression, and only where a load is sent (a `dest`,
-  or one entry of a `dest` list) or where orders are released
+  one entry of a `dest` list, or a stop of a `route`) or where orders are released
   (`release.to`, `release.from` of the fragment's `demand`). The `dest` must
   be one the node's type has: a source's or a dock's `load`, an aisle's
   `fill.load`, a palletizer's `pallet`, a depalletizer's `case`. Tracks still

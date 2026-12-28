@@ -69,28 +69,31 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
     else out[key] = r;
     return out as T;
   };
+  /** A list of ids, or of ids and lists of them (a route's stops): what goes is left out. Undefined: no change; null: nothing left. */
   const many = (list: unknown): string[] | null | undefined => {
     if (!Array.isArray(list)) return undefined;
-    const out = list.flatMap((x) => (typeof x === 'string' ? (f(x) ?? []) : [x]));
+    const out = list.flatMap((x) => {
+      const r = typeof x === 'string' ? f(x) : many(x);
+      return r === null ? [] : [r ?? x];
+    });
     if (out.length === list.length && out.every((x, i) => x === list[i])) return undefined;
     changed = true;
     return out.length ? out : null;
-  };
-  const load = (l: LoadSpec | undefined): LoadSpec | undefined => {
-    if (!l || l.dest === undefined) return l;
-    if (typeof l.dest === 'string') return one(l, 'dest');
-    const d = many(l.dest);
-    if (d === undefined) return l;
-    const out = { ...l };
-    if (d === null) delete out.dest;
-    else out.dest = d;
-    return out;
   };
   const withKey = <T extends object>(o: T, key: string, v: unknown): T => {
     const out = { ...o } as Record<string, unknown>;
     if (v === undefined) delete out[key];
     else out[key] = v;
     return out as T;
+  };
+  const load = (l: LoadSpec | undefined): LoadSpec | undefined => {
+    if (!l) return l;
+    let out = one(l, 'dest');
+    for (const key of ['dest', 'route'] as const) {
+      const r = many(l[key]);
+      if (r !== undefined) out = withKey(out, key, r ?? undefined);
+    }
+    return out;
   };
   const nodes = spec.nodes.flatMap((n0): NodeSpec[] => {
     let n = n0;
@@ -195,6 +198,14 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
       return { ...d, release: { ...d.release, ...(from !== undefined && { from: from ?? [] }), ...(to !== undefined && { to: to ?? [] }) } };
     });
     out = { ...out, demand };
+  }
+  if (spec.liftGroups) {
+    // A group shares traffic between two in ends or more: with fewer left, it goes.
+    const groups = spec.liftGroups.flatMap((g) => {
+      const members = many(g?.members);
+      return members === undefined ? [g] : members?.[1] ? [{ ...g, members }] : [];
+    });
+    out = withKey(out, 'liftGroups', groups.length ? groups : undefined);
   }
   // "<node>" or "<node>/part/<i>" in failures and utilisation KPIs; "<node>.<counter>" in count, rate and mean KPIs.
   // A node id may hold a "." itself ("line.1.received"): the counter's node is the longest head that is a node or that `f` changes.

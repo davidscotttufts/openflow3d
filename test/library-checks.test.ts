@@ -136,11 +136,11 @@ describe('a node parameter bound to "dest"', () => {
     const b = feed();
     b.fragment.nodes[1].dest = 'x';
     b.bind.push({ node: 'belt', pointer: '/dest', param: 'dest' });
-    expect(issues(validateBrick(b))).toContain('bind[1].pointer: "dest" is a node parameter, and track "belt" sends no load from "/dest": it goes only into a load\'s "dest" (a source\'s "load", a dock\'s "load", an aisle\'s "fill.load", a palletizer\'s "pallet", a depalletizer\'s "case")');
+    expect(issues(validateBrick(b))).toContain('bind[1].pointer: "dest" is a node parameter, and track "belt" sends no load from "/dest": it goes only into a load\'s "dest" or "route" (a source\'s "load", a dock\'s "load", an aisle\'s "fill.load", a palletizer\'s "pallet", a depalletizer\'s "case")');
     const order = feed();
     order.fragment.nodes[0].release = { to: ['x'] };
     order.bind.push({ node: 'arrivals', pointer: '/release/to/0', param: 'dest' });
-    expect(issues(validateBrick(order))).toContain('bind[1].pointer: "dest" is a node parameter, and source "arrivals" sends no load from "/release/to/0": it goes only into a load\'s "dest" (a source\'s "load", a dock\'s "load", an aisle\'s "fill.load", a palletizer\'s "pallet", a depalletizer\'s "case")');
+    expect(issues(validateBrick(order))).toContain('bind[1].pointer: "dest" is a node parameter, and source "arrivals" sends no load from "/release/to/0": it goes only into a load\'s "dest" or "route" (a source\'s "load", a dock\'s "load", an aisle\'s "fill.load", a palletizer\'s "pallet", a depalletizer\'s "case")');
   });
 });
 
