@@ -71,6 +71,8 @@ interface Inner {
   seenLocal(load: Load, t: number): V3;
   lifted: Set<Load>;
   clearOf(at: V3, load: LoadSize): boolean;
+  comeDown(lift: Lift, y: number, loads: readonly Load[], go: (release: () => void) => void): void;
+  inQueues: () => readonly Load[];
   liftPlace(lift: Lift, i: number, y: number): V3;
   liftDone(lift: Lift): void;
   context(point: string): DecisionContext;
@@ -219,6 +221,7 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
   };
   const place = (L: Lane, i: number, out?: boolean): V3 => [L.x - i * PITCH, L.height, out ? L.outZ : L.inZ];
   const unclaimed = (q: Load[]) => q.filter((l) => !A.claimed.has(l));
+  A.inQueues = () => lanes.flatMap((L) => L.inQ);
 
   // ---------------------------------------------------------- loads coming in
   const canIn = (L: Lane, load: LoadSize): boolean => {
@@ -341,7 +344,8 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
   };
   /** Set `loads` down on lane L's out-feed, then hand on what can go. */
   const drop = (lift: Lift, L: Lane, loads: Load[], acts: Acts, done?: () => void) =>
-    hand(lift, L.height, loads, acts, 'delivered', (j) => place(L, L.outQ.length + j, true), () => {
+    A.comeDown(lift, L.height, loads, (release) => hand(lift, L.height, loads, acts, 'delivered', (j) => place(L, L.outQ.length + j, true), () => {
+      release();
       A.shifting(L.outQ, () => {
         for (const load of loads) L.outRes--, L.outQ.push(load), A.spot.set(load, { k: 'lane', lane: L.k, out: true }), A.claimed.delete(load);
       }, loads);
@@ -349,7 +353,7 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
       A.liftDone(lift);
       A.releaseOutfeed();
       A.trackFront();
-    });
+    }));
 
   // the oldest store waiting (ties: the lower lane), and its lane's height
   A.inHead = () => {
@@ -428,12 +432,14 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
           if (k >= stops.length) return A.liftDone(lift);
           const level = stops[k]!, ly = A.levelY(level) + A.slotOffset, buf = A.inBuf[level]!;
           const here = take.filter((_, i) => levels[i] === level);
-          hand(lift, ly, here, acts.filter((_, i) => levels[i] === level), 'delivered', (j) => [A.handoverX - (buf.length + j + 1) * PITCH, ly, A.inZ], () => {
+          const aboard = take.filter((_, i) => stops.indexOf(levels[i]!) >= k);
+          A.comeDown(lift, ly, aboard, (release) => hand(lift, ly, here, acts.filter((_, i) => levels[i] === level), 'delivered', (j) => [A.handoverX - (buf.length + j + 1) * PITCH, ly, A.inZ], () => {
             A.shifting(buf, () => {
               for (const load of here) A.inBufReserved[level]!--, buf.push(load), A.spot.set(load, { k: 'inBuffer', level }), A.claimed.delete(load);
             }, here);
+            release();
             next(k + 1);
-          });
+          }));
         };
         next(0);
       });
@@ -451,12 +457,14 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
       if (k >= stops.length) return drop(lift, OUT!, take, acts);
       const level = stops[k]!, ly = A.levelY(level) + A.slotOffset, buf = A.outBuf[level]!;
       const here = take.filter((_, i) => levels[i] === level);
-      hand(lift, ly, here, acts.filter((_, i) => levels[i] === level), 'reached', (j) => A.liftPlace(lift, carried + j, ly), () => {
+      const aboard = take.filter((_, i) => stops.indexOf(levels[i]!) <= k);
+      A.comeDown(lift, ly, aboard, (release) => hand(lift, ly, here, acts.filter((_, i) => levels[i] === level), 'reached', (j) => A.liftPlace(lift, carried + j, ly), () => {
         A.shifting(buf, () => {
-          for (const load of here) buf.splice(buf.indexOf(load), 1), A.spot.set(load, { k: 'lift', lift: idx, i: carried++ });
+          for (const load of here) buf.splice(buf.indexOf(load), 1), A.spot.set(load, { k: 'lift', lift: idx, i: carried++ }), A.lifted.add(load);
         });
+        release();
         next(k + 1);
-      });
+      }));
     };
     next(0);
   };
