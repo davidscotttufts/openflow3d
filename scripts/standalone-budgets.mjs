@@ -14,7 +14,7 @@ import { gzipSync } from 'node:zlib';
  * size plus about 1.5%, rounded up to a half KiB, a one-time maintainer approval 2026-12-27 (CHANGELOG). Lifts that work both ways
  * (`liftRoles`): scene.js, scene-extra.js, scene-cameras.js and openwop-viewer.js set the same way, a one-time
  * maintainer approval 2026-12-27 (CHANGELOG).
- * The Stingray handover (`bufferBeside`, `shuttle.armSpeed`, about +0.7 KiB where the storage aisle is bundled):
+ * Rack-line buffers and telescopic arms (`bufferBeside`, `shuttle.armSpeed`, about +0.7 KiB where the storage aisle is bundled):
  * openflow3d-editor.js 30 → 30.1 and worker-extra.js 114.5 → 115.5 (measured 30.0 and 114.7), a one-time maintainer
  * approval 2026-12-28 (CHANGELOG).
  */
