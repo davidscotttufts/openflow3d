@@ -38,4 +38,21 @@ describe('rain in a film', () => {
     expect(drops(sky, scene, 2).visible).toBe(false);
     sky.dispose();
   });
+
+  it('is darker and bluish grey by day, and as pale as before at night', () => {
+    const colour = (hour: number) => {
+      const scene = new Scene();
+      const sky = new CinemaSky({ hour, seed: 3, weather: { rain: 1 } }, scene);
+      sky.update(2, camera);
+      const hex = (scene.getObjectByName('rain') as Rain).material.color.getHex();
+      sky.dispose();
+      return { hex, r: hex >> 16, g: (hex >> 8) & 255, b: hex & 255 };
+    };
+    const day = colour(13);
+    const night = colour(1);
+    expect(night.hex).toBe(0xc4d0dc);
+    // Much darker than the night's pale streaks, and bluer than it is red.
+    expect(day.r + day.g + day.b).toBeLessThan((night.r + night.g + night.b) * 0.6);
+    expect(day.b).toBeGreaterThan(day.r + 8);
+  });
 });

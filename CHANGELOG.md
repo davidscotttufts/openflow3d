@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **Rain is darker by day in films** (`openflow3d/cinema`, experimental; no simulation result changes). Rain streaks were one pale grey (`0xc4d0dc`) at every hour, so by day they were hard to see against the grey sky. By day they are now a dark, bluish grey taken from the air's own colour (with full rain at 13:00, `0x636f7c`), blending to the old pale grey as the sun goes down; at night they are as before. `SkyState` gains an optional `rainColor` (an addition). Only films with rain by day or at dusk change, and those became visible in 1.5.1 (#410); every other film's frames are the same. `test/cinema-rain.test.ts`.
+
 ## 1.5.1 (28 December 2026)
 
 A patch release, backwards compatible with 1.5.0: no API change. Rain shows in films, and a storage aisle no longer lets loads stand inside each other at its in-feed and front in lanes. Results change only for aisles with a lift standing over the in-feed and a short queue, and for `liftRoles: "both"` (the cookbook aisle with lifts that work both ways picks 492 lines an hour, 488 in 1.5.0); every other example and cookbook output is byte for byte the same. Proofs made with 1.5.0 of other scenarios still verify. Grading round 20 graded the in-feed fix C (loads going out were not counted) and the rain fix A−; both found gaps are fixed below.
