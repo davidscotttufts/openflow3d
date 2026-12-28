@@ -7,7 +7,7 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, LineB
 import type { Camera } from 'three';
 import type { AreasFile, FigureStatus } from './areas.js';
 import type { AreasEditor } from './edit.js';
-import { floorPoint } from '../layers/layers.js';
+import { type FloorToolOptions, floorPointer } from '../layers/layers.js';
 
 /** Fill colours by status. */
 export const STATUS_COLORS: Record<FigureStatus, string> = { good: '#1f9e74', warning: '#d9a21b', bad: '#d23f3f', none: '#8a94a6' };
@@ -81,7 +81,20 @@ export function areaDrawTool(
   canvas: HTMLElement,
   camera: Camera,
   editor: AreasEditor,
-  opts: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void } = {},
+  opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void },
+): () => void;
+/** The same with `camera` as a function giving the camera shown now (`() => view.camera`), and `floorAt` to find the corners instead (`FloorToolOptions`). */
+export function areaDrawTool(
+  canvas: HTMLElement,
+  camera: Camera | (() => Camera),
+  editor: AreasEditor,
+  opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void } & FloorToolOptions,
+): () => void;
+export function areaDrawTool(
+  canvas: HTMLElement,
+  camera: Camera | (() => Camera),
+  editor: AreasEditor,
+  opts: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void } & FloorToolOptions = {},
 ): () => void {
   let corners: [number, number][] = [];
   let n = editor.value.list.length;
@@ -107,10 +120,7 @@ export function areaDrawTool(
     corners = [];
     draft();
   };
-  const at = (e: MouseEvent) => {
-    const r = canvas.getBoundingClientRect();
-    return floorPoint(camera, ((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  };
+  const at = floorPointer(canvas, camera, opts.floorAt);
   const click = (e: MouseEvent) => {
     const p = at(e);
     if (!p) return;

@@ -5,7 +5,7 @@
  * longitude), with a ground plane for a map image of your own (docs/layers.md).
  * Experimental (v1.x).
  */
-export { LayerSet, flowViewLayers, layerBar, setBuildingMode, floorPoint, measure, measureTool, type LayerEntry, type BuildingMode } from './layers.js';
+export { LayerSet, flowViewLayers, layerBar, setBuildingMode, floorPoint, measure, measureTool, type FloorToolOptions, type LayerEntry, type BuildingMode } from './layers.js';
 export { validateSite, planToLatLon, latLonToPlan, planToEastNorth, eastNorthToPlan, metresPerDegree, type SiteFile } from './geo.js';
 export { groundImage, type GroundImageOptions } from './ground.js';
 export { siteJsonSchema } from './schema.js';

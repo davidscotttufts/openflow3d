@@ -47,4 +47,30 @@ describe('areaDrawTool', () => {
     expect(drafts).toEqual([1, 2, 3, 0, 1, 0]);
     stop();
   });
+
+  it('takes the camera shown now from a function, and corners from the host with floorAt', () => {
+    const canvas = document.createElement('div');
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON: () => ({}) });
+    const cam = new PerspectiveCamera(90, 1, 0.1, 1000);
+    cam.position.set(0, 10, 0.0001);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld(true);
+    let asked = 0;
+    const ed = new AreasEditor();
+    const stop = areaDrawTool(canvas, () => (asked++, cam), ed, { snap: 1 });
+    const click = (x: number, y: number) => canvas.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y }));
+    click(100, 100);
+    click(150, 100);
+    click(150, 150);
+    click(100, 100);
+    expect(asked).toBe(4);
+    expect(ed.value.list[0]!.polygon).toEqual([[0, 0], [5, 0], [5, 5]]);
+    stop();
+    const corners: [number, number][] = [[10, 0], [14, 0], [14, 3], [10, 0]];
+    const stop2 = areaDrawTool(canvas, cam, ed, { floorAt: () => { const c = corners.shift()!; return { x: c[0], z: c[1] }; } });
+    for (let i = 0; i < 4; i++) click(0, 0);
+    expect(ed.value.list[1]).toEqual({ id: 'area-2', polygon: [[10, 0], [14, 0], [14, 3]] });
+    stop2();
+  });
 });
+

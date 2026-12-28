@@ -49,6 +49,7 @@ export {
   sceneOccluders,
   visibilityMatrix,
   type BlindSpot,
+  type AutoCellCoverageOptions,
   type CoverageOptions,
   type CoverageResult,
   type EquipmentTarget,
