@@ -3,7 +3,7 @@
 // script's library and three.js (scripts/standalone-tools.mjs, EDITOR_SHARE)
 // and holds only the editor, so openflow3d.js does not grow. Gives the global
 // `OpenFlow3DEditor`: `OpenFlow3DEditor.mountLayoutEditor(element, { scenario })`.
-export * from '../editor/index.js';
+export * from '../editor/exports.js';
 import { registerPaletteKind, type ExtraPaletteKind } from '../editor/palette.js';
 export { mountLayoutEditor, type LayoutEditor, type LayoutEditorOptions, type EditorView } from '../editor/three.js';
 
