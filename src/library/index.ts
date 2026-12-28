@@ -4,6 +4,9 @@
 // `composeScenario` turns into one ordinary scenario. Node and browser, no
 // DOM, no three.js; in no page bundle. It opens no file and no URL: the
 // caller gives `loadLibrary` a `read` function.
+// Registers the storage aisle's modules and lift groups on import, so a page that uses only this entry reads every
+// scenario the engine does (front lanes, shuttle bands, deep racks, liftGroups).
+import '../scenario/index.js';
 export {
   BRICK_BASIS_FIELDS,
   BRICK_BASIS_LIMITS,
