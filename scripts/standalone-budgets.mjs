@@ -15,7 +15,7 @@ import { gzipSync } from 'node:zlib';
  * (`liftRoles`): scene.js, scene-extra.js, scene-cameras.js and openwop-viewer.js set the same way, a one-time
  * maintainer approval 2026-12-27 (CHANGELOG).
  */
-export const BUDGETS = { 'openflow3d.js': 340.5, 'openflow3d-tools.js': 43, 'openflow3d-editor.js': 30, 'openflow3d-equipment-extra.js': 15, 'scene.js': 296, 'scene-extra.js': 310, 'scene-extra-site.js': 435, 'scene-evidence.js': 298.5, 'scene-cameras.js': 311.5, 'scene-cinema.js': 372, 'scene-operations.js': 340.5, 'scene-operations-cinema.js': 419.5, 'openwop-viewer.js': 309.5, 'mcp-app.js': 309.5, 'view.js': 309.5, 'worker.js': 97.5, 'live-worker.js': 102, 'worker-extra.js': 114.5, 'bundle-page.js': 7.5, 'plan.js': 92 };
+export const BUDGETS = { 'openflow3d.js': 340.5, 'openflow3d-tools.js': 43, 'openflow3d-editor.js': 30, 'openflow3d-equipment-extra.js': 15, 'scene.js': 296, 'scene-extra.js': 310, 'scene-extra-site.js': 442, 'scene-evidence.js': 298.5, 'scene-cameras.js': 311.5, 'scene-cinema.js': 378.5, 'scene-operations.js': 340.5, 'scene-operations-cinema.js': 419.5, 'openwop-viewer.js': 309.5, 'mcp-app.js': 309.5, 'view.js': 309.5, 'worker.js': 97.5, 'live-worker.js': 102, 'worker-extra.js': 114.5, 'bundle-page.js': 7.5, 'plan.js': 92 };
 
 /** Closer than this (KiB) to its budget, a file gets a warning: time to trim before the next feature. */
 export const WARN_WITHIN = 2;

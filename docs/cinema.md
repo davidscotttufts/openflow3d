@@ -63,7 +63,7 @@ stations, AGVs), and take the camera or give it back.
 | Field | What it does |
 |---|---|
 | `camera` | `{ "shots": [...] }`, or `{ "tour": [...] }`: points of interest the camera flies between. Without it, the viewer keeps the camera |
-| `sky` | `hour`, `latitude`, `day`, `north`, `weather` (`cloud`, `rain`, `fog`, each 0 to 1; `lightning`), `seed` |
+| `sky` | `hour`, `latitude`, `day`, `north`, `weather` (`cloud`, `rain`, `fog`, each 0 to 1; `lightning`), `seed`, `lamps` ([lamps at night](#lamps-at-night)) |
 | `quality` | `draft`, `standard`, `final` or `phone` |
 | `trucks` | `true`, or a list of dock ids: trucks that really drive to those doors |
 | `wrappers` | Stations to draw as stretch wrappers |
@@ -414,6 +414,29 @@ its parts. `CinemaSky` moves the lights that FlowView's lighting preset made.
 Rain falls as streaks round the camera: dark, bluish grey against a
 daylight sky (a shade of the air's own colour, `skyAt(...).rainColor`), pale
 at night.
+
+#### Lamps at night
+
+A plant with no building round it is dark at night. `"sky": { "lamps": true }`
+puts pole lamps round it, lit from just before sunset to just after sunrise:
+
+```json
+"sky": { "hour": [[0, 18], [600, 23]], "lamps": { "spacing": 20, "height": 8, "lights": 6 } }
+```
+
+| Field | What it does |
+|---|---|
+| `at` | Where the poles stand, `[x, z]` each. Default: round what the view draws, `margin` outside it |
+| `spacing`, `margin` | Metres between poles round the plant (default 24), and how far outside it (default 4) |
+| `height` | Pole height, m. Default 8 |
+| `color` | Lamp colour, `0xRRGGBB`. Default `0xffd2a0` |
+| `lights` | How many lamps cast real light, at most (default 6, up to 32), spread along the row. Every lamp has a glowing head and a pool of light on the ground |
+
+Poles, heads and pools are three draw calls however many lamps there are (at
+most 400 round the bounds). By day the lamps stand unlit, and their lights
+are off. `CinemaSky` takes the outline as `bounds` in its options;
+`attachCinema` passes the view's. `lampPoints(lamps, bounds)` gives the poles'
+places.
 
 | Preset | Pixels | Shadows | For |
 |---|---|---|---|

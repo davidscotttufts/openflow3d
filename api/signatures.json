@@ -7386,6 +7386,7 @@
       "cutaway: readonly [\"open\", \"lift\", \"stagger\", \"fade\", \"ease\"]",
       "fadeWalls: readonly [\"min\", \"margin\", \"amount\"]",
       "interior: readonly [\"racks\", \"zones\", \"stock\", \"rails\", \"columns\", \"clear\", \"seed\"]",
+      "lamps: readonly [\"at\", \"spacing\", \"margin\", \"height\", \"color\", \"lights\"]",
       "logo: readonly [\"src\", \"aspect\", \"width\", \"trailers\"]",
       "look: readonly [\"preset\", \"interior\", \"exposure\", \"contrast\", \"saturation\", \"warmth\", \"bloom\", \"occlusion\", \"vignette\", \"blur\", \"focus\"]",
       "model: readonly [\"src\", \"rotateY\", \"offset\", \"up\", \"scale\", \"rotation\", \"fit\", \"tint\", \"animation\", \"node\", \"hitch\", \"steer\", \"wheels\", \"wheelbase\", \"shell\", \"reach\", \"forks\"]",
@@ -7660,6 +7661,7 @@
     "EnvironmentSpec": [
       "day?: number",
       "hour?: Keyed",
+      "lamps?: boolean | LampsSpec",
       "latitude?: number",
       "north?: number",
       "seed?: number",
@@ -7833,6 +7835,17 @@
       "start: number",
       "title?: string",
       "transition?: Transition"
+    ],
+    "lampPoints": [
+      "(lamps: LampsSpec, bounds?: { x0: number; x1: number; z0: number; z1: number; } | null) => [number, number][]"
+    ],
+    "LampsSpec": [
+      "at?: [number, number][]",
+      "color?: number",
+      "height?: number",
+      "lights?: number",
+      "margin?: number",
+      "spacing?: number"
     ],
     "Lens": [
       "new (renderer: WebGLRenderer, samples?: number) => Lens",
@@ -8232,6 +8245,7 @@
       "(scene: Object3D) => { sun: DirectionalLight | null; hemisphere: HemisphereLight | null; }"
     ],
     "SkyOptions": [
+      "bounds?: { x0: number; x1: number; z0: number; z1: number; }",
       "clouds?: boolean",
       "dome?: boolean",
       "drops?: number",
@@ -8244,6 +8258,7 @@
       "ground: number",
       "horizon: number",
       "hour: number",
+      "lamps?: number",
       "rainColor?: number",
       "skyColor: number",
       "skyIntensity: number",

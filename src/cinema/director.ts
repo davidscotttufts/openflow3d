@@ -2,7 +2,7 @@
 // on a FlowView, all read from the view's simulation time. It draws through
 // `FlowView.renderWith`, so live playback, seeking, `renderAt(t)` and the
 // `window.render(t)` capture contract all show the same frame for the same t.
-import { Color, type PerspectiveCamera, type Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
+import { Box3, Color, type PerspectiveCamera, type Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import { type RenderHookOptions, installRenderHook } from '../three/render-hook.js';
 import type { FlowView } from '../three/view.js';
 import { type CameraPose, CameraPath, type Shot, type TargetPose, type TargetResolver } from './camera.js';
@@ -101,7 +101,10 @@ export class Cinema {
     this.lookSpec = opts.look ? (opts.look === true ? {} : opts.look) : null;
     if (this.lookSpec) lookAt(this.lookSpec, 0);
     const sky = opts.sky ?? (this.lookSpec ? {} : null);
-    this.sky = sky ? new CinemaSky(sky, view.scene, { ...(this.lookSpec ? { clouds: true, size: 260 } : {}), ...opts.skyOptions }) : null;
+    // Lamps without points stand round what the view draws.
+    const box = sky?.lamps ? new Box3().setFromObject(view.equipment) : null;
+    const bounds = box && !box.isEmpty() ? { x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z } : null;
+    this.sky = sky ? new CinemaSky(sky, view.scene, { ...(this.lookSpec ? { clouds: true, size: 260 } : {}), bounds, ...opts.skyOptions }) : null;
     if (opts.quality) this.setQuality(opts.quality);
     for (const a of opts.actors ?? []) this.actors.push(a);
     // Captions: over the canvas, announced politely once per shot.
