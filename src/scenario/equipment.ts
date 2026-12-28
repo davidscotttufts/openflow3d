@@ -51,8 +51,8 @@ export interface EquipmentRecord {
 }
 
 interface ClassBinding {
-  /** The scenario node type the class configures. */
-  node: NodeSpec['type'];
+  /** The scenario node type the class configures (`stacker`, `cubegrid` and `tugger` are the openflow3d/equipment-extra nodes). */
+  node: NodeSpec['type'] | 'stacker' | 'cubegrid' | 'tugger';
   /** OpenEBF parameter path → node field path. */
   fields: Record<string, string>;
   /** Enum translations, by parameter path. */
@@ -94,6 +94,13 @@ export const EQUIPMENT_BINDING: Readonly<Record<string, ClassBinding>> = {
   depalletizer: { node: 'depalletizer', fields: { cycleTime: 'cycleTime' } },
   'dock-door': { node: 'dock', fields: { handlingTime: 'handlingTime', manoeuvreTime: 'maneuverTime', maxDwell: 'maxDwell' } },
   crew: { node: 'crew', fields: { walkSpeed: 'speed', 'breaks.after': 'breaks.after', 'breaks.length': 'breaks.length', fatiguePerHour: 'fatigue' } },
+  // The openflow3d/equipment-extra nodes: a scenario with them reads only once that entry is imported.
+  'stacker-crane': {
+    node: 'stacker',
+    fields: { travelSpeed: 'travelSpeed', liftSpeed: 'liftSpeed', handlingTime: 'handlingTime', bays: 'bays', levels: 'levels', bayPitch: 'bayPitch', levelHeight: 'levelHeight', storageAssignment: 'assignment', dualCommand: 'dual' },
+  },
+  'cube-grid-storage': { node: 'cubegrid', fields: { robots: 'robots', 'robot.speed': 'speed', 'robot.handlingTime': 'handleTime', columns: 'columns', rows: 'rows', stackDepth: 'depth', cellSize: 'cellSize', binHeight: 'binHeight' } },
+  'tugger-train': { node: 'tugger', fields: { speed: 'speed', trains: 'trains', trailers: 'trailers', trailerCapacity: 'trailerCapacity', stopDwell: 'dwell', departure: 'departure', departureInterval: 'interval' } },
 };
 
 const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
@@ -378,4 +385,112 @@ export function equipmentConformance(scenario: unknown, records: readonly Equipm
     });
   }
   return out;
+}
+
+/** Options of `equipmentRecords`. */
+export interface EquipmentRecordsOptions {
+  /** The first word of each record id. Default "scenario". Lower-case letters, digits and "-". */
+  prefix?: string;
+  /** Each record's `basis`. Default `{ source: "scenario <name>" (or "scenario"), confidence: "estimate" }`. */
+  basis?: EquipmentRecord['basis'];
+  /** Each record's `version`. Default "1.0.0". */
+  version?: string;
+}
+
+/** What `equipmentRecords` gives back. */
+export interface ScenarioEquipmentRecords {
+  /** One record a node, in node order, holding only the figures the node sets. */
+  records: EquipmentRecord[];
+  /** Node id → record id: what `applyEquipment` takes to set the nodes from the records again. */
+  uses: Record<string, string>;
+  /** Nodes of a class with a binding that got no record, and why ("st2: sets none of the class's figures"). */
+  skipped: string[];
+}
+
+/** A scenario distribution as an OpenEBF quantity, or undefined for a form OpenEBF has none for. */
+function toQuantity(d: unknown): EquipmentQuantity | undefined {
+  if (isNum(d)) return d;
+  if (!isObj(d)) return undefined;
+  const [k, v] = Object.entries(d)[0] ?? [];
+  if (Object.keys(d).length !== 1) return undefined;
+  const a = v as number[];
+  if (k === 'const' && isNum(v)) return { distribution: 'constant', value: v };
+  if (k === 'exp' && isNum(v)) return { distribution: 'exponential', mean: v };
+  if (!Array.isArray(v)) return undefined;
+  if (k === 'uniform') return { distribution: 'uniform', min: a[0]!, max: a[1]! };
+  if (k === 'normal') return { distribution: 'normal', mean: a[0]!, sd: a[1]! };
+  if (k === 'lognormal') return { distribution: 'lognormal', mean: a[0]!, sd: a[1]! };
+  if (k === 'triangular') return { distribution: 'triangular', min: a[0]!, mode: a[1]!, max: a[2]! };
+  if (k === 'choice') return { distribution: 'empirical', values: (v as [number, number][]).map((p) => [p[0], p[1]] as [number, number]) };
+  return undefined;
+}
+
+/**
+ * The way back from `applyEquipment`: an OpenEBF record for each node of a
+ * class openflow3d has a binding for, holding only the figures the node sets
+ * (a field the node leaves to its default is left out) and the node's own
+ * failures, with the `uses` that set the nodes from them again. A node that
+ * sets none of its class's figures, or a figure OpenEBF cannot hold, is
+ * listed in `skipped`. Every record passes `validateEquipment`. The
+ * scenario is not changed. Equipment-extra nodes (stacker cranes, cube grids,
+ * tugger trains) need openflow3d/equipment-extra imported.
+ */
+export function equipmentRecords(scenario: unknown, opts: EquipmentRecordsOptions = {}): ScenarioEquipmentRecords {
+  const spec = assertScenario(scenario);
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('equipmentRecords: options must be an object { prefix?, basis?, version? }');
+  for (const k of Object.keys(opts)) if (!['prefix', 'basis', 'version'].includes(k)) throw new Error(`equipmentRecords: unknown option "${k}" (prefix, basis, version)`);
+  const prefix = opts.prefix ?? 'scenario';
+  if (typeof prefix !== 'string' || !/^[a-z][a-z0-9-]*$/.test(prefix)) throw new Error(`equipmentRecords: prefix must be lower-case letters, digits and "-", starting with a letter, got ${JSON.stringify(prefix)}`);
+  const version = opts.version ?? '1.0.0';
+  if (typeof version !== 'string' || !SEMVER.test(version)) throw new Error(`equipmentRecords: version must be a version like "1.0.0", got ${JSON.stringify(version)}`);
+  const basis: EquipmentRecord['basis'] = opts.basis ?? { source: `scenario${typeof spec.name === 'string' && spec.name ? ` ${spec.name}` : ''}`, confidence: 'estimate' as const };
+  const records: EquipmentRecord[] = [];
+  const uses: Record<string, string> = {};
+  const skipped: string[] = [];
+  const taken = new Set<string>();
+  for (const node of spec.nodes) {
+    const cls = Object.keys(EQUIPMENT_BINDING).find((c) => EQUIPMENT_BINDING[c]!.node === node.type);
+    if (!cls) continue;
+    const b = EQUIPMENT_BINDING[cls]!;
+    const n = node as unknown as Record<string, unknown>;
+    const behaviour: Record<string, unknown> = {};
+    const bad: string[] = [];
+    for (const [param, field] of Object.entries(b.fields)) {
+      const v = getPath(n, field);
+      if (v === undefined) continue;
+      const map = b.values?.[param];
+      const back = map ? Object.keys(map).find((k) => map[k] === v) : isObj(v) ? toQuantity(v) : v;
+      if (back === undefined) bad.push(`${field} ${JSON.stringify(v)}`);
+      else setPath(behaviour, param, back);
+    }
+    if (bad.length) {
+      skipped.push(`${node.id}: OpenEBF ${cls} has no way to hold ${bad.join(', ')}`);
+      continue;
+    }
+    if (!Object.keys(behaviour).length) {
+      skipped.push(`${node.id}: sets none of the figures of the class ${cls} (${Object.values(b.fields).join(', ')})`);
+      continue;
+    }
+    const failures: NonNullable<EquipmentRecord['failures']> = [];
+    for (const f of spec.failures ?? []) {
+      const t = f.target;
+      if (t !== node.id && !(typeof t === 'string' && t.startsWith(`${node.id}/`))) continue;
+      const mtbf = toQuantity(f.mtbf);
+      const mttr = toQuantity(f.mttr);
+      if (mtbf !== undefined && mttr !== undefined) failures.push({ ...(t !== node.id && { component: t.slice(node.id.length + 1) }), mtbf, mttr });
+    }
+    const base = `${prefix}.${cls}.${node.id.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'node'}`.replace(/\.-/g, '.n');
+    let id = base;
+    for (let k = 2; taken.has(id); k++) id = `${base}-${k}`;
+    const record: EquipmentRecord = { openebf: OPENEBF_VERSION, id, version, name: `${node.id} (${cls})`, class: cls, behaviour, ...(failures.length ? { failures } : {}), basis: structuredClone(basis) };
+    const issues = validateEquipment(record);
+    if (issues.length) {
+      skipped.push(`${node.id}: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
+      continue;
+    }
+    taken.add(id);
+    records.push(record);
+    uses[node.id] = id;
+  }
+  return { records, uses, skipped };
 }

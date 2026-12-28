@@ -83,6 +83,8 @@ export interface DrawPlanOptions {
   labels?: boolean;
   /** Label size, CSS px. Default 11. */
   fontSize?: number;
+  /** Label font family, as CSS gives it (`"Barlow", sans-serif`). Default `sans-serif`. Give a font the page has loaded, so every machine draws the same labels. */
+  font?: string;
   /** Shade equipment by its busy share since `from`. Default false. */
   heat?: boolean;
   /** Draw the settled state at t (the nearest sample) instead of loads between samples. Default false. */
@@ -91,7 +93,7 @@ export interface DrawPlanOptions {
   lineWidths?: { track?: number; node?: number; lane?: number };
 }
 
-const DRAW_KEYS = ['width', 'height', 'fit', 'margin', 'scale', 'devicePixelRatio', 'palette', 'labels', 'fontSize', 'heat', 'reducedMotion', 'lineWidths'];
+const DRAW_KEYS = ['width', 'height', 'fit', 'margin', 'scale', 'devicePixelRatio', 'palette', 'labels', 'fontSize', 'font', 'heat', 'reducedMotion', 'lineWidths'];
 
 /** The floor area the plan's layout covers, in metres: [min x, min z, max x, max z]. */
 export function planBounds(track: PlanTrack): [minX: number, minZ: number, maxX: number, maxZ: number] {
@@ -173,6 +175,8 @@ export function drawPlan(ctx: PlanContext, track: PlanTrack, t: number, options:
   if (!track || track.planTrack !== 1) throw new TypeError('drawPlan: track must be a PlanTrack (from recordPlan or decodePlanTrack)');
   if (typeof t !== 'number' || t !== t) throw new RangeError(`drawPlan: t must be a time in seconds, got ${String(t)}`);
   for (const k of Object.keys(options)) if (!DRAW_KEYS.includes(k)) throw new Error(`drawPlan: unknown option "${k}"; known options: ${DRAW_KEYS.join(', ')}`);
+  const ff = options.font ?? 'sans-serif';
+  if (typeof ff !== 'string' || !ff.trim() || ff.length > 200 || /[;{}\n]/.test(ff)) throw new TypeError(`drawPlan: font must be a CSS font family such as "Barlow, sans-serif", got ${JSON.stringify(ff)}`);
   const pal: PlanPalette = { ...PLAN_PALETTE, ...options.palette };
   if (!Array.isArray(pal.loads) || !pal.loads.length) pal.loads = PLAN_PALETTE.loads;
   const W = num(options.width, 640, 'width');
@@ -311,7 +315,7 @@ export function drawPlan(ctx: PlanContext, track: PlanTrack, t: number, options:
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = pal.text;
     const fs = num(options.fontSize, 11, 'fontSize');
-    ctx.font = `${fs}px sans-serif`;
+    ctx.font = `${fs}px ${ff}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // A label goes on its node, else just below or above its box; one that would overlap a label already drawn is left out.
