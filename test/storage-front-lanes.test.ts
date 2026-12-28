@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Load, Simulation, Sink, StorageAisle, type StoragePolicy, Timeline, vec3 } from '../src/core/index.js';
 import { composeScenario } from '../src/compose/index.js';
-import { buildScenario, validateScenario } from '../src/scenario/index.js';
+import { buildScenario, type ScenarioSpec, validateScenario } from '../src/scenario/index.js';
 import { staticChecks } from '../src/scenario/static-checks.js';
 import { nodeTypeSchema, describeScenarioSchema } from '../src/scenario/schema-help.js';
 import { scenarioJsonSchema } from '../src/scenario/schema.js';
@@ -115,6 +115,42 @@ const scen = (front: unknown, more: unknown[] = []) => ({
 const lanes = [{ height: 0.8, role: 'in' }, { height: 2.8, role: 'in' }, { height: 4.8, role: 'out', output: 'ship' }];
 
 describe('front lanes in a scenario', () => {
+  it('refuses a named lift on a both lane of an aisle with two lifts: one direction would never work', () => {
+    const both = (lift: number | undefined, lifts: number) =>
+      validateScenario({ version: 1, seed: 1, duration: 300, nodes: [aisleNode([{ height: 0.8, role: 'both', ...(lift === undefined ? {} : { lift }), output: 'ship' }], { lifts }), { type: 'track', id: 'in', path: { start: [-6, 0.8, -0.4], segments: [{ straight: 4 }] }, exits: ['a.F1.in'] }, { type: 'sink', id: 'ship' }] }).map((i) => `${i.path}: ${i.message}`);
+    expect(both(0, 2)).toEqual(["nodes[0].front[0].lift: lift 0 is the in lift and can't take loads out at F1, a both lane; leave lift out"]);
+    expect(both(1, 2)).toEqual(["nodes[0].front[0].lift: lift 1 is the out lift and can't bring loads in at F1, a both lane; leave lift out"]);
+    expect(both(undefined, 2)).toEqual([]);
+    expect(both(0, 1)).toEqual([]);
+    expect(() => new StorageAisle(new Simulation({ seed: 1 }), { id: 'z', position: vec3(0, 0, 0), levels: 2, lifts: 2, front: [{ height: 0.8, role: 'both', lift: 0 }] })).toThrow(/front\[0\]\.lift lift 0 is the in lift and can't take loads out at F1/);
+  });
+
+  it.each([false, true])('an order release to a workstation passes the reachable check when its source port is reached (front lanes: %s)', (front) => {
+    const release = (entry: string) => {
+      const tote = { kind: 'tote', length: 0.6, width: 0.4, height: 0.25 };
+      return {
+        version: 1, seed: 1, duration: 900,
+        nodes: [
+          { type: 'aisle', id: 'a', position: [0, 0, 0], levels: 4, bays: 20, lifts: 2, fill: { share: 0.5, skus: 20, load: tote }, ...(front ? { front: [{ height: 0.8, role: 'in' }, { height: 0.8, role: 'out', output: 'out' }] } : { output: 'out' }) },
+          { type: 'track', id: 'out', path: { start: [-1, 0.8, 0.4], heading: 180, segments: [{ straight: 6 }] }, exits: [entry] },
+          { type: 'track', id: 'back', path: { start: [-9, 0.8, -0.4], segments: [{ straight: 6 }] }, exits: [front ? 'a.F1.in' : 'a'] },
+          { type: 'workstation', id: 'w', position: [-8, 0.8, 0], pickTime: 5, sourceOutput: 'back', orderOutput: 'done' },
+          { type: 'source', id: 'o', output: 'w.order', rate: 100, load: tote },
+          { type: 'sink', id: 'done' },
+        ],
+        demand: [{ type: 'orders', rate: 100, lines: 1, skus: { count: 20 }, release: { from: ['a'], to: ['w'], wip: 4, returnTo: 'origin' } }],
+      } as unknown as ScenarioSpec;
+    };
+    const status = (s: ScenarioSpec) => staticChecks(s).find((c) => c.name === 'reachable')!;
+    const sim = new Simulation({ seed: 1 });
+    buildScenario(sim, release('w.source'));
+    sim.run(900);
+    expect(sim.metrics.count('w.picks')).toBeGreaterThan(5);
+    expect(status(release('w.source')).status).toBe('pass');
+    // only the order port reached: the totes can't get to the source port
+    expect(status(release('w.order'))).toMatchObject({ status: 'fail', values: { 'a->w': 1 } });
+  });
+
   it('validates roles, lifts and heights with paths', () => {
     const bad = [
       { height: 0.8, role: 'up' },

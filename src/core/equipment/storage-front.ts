@@ -143,6 +143,7 @@ export function checkLanes(front: unknown, g: LaneGeometry, err: (at: string, m:
     if (lift !== undefined) {
       if (!(Number.isInteger(lift) && (lift as number) >= 0 && (lift as number) < g.lifts)) err(`${at}.lift`, `${F} can't be reached: the aisle has ${two ? 'lifts 0 (in) and 1 (out)' : g.lifts === 2 ? 'lifts 0 and 1' : 'lift 0 only'}, not ${JSON.stringify(lift)}`);
       else if (two && role !== 'both' && (lift ? 'out' : 'in') !== role) err(`${at}.lift`, `lift ${lift} is the ${lift ? 'out' : 'in'} lift and ${F} is an ${String(role)} lane; name lift ${lift ? 0 : 1} or leave lift out`);
+      else if (two && role === 'both') err(`${at}.lift`, `lift ${lift} is the ${lift ? 'out' : 'in'} lift and can't ${lift ? 'bring loads in' : 'take loads out'} at ${F}, a both lane; leave lift out`);
     }
     if (x.inSide !== undefined && x.inSide !== 1 && x.inSide !== -1) err(`${at}.inSide`, 'must be 1 or -1');
     if (x.distance !== undefined && !(typeof x.distance === 'number' && Math.abs(x.distance) <= SCENARIO_LIMITS.maxExtent)) err(`${at}.distance`, `must be metres from the lift, within ±${SCENARIO_LIMITS.maxExtent}`);

@@ -373,8 +373,8 @@ built exactly as before.
   fragments `"<aisle>.F<k>.in"` and `"<aisle>.F<k>.out"` can be ports; only heights are matched there.
 - **Which lift serves a lane.** By role: with two lifts the in lift (0) serves the in lanes and the out lift (1) the
   out lanes; one lift serves them all. `lift: k` names the lift; it has to be able to (lift 1 can't serve an in
-  lane). A named lift that is down hands its lanes to the other lift if that one can serve them. With `liftRoles: "both"`
-  every lift serves every lane (see "Lifts that work both ways").
+  lane, and with two lifts a both lane names none: each lift serves its own direction). A named lift that is down hands its lanes to the other lift if that one can serve them. With `liftRoles: "both"`
+  every lift serves every lane, and a both lane may name either lift (see "Lifts that work both ways").
 - **Side and place.** A lane's places are on its lift's side by default: the in side (`inSide` of the aisle) for in
   and both lanes, the other side for out lanes; a both lane takes loads in on one side and sets them down on the
   other. The lane's `inSide` (1 or −1) puts it on the other side. `distance` (metres, default the feed's distance) is
