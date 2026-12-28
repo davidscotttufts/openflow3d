@@ -6,6 +6,7 @@
 // picture up with the twin. Loaded on demand:
 // nothing of it is in openflow3d.js. The files without three.js (spec,
 // model, validate, schema, coverage, share, edits, tool) also run in Node.
+import '../core/aisle-stages.js';
 export type { AlignmentPointSpec, AlignmentSpec, CameraKind, CameraPoint, CameraSpec, CameraZoneSpec, CamerasFile, DistortionSpec, FloorPoint, LensSpec, MountSpec, OccluderSpec } from './spec.js';
 export { CAMERA_KINDS } from './spec.js';
 export {

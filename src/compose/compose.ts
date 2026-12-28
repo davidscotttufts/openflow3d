@@ -424,7 +424,10 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
           else siteRefs.push({ ref: v, path });
           return v;
         }
-        if (!ids.has(v)) err(path, `unknown node "${v}" in fragment "${name}"${suggest(v, ids.keys())}; a fragment names only its own nodes, and reaches others through its ports`);
+        // A composed id ("c:st") where a load is sent or orders released: the site-wide form starts with "/".
+        if (!ids.has(v) && v.includes(':') && SITE_REF_AT.test(path) && isComposedId(v))
+          err(path, `unknown node "${v}" in fragment "${name}": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/${v}"?)`);
+        else if (!ids.has(v)) err(path, `unknown node "${v}" in fragment "${name}"${suggest(v, ids.keys())}; a fragment names only its own nodes, and reaches others through its ports`);
         return v;
       };
       // Only its own nodes (they come first): those of placed fragments were checked in theirs.

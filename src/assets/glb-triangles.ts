@@ -106,6 +106,15 @@ const WIDTH: Record<string, number> = { SCALAR: 1, VEC3: 3, VEC4: 4 };
 
 /** Copies of meshes (EXT_mesh_gpu_instancing) in one file. A copy takes 3 bytes of a file, so the file's size says little about them. */
 const MAX_COPIES = 250_000;
+/**
+ * The vertices and triangles one file may make, in bytes (12 a vertex, 13 a triangle with its two-sidedness): 192 MiB
+ * (about 8 million triangles with their vertices), or 8 times the file's own size for a bigger file. The arrays are
+ * made once, at their full size, so a small file that names one mesh many times stays under about 200 MB, and a
+ * large site model, whose vertices are in the file, still reads: the largest of 125 real models made 4.5 times its
+ * file's size (docs/fit.md).
+ */
+const MAX_OUTPUT_BYTES = 192 * 2 ** 20;
+const MAX_OUTPUT_PER_FILE_BYTE = 8;
 /** Primitives met on the way through the scene, those without triangles too. */
 const MAX_PRIMITIVES = 1_000_000;
 
@@ -229,6 +238,7 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
   const parts: GlbTriangleRead['parts'] = [];
   let triangles = 0;
   let vertices = 0;
+  const outputCap = Math.max(MAX_OUTPUT_BYTES, MAX_OUTPUT_PER_FILE_BYTE * data.byteLength);
   let met = 0;
   let anyTwoSided = false;
 
@@ -258,6 +268,11 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
       vertices += pos.count * places.count;
       if (triangles > maxTriangles) throw new RangeError(`${where}: more than ${maxTriangles} triangles`);
       if (vertices > 3 * maxTriangles) throw new RangeError(`${where}: more than ${3 * maxTriangles} vertices`);
+      // What the arrays it makes would take (12 bytes a vertex, 12 a triangle and 1 for its two-sidedness), before
+      // they are made: a small file can name one mesh hundreds of thousands of times.
+      const bytes = 12 * vertices + 13 * triangles;
+      if (bytes > outputCap)
+        throw new RangeError(`${where}: the scene's meshes, with their copies, come to ${vertices} vertices and ${triangles} triangles (${Math.ceil(bytes / 2 ** 20)} MiB); a file may make at most ${MAX_OUTPUT_BYTES / 2 ** 20} MiB of them, or ${MAX_OUTPUT_PER_FILE_BYTE} times its own size (here ${Math.floor(outputCap / 2 ** 20)} MiB)`);
       let shape = shapes.get(prim);
       if (!shape) {
         const local = new Float32Array(pos.count * 3);
@@ -296,7 +311,18 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
     if (depth > 256) fail('the nodes are nested more than 256 deep');
     if (seen[ni]) fail(`node ${ni} comes twice in the scene: the nodes form a loop, or the scene names a node and one above it`);
     seen[ni] = 1;
-    const m = mul(above, n.matrix && n.matrix.length === 16 ? n.matrix : trs(n.translation, n.rotation, n.scale));
+    if (!n || typeof n !== 'object') return fail(`node ${ni} is not an object`);
+    // A place that is not numbers would put NaN in every vertex below it: refused, naming the node.
+    const numbers = (key: 'matrix' | 'translation' | 'rotation' | 'scale', size: number): void => {
+      const v: unknown = n[key];
+      if (v !== undefined && !(Array.isArray(v) && v.length === size && v.every((x) => typeof x === 'number' && Number.isFinite(x))))
+        fail(`node ${ni}${typeof n.name === 'string' ? ` (${shown(n.name)})` : ''} has ${key} ${JSON.stringify(v)?.slice(0, 80)}; it must be ${size} finite numbers`);
+    };
+    numbers('matrix', 16);
+    numbers('translation', 3);
+    numbers('rotation', 4);
+    numbers('scale', 3);
+    const m = mul(above, n.matrix ? n.matrix : trs(n.translation, n.rotation, n.scale));
     if (n.mesh !== undefined) addMesh(n, ni, m);
     for (const c of list(n.children, `node ${ni} children`)) walk(c, m, depth + 1);
   };

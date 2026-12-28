@@ -2,6 +2,7 @@
 // whose loads and moving equipment carry one time sample per frame, taken from
 // the same code the 3D view draws with. Needs three.js (a peer dependency), but
 // no page: it runs in Node too. docs/usd-webgpu.md
+import '../core/aisle-stages.js';
 export {
   exportAnimatedUSD,
   exportAnimatedUSDZ,

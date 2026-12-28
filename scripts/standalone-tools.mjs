@@ -102,12 +102,15 @@ export function shareGlobalPlugin(root, opts = {}) {
         const ts = join(a.resolveDir, a.path.replace(/\.js$/, '.ts'));
         const rel = toPosix(relative(join(root, 'src'), ts));
         if (ts === entry || own(rel)) return { path: ts };
+        // The aisle modules and lift groups register on import, and openflow3d.js has already run them: nothing to share.
+        if (rel === 'core/aisle-stages.ts') return { path: rel, namespace: 'of3d-registered' };
         // A .tsx file (a React component) is never shared: the global has no React.
         return { path: rel, namespace: 'of3d-global' };
       });
       // core/dist's `mean` is exported by the global as `distMean`.
       // Each shared module checks the global first: these run before the entry's own code.
       const first = `if (!globalThis.OpenFlow3D) throw new Error('${script} needs openflow3d.js: load <script src="openflow3d.js"> first');\n`;
+      b.onLoad({ filter: /.*/, namespace: 'of3d-registered' }, () => ({ contents: '', loader: 'js' }));
       b.onLoad({ filter: /.*/, namespace: 'of3d-global' }, (a) => ({
         contents:
           first +

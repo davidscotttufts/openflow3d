@@ -1,5 +1,6 @@
 // openflow3d/network (experimental): capacity curves of a building for
 // network-planning tools, and their demand forecasts read back. No DOM.
+import '../core/aisle-stages.js';
 export {
   capacityCurve,
   runCurveJob,

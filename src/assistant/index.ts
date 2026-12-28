@@ -2,6 +2,7 @@
 // scenario with the simulation tools, through the host's own model call. No
 // DOM, no SDK, no key: browsers, workers and Node. The panel is in
 // openflow3d/assistant/react.
+import '../core/aisle-stages.js';
 export {
   Assistant,
   ASSISTANT_INSTRUCTIONS,

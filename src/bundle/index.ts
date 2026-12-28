@@ -3,6 +3,7 @@
 // browsers). What a browser can run, it can be made to show: encryption
 // protects a model in transit and at rest, and the signature proves who made
 // it and that nothing changed. docs/bundles.md
+import '../core/aisle-stages.js';
 export {
   BUNDLE_FORMAT,
   BUNDLE_LIMITS,

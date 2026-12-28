@@ -215,6 +215,52 @@ describe('describePlan and the codec', () => {
     expect(() => decodePlanTrack(new Uint8Array(20))).toThrow('decodePlanTrack: not a PlanTrack');
     expect(() => decodePlanTrack(bytes.subarray(0, 200))).toThrow(/decodePlanTrack: cut short/);
   });
+
+  it('refuses damaged bytes at decode, with the reason: a byte flipped either decodes to a track drawPlan and describePlan read, or is refused', () => {
+    const bytes = encodePlanTrack(track);
+    const json = new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    const outcomes = new Map<string, number>();
+    for (let i = 0; i < 1500; i++) {
+      const b = bytes.slice();
+      // Half the flips in the header (its JSON), half anywhere.
+      for (let m = 1 + Math.floor(rnd() * 4); m > 0; m--) b[Math.floor(rnd() * (rnd() < 0.5 ? 12 + json : b.length))] = Math.floor(rnd() * 256);
+      let back: PlanTrack;
+      try {
+        back = decodePlanTrack(b);
+      } catch (e) {
+        expect(e).toBeInstanceOf(TypeError);
+        expect((e as Error).message).toMatch(/^decodePlanTrack: /);
+        const why = (e as Error).message.replace(/[\d[\]]+/g, '#').slice(0, 60);
+        outcomes.set(why, (outcomes.get(why) ?? 0) + 1);
+        continue;
+      }
+      for (const t of [20, 33.3, 40]) drawPlan(recorder().ctx, back, t, { heat: true, labels: true });
+      expect(describePlan(back, 33)).toMatch(/\d/);
+      outcomes.set('decoded', (outcomes.get('decoded') ?? 0) + 1);
+    }
+    // Both happen, and the header's damage is named.
+    expect(outcomes.get('decoded')).toBeGreaterThan(0);
+    expect([...outcomes.keys()].some((k) => k.startsWith('decodePlanTrack: damaged: the header is not JSON'))).toBe(true);
+    const header = (text: string) => {
+      const enc = new TextEncoder().encode(text);
+      const b = new Uint8Array(12 + enc.length);
+      b.set(bytes.subarray(0, 8));
+      new DataView(b.buffer).setUint32(8, enc.length, true);
+      b.set(enc, 12);
+      return b;
+    };
+    expect(() => decodePlanTrack(header('{"name":'))).toThrow(/^decodePlanTrack: damaged: the header is not JSON \(/);
+    expect(() => decodePlanTrack(header('[]'))).toThrow('decodePlanTrack: damaged: the header is not an object');
+    const h = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + json)));
+    expect(() => decodePlanTrack(header(JSON.stringify({ ...h, sampleEvery: 0 })))).toThrow('decodePlanTrack: damaged: header sampleEvery is not above 0');
+    expect(() => decodePlanTrack(header(JSON.stringify({ ...h, N: h.N + 1 })))).toThrow(`decodePlanTrack: damaged: header N is ${h.N + 1} but ${h.N} nodes are live`);
+    expect(() => decodePlanTrack(header(JSON.stringify({ ...h, K: 1e9 })))).toThrow(/^decodePlanTrack: cut short or damaged: times \(1000000000 values\)/);
+    const extra = new Uint8Array(bytes.length + 8);
+    extra.set(bytes);
+    expect(() => decodePlanTrack(extra)).toThrow('decodePlanTrack: damaged: 8 bytes after the last array');
+  });
 });
 
 describe('the plan bundle', () => {

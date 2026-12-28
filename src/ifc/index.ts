@@ -1,5 +1,6 @@
 // openflow3d/ifc: building import from IFC (IFC2x3 and IFC4) into a plan-level
 // skeleton beside a Layout, and a 3D backdrop. Needs the optional package web-ifc.
+import '../core/aisle-stages.js';
 export {
   importIfc,
   IFC_KINDS,

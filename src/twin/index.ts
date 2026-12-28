@@ -7,6 +7,7 @@
  * cranes, cube-grid storage or tugger trains validate. No DOM, no three.js
  * (docs/twin.md). Experimental (v1.x).
  */
+import '../core/aisle-stages.js';
 import '../equipment-extra/index.js';
 
 export { TWIN_ARTIFACT_TYPES, TWIN_ARTIFACT_TYPE, isTwinArtifactType, type TwinArtifactType } from './types.js';
