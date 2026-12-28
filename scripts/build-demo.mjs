@@ -42,6 +42,12 @@ const pages = [
   ['bundle', 'bundle.html'],
   ['delivery', 'delivery.html'],
   ['floor', 'floor.html'],
+  ['storage', 'storage.html'],
+  ['lifts', 'lifts.html'],
+  ['plan2d', 'plan2d.html'],
+  ['weather', 'weather.html'],
+  ['bricks', 'bricks.html'],
+  ['rig', 'rig.html'],
 ];
 // Options both a page and the workers it carries are bundled with.
 const common = {
