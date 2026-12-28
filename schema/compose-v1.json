@@ -105,6 +105,10 @@
         "equipment": {
           "$ref": "scenario-v1.json#/properties/equipment"
         },
+        "liftGroups": {
+          "$ref": "scenario-v1.json#/properties/liftGroups",
+          "description": "Lifts that share traffic, as in a scenario. A placed fragment's group ids and members get \"<instance>:\" in front; a fragment's member may name an in end of the whole site as \"/\" and its composed id (\"/cell:vl.L2.in\")."
+        },
         "use": {
           "type": "array",
           "description": "Fragments placed here.",
@@ -251,6 +255,10 @@
         },
         "equipment": {
           "$ref": "scenario-v1.json#/properties/equipment"
+        },
+        "liftGroups": {
+          "$ref": "scenario-v1.json#/properties/liftGroups",
+          "description": "Lifts that share traffic, as in a scenario. A placed fragment's group ids and members get \"<instance>:\" in front; a fragment's member may name an in end of the whole site as \"/\" and its composed id (\"/cell:vl.L2.in\")."
         },
         "use": {
           "type": "array",

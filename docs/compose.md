@@ -19,7 +19,7 @@ Node and browser code with no DOM, and is not in `openflow3d.js`.
 ## A fragment
 
 A fragment has `compose: 1`, `kind: "fragment"`, scenario parts (`nodes`, and
-if it needs them `demand`, `failures`, `kpis`, `equipment`) and `ports`. Its
+if it needs them `demand`, `failures`, `kpis`, `equipment`, `liftGroups`) and `ports`. Its
 coordinates are in its own frame: put its origin where it joins the rest, at
 its in port for example.
 
@@ -90,7 +90,8 @@ is an error that names the fragment and the field.
 
 There is one exception, for where a load is going rather than which track it
 runs onto. In a destination (`load.dest`, also an entry of a `dest` list, and the stops
-of a `load.route`) and in an order release (`release.from`, `release.to` of `demand`), an id that
+of a `load.route`), in an order release (`release.from`, `release.to` of `demand`) and among a
+lift group's `members` (see "Lift groups in a fragment" below), an id that
 starts with `/` names a node of the whole site by its composed id:
 
 ```json
@@ -117,6 +118,37 @@ starts with `/` names a node of the whole site by its composed id:
 
 A brick's `node` parameter
 ([library.md](library.md#naming-a-node-of-the-site)) is written this way.
+
+### Lift groups in a fragment
+
+A fragment can bring its own lift groups (`liftGroups`, as in a scenario:
+docs/equipment.md, "Lifts that share traffic"), so a cell with two lifts
+that share its traffic is one piece. Placed as `cell`, the group's `id` and its
+members get the instance in front, as its routes and `dest` do:
+
+```json
+"liftGroups": [{ "id": "down", "members": ["lift-a.L2.in", "lift-b.L2.in"], "rule": "shortestQueue" }]
+```
+
+becomes `{ "id": "cell:down", "members": ["cell:lift-a.L2.in", "cell:lift-b.L2.in"], "rule": "shortestQueue" }`
+in the composed scenario. A fragment placed twice has two groups, one for each
+instance, so no member is in two groups.
+
+- A member is one of the fragment's own in ends: a lift level's
+  `"<lift>.L<k>.in"` or an aisle front lane's `"<aisle>.F<k>.in"`. A member it
+  doesn't have is an error naming the fragment and the field.
+- A member may also name an in end of the whole site as `/` and its composed id
+  (`"/a:lift-a.L2.in"`), so a fragment can group lifts that other fragments
+  bring. A composed id without the `/` is refused with the hint:
+  `fragments.g.liftGroups[0].members[0]: unknown node "a:lift-a.L2.in" in fragment "g": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/a:lift-a.L2.in"?)`.
+- The group's counters follow it: a fragment KPI on `down.assigned` or
+  `down.wait` reads `cell:down.assigned` and `cell:down.wait`.
+- A site's own `liftGroups` name members by their composed ids
+  (`"cell:lift-a.L2.in"`, or `"/cell:lift-a.L2.in"`).
+- Group ids may not contain `:`. The composed groups are checked by the
+  scenario validator, and a problem there names the group's fragment:
+  `composed scenario: liftGroups[0].members: … (from fragments.cell.liftGroups[0])`.
+- A site and fragments with no `liftGroups` compose exactly as before.
 
 ### An aisle's front lane as a port
 
@@ -156,7 +188,7 @@ only heights are matched: the aisle's height plus the lane's.
 | `connect` | Ports joined: `from` an out port, `to` an in port, each `"<instance>.<port>"` |
 | `tolerance` | How far joined ports may be apart: `gap` in metres (default 0.01) and `angle` in degrees (default 1) |
 | `name`, `description`, `seed`, `dt`, `duration`, `warmup`, `streams` | Copied to the scenario |
-| `nodes`, `demand`, `failures`, `kpis`, `equipment` | The site's own, as in a scenario. They may name the composed ids, like `"cell:pack"` |
+| `nodes`, `demand`, `failures`, `kpis`, `equipment`, `liftGroups` | The site's own, as in a scenario. They may name the composed ids, like `"cell:pack"` |
 
 A fragment may place fragments too (`use` and `connect`), and forward one of
 their ports as its own: `"track": "a:belt"`. Ids nest: `line:cell:pack`.
@@ -171,7 +203,8 @@ For each placed fragment, in `use` order:
    targets use), so a composed id can't clash with one written by hand.
 2. **References** are rewritten: exits, outputs, chutes, crews, load
    destinations, order release lists, failure targets (`cell:aisle/lift/0`),
-   KPI counters and utilisation (`cell:pack.processed`), and equipment notes.
+   KPI counters and utilisation (`cell:pack.processed`), equipment notes, and
+   lift groups (their ids, members and counters: `cell:down`, `cell:lift-a.L2.in`).
    Run-wide counters such as `orders.completed` stay as they are. KPI names get
    the instance in front: `"cell: Pack busy"`. Demand ids get the prefix too.
 3. **Geometry** is turned by `rotate` and then moved by `at`: positions, path
@@ -218,7 +251,7 @@ its path, for example:
 | Limits (`COMPOSE_LIMITS`) | nested more than 16 deep; more than 10,000 fragments placed in all; more than 100,000 nodes; more than 1,000 fragments in `fragments` |
 | A fragment naming a node it doesn't have | `fragments.belt.nodes[0].exits[0]: unknown node "nowhere" in fragment "belt"; a fragment names only its own nodes, and reaches others through its ports` |
 | A `/id` that names no node of the composed site | `fragments.infeed.nodes[0].load.dest: "/pack:bnch" names a node the composed site does not have (did you mean "/pack:bench"?)` |
-| A `/id` where it is not read | `fragments.belt.nodes[0].exits[0]: "/pack:in" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports` |
+| A `/id` where it is not read | `fragments.belt.nodes[0].exits[0]: "/pack:in" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route"), orders are released ("release.from", "release.to") or lifts share traffic ("liftGroups" members). A fragment reaches other tracks through its ports` |
 
 `validateComposeFile(file)` checks the shape of one site or fragment file on its
 own, without composing.
