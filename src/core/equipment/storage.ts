@@ -245,7 +245,7 @@ export interface StorageAisleOptions {
   frontCrosswise?: boolean;
   /**
    * Each level's in- and out-buffer conveyors stand in the rack line, this far (metres) either side of the aisle's
-   * centre, as on a Stingray-type rack: the in-buffer's front place is opposite where the shuttle stops, so it pulls a
+   * centre, as on racks with buffers beside the shuttle: the in-buffer's front place is opposite where the shuttle stops, so it pulls a
    * load straight across onto its deck, and it sets a retrieved load straight across onto the out-buffer opposite it,
    * which carries it along towards the lift. Default: unset, the buffers 0.4 m from the centre and the shuttle taking
    * from (and giving to) the place 0.7 m nearer the lift.
@@ -324,7 +324,7 @@ export type AisleSpot =
 
 type Transfer = { t0: number; h: number; to: () => [number, number, number]; k1: number; from: [number, number, number]; spot: unknown; arm?: { level: number; kr: number; pull: boolean }; zFirst?: boolean };
 
-/** Seconds a telescopic handler's finger takes to drop behind a load or lift clear of it (TGW's shuttle: 0.13). */
+/** Seconds a telescopic handler's finger takes to drop behind a load or lift clear of it (0.13 s). */
 const FINGER_TIME = 0.13;
 
 type Spot =
@@ -900,7 +900,7 @@ export class StorageAisle implements FlowNode {
   /**
    * The arms of the shuttle serving `level` at time `t` (now by default), with `shuttle.armSpeed` (else null):
    * `reach`, metres the arms stand out from the deck across the aisle (signed, on the aisle's local z; 0 retracted);
-   * `fingerNeg` and `fingerPos`, whether the finger at the arms' −z and +z end is down. TGW's Stingray: the fingers at
+   * `fingerNeg` and `fingerPos`, whether the finger at the arms' −z and +z end is down. A telescopic load handler: the fingers at
    * the arms' ends, 0.49 m either side of the deck's middle, hold a load between them on the deck; the one beyond a
    * load pulls it in, the one behind it pushes it out.
    */

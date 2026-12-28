@@ -531,6 +531,14 @@ describe('lift groups in fragments', () => {
     const group = (members: string[]) => ({ compose: 1, kind: 'fragment', liftGroups: [{ id: 'share', members }] });
     const s = siteWith({ lifts: plain, g: group(['/a:lift-a.L2.in', '/a:lift-b.L2.in']) }, [{ id: 'a', fragment: 'lifts' }, { id: 'g', fragment: 'g' }]);
     expect((composeScenario(s) as Loose).liftGroups).toEqual([{ id: 'g:share', members: ['a:lift-a.L2.in', 'a:lift-b.L2.in'] }]);
+    // A KPI on one member named site-wide keeps its "/" in the fragment and reads the counter the run records.
+    const kpis = { ...group(['/a:lift-a.L2.in', '/a:lift-b.L2.in']), kpis: [{ name: 'To b', count: 'share.assigned./a:lift-b.L2.in' }] };
+    const withKpi = composeScenario(siteWith({ lifts: plain, g: kpis }, [{ id: 'a', fragment: 'lifts' }, { id: 'g', fragment: 'g' }])) as Loose;
+    expect(withKpi.kpis.filter((k: Loose) => k.name.startsWith('g: '))).toEqual([{ name: 'g: To b', count: 'g:share.assigned.a:lift-b.L2.in' }]);
+    const sim = new Simulation({ seed: 1 });
+    buildScenario(sim, withKpi as never);
+    sim.run(300);
+    expect(sim.metrics.count('g:share.assigned.a:lift-b.L2.in')).toBeGreaterThan(0);
     const own = siteWith({ lifts: plain }, [{ id: 'a', fragment: 'lifts' }], { liftGroups: [{ id: 'share', members: ['a:lift-a.L2.in', '/a:lift-b.L2.in'] }] });
     expect((composeScenario(own) as Loose).liftGroups).toEqual([{ id: 'share', members: ['a:lift-a.L2.in', 'a:lift-b.L2.in'] }]);
     // A composed id written without the "/": the hint, as for a route.
