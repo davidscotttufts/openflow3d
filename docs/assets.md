@@ -8,7 +8,7 @@ openflow3d draws every piece of equipment and every load with built-in shapes. M
 |---|---|---|
 | `load` | every load | `unit` |
 | `load:<kind>` | loads of one kind, such as `load:tote` (wins over `load`) | `unit` |
-| `node:<id>` | the whole visual of one node, placed at its position and heading | `none` |
+| `node:<id>` | the whole visual of one node, placed at its position and heading; for a workstation, its tables and its operator | `none` |
 | `station` | each station's table and operator | `none` |
 | `operator` | the operator figure only | `none` |
 | `aisle.shuttle` | the shuttle on every level of every storage aisle | `unit` |
