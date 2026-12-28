@@ -938,6 +938,12 @@
                     "maximum": 20,
                     "description": "With change \"climb\": climbing top speed in m/s. Default 1."
                   },
+                  "armSpeed": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 20,
+                    "description": "Telescopic arms: m/s they reach out and back empty, within handlingTime. Default unset."
+                  },
                   "climbAccel": {
                     "type": "number",
                     "exclusiveMinimum": 0,
@@ -1153,6 +1159,11 @@
               "frontCrosswise": {
                 "type": "boolean",
                 "description": "true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false."
+              },
+              "bufferBeside": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Metres from the centre to the level buffers, in the rack line; the shuttle hands over straight across. Default unset."
               },
               "front": {
                 "type": "array",

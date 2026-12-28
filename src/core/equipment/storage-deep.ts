@@ -68,7 +68,9 @@ interface Inner {
   context(point: string): DecisionContext;
   begin(part: string, work: ActivityWork, load: Load): Activity | undefined;
   note(acts: readonly (Activity | undefined)[], at: 'reached' | 'lifted' | 'delivered' | 'ended'): void;
-  transfer(load: Load, h: number, to: [number, number, number]): void;
+  transfer(load: Load, h: number, to: [number, number, number], from?: [number, number, number], armLevel?: number): void;
+  outBufferPlace(i: number): [number, number];
+  bufferZ: number;
   shifting(list: Load[], change: () => void, joining?: Load[]): void;
   after(delay: number, fn: () => void): void;
   moveThen(m: Mover, target: number, fn: () => void): void;
@@ -256,7 +258,7 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
     A.moveThen(sh.mover, A.slotLocal(from)[0], () => {
       A.note(act, 'reached');
       reached?.();
-      A.transfer(blocker, handle(from), [A.slotLocal(from)[0], A.levelY(level) + A.slotOffset, 0]);
+      A.transfer(blocker, handle(from), [A.slotLocal(from)[0], A.levelY(level) + A.slotOffset, 0], undefined, level);
       A.after(handle(from), () => {
         A.note(act, 'lifted');
         slots[from] = null;
@@ -264,7 +266,7 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
         A.spot.set(blocker, { k: 'shuttle', level });
         A.moveThen(sh.mover, A.slotLocal(to)[0], () => {
           A.note(act, 'delivered');
-          A.transfer(blocker, handle(to), A.slotLocal(to));
+          A.transfer(blocker, handle(to), A.slotLocal(to), undefined, level);
           A.after(handle(to), () => {
             A.note(act, 'ended');
             slots[to] = blocker;
@@ -293,7 +295,7 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
     A.moveThen(sh.mover, A.slotLocal(slot)[0], () => {
       A.note(act, 'reached');
       rehandled(since);
-      A.transfer(load, handle(slot), [A.slotLocal(slot)[0], A.levelY(level) + A.slotOffset, 0]);
+      A.transfer(load, handle(slot), [A.slotLocal(slot)[0], A.levelY(level) + A.slotOffset, 0], undefined, level);
       A.after(handle(slot), () => {
         A.note(act, 'lifted');
         slots[slot] = null;
@@ -302,7 +304,10 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
         A.moveThen(sh.mover, A.handoverX, () => {
           A.note(act, 'delivered');
           const buf = A.outBuf[level]!;
-          A.transfer(load, h, [A.bufferX + buf.length * 0.7, A.levelY(level) + A.slotOffset, -A.inZ]);
+          // set down across from the shuttle: on the out-buffer's place (bufferBeside: opposite the shuttle's stop, in
+          // the rack line; the buffer carries it on)
+          const beside = A.outBufferPlace(buf.length)[0] !== A.bufferX + buf.length * 0.7, oz = -Math.sign(A.inZ) * A.bufferZ;
+          A.transfer(load, h, [beside ? A.handoverX : A.bufferX + buf.length * 0.7, A.levelY(level) + A.slotOffset, beside ? oz : -A.inZ], undefined, level);
           A.after(h, () => {
             A.note(act, 'ended');
             A.outBufReserved[level]!--;
@@ -408,7 +413,7 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
       const act = [A.begin(`shuttle/${level}`, 'store', load)];
       A.moveThen(sh.mover, A.handoverX, () => {
         A.note(act, 'reached');
-        A.transfer(load, h, [A.handoverX, A.levelY(level) + A.slotOffset, 0]);
+        A.transfer(load, h, [A.handoverX, A.levelY(level) + A.slotOffset, 0], undefined, level);
         A.after(h, () => {
           A.note(act, 'lifted');
           const buf = A.inBuf[level]!;
@@ -416,7 +421,7 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
           A.spot.set(load, { k: 'shuttle', level });
           A.moveThen(sh.mover, A.slotLocal(slot)[0], () => {
             A.note(act, 'delivered');
-            A.transfer(load, handle(slot), A.slotLocal(slot));
+            A.transfer(load, handle(slot), A.slotLocal(slot), undefined, level);
             A.after(handle(slot), () => {
               A.note(act, 'ended');
               slots[slot] = load;

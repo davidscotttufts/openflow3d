@@ -40,7 +40,7 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftRoles', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftRoles', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'bufferBeside', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
   lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -490,6 +490,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.inSide !== undefined && n.inSide !== 1 && n.inSide !== -1) err(`${p}.inSide`, 'must be 1 or -1 (the side of the aisle, on its local z, the in-feed is on)');
         if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
         if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
+        if (n.bufferBeside !== undefined && !(isNum(n.bufferBeside) && n.bufferBeside >= 0 && n.bufferBeside <= 10)) err(`${p}.bufferBeside`, 'must be 0 to 10 m');
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
           if (v === undefined) continue;
@@ -497,8 +498,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           else {
             // (banded shuttles: checked by their module; a script without it refuses them when it builds the aisle)
             if (h > 'm') frontLaneCheck.bands?.(v, num('levels', 8), (q, m) => err(`${p}.shuttle${q}`, m));
-            closed(v, ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])], `${p}.${h}`);
-            for (const k of ['speed', 'accel', 'handlingTime']) positive(v, k, `${p}.${h}`);
+            closed(v, ['speed', 'accel', 'handlingTime', ...(h > 'm' ? ['armSpeed', ...BAND_KEYS] : [])], `${p}.${h}`);
+            for (const k of ['speed', 'accel', 'handlingTime', ...(h > 'm' ? ['armSpeed'] : [])]) positive(v, k, `${p}.${h}`);
           }
         }
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);

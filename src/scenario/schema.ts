@@ -82,6 +82,7 @@ const aisleFeed = {
   inSide: { enum: [1, -1] },
   feedX: { type: 'number' },
   frontCrosswise: { type: 'boolean' },
+  bufferBeside: { type: 'number', minimum: 0 },
   front: /* @__PURE__ */ detail(
     {
       type: 'array',
