@@ -69,6 +69,8 @@ interface Inner {
   transfer(load: Load, h: number, to: V3): void;
   shifting(list: Load[], change: () => void, joining?: Load[]): void;
   seenLocal(load: Load, t: number): V3;
+  lifted: Set<Load>;
+  clearOf(at: V3, load: LoadSize): boolean;
   liftPlace(lift: Lift, i: number, y: number): V3;
   liftDone(lift: Lift): void;
   context(point: string): DecisionContext;
@@ -228,6 +230,8 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
       (A.sizeFits(load, 'canAccept: load') || proto.canAccept.call(A, load)) &&
       !A.liftList.every((l) => l.down) &&
       !(last && A.seenLocal(last, sim.time)[0] < place(L, L.inQ.length - 1)[0] - 0.02) &&
+      // a load a lift has just taken off the lane must be clear of the new one's place
+      A.clearOf(place(L, L.inQ.length), load) &&
       L.inQ.length < L.cap &&
       (A.storable() > lanes.reduce((s, m) => s + m.inQ.filter((l) => !passTo.has(l)).length, 0) || !!passLane(load as Partial<Load>, L))
     );
@@ -409,7 +413,7 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
       if (through) through.outRes += take.length;
       const acts = take.map((l) => A.begin(part, through ? 'ride' : 'store', l));
       return hand(lift, IN.height, take, acts, 'reached', (i) => A.liftPlace(lift, i, IN.height), () => {
-        A.shifting(IN.inQ, () => take.forEach((load, i) => (IN.inQ.splice(IN.inQ.indexOf(load), 1), arrived.delete(load), A.spot.set(load, { k: 'lift', lift: idx, i }))));
+        A.shifting(IN.inQ, () => take.forEach((load, i) => (IN.inQ.splice(IN.inQ.indexOf(load), 1), arrived.delete(load), A.spot.set(load, { k: 'lift', lift: idx, i }), A.lifted.add(load))));
         if (through)
           // ride on to the other lane and leave without being stored
           return drop(lift, through, take, acts, () => {
