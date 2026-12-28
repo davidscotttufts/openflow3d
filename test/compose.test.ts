@@ -410,6 +410,20 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     expect(messages(lone)).toEqual(['fragments.feed.nodes[0].load.dest: "/end:done" names a node the composed site does not have']);
   });
 
+  it('a route\'s stops are read as `dest` is: its own nodes get the instance in front, "/id" is a node of the site', () => {
+    const s = site();
+    s.fragments.feed.nodes[0].load = { route: ['bench', ['/end:bench', 'bench'], '/end:done'] };
+    s.fragments.feed.nodes.push({ type: 'station', id: 'bench', position: [1, 0.8, 2], processTime: 1, output: 'belt' });
+    s.fragments.end.nodes.push({ type: 'station', id: 'bench', position: [3, 0.8, 2], processTime: 1, output: 'belt' });
+    const scenario = composeScenario(s) as Loose;
+    expect(scenario.nodes.find((n: Loose) => n.id === 'feed:in').load.route).toEqual(['feed:bench', ['end:bench', 'feed:bench'], 'end:done']);
+    expect(validateScenario(scenario)).toEqual([]);
+    s.fragments.feed.nodes[0].load = { route: ['end:bench', '/end:dne'] };
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.route[0]: unknown node "end:bench" in fragment "feed"; a fragment names only its own nodes, and reaches others through its ports']);
+    s.fragments.feed.nodes[0].load = { route: ['bench', '/end:dne'] };
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.route[1]: "/end:dne" names a node the composed site does not have (did you mean "/end:done"?)']);
+  });
+
   it('refuses what is not "/" and a composed id', () => {
     for (const bad of ['/', '//end:done', '/end/done', '/end::done', '/:done', '/end:', '/ end:done', '/a b:done']) {
       const s = site();
@@ -419,7 +433,7 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
   });
 
   it('is read nowhere else: exits, outputs, failures, KPIs and equipment name the fragment\'s own nodes', () => {
-    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports';
+    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports';
     const exit = site();
     exit.fragments.feed.nodes[1].exits = ['/end:belt'];
     expect(messages(exit)).toEqual([`fragments.feed.nodes[1].exits[0]: "/end:belt" ${where}`]);

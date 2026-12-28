@@ -183,6 +183,16 @@ describe('a node parameter', () => {
     const expr = source() as Loose;
     expr.bind[1] = { node: 'arrivals', pointer: '/load/dest', expr: 'dest' };
     expect(issuesOf(expr)[0]).toContain('"dest" is a node: an expression takes numbers');
+    // A stop of a route, and one choice within a stop.
+    for (const [route, pointer] of [[['x'], '/load/route/0'], [[['x', 'belt']], '/load/route/0/0']] as const) {
+      const routed = source() as Loose;
+      routed.fragment.nodes[0].load = { route };
+      routed.params.properties.dest = { type: 'node' };
+      routed.params.required = ['dest'];
+      routed.bind[1] = { node: 'arrivals', pointer, param: 'dest' };
+      expect(issuesOf(routed), pointer).toEqual([]);
+      expect(JSON.stringify(instantiateBrick(routed as Brick, { dest: 'pack:end' }).fragment), pointer).toContain('"/pack:end"');
+    }
     // A list of destinations, and an order release.
     const list = source() as Loose;
     list.fragment.nodes[0].load.dest = ['x'];
