@@ -255,8 +255,8 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
 
   // In-rack buffer conveyors (inbound on -z, outbound on +z) and front infeed/outfeed queues.
   const buffers: Matrix4[] = [];
-  // (bufferBeside moves them out into the rack line, their front place opposite the shuttle's stop)
-  const bz = a.bufferZ, bufEnd = a.inBufferPlace(0)[0] + 0.35, bufStart = a.outBufferPlace(0)[0] - 0.35;
+  // (bufferBeside moves them out into the rack line, from the lifts to opposite the shuttle's stop)
+  const bz = a.bufferZ, bufEnd = a.inBufferPlace(0)[0] + 0.35, bufStart = a.beside ? a.liftX - a.liftHalf : a.outBufferPlace(0)[0] - 0.35;
   for (let l = 0; l < a.levels; l++) {
     const y = a.levelY(l);
     for (const z of [-bz, bz]) buffers.push(boxMatrix(bufStart, y - 0.06, z - 0.28, bufEnd, y, z + 0.28));

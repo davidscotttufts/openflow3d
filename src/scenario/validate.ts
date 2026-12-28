@@ -490,7 +490,11 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.inSide !== undefined && n.inSide !== 1 && n.inSide !== -1) err(`${p}.inSide`, 'must be 1 or -1 (the side of the aisle, on its local z, the in-feed is on)');
         if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
         if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
-        if (n.bufferBeside !== undefined && !(isNum(n.bufferBeside) && n.bufferBeside >= 0 && n.bufferBeside <= 10)) err(`${p}.bufferBeside`, 'must be 0 to 10 m');
+        if (n.bufferBeside !== undefined) {
+          // as the aisle checks it: a buffer's load clear of the shuttle's 1 m lane, and no further out than the rack's back
+          const sd = num('slotDepth', 0.65), lo = 0.5 + sd / 2, hi = Math.min(10, lo + (num('depth', 1) - 0.5) * sd);
+          if (!(isNum(n.bufferBeside) && n.bufferBeside > lo - 1e-9 && n.bufferBeside < hi + 1e-9)) err(`${p}.bufferBeside`, `must be ${+lo.toFixed(3)} to ${+hi.toFixed(3)} m (0.5 + slotDepth / 2, clear of the shuttle's lane, to 0.5 + depth × slotDepth, the rack's back; at most 10)`);
+        }
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
           if (v === undefined) continue;
@@ -499,7 +503,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             // (banded shuttles: checked by their module; a script without it refuses them when it builds the aisle)
             if (h > 'm') frontLaneCheck.bands?.(v, num('levels', 8), (q, m) => err(`${p}.shuttle${q}`, m));
             closed(v, ['speed', 'accel', 'handlingTime', ...(h > 'm' ? ['armSpeed', ...BAND_KEYS] : [])], `${p}.${h}`);
-            for (const k of ['speed', 'accel', 'handlingTime', ...(h > 'm' ? ['armSpeed'] : [])]) positive(v, k, `${p}.${h}`);
+            for (const k of ['speed', 'accel', 'handlingTime', ...(h > 'm' ? ['armSpeed'] : [])]) positive(v, k, `${p}.${h}`, k === 'armSpeed' ? { max: 20 } : {});
           }
         }
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);

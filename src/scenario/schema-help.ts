@@ -128,7 +128,7 @@ const NODES: Record<string, Record<string, string>> = {
     inSide: 'Side (1 or -1, local z) of the in-feed, in-buffers and in-lift; the out ones are opposite. Default -1.',
     feedX: "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8.",
     frontCrosswise: 'true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false.',
-    bufferBeside: 'Metres from the centre to the level buffers, in the rack line; the shuttle hands over straight across. Default unset.',
+    bufferBeside: 'Metres from the centre to the level buffers, in the rack line (0.5 + slotDepth / 2 to 0.5 + depth × slotDepth); the shuttle hands over straight across. Default unset.',
     front: 'Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at transferHeight (no lane is needed there). Tracks feed lane k through the node "<aisle id>.F<k>.in"; the aisle\'s own lifts reach every lane. Default: one lane F1 at transferHeight, both ways.',
     'front[].height': 'Height of the lane in metres, as transferHeight (the aisle\'s own y): from 0 to the top of the rack.',
     'front[].role': '"in": loads enter here; "out": they leave here; "both": either.',

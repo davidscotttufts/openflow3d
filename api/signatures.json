@@ -2125,6 +2125,7 @@
       "bayPitch: number",
       "bayX: (bay: number) => number",
       "bays: number",
+      "beside: boolean",
       "bufferCapacity: number",
       "bufferX: number",
       "bufferZ: number",

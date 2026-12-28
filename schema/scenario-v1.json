@@ -1163,7 +1163,8 @@
               "bufferBeside": {
                 "type": "number",
                 "minimum": 0,
-                "description": "Metres from the centre to the level buffers, in the rack line; the shuttle hands over straight across. Default unset."
+                "maximum": 10,
+                "description": "Metres from the centre to the level buffers, in the rack line (0.5 + slotDepth / 2 to 0.5 + depth × slotDepth); the shuttle hands over straight across. Default unset."
               },
               "front": {
                 "type": "array",
