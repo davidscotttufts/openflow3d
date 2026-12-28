@@ -57,4 +57,59 @@ describe('StorageAisle front', () => {
     expect(aisle.liftStates().map((l) => l.z)).toEqual([0.4, -0.4]);
     expect(() => build({ inSide: 2 })).toThrow(/inSide/);
   });
+
+  // A load the lift takes off an in-feed place stands in it until the lift has carried it away along the aisle or
+  // lifted it a load's height: the next one waits for that (it used to roll into the leaving one). Main, before the
+  // fix, took in 119, 119 and 194 loads in these 600 s.
+  const feedRun = (extra: Record<string, unknown>) => {
+    const sim = new Simulation({ seed: 3 });
+    const outTrack = sim.track({ id: 'outfeed', path: Path.line(vec3(-1, 0.8, 0.4), vec3(-4, 0.8, 0.4)) }).connect(new Sink(sim, { id: 'out' }));
+    const aisle = new StorageAisle(sim, { id: 'a', position: vec3(0, 0, 0), levels: 6, bays: 40, depth: 1, bayPitch: 0.45, slotDepth: 0.65, lifts: 2, output: outTrack, feedX: 0.2, frontCrosswise: true, inSide: 1, ...extra });
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    let accepted = 0, overlaps = 0;
+    for (let t = 0.05; t < 600; t += 0.05) {
+      sim.advanceTo(t);
+      const l = tote(sim);
+      if (aisle.canAccept(l)) aisle.accept(l), accepted++;
+      const near: [number, number, number, number][] = [];
+      for (const x of sim.loads) {
+        const at = x.holder === aisle && aisle.locate(x)?.at;
+        if (!at || at === 'slot' || at === 'shuttle') continue;
+        aisle.poseOf(x, p as never);
+        near.push([p.x, p.y, p.z, Math.abs(Math.sin(p.yaw))]);
+      }
+      // boxes overlapping by more than 1 cm each way (totes 0.6 × 0.4 × 0.25 m)
+      const half = (s: number) => [(0.6 * (1 - s) + 0.4 * s) / 2, (0.6 * s + 0.4 * (1 - s)) / 2];
+      for (let i = 0; i < near.length; i++)
+        for (let j = i + 1; j < near.length; j++) {
+          const a = near[i]!, b = near[j]!, [ax, az] = half(a[3]), [bx, bz] = half(b[3]);
+          if (Math.abs(a[0] - b[0]) < ax! + bx! - 0.01 && Math.abs(a[2] - b[2]) < az! + bz! - 0.01 && Math.abs(a[1] - b[1]) < 0.24) overlaps++;
+        }
+    }
+    return { accepted, overlaps, slots: aisle.slots.map((l) => l?.id ?? 0).join() };
+  };
+
+  it('takes no load onto an in-feed place until the load lifted off it is clear, at about the same rate', () => {
+    const plain = feedRun({ queueCapacity: 1 });
+    expect(plain.overlaps).toBe(0);
+    expect(plain.accepted).toBeGreaterThanOrEqual(115);
+    expect(plain.accepted).toBeLessThanOrEqual(123);
+    expect(feedRun({ queueCapacity: 1 })).toEqual(plain);
+  });
+
+  it('takes no load onto a front lane until the load lifted off it is clear', () => {
+    const r = feedRun({ front: [{ height: 0.8, role: 'in', queueCapacity: 1 }, { height: 0.8, role: 'out' }] });
+    expect(r.overlaps).toBe(0);
+    expect(r.accepted).toBeGreaterThanOrEqual(115);
+    expect(r.accepted).toBeLessThanOrEqual(123);
+  });
+
+  it('with lifts serving both ways, the next load waits only while the last one is lifted clear', () => {
+    const r = feedRun({ queueCapacity: 1, liftRoles: 'both' });
+    expect(r.overlaps).toBe(0);
+    // the lift must raise the tote its height (about half a second) before the next comes in: 182, against 194
+    // overlapping ones before
+    expect(r.accepted).toBeGreaterThanOrEqual(175);
+    expect(r.accepted).toBeLessThanOrEqual(194);
+  });
 });

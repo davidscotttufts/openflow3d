@@ -463,6 +463,8 @@ export class StorageAisle implements FlowNode {
   private readonly held = new WeakMap<Load, string>();
 
   private readonly infeed: Load[] = [];
+  /** Loads a lift has taken off the in-feed (or an in lane), while they ride it: see `clearOf`. */
+  private readonly lifted = new Set<Load>();
   private readonly outfeed: Load[] = [];
   private outfeedReserved = 0;
   private readonly inBuf: Load[][];
@@ -1150,7 +1152,25 @@ export class StorageAisle implements FlowNode {
     // the load before it in the in-feed must have moved up to its place first, or the new one would roll into it
     const last = this.infeed.at(-1);
     if (last && this.seenLocal(last, this.sim.time)[0] < this.localPose(last, this.sim.time)[0] - 0.02) return false;
+    // ... and a load a lift has just taken off it must be clear of the new one's place
+    if (!this.clearOf([this.feedX - this.infeed.length * BUFFER_PITCH, this.transferHeight, this.inZ], load)) return false;
     return this.infeed.length < this.queueCapacity && this.storable() - this.infeed.length > 0;
+  }
+
+  /**
+   * True when no load a lift has taken off an in-feed still stands in the place `at` (aisle frame) that `load` would
+   * take: a lifted load is clear of it once it is a load's length (plus 2 cm) away along the floor, or a load's height
+   * (plus 2 cm) above or below it. Loads no longer on a lift are forgotten.
+   */
+  private clearOf(at: [number, number, number], load: LoadSize): boolean {
+    let clear = true;
+    for (const l of this.lifted) {
+      if (this.spot.get(l)?.k !== 'lift') { this.lifted.delete(l); continue; }
+      const [x, y, z] = this.seenLocal(l, this.sim.time);
+      const reach = Math.max(l.length, l.width ?? 0, load.length, load.width ?? 0) + 0.02;
+      if (Math.hypot(x - at[0], z - at[2]) < reach && Math.abs(y - at[1]) < Math.max(l.height ?? 0, load.height ?? 0) + 0.02) clear = false;
+    }
+    return clear;
   }
 
   accept(load: Load): void {
@@ -1403,6 +1423,7 @@ export class StorageAisle implements FlowNode {
           this.shifting(this.infeed, () => inbound.forEach(({ load }, i) => {
             this.infeed.splice(this.infeed.indexOf(load), 1);
             this.spot.set(load, { k: 'lift', lift: liftIdx, i });
+            this.lifted.add(load);
           }));
           // Drop off level by level, upward from the transfer height.
           const stops = [...new Set(inbound.map((x) => x.level))].sort((p, q) => this.levelY(p) - this.levelY(q));
