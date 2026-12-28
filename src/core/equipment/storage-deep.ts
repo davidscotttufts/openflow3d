@@ -37,8 +37,6 @@ interface Inner {
   depth: number;
   slotOffset: number;
   handoverX: number;
-  bufferX: number;
-  inZ: number;
   bufferCapacity: number;
   queueCapacity: number;
   readyAt: WeakMap<Load, number>;
@@ -69,8 +67,7 @@ interface Inner {
   begin(part: string, work: ActivityWork, load: Load): Activity | undefined;
   note(acts: readonly (Activity | undefined)[], at: 'reached' | 'lifted' | 'delivered' | 'ended'): void;
   transfer(load: Load, h: number, to: [number, number, number], from?: [number, number, number], armLevel?: number): void;
-  outBufferPlace(i: number): [number, number];
-  bufferZ: number;
+  outDrop(len: number): [number, number];
   shifting(list: Load[], change: () => void, joining?: Load[]): void;
   after(delay: number, fn: () => void): void;
   moveThen(m: Mover, target: number, fn: () => void): void;
@@ -306,8 +303,8 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
           const buf = A.outBuf[level]!;
           // set down across from the shuttle: on the out-buffer's place (bufferBeside: opposite the shuttle's stop, in
           // the rack line; the buffer carries it on)
-          const beside = A.outBufferPlace(buf.length)[0] !== A.bufferX + buf.length * 0.7, oz = -Math.sign(A.inZ) * A.bufferZ;
-          A.transfer(load, h, [beside ? A.handoverX : A.bufferX + buf.length * 0.7, A.levelY(level) + A.slotOffset, beside ? oz : -A.inZ], undefined, level);
+          const [x, z] = A.outDrop(buf.length);
+          A.transfer(load, h, [x, A.levelY(level) + A.slotOffset, z], undefined, level);
           A.after(h, () => {
             A.note(act, 'ended');
             A.outBufReserved[level]!--;
