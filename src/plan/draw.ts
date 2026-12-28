@@ -310,13 +310,23 @@ export function drawPlan(ctx: PlanContext, track: PlanTrack, t: number, options:
   if (options.labels !== false) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = pal.text;
-    ctx.font = `${num(options.fontSize, 11, 'fontSize')}px sans-serif`;
+    const fs = num(options.fontSize, 11, 'fontSize');
+    ctx.font = `${fs}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // A label goes on its node, else just below or above its box; one that would overlap a label already drawn is left out.
+    const taken: number[][] = [];
     for (const n of track.nodes) {
       const p = n.box ?? n.at ?? (n.lines?.[0]?.length ? n.lines[0] : null);
       if (!p) continue;
-      ctx.fillText(n.id, ox + s * p[0]!, oy + s * p[1]!);
+      const x = ox + s * p[0]!, y = oy + s * p[1]!, w = 0.3 * fs * n.id.length + 2;
+      const d = fs + (n.box ? (s * Math.max(n.box[2], n.box[3])) / 2 : 0);
+      for (const v of [y, y + d, y - d]) {
+        if (taken.some(([a, b, c]) => Math.abs(a! - x) < c! + w && Math.abs(b! - v) < fs)) continue;
+        ctx.fillText(n.id, x, v);
+        taken.push([x, v, w]);
+        break;
+      }
     }
   }
   ctx.restore();

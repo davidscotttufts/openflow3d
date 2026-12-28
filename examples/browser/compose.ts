@@ -96,18 +96,6 @@ const press = (on: HTMLElement) => buttons.forEach((b) => b.setAttribute('aria-p
 buttons[0]!.onclick = () => {
   press(buttons[0]!);
   run(base, 'Base');
-
-document.getElementById('usd')!.onclick = () => {
-  const say = document.getElementById('usd-say')!;
-  const start = Math.floor(view!.time / 60) * 60;
-  const bytes = exportAnimatedUSDZ(shown, { start, end: start + 30, fps: 30 });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'model/vnd.usdz+zip' }));
-  a.download = 'packing-line.usdz';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  say.textContent = `${(bytes.length / 1024).toFixed(0)} KiB, ${start} s to ${start + 30} s at 30 frames a second.`;
-};
 };
 for (const [i, prefer, who] of [[1, 'ours', "Ana's"], [2, 'theirs', "Ben's"]] as const) {
   buttons[i]!.onclick = () => {

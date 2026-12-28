@@ -21,9 +21,9 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 
 - [ ] Storage aisles with `liftRoles: "both"`: a lift reaching the buffer on the far side crosses the other lift's line (22 overlaps in 600 s at the lifts, lift-to-lift 29 → 56 with rack-line buffers); older than the buffers (v1.5.1 has 98 at the lifts without them)
 - [ ] Telescopic arms with failures and no rack-line buffers: lift+shuttle overlaps 65 → 80
-- [ ] The validator quotes rounded numbers ("must be ≤ 20 (got 20)" for 20.0001, `validate.ts` number formatting)
-- [ ] `bufferBeside` range message can be impossible ("10.5 to 10 m" with `slotDepth: 20`); the schema's minimum 0 is looser than the real floor; the API has no 10 m cap while the docs give one
-- [ ] Gallery: labels overlap on small stations in the 2D plan page; the compose page's USDZ download handler is repeated inside another button's handler
+- [x] The validator quotes rounded numbers ("must be ≤ 20 (got 20)" for 20.0001, `validate.ts` number formatting)
+- [x] `bufferBeside` range message can be impossible ("10.5 to 10 m" with `slotDepth: 20`); the schema's minimum 0 is looser than the real floor; the API has no 10 m cap while the docs give one
+- [x] Gallery: labels overlap on small stations in the 2D plan page; the compose page's USDZ download handler is repeated inside another button's handler
 - [ ] The maintainer: `next` is still 1.2.0: move it to 1.6.0 (`npm dist-tag add openflow3d@1.6.0 next`, needs an npm login) or remove it
 
 ## After the 1.5.1 release
