@@ -30,7 +30,7 @@
       "output: FlowNode",
       "passedTo: Readonly<Record<string, number>>",
       "port: FlowNode",
-      "role: \"in\" | \"out\" | \"both\"",
+      "role: \"both\" | \"in\" | \"out\"",
       "waiting: { in: number; out: number; }"
     ],
     "AisleGroup": [
@@ -41,6 +41,9 @@
       "score: number",
       "starved: number",
       "utilisation: { mean: number; max: number; }"
+    ],
+    "AisleLiftRoles": [
+      "\"split\" | \"both\""
     ],
     "AisleLimits": [
       "aisle: string",
@@ -100,6 +103,7 @@
       "levels?: number",
       "lift?: HandlerSpec",
       "liftLoads?: number",
+      "liftRoles?: \"split\" | \"both\"",
       "lifts?: 2 | 1",
       "output?: string",
       "placement?: \"front-first\" | \"by-class\" | \"same-sku\"",
@@ -823,7 +827,7 @@
       "lift?: number",
       "output?: FlowNode",
       "queueCapacity?: number",
-      "role: \"in\" | \"out\" | \"both\""
+      "role: \"both\" | \"in\" | \"out\""
     ],
     "FrontLaneSpec": [
       "distance?: number",
@@ -832,7 +836,7 @@
       "lift?: number",
       "output?: string",
       "queueCapacity?: number",
-      "role: \"in\" | \"out\" | \"both\""
+      "role: \"both\" | \"in\" | \"out\""
     ],
     "GraphScenarioOptions": [
       "name?: string",
@@ -965,7 +969,7 @@
       "infeedWaiting: number",
       "lift: number",
       "outLevels: number[]",
-      "role: \"in\" | \"out\" | \"both\""
+      "role: \"both\" | \"in\" | \"out\""
     ],
     "liftGroup": [
       "(sim: Simulation, opts: LiftGroupOptions) => LiftGroup"
@@ -2205,6 +2209,7 @@
       "levels?: number",
       "lift?: Partial<HandlerSpec>",
       "liftLoads?: number",
+      "liftRoles?: AisleLiftRoles",
       "lifts?: 2 | 1",
       "onRetrieved?: (load: Load, sim: Simulation) => void",
       "onStored?: (load: Load, sim: Simulation) => void",
@@ -13002,7 +13007,7 @@
       "readonly LiveMode[]"
     ],
     "LiveMode": [
-      "\"live\" | \"simulation\" | \"blend\" | \"split\""
+      "\"split\" | \"live\" | \"simulation\" | \"blend\""
     ],
     "LiveStrings": [
       "alignClose: string",

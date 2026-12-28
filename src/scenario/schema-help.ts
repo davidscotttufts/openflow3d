@@ -120,6 +120,7 @@ const NODES: Record<string, Record<string, string>> = {
     placement: 'Where a new load goes, as deep into a lane (bay side) as the shuttle reaches: "front-first" (the first lane from the front with room), "by-class" (by the load\'s data.class: A in front positions near the lift, C in rear positions, B as front-first) or "same-sku" (a lane holding the load\'s data.sku only, else an empty one). Default "front-first".',
     rehandleTo: 'Where a load in front of a deeper one being retrieved is moved: "first" (the first free place on the level from the front) or "nearest" (the nearest free place). Default "first".',
     lifts: '1 lift serving both directions, or 2 (one inbound, one outbound). Default 1.',
+    liftRoles: '"split": with lifts 2, lift 0 stores and lift 1 retrieves. "both": each lift stores and retrieves, oldest job first. Default "split".',
     bayPitch: 'Bay length along the aisle in metres. Default 0.75.',
     levelHeight: 'Vertical distance between levels in metres. Default 0.5.',
     firstLevel: 'Height of level 0 in metres. Default 0.6.',

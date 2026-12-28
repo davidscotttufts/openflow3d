@@ -41,6 +41,7 @@ interface Inner {
   policy: StoragePolicy | null;
   down: boolean;
   liftList: Lift[];
+  liftsBoth: boolean;
   shuttleList: { split: TimeSplit }[];
   spot: Map<Load, Spot>;
   xfer: Map<Load, unknown>;
@@ -57,6 +58,7 @@ interface Inner {
   retrievedBy: number[];
   levelY(level: number): number;
   roleOf(lift: Lift): Lift['role'];
+  headAge(level: number): number;
   pickInboundLevel(load?: Load): { level: number; slot: number } | null;
   storable(): number;
   sizeFits(load: LoadSize, field: string): boolean;
@@ -76,6 +78,7 @@ interface Inner {
   accept(load: Load): void;
   releaseOutfeed(): void;
   dispatchLift(lift: Lift): void;
+  inHead(): number[];
   trackFront(): void;
   localPose(load: Load, t: number): V3;
   locate(load: Load): AisleSpot | null;
@@ -112,6 +115,8 @@ interface LaneGeometry {
   lifts: number;
   /** The aisle's `inSide`. */
   inSide: number;
+  /** `liftRoles: "both"`: every lift serves both directions. */
+  both?: boolean;
 }
 
 /** The sides (local z sign) a lane has places on: its lift's by default, the in side for in and both lanes, the other for out lanes. */
@@ -126,7 +131,7 @@ const sidesOf = (x: Record<string, unknown>, g: LaneGeometry): number[] => {
  */
 export function checkLanes(front: unknown, g: LaneGeometry, err: (at: string, m: string) => void): void {
   if (!Array.isArray(front) || !front.length || front.length > SCENARIO_LIMITS.maxLevels) return err('', `must be a list of 1 to ${SCENARIO_LIMITS.maxLevels} lanes { height, role, lift?, inSide?, distance?, queueCapacity?, output? }`);
-  const top = g.firstLevel + g.levels * g.levelHeight, two = g.lifts === 2;
+  const top = g.firstLevel + g.levels * g.levelHeight, two = g.lifts === 2 && !g.both;
   const keys = ['height', 'role', 'lift', 'inSide', 'distance', 'queueCapacity', 'output'];
   front.forEach((x: Record<string, unknown>, j) => {
     const at = `[${j}]`, F = `F${j + 1}`;
@@ -136,7 +141,7 @@ export function checkLanes(front: unknown, g: LaneGeometry, err: (at: string, m:
     if (typeof h !== 'number' || !(h >= 0 && h <= top)) err(`${at}.height`, h === undefined ? 'is required (metres, as transferHeight)' : `is ${String(h)}: it must be a height within the rack, 0 to ${+top.toFixed(3)} m, where the aisle's lifts reach`);
     if (role !== 'in' && role !== 'out' && role !== 'both') err(`${at}.role`, 'must be "in", "out" or "both"');
     if (lift !== undefined) {
-      if (!(Number.isInteger(lift) && (lift as number) >= 0 && (lift as number) < g.lifts)) err(`${at}.lift`, `${F} can't be reached: the aisle has ${two ? 'lifts 0 (in) and 1 (out)' : 'lift 0 only'}, not ${JSON.stringify(lift)}`);
+      if (!(Number.isInteger(lift) && (lift as number) >= 0 && (lift as number) < g.lifts)) err(`${at}.lift`, `${F} can't be reached: the aisle has ${two ? 'lifts 0 (in) and 1 (out)' : g.lifts === 2 ? 'lifts 0 and 1' : 'lift 0 only'}, not ${JSON.stringify(lift)}`);
       else if (two && role !== 'both' && (lift ? 'out' : 'in') !== role) err(`${at}.lift`, `lift ${lift} is the ${lift ? 'out' : 'in'} lift and ${F} is an ${String(role)} lane; name lift ${lift ? 0 : 1} or leave lift out`);
       else if (two && role === 'both') err(`${at}.lift`, `lift ${lift} is the ${lift ? 'out' : 'in'} lift and can't ${lift ? 'bring loads in' : 'take loads out'} at ${F}, a both lane; leave lift out`);
     }
@@ -156,7 +161,7 @@ export function checkLanes(front: unknown, g: LaneGeometry, err: (at: string, m:
 function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void {
   const A = a as unknown as Inner;
   const sim = A.sim, id = A.id, t0 = sim.time, h = A.liftSpec.handlingTime;
-  const g = { levels: A.levels, levelHeight: A.levelHeight, firstLevel: A.firstLevel, lifts: A.liftList.length, inSide: Math.sign(A.inZ) };
+  const g = { levels: A.levels, levelHeight: A.levelHeight, firstLevel: A.firstLevel, lifts: A.liftList.length, inSide: Math.sign(A.inZ), both: A.liftsBoth };
   checkLanes(specs, g, (at, m) => {
     throw new Error(`"${id}": front${at} ${m}`);
   });
@@ -342,6 +347,16 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
       A.trackFront();
     });
 
+  // the oldest store waiting (ties: the lower lane), and its lane's height
+  A.inHead = () => {
+    let r = [Infinity];
+    for (const L of lanes) {
+      const l = unclaimed(L.inQ)[0];
+      if (l && arrived.get(l)! < r[0]!) r = [arrived.get(l)!, L.height];
+    }
+    return r;
+  };
+
   A.dispatchLift = (lift) => {
     const t = sim.time, idx = A.liftList.indexOf(lift), role = A.roleOf(lift), cap = A.liftLoads, y = lift.mover.positionAt(t), part = `lift/${idx}`;
     // Inbound: the lane with the oldest waiting load (ties: the lower lane) that can go now: into the rack, or
@@ -353,10 +368,15 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
     const go = heads.find(([, l]) => (passTo.has(l) ? room(passTo.get(l)!) > 0 : A.pickInboundLevel(l)));
     // Outbound: the nearest levels with loads waiting, for the first load whose lane this lift serves and has room.
     const outLevels = role === 'in' ? [] : [...Array(A.levels).keys()].filter((lv) => unclaimed(A.outBuf[lv]!).length).sort((p, q) => Math.abs(A.levelY(p) - y) - Math.abs(A.levelY(q) - y));
-    const OUT = outLevels.map((lv) => outLane(unclaimed(A.outBuf[lv]!)[0]!)).find((M) => serves(lift, M, 'out') && room(M) > 0);
+    // both ways: the level whose load has waited longest first (ties: the nearer)
+    if (A.liftsBoth) outLevels.sort((p, q) => A.headAge(p) - A.headAge(q));
+    const outTo = outLevels.map((lv) => outLane(unclaimed(A.outBuf[lv]!)[0]!)), oi = outTo.findIndex((M) => serves(lift, M, 'out') && room(M) > 0);
+    const OUT = outTo[oi];
     const canIn = !!go, canOut = !!OUT;
     if (!canIn && !canOut) return lift.split.set(t, heads.length || outLevels.length ? 'waiting' : 'starved');
     let doOut = canOut && (!canIn || lift.preferOut);
+    // both ways: the oldest job (ties: the retrieval)
+    if (A.liftsBoth && canIn && canOut) doOut = A.headAge(outLevels[oi]!) <= arrived.get(go![1])!;
     const pick = A.policy?.lift?.({ aisle: a, lift: idx, role, height: y, canIn, canOut, infeedWaiting: lanes.reduce((s, M) => s + unclaimed(M.inQ).length, 0), outLevels: outLevels.slice(), alternate: doOut ? 'out' : 'in' }, A.context('lift'));
     if (pick === null) return lift.split.set(t, 'waiting');
     if (pick !== undefined) {

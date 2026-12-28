@@ -72,6 +72,7 @@ interface Inner {
   walledIn(load: Load, level: number): boolean;
   dispatchShuttle(sh: Shuttle, level: number): void;
   liftDone(lift: Lift): void;
+  liftOrder(): readonly Lift[];
   shuttleDone(sh: Shuttle): void;
   trackFront(): void;
   after(delay: number, fn: () => void): void;
@@ -403,7 +404,8 @@ function installBands(a: StorageAisle, s: Partial<HandlerSpec>): void {
 
   A.dispatch = () => {
     const t = sim.time;
-    for (const lift of A.liftList) {
+    // (a shuttle waiting for a lift takes the first idle one in index order)
+    for (const lift of queue.length ? A.liftList : A.liftOrder()) {
       if (!lift.active && !lift.down) A.dispatchLift(lift);
       else if (!lift.active) lift.split.set(t, 'down');
     }

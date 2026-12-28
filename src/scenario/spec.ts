@@ -170,6 +170,8 @@ export interface AisleSpec {
   /** Where a load in front of one being retrieved is moved to (since 1.4): "first" or "nearest". Default "first". */
   rehandleTo?: 'first' | 'nearest';
   lifts?: 1 | 2;
+  /** What the lifts do (since 1.5): "split" (with two lifts, an in lift and an out lift) or "both" (every lift stores and retrieves, oldest job first). Default "split". */
+  liftRoles?: 'split' | 'both';
   /** Loads per lift trip (load-handling devices × loads each). Default 1. */
   liftLoads?: number;
   bayPitch?: number;
