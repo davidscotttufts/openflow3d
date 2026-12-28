@@ -65,7 +65,10 @@ an accessor that does not fit its buffer view, a stride shorter than one
 element, a negative offset, a mode glTF does not define, a value where glTF has
 a list, an extension the file needs and the reader does not read, or a node
 whose `matrix` is not 16 finite numbers (or whose `translation`, `rotation` or
-`scale` is not 3, 4 or 3 finite numbers; the error names the node).
+`scale` is not 3, 4 or 3 finite numbers; the error names the node), or a node
+or instanced copy whose place, multiplied with the nodes above it, overflows
+the range of numbers (the error names it). A node whose instanced copies number
+0 draws nothing, and its primitives are not read.
 
 A file is also refused, before any vertex is made, when what it would make is
 too much (each with a `meshFromGlb:` reason):
@@ -76,17 +79,19 @@ too much (each with a `meshFromGlb:` reason):
 | 60 million vertices (3 × that) | a file of unshared corners at the triangle cap |
 | 250,000 instanced copies (`EXT_mesh_gpu_instancing`) in a file | a copy takes as little as 3 bytes of a file |
 | 1,000,000 primitives met in the scene | a file that names many empty primitives |
+| nodes nested more than 256 deep | the reader follows the tree down one call a level, and a deeper chain could use up its stack |
 | 192 MiB of vertices and triangles (12 bytes a vertex, 13 a triangle), or 8 times the file's size for a file over 24 MiB | the arrays are made once, at full size |
 
 The last cap is what keeps a small file from asking for much memory: a 1 MB
 file naming a 240-vertex mesh 250,000 times, as copies or as plain nodes, would
 make 60 million vertices (about 720 MB), and is refused; a file under 24 MiB
-makes at most about 8 million triangles with their vertices, under about 200 MB
-at the peak. A large site model holds its vertices in the file, so its arrays
-grow with the file: of 125 real models read to set the cap (up to 232 MB; the
-meshopt-compressed ones were left out, as `meshFromGlb` asks for them
-decompressed), the largest made 473 MiB from a 106 MB file, 4.5 times its size,
-and every one is read under the cap.
+makes at most about 8 million triangles with their vertices, 192 MiB. The cap
+bounds that output: the reader's peak memory, with each primitive's own
+triangles that it copies from, can be about 1.7 times as much. A large site
+model holds its vertices in the file, so its arrays grow with the file: of 125
+real models read to set the cap (up to 232 MB; the meshopt-compressed ones were
+left out, as `meshFromGlb` asks for them decompressed), the largest made 473 MiB
+from a 106 MB file, 4.5 times its size, and every one is read under the cap.
 
 ### Which way a triangle faces
 

@@ -245,6 +245,44 @@ describe('the GLB reader', () => {
     expect(meshFromGlb(file('copies', 25_000)).mesh.positions.length).toBe(25_000 * 240 * 3);
   }, 60_000);
 
+  it('a node with no copies makes nothing, however big its primitives', () => {
+    // A 1 MB file: 150 primitives share one strip of a million indices, on a node whose copies number 0 (or 1).
+    const L = 1_000_000;
+    const file = (copies: 0 | 1) => {
+      const at = 48 + L;
+      const bin = new Uint8Array(at + 12);
+      bin.set(new Uint8Array(new Float32Array(TRI).buffer));
+      for (let i = 0; i < L; i++) bin[48 + i] = i % 3;
+      return glb({
+        asset: { version: '2.0' },
+        extensionsUsed: ['EXT_mesh_gpu_instancing'],
+        buffers: [{ byteLength: bin.length }],
+        bufferViews: [{ byteLength: 36 }, { byteOffset: 48, byteLength: L }, { byteOffset: at, byteLength: 12 }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5121, count: L, type: 'SCALAR' }, { bufferView: 2, componentType: 5126, count: copies, type: 'VEC3' }],
+        meshes: [{ primitives: Array.from({ length: 150 }, () => ({ attributes: { POSITION: 0 }, indices: 1, mode: 5 })) }],
+        nodes: [{ mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 2 } } } }],
+        scenes: [{ nodes: [0] }],
+      }, bin);
+    };
+    const t0 = performance.now();
+    const none = meshFromGlb(file(0));
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(none.mesh.indices.length).toBe(0);
+    expect(none.parts).toEqual([]);
+    // With one copy each, they are counted, and refused before the shapes past the cap are made.
+    expect(() => meshFromGlb(file(1))).toThrow(/^meshFromGlb: the scene's meshes, with their copies, come to \d+ vertices and \d+ triangles/);
+  }, 60_000);
+
+  it('refuses a node or copy whose place overflows the range of numbers, naming it', () => {
+    expect(() => read({ nodes: [{ name: 'big', children: [1], scale: [1e200, 1, 1] }, { name: 'tri', mesh: 0, scale: [1e200, 1, 1] }] })).toThrow(
+      'meshFromGlb: node 1 ("tri") is placed beyond the range of numbers (its place, with the nodes above it, overflows)',
+    );
+    const extra = [3e38, 1, 1];
+    const copy = { mesh: 0, scale: [1e300, 1, 1], extensions: { EXT_mesh_gpu_instancing: { attributes: { SCALE: 1 } } } };
+    const accessors = [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5126, count: 1, type: 'VEC3' }];
+    expect(() => read({ nodes: [copy], accessors, bufferViews: [{ byteLength: 36 }, { byteOffset: 36, byteLength: 12 }] }, extra)).toThrow(/^meshFromGlb: node 0 instance 0 is placed beyond the range of numbers/);
+  });
+
   it('refuses a node whose matrix, translation, rotation or scale is not numbers, naming the node', () => {
     const at = (node: Record<string, unknown>) => () => read({ nodes: [{ name: 'tri', mesh: 0, ...node }] });
     expect(at({ matrix: Array(16).fill('a') })).toThrow(/^meshFromGlb: node 0 \("tri"\) has matrix \["a","a",.*; it must be 16 finite numbers$/);
