@@ -109,7 +109,8 @@ const MAX_COPIES = 250_000;
 /**
  * The vertices and triangles one file may make, in bytes (12 a vertex, 13 a triangle with its two-sidedness): 192 MiB
  * (about 8 million triangles with their vertices), or 8 times the file's own size for a bigger file. The arrays are
- * made once, at their full size, so a small file that names one mesh many times stays under about 200 MB, and a
+ * made once, at their full size, so the output of a small file that names one mesh many times stays under 192 MiB
+ * (its peak memory, with the shapes it is built from, about 1.7 times that), and a
  * large site model, whose vertices are in the file, still reads: the largest of 125 real models made 4.5 times its
  * file's size (docs/fit.md).
  */
@@ -228,7 +229,14 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
     copied += count;
     if (copied > MAX_COPIES) throw new RangeError(`${where}: node ${ni} brings the instanced copies to ${copied}; at most ${MAX_COPIES} in a file`);
     const row = (a: typeof t, i: number, w: number) => (a ? Array.from({ length: w }, (_, k) => a.get(i, k)) : undefined);
-    return { count, at: (i) => mul(m, trs(row(t, i, 3), row(r, i, 4), row(s, i, 3))) };
+    return {
+      count,
+      at: (i) => {
+        const place = mul(m, trs(row(t, i, 3), row(r, i, 4), row(s, i, 3)));
+        if (!place.every(Number.isFinite)) fail(`node ${ni} instance ${i} is placed beyond the range of numbers (its place, with the nodes above it, overflows)`);
+        return place;
+      },
+    };
   };
 
   // First everything is counted and checked; the triangles are written once, into arrays of the right size.
@@ -273,6 +281,10 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
       const bytes = 12 * vertices + 13 * triangles;
       if (bytes > outputCap)
         throw new RangeError(`${where}: the scene's meshes, with their copies, come to ${vertices} vertices and ${triangles} triangles (${Math.ceil(bytes / 2 ** 20)} MiB); a file may make at most ${MAX_OUTPUT_BYTES / 2 ** 20} MiB of them, or ${MAX_OUTPUT_PER_FILE_BYTE} times its own size (here ${Math.floor(outputCap / 2 ** 20)} MiB)`);
+      // A node with no copies (an instance accessor of count 0) draws nothing: its primitives are not built, so
+      // nothing is made that the count above leaves out. Every array built below is at most what that count
+      // added for this primitive (it has a copy at least), so the cap bounds it too.
+      if (!places.count) return;
       let shape = shapes.get(prim);
       if (!shape) {
         const local = new Float32Array(pos.count * 3);
@@ -289,8 +301,8 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
         shape = { local, tri, twoSided: prim.material !== undefined && g.materials?.[prim.material]?.doubleSided === true };
         shapes.set(prim, shape);
       }
-      anyTwoSided ||= shape.twoSided && count > 0 && places.count > 0;
-      if (pos.count && places.count) jobs.push({ shape, places });
+      anyTwoSided ||= shape.twoSided && count > 0;
+      if (pos.count) jobs.push({ shape, places });
     });
     if (triangles > first) parts.push({ name: typeof n.name === 'string' ? n.name.slice(0, maxName) : '', first, count: triangles - first });
   };
@@ -323,6 +335,8 @@ export function readGlbTriangles(data: Uint8Array, root: M4, maxTriangles: numbe
     numbers('rotation', 4);
     numbers('scale', 3);
     const m = mul(above, n.matrix ? n.matrix : trs(n.translation, n.rotation, n.scale));
+    // Finite numbers can still multiply past the largest number: that would put Infinity or NaN in every vertex below.
+    if (!m.every(Number.isFinite)) fail(`node ${ni}${typeof n.name === 'string' ? ` (${shown(n.name)})` : ''} is placed beyond the range of numbers (its place, with the nodes above it, overflows)`);
     if (n.mesh !== undefined) addMesh(n, ni, m);
     for (const c of list(n.children, `node ${ni} children`)) walk(c, m, depth + 1);
   };

@@ -310,6 +310,7 @@
     "./dist/bundle/index.js",
     "./dist/network/index.js",
     "./dist/plan/index.js",
+    "./dist/cinema/index.js",
     "./dist/standalone/*",
     "./src/core/policies.ts",
     "./src/core/learned.ts",
@@ -348,7 +349,8 @@
     "./src/assistant/react/index.ts",
     "./src/bundle/index.ts",
     "./src/network/index.ts",
-    "./src/plan/index.ts"
+    "./src/plan/index.ts",
+    "./src/cinema/index.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",

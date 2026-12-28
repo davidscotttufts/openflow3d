@@ -5,6 +5,8 @@
 // render quality presets, put on a FlowView with `attachCinema` or from a JSON
 // cinema script. Not part of openflow3d.js; pages built with --cinema use
 // scene-cinema.js.
+// recordTargets and the dock loader build scenarios: the aisle's stages and lift groups register on import.
+import '../core/aisle-stages.js';
 export {
   CameraPath,
   tour,

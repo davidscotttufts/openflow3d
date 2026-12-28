@@ -53,6 +53,7 @@ const ENTRIES: Array<[entry: string, name: string | null, run?: (e: any, s: any)
   ['./compose', 'composeScenario'],
   // A brick holds nodes only (no liftGroups): its fragment is checked as a scenario's nodes are.
   ['./library', 'validateBrick', (e, s) => expect(e.validateBrick({ id: 'b', version: '1.0.0', title: 'B', category: 'conveyor', params: { type: 'object', properties: {} }, ports: [], models: [], fragment: { compose: 1, kind: 'fragment', name: 'B', nodes: s.nodes, ports: {} } })).toEqual([])],
+  ['./cinema', 'recordTargets', (e, s) => expect(typeof e.recordTargets(s, [], { until: 10 })).toBe('function')],
   ['./plan', 'recordPlan', (e, s) => expect(e.recordPlan(s, { from: 0, to: 10, sampleEvery: 1 }).times).toHaveLength(11)],
 ];
 const entries = ENTRIES.map(([name]) => [name, fileOf(name)] as const);
@@ -88,6 +89,24 @@ it.skipIf(!distFresh()).each(ENTRIES)('%s: one name bundled by Vite (%s) keeps t
   const e = await mod(`data:text/javascript;base64,${Buffer.from(code2).toString('base64')}`);
   for (const [, s] of scenarios) await run(e, s);
 }, 60_000);
+
+// esbuild reads "sideEffects" too: one name from each entry keeps the modules.
+it.skipIf(!distFresh())('one name from each entry, bundled by esbuild, keeps the modules', async () => {
+  const { build } = await mod('esbuild');
+  const missing: string[] = [];
+  for (const [entry, name] of ENTRIES) {
+    const file = JSON.stringify(fileOf(entry));
+    const out = await build({
+      stdin: { contents: name === null ? `import ${file};` : `export { ${name} } from ${file};`, resolveDir: root, loader: 'js' },
+      bundle: true, write: false, format: 'esm', platform: 'neutral', treeShaking: true, metafile: true, logLevel: 'silent',
+      packages: 'external',
+    });
+    const kept = Object.values(out.metafile.outputs as Record<string, { inputs: Record<string, { bytesInOutput: number }> }>)
+      .flatMap((o) => Object.entries(o.inputs).filter(([, i]) => i.bytesInOutput > 0).map(([f]) => f.replace(/^dist\//, '')));
+    for (const m of REGISTER) if (!kept.includes(m)) missing.push(`${entry}: ${m}`);
+  }
+  expect(missing).toEqual([]);
+}, 120_000);
 
 it.skipIf(!distFresh())('one name from an entry, bundled by Vite, reads an aisle with front lanes', async () => {
   const scenario = JSON.parse(readFileSync(`${root}docs/cookbook/storage-aisle-lanes.json`, 'utf8'));
