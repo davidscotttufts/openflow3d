@@ -88,6 +88,7 @@ export class CinemaSky {
     this.group.name = 'cinema-sky';
     this.clouds = opts.clouds ?? false;
     this.bounds = opts.bounds;
+    this.checkLamps(spec);
     if (opts.dome ?? true) {
       const geo = new SphereGeometry(1, 48, 24);
       geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(geo.attributes.position!.count * 3), 3));
@@ -111,6 +112,7 @@ export class CinemaSky {
 
   /** Change the sky's spec (hour, weather...). */
   setSpec(spec: EnvironmentSpec): void {
+    this.checkLamps(spec);
     this.spec = spec;
     this.lastKey = '';
   }
@@ -182,6 +184,12 @@ export class CinemaSky {
     (pool!.material as MeshBasicMaterial).opacity = on;
     for (const o of [pool!, ...L.lights]) o.visible = on > 0;
     for (const p of L.lights) p.intensity = L.power * on;
+  }
+
+  /** Lamps need somewhere to stand: say so when the spec is set, not on a later frame. */
+  private checkLamps(spec: EnvironmentSpec): void {
+    const l = spec.lamps;
+    if (l && !(l !== true && l.at?.length) && !this.bounds) throw new RangeError('CinemaSky: lamps need `at` or the `bounds` option');
   }
 
   private makeLamps(l: LampsSpec): NonNullable<CinemaSky['lamps']> {

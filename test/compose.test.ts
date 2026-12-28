@@ -499,6 +499,17 @@ describe('lift groups in fragments', () => {
     expect('liftGroups' in (composeScenario(exampleSite(), { load }) as Loose)).toBe(false);
   });
 
+  it('rename a KPI on one member of a group, member and all', () => {
+    const kpis = [{ name: 'To b', count: 'down.assigned.lift-b.L2.in' }];
+    const scenario = composeScenario(siteWith({ lifts: twoLifts({ kpis }) }, [{ id: 'a', fragment: 'lifts' }])) as Loose;
+    expect(scenario.kpis).toEqual([{ name: 'a: To b', count: 'a:down.assigned.a:lift-b.L2.in' }]);
+    expect(validateScenario(scenario)).toEqual([]);
+    const sim = new Simulation({ seed: 1 });
+    buildScenario(sim, scenario as never);
+    sim.run(300);
+    expect(sim.metrics.count('a:down.assigned.a:lift-b.L2.in')).toBeGreaterThan(0);
+  });
+
   it('share the traffic in the composed run as in the scenario written by hand', () => {
     const shares = (rule: string) => {
       const scenario = composeScenario(siteWith({ lifts: twoLifts() }, [{ id: 'a', fragment: 'lifts' }])) as Loose;

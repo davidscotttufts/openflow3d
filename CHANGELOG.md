@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Fixes from grading round 21** (no simulation result changes for scenarios that already ran): a KPI on one member of a fragment's lift group (`"down.assigned.lift-b.L2.in"`) now has the member renamed too once the fragment is placed, so it reads the counter the run records instead of 0; `sky.lamps` round a plant with a `building` stand outside the walls, not inside the hall; `CinemaSky` says a lamp spec has nowhere to stand when the spec is set (constructor or `setSpec`), not on a later frame; the `SkyState.lamps` comment says they come on as the sun nears the horizon, as the docs do. `test/compose.test.ts`, `test/cinema-lamps.test.ts`.
+
 ### Changes
 
 - **Storage aisles: level buffers in the rack line (`bufferBeside`)** (an optional addition to `StorageAisleOptions` and the scenario format; nothing changes without it). `bufferBeside: 0.85` stands each level's in- and out-buffer conveyors 0.85 m either side of the aisle's centre, as on a Stingray-type rack: the shuttle stops opposite the in-buffer's front place and pulls the load straight across onto its deck, and sets a retrieved load straight across onto the out-buffer, which carries it along to the lift. A lift sets loads down at the buffer's entry end, and the buffer carries them forward at conveyor speed. New: `aisle.bufferZ`, `aisle.inBufferPlace(i)` and `aisle.outBufferPlace(i)` (places in the aisle's frame). The 3D view draws the buffers where they stand.

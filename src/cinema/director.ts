@@ -101,8 +101,10 @@ export class Cinema {
     this.lookSpec = opts.look ? (opts.look === true ? {} : opts.look) : null;
     if (this.lookSpec) lookAt(this.lookSpec, 0);
     const sky = opts.sky ?? (this.lookSpec ? {} : null);
-    // Lamps without points stand round what the view draws.
+    // Lamps without points stand round what the view draws, and outside a building's walls.
     const box = sky?.lamps ? new Box3().setFromObject(view.equipment) : null;
+    const hall = box && view.scene.getObjectByName('building');
+    if (hall) box!.expandByObject(hall);
     const bounds = box && !box.isEmpty() ? { x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z } : null;
     this.sky = sky ? new CinemaSky(sky, view.scene, { ...(this.lookSpec ? { clouds: true, size: 260 } : {}), bounds, ...opts.skyOptions }) : null;
     if (opts.quality) this.setQuality(opts.quality);

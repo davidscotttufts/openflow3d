@@ -548,7 +548,10 @@ function place(x: Expanded, prefix: string, at: Placement): void {
       if (typeof v !== 'string') continue;
       let best = '';
       for (const id of [...ids, ...groups]) if (v.startsWith(`${id}.`) && id.length > best.length) best = id;
-      if (best) k[kind] = `${prefix}${SEPARATOR}${v}`;
+      // A group's counter for one member ("<group>.assigned.<lift>.L2.in"): the member is renamed too.
+      const each = `${best}.assigned.`;
+      if (best && groups.includes(best) && v.startsWith(each)) k[kind] = `${prefix}${SEPARATOR}${each}${ren(v.slice(each.length))}`;
+      else if (best) k[kind] = `${prefix}${SEPARATOR}${v}`;
     }
   }
   for (const e of x.equipment) if (typeof e.node === 'string') e.node = ren(e.node);
