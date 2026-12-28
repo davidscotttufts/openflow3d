@@ -41,6 +41,7 @@ interface Inner {
   inZ: number;
   bufferCapacity: number;
   queueCapacity: number;
+  readyAt: WeakMap<Load, number>;
   shuttleSpec: HandlerSpec;
   policy: StoragePolicy | null;
   opts: StorageAisleOptions;
@@ -309,6 +310,7 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
               buf.push(load);
               A.spot.set(load, { k: 'outBuffer', level });
             }, [load]);
+            A.readyAt.set(load, A.sim.time);
             A.retrievedBy[level]!++;
             sim.metrics.stat(`${id}.rehandlesPerRetrieval`).add(moved);
             A.shuttleDone(sh);

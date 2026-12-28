@@ -27,6 +27,7 @@ export {
   type AisleFrontLane,
   type AisleShuttleBand,
   type AisleShuttleState,
+  type AisleLiftRoles,
 } from './equipment/storage.js';
 export {
   AISLE_WORK_THRESHOLD,

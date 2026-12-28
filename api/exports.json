@@ -6,6 +6,7 @@
     "AisleFrontLane": "interface",
     "AisleGroup": "type",
     "AisleGroupLimits": "interface",
+    "AisleLiftRoles": "type",
     "AisleLimits": "interface",
     "AisleMemberLimits": "interface",
     "AisleRates": "interface",

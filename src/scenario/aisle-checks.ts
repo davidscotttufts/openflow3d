@@ -7,7 +7,7 @@
  * when it is loaded; without it a scenario with front lanes is reported as not runnable in this script.
  */
 export const frontLaneCheck: {
-  fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number }, err: (at: string, m: string) => void) => void;
+  fn?: (front: unknown, g: { levels: number; levelHeight: number; firstLevel: number; lifts: number; inSide: number; both?: boolean }, err: (at: string, m: string) => void) => void;
   /** The checks of banded shuttles' fields (`shuttle.levels`, `bands`, `change`, `changeTime`), set by src/core/equipment/storage-bands.ts. */
   bands?: (shuttle: Record<string, unknown>, levels: number, err: (at: string, m: string) => void) => void;
   /**
