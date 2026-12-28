@@ -13,5 +13,5 @@ export { clampedJoints, evaluateRig, jointValues } from './evaluate.js';
 export type { EvaluateRigOptions, RigClamp, RigJointPose, RigPose } from './evaluate.js';
 export { axisAngle, composeTransforms, mulQuat, rotate } from './math.js';
 export type { RigTransform } from './math.js';
-export { RIG_EQUIPMENT_SIGNALS, equipmentSignals, simulationSignals } from './signals.js';
+export { RIG_EQUIPMENT_SIGNALS, RIG_ESTIMATED_SIGNALS, type PoseSignals, equipmentSignals, estimatedSignals, poseSignals, simulationSignals } from './signals.js';
 export { rigJsonSchema } from './schema.js';
