@@ -346,7 +346,7 @@ retrieves, as the two lifts of a real aisle do between floors. Left out, the ais
   script, every worker script and the 3D view work the same.
 - **When it helps.** With a balanced load in and out, a lift that has just set a load down on a level can take a load
   out of the rack on its way back instead of returning empty, so a lift-bound aisle does more in an hour: the
-  cookbook aisle below picks 488 lines an hour against 453 with `"split"`. With only stores (or only retrievals),
+  cookbook aisle below picks 492 lines an hour against 453 with `"split"`. With only stores (or only retrievals),
   the second lift takes half that work instead of standing idle.
 - **Checks.** The validator and the aisle refuse a value other than `"split"` or `"both"`
   (`nodes[0].liftRoles: must be "split" or "both"`).

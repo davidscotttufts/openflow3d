@@ -6,6 +6,7 @@
 // DirectionalLight named "sun" and the first HemisphereLight.
 import {
   BackSide,
+  BufferAttribute,
   BufferGeometry,
   Color,
   type DirectionalLight,
@@ -84,7 +85,8 @@ export class CinemaSky {
     } else this.dome = null;
     this.rainPos = new Float32Array(this.drops * 6);
     const rg = new BufferGeometry();
-    rg.setAttribute('position', new Float32BufferAttribute(this.rainPos, 3));
+    // BufferAttribute, not Float32BufferAttribute: that one copies the array, and the drops placed in ours were never drawn.
+    rg.setAttribute('position', new BufferAttribute(this.rainPos, 3));
     this.rain = new LineSegments(rg, new LineBasicMaterial({ color: 0xc4d0dc, transparent: true, opacity: 0.5, depthWrite: false }));
     this.rain.name = 'rain';
     this.rain.frustumCulled = false;

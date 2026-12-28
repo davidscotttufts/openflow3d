@@ -17,6 +17,10 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
+## After the 1.5.1 release
+
+- [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.1 (`npm dist-tag add openflow3d@1.5.1 next`, needs an npm login) or remove it
+
 ## After the 1.5.0 release
 
 - [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.0 (`npm dist-tag add openflow3d@1.5.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.4.0 and 1.3.0 items below
@@ -25,6 +29,9 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 - [ ] Older `meshFromGlb` messages can still print "undefined" or "NaN" for a missing or bad value; make them name the field and the value as the new ones do
 - [ ] `openflow3d-editor.js` is at its budget (30.0 of 30 KiB): the next editor change needs a smaller editor or a raise approved by the maintainer
 - [ ] The bundler fix (`sideEffects` and the entries that register the storage-aisle modules) is tested with Vite and esbuild only: add Rollup to `test/bundle-entries.test.ts`
+- [ ] Storage aisles: with an in-feed queue longer than one, loads moving up the queue still pass under a lifted load before it is clear (as before #409); pallets in a short in-feed queue overlap the same way
+- [ ] Storage aisles: loads going out can overlap at a level's out-buffer while a lift takes one off it, and while a lift carries a load from the in-feed across to the far lift (about 800 samples in 600 s in `test/storage-front.test.ts`'s retrieving runs); give them the same clearance rule
+- [ ] Films outdoors: lamps for a plant with no building round it (at night it is black), and a darker rain colour by day (asked by the OpenFlow3D Studio session)
 
 ## After the 1.4.0 release (the maintainer)
 
