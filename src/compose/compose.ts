@@ -24,11 +24,11 @@ const SENT_AT = /\.(dest|route\[\d+\])(\[\d+\])?$/;
 /**
  * A reference to a node of the whole site: "/" and the node's composed id
  * ("/pack:bench", "/cell:line:bench", "/bench" for one of the site's own).
- * Read only where a load is sent (`dest`, an entry of a `dest` list, a stop of a `route`) and
- * where orders are released (`release.from`, `release.to`): tracks still
- * join only through ports.
+ * Read only where a load is sent (`dest`, an entry of a `dest` list, a stop of a `route`),
+ * where orders are released (`release.from`, `release.to`) and among a lift group's `members`:
+ * tracks still join only through ports.
  */
-const SITE_REF_AT = /(\.(dest|route\[\d+\])(\[\d+\])?|(^|\.)release\.(from|to)\[\d+\])$/;
+const SITE_REF_AT = /(\.(dest|route\[\d+\])(\[\d+\])?|(^|\.)(release\.(from|to)|liftGroups\[\d+\]\.members)\[\d+\])$/;
 /** What follows the "/": placed fragments' ids joined by ":", then a node's id, which holds no "/" and no ":". */
 const isComposedId = (v: string): boolean => {
   const parts = v.split(SEPARATOR);
@@ -36,7 +36,7 @@ const isComposedId = (v: string): boolean => {
   return node !== '' && node === node.trim() && !node.includes('/') && parts.every((part) => NAME.test(part));
 };
 
-const PART_KEYS = ['nodes', 'demand', 'failures', 'kpis', 'equipment', 'use', 'connect'];
+const PART_KEYS = ['nodes', 'demand', 'failures', 'kpis', 'equipment', 'liftGroups', 'use', 'connect'];
 const KEYS = {
   site: ['$schema', 'compose', 'kind', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'fragments', 'tolerance', ...PART_KEYS],
   fragment: ['$schema', 'compose', 'kind', 'name', 'description', 'ports', ...PART_KEYS],
@@ -85,9 +85,15 @@ export function validateComposeFile(input: unknown): ComposeIssue[] {
   const kind = f.kind;
   for (const k of Object.keys(f)) if (!KEYS[kind].includes(k)) err(`$.${k}`, `unknown field for a ${kind}${suggest(k, KEYS[kind])}${k === 'version' ? ' (version belongs to the composed scenario; a compose file has "compose": 1)' : ''}`);
   for (const k of ['name', 'description', '$schema']) if (f[k] !== undefined && typeof f[k] !== 'string') err(`$.${k}`, 'must be a string');
-  for (const k of ['nodes', 'demand', 'failures', 'kpis', 'equipment']) {
+  for (const k of ['nodes', 'demand', 'failures', 'kpis', 'equipment', 'liftGroups']) {
     if (f[k] === undefined) continue;
-    if (!Array.isArray(f[k])) err(`$.${k}`, 'must be a list');
+    if (!Array.isArray(f[k])) err(`$.${k}`, k === 'liftGroups' ? 'must be a list of { id, members, rule? }' : 'must be a list');
+    else if (k === 'liftGroups')
+      (f[k] as unknown[]).forEach((g, i) => {
+        if (!isObj(g)) return err(`liftGroups[${i}]`, 'must be { id, members, rule? }');
+        if (typeof g.id === 'string' && g.id.includes(SEPARATOR)) err(`liftGroups[${i}].id`, `must not contain "${SEPARATOR}": it separates a placed fragment's id from the ids inside it`);
+        if (g.members !== undefined && !Array.isArray(g.members)) err(`liftGroups[${i}].members`, 'must be a list of in ends, "<lift>.L<k>.in" or "<aisle>.F<k>.in"');
+      });
     else if (k === 'nodes')
       (f[k] as unknown[]).forEach((n, i) => {
         if (!isObj(n)) return err(`nodes[${i}]`, 'must be an object');
@@ -171,6 +177,9 @@ interface Expanded {
   failures: Obj[];
   kpis: Obj[];
   equipment: Obj[];
+  liftGroups: Obj[];
+  /** For each lift group, the file path it came from ("fragments.cell.liftGroups[0]"). */
+  groupsFrom: string[];
 }
 
 const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
@@ -233,7 +242,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   const siteRefs: { ref: string; path: string }[] = [];
   const expand = (part: FragmentSpec | SiteSpec, at: string, chain: string[]): Expanded | null => {
     const pre = (p: string) => (at ? `${at}.${p}` : p);
-    const out: Expanded = { nodes: [], from: [], demand: [], failures: [], kpis: [], equipment: [] };
+    const out: Expanded = { nodes: [], from: [], demand: [], failures: [], kpis: [], equipment: [], liftGroups: [], groupsFrom: [] };
     const before = issues.length;
 
     // Own nodes and the ids they bring.
@@ -252,6 +261,10 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
     if (issues.length > before) return null;
     nodeCount += out.nodes.length;
     for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) out[k].push(...((clone(part[k]) ?? []) as unknown as Obj[]));
+    (part.liftGroups ?? []).forEach((g, i) => {
+      out.liftGroups.push(clone(g) as unknown as Obj);
+      out.groupsFrom.push(pre(`liftGroups[${i}]`));
+    });
 
     // Placed fragments.
     const placed = new Map<string, { frag: FragmentSpec; name: string; index: number }>();
@@ -300,6 +313,8 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       out.nodes.push(...inner.nodes);
       out.from.push(...inner.from);
       for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) out[k].push(...inner[k]);
+      out.liftGroups.push(...inner.liftGroups);
+      out.groupsFrom.push(...inner.groupsFrom);
     }
     if (stop) return null;
 
@@ -419,12 +434,12 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
         if (v.startsWith('/')) {
           // "/id" where a load is sent or an order released: a node of the whole site, checked once it is composed.
           if (v.length > MAX_SITE_REF + 1) err(path, `"${v.slice(0, 40)}…" is ${v.length - 1} characters after the "/": a node's id in the composed site is at most ${MAX_SITE_REF}`);
-          else if (!SITE_REF_AT.test(path)) err(path, `"${v}" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports`);
+          else if (!SITE_REF_AT.test(path)) err(path, `"${v}" starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route"), orders are released ("release.from", "release.to") or lifts share traffic ("liftGroups" members). A fragment reaches other tracks through its ports`);
           else if (!isComposedId(v.slice(1))) err(path, `"${v}" must be "/" and a node's id in the composed site, like "/pack:bench": the ids of the placed fragments joined by ":", then the node's id`);
           else siteRefs.push({ ref: v, path });
           return v;
         }
-        // A composed id ("c:st") where a load is sent or orders released: the site-wide form starts with "/".
+        // A composed id ("c:st") where a load is sent, orders released or lifts grouped: the site-wide form starts with "/".
         if (!ids.has(v) && v.includes(':') && SITE_REF_AT.test(path) && isComposedId(v))
           err(path, `unknown node "${v}" in fragment "${name}": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/${v}"?)`);
         else if (!ids.has(v)) err(path, `unknown node "${v}" in fragment "${name}"${suggest(v, ids.keys())}; a fragment names only its own nodes, and reaches others through its ports`);
@@ -440,6 +455,10 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
       out.failures.slice(0, own('failures')).forEach((x, i) => typeof x.target === 'string' && local(x.target.split('/')[0]!, pre(`failures[${i}].target`)));
       out.kpis.slice(0, own('kpis')).forEach((x, i) => typeof x.utilisation === 'string' && local(x.utilisation.split('/')[0]!, pre(`kpis[${i}].utilisation`)));
       out.equipment.slice(0, own('equipment')).forEach((x, i) => typeof x.node === 'string' && local(x.node, pre(`equipment[${i}].node`)));
+      // A lift group's members: its own in ends, or "/id" for an in end of the whole site.
+      out.liftGroups.slice(0, (part.liftGroups ?? []).length).forEach((g, i) => {
+        if (Array.isArray(g.members)) g.members.forEach((m, j) => typeof m === 'string' && local(m, pre(`liftGroups[${i}].members[${j}]`)));
+      });
     }
     return issues.length === before ? out : null;
   };
@@ -452,6 +471,7 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   for (const k of ['name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams'] as const) if (s[k] !== undefined) scenario[k] = s[k];
   scenario.nodes = top.nodes;
   for (const k of ['demand', 'failures', 'kpis', 'equipment'] as const) if (top[k].length || s[k] !== undefined) scenario[k] = top[k];
+  if (top.liftGroups.length || s.liftGroups !== undefined) scenario.liftGroups = top.liftGroups;
 
   // "/id" in a destination or a release names a node of the whole site: now there is one, it is a plain id.
   // A fragment's "/id" that names nothing is reported first, with the fragment's own field.
@@ -471,14 +491,17 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
     const r = d.release;
     if (isObj(r)) for (const k of ['from', 'to']) if (Array.isArray(r[k])) r[k] = (r[k] as unknown[]).map((v, j) => (typeof v === 'string' ? whole(v, `release.${k}[${j}]`) : v));
   }
+  top.liftGroups.forEach((g, i) => {
+    if (Array.isArray(g.members)) g.members = g.members.map((v, j) => (typeof v === 'string' ? whole(v, `liftGroups[${i}].members[${j}]`) : v));
+  });
 
   const found = validateScenario(scenario);
   if (found.length) {
-    // Say which file a node came from: "nodes[7].output … (from fragments.cell.nodes[2])".
+    // Say which file a node or a lift group came from: "nodes[7].output … (from fragments.cell.nodes[2])".
     throw new ComposeError(
       found.map((i) => {
-        const m = /^nodes\[(\d+)\]/.exec(i.path);
-        const from = m ? top.from[Number(m[1])] : undefined;
+        const m = /^(nodes|liftGroups)\[(\d+)\]/.exec(i.path);
+        const from = m ? (m[1] === 'nodes' ? top.from : top.groupsFrom)[Number(m[2])] : undefined;
         return { path: `composed scenario: ${i.path}`, message: `${i.message}${from ? ` (from ${from})` : ''}` };
       }),
     );
@@ -498,6 +521,8 @@ function place(x: Expanded, prefix: string, at: Placement): void {
     for (const pid of portIds(n)) ids.add(pid);
   }
   const ren = (v: string) => (ids.has(v) ? `${prefix}${SEPARATOR}${v}` : v);
+  /** Lift group ids: their counters ("<group>.assigned") are renamed in KPIs as a node's are. */
+  const groups = x.liftGroups.flatMap((g) => (typeof g.id === 'string' ? [g.id] : []));
   for (const n of x.nodes) {
     renameOwn(n, ren);
     nodeRefs(n, '', ren);
@@ -522,9 +547,13 @@ function place(x: Expanded, prefix: string, at: Placement): void {
       const v = k[kind];
       if (typeof v !== 'string') continue;
       let best = '';
-      for (const id of ids) if (v.startsWith(`${id}.`) && id.length > best.length) best = id;
+      for (const id of [...ids, ...groups]) if (v.startsWith(`${id}.`) && id.length > best.length) best = id;
       if (best) k[kind] = `${prefix}${SEPARATOR}${v}`;
     }
   }
   for (const e of x.equipment) if (typeof e.node === 'string') e.node = ren(e.node);
+  for (const g of x.liftGroups) {
+    if (typeof g.id === 'string') g.id = `${prefix}${SEPARATOR}${g.id}`;
+    if (Array.isArray(g.members)) g.members = g.members.map((v) => (typeof v === 'string' ? ren(v) : v));
+  }
 }

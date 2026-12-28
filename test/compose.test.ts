@@ -438,7 +438,7 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
   });
 
   it('is read nowhere else: exits, outputs, failures, KPIs and equipment name the fragment\'s own nodes', () => {
-    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports';
+    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route"), orders are released ("release.from", "release.to") or lifts share traffic ("liftGroups" members). A fragment reaches other tracks through its ports';
     const exit = site();
     exit.fragments.feed.nodes[1].exits = ['/end:belt'];
     expect(messages(exit)).toEqual([`fragments.feed.nodes[1].exits[0]: "/end:belt" ${where}`]);
@@ -464,5 +464,94 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     // Written by the build before "/id" was read (the same call, the same files).
     const before = readFileSync(new URL('./fixtures/compose/site-composed.json', import.meta.url), 'utf8');
     expect(`${JSON.stringify(composeScenario(exampleSite(), { load }), null, 2)}\n`).toBe(before);
+  });
+});
+
+describe('lift groups in fragments', () => {
+  /** The lift-groups cookbook as a fragment: two lifts sharing the traffic down, its group "down" and KPIs. */
+  const twoLifts = (more: Loose = {}): Loose => {
+    const c = read('docs/cookbook/lift-groups.json');
+    return { compose: 1, kind: 'fragment', nodes: c.nodes, kpis: c.kpis, liftGroups: c.liftGroups, ...more };
+  };
+  const siteWith = (fragments: Loose, use: Loose[], more: Loose = {}): Loose => ({ compose: 1, kind: 'site', seed: 1, duration: 3600, fragments, use, ...more });
+  const messages = (s: Loose) => problems(s).map((i) => `${i.path}: ${i.message}`);
+
+  it('come into the site with the instance in front of their ids, members and counters', () => {
+    const scenario = composeScenario(siteWith({ lifts: twoLifts() }, [{ id: 'a', fragment: 'lifts' }, { id: 'b', fragment: 'lifts', at: [0, 0, 20] }])) as Loose;
+    expect(scenario.liftGroups).toEqual([
+      { id: 'a:down', members: ['a:lift-a.L2.in', 'a:lift-b.L2.in'], rule: 'shortestQueue' },
+      { id: 'b:down', members: ['b:lift-a.L2.in', 'b:lift-b.L2.in'], rule: 'shortestQueue' },
+    ]);
+    // A KPI on the group's counters follows the group, as one on a node's does.
+    expect(scenario.kpis.filter((k: Loose) => k.name.startsWith('a: '))).toEqual([
+      { name: 'a: Shipped', count: 'a:ship.consumed' },
+      { name: 'a: Lift a', utilisation: 'a:lift-a' },
+      { name: 'a: Lift b', utilisation: 'a:lift-b' },
+      { name: 'a: Given to the group', count: 'a:down.assigned' },
+      { name: 'a: Wait for the carriage, s', mean: 'a:down.wait' },
+    ]);
+    expect(validateScenario(scenario)).toEqual([]);
+    // Placed inside another fragment: the whole chain.
+    const nested = composeScenario(siteWith({ lifts: twoLifts(), hall: { compose: 1, kind: 'fragment', use: [{ id: 'in', fragment: 'lifts' }] } }, [{ id: 'h', fragment: 'hall' }])) as Loose;
+    expect(nested.liftGroups).toEqual([{ id: 'h:in:down', members: ['h:in:lift-a.L2.in', 'h:in:lift-b.L2.in'], rule: 'shortestQueue' }]);
+    expect(nested.kpis.find((k: Loose) => k.mean)).toEqual({ name: 'h: in: Wait for the carriage, s', mean: 'h:in:down.wait' });
+    // A site without groups composes as before: no liftGroups key.
+    expect('liftGroups' in (composeScenario(exampleSite(), { load }) as Loose)).toBe(false);
+  });
+
+  it('share the traffic in the composed run as in the scenario written by hand', () => {
+    const shares = (rule: string) => {
+      const scenario = composeScenario(siteWith({ lifts: twoLifts() }, [{ id: 'a', fragment: 'lifts' }])) as Loose;
+      scenario.liftGroups[0].rule = rule;
+      const sim = new Simulation({ seed: 1 });
+      buildScenario(sim, scenario as never);
+      sim.run(300);
+      return { given: sim.metrics.count('a:down.assigned'), toB: sim.metrics.count('a:down.assigned.a:lift-b.L2.in') };
+    };
+    const shared = shares('shortestQueue');
+    expect(shared.given).toBeGreaterThan(0);
+    expect(shared.toB).toBeGreaterThan(0);
+    expect(shares('nearest').toB).toBe(0);
+  });
+
+  it('a fragment\'s member may name an in end of the whole site as "/id"; a site names them by their composed ids', () => {
+    const plain = twoLifts();
+    delete plain.liftGroups;
+    const group = (members: string[]) => ({ compose: 1, kind: 'fragment', liftGroups: [{ id: 'share', members }] });
+    const s = siteWith({ lifts: plain, g: group(['/a:lift-a.L2.in', '/a:lift-b.L2.in']) }, [{ id: 'a', fragment: 'lifts' }, { id: 'g', fragment: 'g' }]);
+    expect((composeScenario(s) as Loose).liftGroups).toEqual([{ id: 'g:share', members: ['a:lift-a.L2.in', 'a:lift-b.L2.in'] }]);
+    const own = siteWith({ lifts: plain }, [{ id: 'a', fragment: 'lifts' }], { liftGroups: [{ id: 'share', members: ['a:lift-a.L2.in', '/a:lift-b.L2.in'] }] });
+    expect((composeScenario(own) as Loose).liftGroups).toEqual([{ id: 'share', members: ['a:lift-a.L2.in', 'a:lift-b.L2.in'] }]);
+    // A composed id written without the "/": the hint, as for a route.
+    s.fragments.g = group(['a:lift-a.L2.in', '/a:lift-b.L2.in']);
+    expect(messages(s)).toEqual(['fragments.g.liftGroups[0].members[0]: unknown node "a:lift-a.L2.in" in fragment "g": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/a:lift-a.L2.in"?)']);
+    // A "/id" the site does not have, with the closest it does.
+    s.fragments.g = group(['/a:lift-a.L2.in', '/a:lift-b.L2.ni']);
+    expect(messages(s)).toEqual(['fragments.g.liftGroups[0].members[1]: "/a:lift-b.L2.ni" names a node the composed site does not have (did you mean "/a:lift-b.L2.in"?)']);
+    // A fragment's own member that it does not have.
+    const typo = twoLifts();
+    typo.liftGroups = [{ id: 'down', members: ['lift-a.L2.in', 'lift-c.L2.in'] }];
+    expect(messages(siteWith({ lifts: typo }, [{ id: 'a', fragment: 'lifts' }]))).toEqual([
+      'fragments.lifts.liftGroups[0].members[1]: unknown node "lift-c.L2.in" in fragment "lifts" (did you mean "lift-a.L2.in"?); a fragment names only its own nodes, and reaches others through its ports',
+    ]);
+  });
+
+  it('a group the scenario refuses names the fragment it came from', () => {
+    const one = twoLifts({ liftGroups: [{ id: 'down', members: ['lift-a.L2.in'] }] });
+    const found = messages(siteWith({ lifts: one }, [{ id: 'a', fragment: 'lifts' }]));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^composed scenario: liftGroups\[0\]\.members: .* \(from fragments\.lifts\.liftGroups\[0\]\)$/);
+    // The same fragment placed twice: its group and members are each instance's own, so nothing is in two groups.
+    expect(() => composeScenario(siteWith({ lifts: twoLifts() }, [{ id: 'a', fragment: 'lifts' }, { id: 'b', fragment: 'lifts' }]))).not.toThrow();
+  });
+
+  it('checks their shape in a compose file, and the schema has them', () => {
+    expect(validateComposeFile({ compose: 1, kind: 'fragment', liftGroups: {} }).map((i) => `${i.path}: ${i.message}`)).toEqual(['$.liftGroups: must be a list of { id, members, rule? }']);
+    expect(validateComposeFile({ compose: 1, kind: 'fragment', liftGroups: [3, { id: 'a:b', members: 'x' }] }).map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'liftGroups[0]: must be { id, members, rule? }',
+      'liftGroups[1].id: must not contain ":": it separates a placed fragment\'s id from the ids inside it',
+      'liftGroups[1].members: must be a list of in ends, "<lift>.L<k>.in" or "<aisle>.F<k>.in"',
+    ]);
+    for (const kind of composeJsonSchema.oneOf as Loose[]) expect(kind.properties.liftGroups.$ref).toBe('scenario-v1.json#/properties/liftGroups');
   });
 });

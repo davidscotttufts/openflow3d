@@ -2,7 +2,7 @@
 // a scenario with named ports, and a site that places them and joins their
 // ports. The scenario format itself is unchanged: `composeScenario` turns a
 // site into one ordinary scenario.
-import type { DemandSpec, EquipmentUse, FailureSpec, KpiSpec, NodeSpec, Point } from '../scenario/spec.js';
+import type { DemandSpec, EquipmentUse, FailureSpec, KpiSpec, LiftGroupSpec, NodeSpec, Point } from '../scenario/spec.js';
 
 /** One end of a fragment's track that other fragments join to. */
 export interface PortSpec {
@@ -52,6 +52,12 @@ export interface PartSpec {
   failures?: FailureSpec[];
   kpis?: KpiSpec[];
   equipment?: EquipmentUse[];
+  /**
+   * Lifts that share traffic, as in a scenario. In a fragment, a group's id and its members
+   * (its own lift level and front lane in ends) get the instance in front when it is placed, and a member
+   * may name an in end of the whole site as "/" and its composed id ("/cell:vl.L2.in").
+   */
+  liftGroups?: LiftGroupSpec[];
   /** Fragments placed here. */
   use?: InstanceSpec[];
   /** Ports joined here. */

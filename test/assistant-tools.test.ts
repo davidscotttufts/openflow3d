@@ -55,6 +55,25 @@ describe('assistant tools: the MCP server tools, in a page', () => {
     }
   }, 120_000);
 
+  // check_scenario gives the run's KPIs beside its checks, so an assistant can quote them without a second run:
+  // the same names and values as run_scenario with no warm-up, on the same seed and duration.
+  it.runIf(built)('check_scenario returns the KPIs run_scenario gives for the same run', async () => {
+    const scenarios = [line(), json('docs/cookbook/spur-station.json'), json('examples/scenarios/goods-to-person.json')];
+    for (const run of [(n: string, a: Loose) => mcp.handlers[n](a), (n: string, a: Loose) => runSimulationTool(n as never, a, limits)]) {
+      for (const scenario of scenarios) {
+        const a = { scenario, duration: 900, seed: 3 };
+        const c: Loose = await run('check_scenario', a);
+        const r: Loose = await run('run_scenario', a);
+        expect(Object.keys(c.kpis)).toEqual(scenario.kpis.map((k: Loose) => k.name));
+        expect(c.kpis).toEqual(r.kpis);
+        for (const v of Object.values(c.kpis)) expect(Number.isFinite(v)).toBe(true);
+        expect(c.checks.length).toBeGreaterThan(0);
+      }
+    }
+    // The descriptions say so, on both sides.
+    for (const d of [SIMULATION_TOOL_DEFS.find((t) => t.name === 'check_scenario')!.description, mcp.TOOLS.find((t: Loose) => t.name === 'check_scenario').description]) expect(d).toMatch(/returns `kpis`/);
+  }, 60_000);
+
   for (const [label, scenario, args] of cases) {
     it.runIf(built)(`give the same results as the MCP handlers: ${label}`, async () => {
       for (const name of ['validate_scenario', 'run_scenario', 'check_scenario', 'explain_bottleneck'] as const) {
