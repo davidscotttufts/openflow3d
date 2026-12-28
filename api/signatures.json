@@ -14443,7 +14443,8 @@
       "maxLayers?: number",
       "maxPrims?: number",
       "maxTriangles?: number",
-      "onWarning?: (message: string) => void"
+      "onWarning?: (message: string) => void",
+      "otherObstacles?: boolean"
     ],
     "UsdLayout": [
       "building: BuildingPlan",
