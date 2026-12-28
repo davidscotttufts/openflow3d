@@ -105,7 +105,7 @@ export interface FrontLaneOptions {
   height: number;
   /** "in": loads enter the aisle here; "out": they leave here; "both": either (an in-feed and, opposite, an out-feed). */
   role: 'in' | 'out' | 'both';
-  /** The aisle lift that serves this lane (an index, from 0; with `lifts: 2`, 0 is the in lift and 1 the out lift). Default: every lift whose role fits. */
+  /** The aisle lift that serves this lane (an index, from 0; with `lifts: 2`, 0 is the in lift and 1 the out lift, unless `liftRoles` is "both"). Default: every lift whose role fits. */
   lift?: number;
   /** The side (+1 or −1 on the aisle's local z) the lane is on; for "both", its in-feed (the out-feed is opposite). Default: the side of its lift (`inSide` for in, the other side for out). */
   inSide?: 1 | -1;
@@ -245,8 +245,15 @@ export interface StorageAisleOptions {
   shuttle?: Partial<HandlerSpec>;
   /** Lift motion and handling. Defaults: 3 m/s, 2 m/s², 1.5 s. */
   lift?: Partial<HandlerSpec>;
-  /** 1 lift serving both directions, or 2 lifts (one inbound, one outbound). Default 1. */
+  /** 1 lift serving both directions, or 2 lifts (one inbound, one outbound unless `liftRoles` is "both"). Default 1. */
   lifts?: 1 | 2;
+  /**
+   * What the lifts do (since 1.5; docs/equipment.md, "Lifts that work both ways"). "split": with `lifts: 2`, lift 0
+   * stores and lift 1 retrieves (one lift does both). "both": every lift stores and retrieves, each taking the oldest
+   * waiting job (ties: a retrieval); when both lifts are idle, the one nearer that job goes first (ties: lift 0).
+   * Default "split".
+   */
+  liftRoles?: AisleLiftRoles;
   /**
    * Loads a lift carries per trip (load-handling devices × loads each). Default 1.
    * With more than one, an inbound trip drops loads at each of their levels on
@@ -286,6 +293,9 @@ export interface StorageAisleOptions {
   /** Decisions to replace (docs/policies.md). */
   policy?: StoragePolicy;
 }
+
+/** What an aisle's lifts do (`StorageAisleOptions.liftRoles`): "split" (an in lift and an out lift) or "both" (each lift both ways). */
+export type AisleLiftRoles = 'split' | 'both';
 
 /** Where a load is inside the aisle. */
 export type AisleSpot =
@@ -489,7 +499,7 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy', 'placement', 'rehandleTo']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'shuttle', 'lift', 'lifts', 'liftRoles', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy', 'placement', 'rehandleTo']);
     for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime', ...(h > 'm' ? BAND_KEYS : [])]);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
@@ -504,6 +514,7 @@ export class StorageAisle implements FlowNode {
     assertType(id, 'onRetrieved', opts.onRetrieved, 'function');
     assertBounded(id, 'depth', opts.depth, 1, 8);
     if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
+    if (opts.liftRoles !== undefined && opts.liftRoles !== 'split' && opts.liftRoles !== 'both') throw new Error(`"${id}": liftRoles must be "split" or "both"`);
     for (const k of ['bayPitch', 'slotDepth', 'levelHeight', 'tierHeight', 'aisleWidth'] as const) assertPositive(id, k, opts[k]);
     assertBounded(id, 'tiers', opts.tiers, 1, 8);
     assertBounded(id, 'bayGroup', opts.bayGroup, 1, SCENARIO_LIMITS.maxBays);
@@ -564,6 +575,7 @@ export class StorageAisle implements FlowNode {
     this.retrievedBy = Array.from({ length: this.levels }, () => 0);
 
     const liftCount = opts.lifts ?? 1;
+    const both = (this.liftsBoth = opts.liftRoles === 'both');
     const mkLift = (role: Lift['role'], z: number): Lift => ({
       mover: new Mover(this.transferHeight, this.liftSpec),
       role,
@@ -575,7 +587,7 @@ export class StorageAisle implements FlowNode {
       down: false,
     });
     this.liftList =
-      liftCount === 2 ? [mkLift('in', this.inZ), mkLift('out', -this.inZ)] : [mkLift('both', 0)];
+      liftCount === 2 ? [mkLift(both ? 'both' : 'in', this.inZ), mkLift(both ? 'both' : 'out', -this.inZ)] : [mkLift('both', 0)];
     this.shuttleList = Array.from({ length: this.levels }, () => ({
       mover: new Mover(this.handoverX, this.shuttleSpec),
       busy: new BusyTracker(sim.time),
@@ -1155,6 +1167,7 @@ export class StorageAisle implements FlowNode {
   accept(load: Load): void {
     load.holder = this;
     this.infeed.push(load);
+    this.readyAt.set(load, this.sim.time);
     this.spot.set(load, { k: 'infeed' });
     load.log(this.sim.time, this.id, 'enter');
     this.dispatch();
@@ -1189,9 +1202,38 @@ export class StorageAisle implements FlowNode {
 
   // ------------------------------------------------------------ dispatching
 
+  /** When each load became ready for a lift: it entered the infeed, or its level's out-buffer (for `liftRoles: "both"`). */
+  private readonly readyAt = new WeakMap<Load, number>();
+  private readonly liftsBoth: boolean;
+
+  /** When the first load not yet claimed in `level`'s out-buffer became ready for a lift (Infinity: none). */
+  private headAge(level: number): number {
+    const l = (this.outBuf[level] as Load[]).find((x) => !this.claimed.has(x));
+    return l ? this.readyAt.get(l)! : Infinity;
+  }
+
+  /** The oldest store waiting: [when it became ready, the height the lift takes it at], or [Infinity]. */
+  private inHead(): number[] {
+    const l = this.infeed.find((x) => !this.claimed.has(x));
+    return l ? [this.readyAt.get(l)!, this.transferHeight] : [Infinity];
+  }
+
+  /**
+   * The lifts in the order they pick work: by index; with `liftRoles: "both"` and both idle, the one nearer the oldest
+   * job first (ties: a retrieval, then lift 0).
+   */
+  private liftOrder(): readonly Lift[] {
+    const L = this.liftList, t = this.sim.time;
+    if (!this.liftsBoth || !L[1] || L.some((l) => l.active || l.down)) return L;
+    let [a, y] = this.inHead();
+    for (let v = 0; v < this.levels; v++) if (this.headAge(v) <= a!) (a = this.headAge(v)), (y = this.levelY(v) + this.slotOffset);
+    const d = (l: Lift) => Math.abs(l.mover.positionAt(t) - y!);
+    return a! < Infinity && d(L[1]) < d(L[0]!) ? [L[1], L[0]!] : L;
+  }
+
   private dispatch(): void {
     const t = this.sim.time;
-    for (const lift of this.liftList) {
+    for (const lift of this.liftOrder()) {
       if (!lift.active && !lift.down) this.dispatchLift(lift);
       else if (!lift.active) lift.split.set(t, 'down');
     }
@@ -1307,9 +1349,9 @@ export class StorageAisle implements FlowNode {
 
     // Inbound: the first unclaimed infeed loads that have a level to go to.
     const inbound: { load: Load; level: number; slot: number }[] = [];
-    let inProbe = false;
+    let inProbe = false, first: Load | undefined;
     if (role !== 'out') {
-      const first = this.infeed.find((l) => !this.claimed.has(l));
+      first = this.infeed.find((l) => !this.claimed.has(l));
       inProbe = !!(first && this.pickInboundLevel(first));
     }
     // Outbound: the nearest levels (to the lift's height) with unclaimed loads, up to the room left at the outfeed.
@@ -1318,6 +1360,8 @@ export class StorageAisle implements FlowNode {
     if (outRoom > 0) {
       for (let lv = 0; lv < this.levels; lv++) if ((this.outBuf[lv] as Load[]).some((l) => !this.claimed.has(l))) outLevels.push(lv);
       outLevels.sort((p, q) => Math.abs(this.levelY(p) - y) - Math.abs(this.levelY(q) - y));
+      // both ways: the level whose load has waited longest first (ties: the nearer)
+      if (this.liftsBoth) outLevels.sort((p, q) => this.headAge(p) - this.headAge(q));
     }
     const canIn = inProbe;
     const canOut = outLevels.length > 0;
@@ -1328,6 +1372,8 @@ export class StorageAisle implements FlowNode {
       return;
     }
     let doOut = canOut && (!canIn || lift.preferOut);
+    // both ways: the oldest job (ties: the retrieval)
+    if (this.liftsBoth && canIn && canOut) doOut = this.headAge(outLevels[0]!) <= this.readyAt.get(first!)!;
     if (this.policy?.lift) {
       const pick = this.policy.lift(
         { aisle: this, lift: liftIdx, role, height: y, canIn, canOut, infeedWaiting: this.infeed.filter((l) => !this.claimed.has(l)).length, outLevels: outLevels.slice(), alternate: doOut ? 'out' : 'in' },
@@ -1712,6 +1758,7 @@ export class StorageAisle implements FlowNode {
             this.note(act, 'ended');
             this.outBufReserved[level] = (this.outBufReserved[level] as number) - 1;
             this.shifting(buf, () => { buf.push(load); this.spot.set(load, { k: 'outBuffer', level }); }, [load]);
+            this.readyAt.set(load, this.sim.time);
             this.retrievedBy[level]!++;
             this.shuttleDone(sh);
           });

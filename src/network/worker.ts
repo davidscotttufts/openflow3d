@@ -1,6 +1,7 @@
 // openflow3d/network/worker (experimental): the script of a worker that runs
 // capacity-curve replications for `curveWorkers`. In a browser worker it
 // listens on the global scope; in a Node worker_threads thread, on parentPort.
+import '../core/aisle-stages.js';
 import { handleCurveJob } from './workers.js';
 
 type Port = { on(t: 'message', fn: (v: unknown) => void): void; postMessage(m: unknown): void };

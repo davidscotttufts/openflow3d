@@ -1,5 +1,6 @@
 // openflow3d/ai: agents, recorded and replayed decisions, and outside deciders
 // (people, language models, learning agents) that keep runs reproducible.
+import '../core/aisle-stages.js';
 export { fleetAgents, crewAgents, type Agent, type AgentKind, type AttributeMaker, type VehicleAgentPolicy, type PersonAgentPolicy, type FleetAgents, type FleetAgentsOptions, type CrewAgents, type CrewAgentsOptions } from './agents.js';
 export { recordPolicy, replayPolicy, ReplayCursor, type ReplayCursorOptions, DivergenceError, observationDigest, emptyLog, DECISION_POINTS, type DecisionLog, type DecisionRecord } from './record.js';
 export { DecisionDriver, runDecisions, runDecisionsSync, type DecisionDriverOptions, type DecisionRequest, type DecisionAnswer, type DriverPoint, type AssignView, type ChooseTaskView, type StationView, type Decider } from './driver.js';

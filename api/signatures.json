@@ -30,7 +30,7 @@
       "output: FlowNode",
       "passedTo: Readonly<Record<string, number>>",
       "port: FlowNode",
-      "role: \"in\" | \"out\" | \"both\"",
+      "role: \"both\" | \"in\" | \"out\"",
       "waiting: { in: number; out: number; }"
     ],
     "AisleGroup": [
@@ -41,6 +41,9 @@
       "score: number",
       "starved: number",
       "utilisation: { mean: number; max: number; }"
+    ],
+    "AisleLiftRoles": [
+      "\"split\" | \"both\""
     ],
     "AisleLimits": [
       "aisle: string",
@@ -100,6 +103,7 @@
       "levels?: number",
       "lift?: HandlerSpec",
       "liftLoads?: number",
+      "liftRoles?: \"split\" | \"both\"",
       "lifts?: 2 | 1",
       "output?: string",
       "placement?: \"front-first\" | \"by-class\" | \"same-sku\"",
@@ -823,7 +827,7 @@
       "lift?: number",
       "output?: FlowNode",
       "queueCapacity?: number",
-      "role: \"in\" | \"out\" | \"both\""
+      "role: \"both\" | \"in\" | \"out\""
     ],
     "FrontLaneSpec": [
       "distance?: number",
@@ -832,7 +836,7 @@
       "lift?: number",
       "output?: string",
       "queueCapacity?: number",
-      "role: \"in\" | \"out\" | \"both\""
+      "role: \"both\" | \"in\" | \"out\""
     ],
     "GraphScenarioOptions": [
       "name?: string",
@@ -965,7 +969,7 @@
       "infeedWaiting: number",
       "lift: number",
       "outLevels: number[]",
-      "role: \"in\" | \"out\" | \"both\""
+      "role: \"both\" | \"in\" | \"out\""
     ],
     "liftGroup": [
       "(sim: Simulation, opts: LiftGroupOptions) => LiftGroup"
@@ -2205,6 +2209,7 @@
       "levels?: number",
       "lift?: Partial<HandlerSpec>",
       "liftLoads?: number",
+      "liftRoles?: AisleLiftRoles",
       "lifts?: 2 | 1",
       "onRetrieved?: (load: Load, sim: Simulation) => void",
       "onStored?: (load: Load, sim: Simulation) => void",
@@ -2571,7 +2576,7 @@
       "\"idle\" | \"toPickup\" | \"loading\" | \"toDropoff\" | \"unloading\" | \"parking\""
     ],
     "VERSION": [
-      "\"1.3.0\""
+      "\"1.4.0\""
     ],
     "VerticalLift": [
       "new (sim: Simulation, opts: VerticalLiftOptions) => VerticalLift",
@@ -4498,7 +4503,7 @@
       "verdict: ProofStatus"
     ],
     "PROOF_ENGINE": [
-      "\"1.3.0\""
+      "\"1.4.0\""
     ],
     "PROOF_FORMAT": [
       "\"openflow3d.proof/1\""
@@ -13002,7 +13007,7 @@
       "readonly LiveMode[]"
     ],
     "LiveMode": [
-      "\"live\" | \"simulation\" | \"blend\" | \"split\""
+      "\"split\" | \"live\" | \"simulation\" | \"blend\""
     ],
     "LiveStrings": [
       "alignClose: string",
@@ -15638,6 +15643,302 @@
       "(input: unknown) => InteropIssue[]"
     ]
   },
+  "./fit": {
+    "buildSurfaceIndex": [
+      "(mesh: FitMesh, opts?: SurfaceIndexOptions) => SurfaceIndex"
+    ],
+    "centreAlong": [
+      "(index: SurfaceIndex, points: readonly FitVec3[], opts?: CentreAlongOptions) => CentreSample[]"
+    ],
+    "CentreAlongOptions": [
+      "heights?: [number, number]",
+      "maxWidth?: number",
+      "rays?: number",
+      "reach?: number",
+      "span?: number",
+      "step?: number"
+    ],
+    "CentreOptions": [
+      "heights?: [number, number]",
+      "maxWidth?: number",
+      "rays?: number",
+      "reach?: number",
+      "span?: number"
+    ],
+    "CentreResult": [
+      "left: number",
+      "move: FitVec3",
+      "offset: number",
+      "right: number",
+      "width: number"
+    ],
+    "CentreSample": [
+      "centre: FitVec3",
+      "left: number",
+      "move: FitVec3",
+      "offset: number",
+      "point: FitVec3",
+      "right: number",
+      "s: number",
+      "width: number"
+    ],
+    "ConveyorLikeOptions": [
+      "cell?: number",
+      "clear?: number",
+      "floor?: number",
+      "heights?: [number, number]",
+      "minLength?: number",
+      "rise?: number",
+      "widths?: [number, number]"
+    ],
+    "ConveyorLikeResult": [
+      "surfaces: ConveyorLikeSurface[]",
+      "truncated: boolean"
+    ],
+    "ConveyorLikeSurface": [
+      "area: number",
+      "bent: boolean",
+      "centre: FitVec3",
+      "confidence: number",
+      "direction: [number, number]",
+      "heights: [number, number]",
+      "length: number",
+      "reasons: string[]",
+      "width: number"
+    ],
+    "conveyorLikeSurfaces": [
+      "(index: SurfaceIndex, known?: readonly (readonly FitVec3[])[], opts?: ConveyorLikeOptions) => ConveyorLikeResult"
+    ],
+    "FIT_ITEM_KINDS": [
+      "readonly [\"track\", \"station\", \"storage\"]"
+    ],
+    "FIT_LIMITS": [
+      "maxCells: 16000000",
+      "maxFindings: 100000",
+      "maxId: 200",
+      "maxItems: 100000",
+      "maxPoints: 100000",
+      "maxSamples: 1000000",
+      "maxTriangles: 20000000"
+    ],
+    "FitBounds": [
+      "max: FitVec3",
+      "min: FitVec3"
+    ],
+    "FitGap": [
+      "at: FitVec3",
+      "atEdge: boolean",
+      "direction: \"down\" | \"up\" | \"left\" | \"right\"",
+      "distance: number",
+      "from: number",
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "suggestion: FitSuggestion",
+      "to: number",
+      "vector: FitVec3"
+    ],
+    "fitHeights": [
+      "(index: SurfaceIndex, points: readonly FitVec3[], opts?: FitHeightsOptions) => FitHeightsResult"
+    ],
+    "FitHeightsOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "lift?: number",
+      "near?: number | \"any\" | \"path\"",
+      "quantile?: number",
+      "span?: number",
+      "step?: number",
+      "tolerance?: number"
+    ],
+    "FitHeightsResult": [
+      "found: number",
+      "maxChange: number",
+      "maxError: number",
+      "points: FittedPoint[]",
+      "samples: number"
+    ],
+    "FitItem": [
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "points: FitVec3[]"
+    ],
+    "FitItemKind": [
+      "\"storage\" | \"station\" | \"track\""
+    ],
+    "FitItemSummary": [
+      "found: number",
+      "guided: number",
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "lateral: number",
+      "length: number",
+      "samples: number",
+      "vertical: number"
+    ],
+    "fitMesh": [
+      "(positions: ArrayLike<number>, indices?: ArrayLike<number>, opts?: { twoSided?: boolean; }) => FitMesh"
+    ],
+    "FitMesh": [
+      "indices: Uint32Array<ArrayBuffer>",
+      "positions: Float32Array<ArrayBuffer>",
+      "twoSided?: Uint8Array<ArrayBuffer>"
+    ],
+    "FitPart": [
+      "count: number",
+      "first: number",
+      "name: string"
+    ],
+    "FitPlacement": [
+      "offset?: FitVec3",
+      "rotateY?: number",
+      "rotation?: FitVec3",
+      "scale?: number | FitVec3",
+      "up?: \"y\" | \"z\""
+    ],
+    "FitSuggestion": [
+      "{ change: \"move\"; id: string; by: FitVec3; } | { change: \"heights\"; id: string; points: FittedPoint[]; } | { change: \"shift\"; id: string; right: number; from: number; to: number; }"
+    ],
+    "FittedPoint": [
+      "point: FitVec3",
+      "s: number",
+      "y: number"
+    ],
+    "FitUncovered": [
+      "at: FitVec3",
+      "from: number",
+      "id: string",
+      "kind: \"storage\" | \"station\" | \"track\"",
+      "length: number",
+      "to: number",
+      "undersides: boolean"
+    ],
+    "FitVec3": [
+      "[number, number, number]"
+    ],
+    "gapReport": [
+      "(index: SurfaceIndex, items: readonly FitItem[], opts?: GapReportOptions) => GapReport"
+    ],
+    "GapReport": [
+      "gaps: FitGap[]",
+      "items: FitItemSummary[]",
+      "surfaces: ConveyorLikeSurface[]",
+      "tolerance: number",
+      "truncated: boolean",
+      "uncovered: FitUncovered[]"
+    ],
+    "GapReportOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "centre?: CentreOptions",
+      "guides?: boolean",
+      "lift?: number",
+      "minUncovered?: number",
+      "quantile?: number",
+      "span?: number",
+      "step?: number",
+      "surfaces?: boolean | ConveyorLikeOptions",
+      "tolerance?: number"
+    ],
+    "GlbTriangles": [
+      "mesh: FitMesh",
+      "parts: FitPart[]",
+      "skipped: string[]"
+    ],
+    "guideCentre": [
+      "(index: SurfaceIndex, point: FitVec3, direction: [number, number], opts?: CentreOptions) => CentreResult"
+    ],
+    "heightAt": [
+      "(points: readonly HeightPoint[], s: number) => number"
+    ],
+    "HeightPoint": [
+      "s: number",
+      "y: number"
+    ],
+    "joinMeshes": [
+      "(meshes: readonly FitMesh[]) => FitMesh"
+    ],
+    "meshBounds": [
+      "(mesh: FitMesh) => FitBounds | null"
+    ],
+    "meshFromGlb": [
+      "(data: Uint8Array, placement?: FitPlacement) => GlbTriangles"
+    ],
+    "meshFromParts": [
+      "(parts: readonly GlbMesh[], placement?: FitPlacement) => FitMesh"
+    ],
+    "placeMesh": [
+      "(mesh: FitMesh, placement: FitPlacement) => FitMesh"
+    ],
+    "RayHit": [
+      "distance: number",
+      "point: FitVec3",
+      "triangle: number"
+    ],
+    "restAlong": [
+      "(index: SurfaceIndex, points: readonly FitVec3[], opts?: RestAlongOptions) => RestSample[]"
+    ],
+    "RestAlongOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "near?: number | \"any\" | \"path\"",
+      "quantile?: number",
+      "span?: number",
+      "step?: number"
+    ],
+    "restHeight": [
+      "(index: SurfaceIndex, x: number, z: number, opts?: RestOptions) => RestResult"
+    ],
+    "RestOptions": [
+      "above?: number",
+      "below?: number",
+      "casts?: number",
+      "direction?: [number, number]",
+      "near?: number",
+      "quantile?: number",
+      "span?: number"
+    ],
+    "RestResult": [
+      "atEdge: boolean",
+      "coverage: number",
+      "spread: number",
+      "undersides: number",
+      "y: number"
+    ],
+    "RestSample": [
+      "atEdge: boolean",
+      "coverage: number",
+      "point: FitVec3",
+      "s: number",
+      "spread: number",
+      "tangent: [number, number]",
+      "undersides: number",
+      "y: number"
+    ],
+    "scenarioItems": [
+      "(scenario: unknown) => FitItem[]"
+    ],
+    "simplifyHeights": [
+      "(samples: readonly HeightPoint[], tolerance: number) => HeightPoint[]"
+    ],
+    "SurfaceIndex": [
+      "new (mesh: FitMesh, bounds: FitBounds, cell: number, nx: number, nz: number, start: Uint32Array, items: Uint32Array) => SurfaceIndex",
+      "bounds: FitBounds",
+      "cell: number",
+      "down: (x: number, z: number, below?: number, above?: number) => number | null",
+      "mesh: FitMesh",
+      "nx: number",
+      "nz: number",
+      "ray: (origin: FitVec3, direction: FitVec3, maxDistance?: number) => RayHit | null",
+      "triangles: number",
+      "underside: (x: number, z: number, below?: number, above?: number) => number | null"
+    ],
+    "SurfaceIndexOptions": [
+      "cell?: number"
+    ]
+  },
   "./project": {
     "assertProject": [
       "(json: unknown) => Project"
@@ -15768,6 +16069,9 @@
     "equipmentSignals": [
       "(node: unknown, time: number) => Record<string, number>"
     ],
+    "estimatedSignals": [
+      "(sim: { readonly time: number; readonly nodes: Iterable<{ readonly id: string; }>; }) => string[]"
+    ],
     "evaluateRig": [
       "(rig: Pick<Rig, \"joints\">, options?: EvaluateRigOptions) => RigPose"
     ],
@@ -15800,6 +16104,13 @@
     "pathPoint": [
       "(points: readonly RigVec3[], distance: number) => RigVec3"
     ],
+    "poseSignals": [
+      "(pose: EquipmentPose | null) => PoseSignals"
+    ],
+    "PoseSignals": [
+      "estimated: string[]",
+      "signals: Record<string, number>"
+    ],
     "resolvePart": [
       "(part: RigJoint[\"part\"], names: readonly PartName[]) => number[]"
     ],
@@ -15815,6 +16126,9 @@
       "readonly [\"constant\", \"keys\", \"signal\", \"path\"]"
     ],
     "RIG_EQUIPMENT_SIGNALS": [
+      "Readonly<Record<string, Readonly<Record<string, string>>>>"
+    ],
+    "RIG_ESTIMATED_SIGNALS": [
       "Readonly<Record<string, Readonly<Record<string, string>>>>"
     ],
     "RIG_FIELDS": [
@@ -16281,11 +16595,14 @@
       "fragmentName: string",
       "id: string",
       "models: BrickModel[]",
-      "nodeRefs: BrickNodeRef[]",
+      "nodeRefs?: BrickNodeRef[]",
       "ports: BrickPort[]",
       "title: string",
       "values: BrickValues",
       "version: string"
+    ],
+    "isNodeParam": [
+      "(p: unknown) => boolean"
     ],
     "joinPorts": [
       "(a: BrickInstance, portA: string, b: BrickInstance, portB: string) => ConnectionSpec[]"
@@ -17401,6 +17718,142 @@
     "ValidateTwinArtifactOptions": [
       "hostedViewer?: boolean",
       "type?: unknown"
+    ]
+  },
+  "./plan": {
+    "checkPlanScenario": [
+      "(input: unknown) => string[]"
+    ],
+    "decodePlanTrack": [
+      "(data: Uint8Array | ArrayBuffer | string) => PlanTrack"
+    ],
+    "describePlan": [
+      "(track: PlanTrack, t: number) => string"
+    ],
+    "drawPlan": [
+      "(ctx: PlanContext, track: PlanTrack, t: number, options?: DrawPlanOptions) => void"
+    ],
+    "DrawPlanOptions": [
+      "devicePixelRatio?: number",
+      "fit?: boolean",
+      "fontSize?: number",
+      "heat?: boolean",
+      "height?: number",
+      "labels?: boolean",
+      "lineWidths?: { track?: number; node?: number; lane?: number; }",
+      "margin?: number",
+      "palette?: Partial<PlanPalette>",
+      "reducedMotion?: boolean",
+      "scale?: number",
+      "width?: number"
+    ],
+    "encodePlanTrack": [
+      "(track: PlanTrack) => Uint8Array",
+      "(track: PlanTrack, options: { base64: true; }) => string"
+    ],
+    "PLAN_MAX_LOAD_STEPS": [
+      "50000000"
+    ],
+    "PLAN_MAX_SAMPLES": [
+      "1000000"
+    ],
+    "PLAN_PALETTE": [
+      "Readonly<PlanPalette>"
+    ],
+    "PLAN_STATES": [
+      "readonly [\"idle\", \"busy\", \"blocked\", \"down\"]"
+    ],
+    "planBounds": [
+      "(track: PlanTrack) => [minX: number, minZ: number, maxX: number, maxZ: number]"
+    ],
+    "planBusyShare": [
+      "(track: PlanTrack, t: number) => Float64Array"
+    ],
+    "PlanContext": [
+      "arc: (x: number, y: number, r: number, start: number, end: number) => void",
+      "beginPath: () => void",
+      "closePath: () => void",
+      "fill: () => void",
+      "fillStyle: unknown",
+      "fillText: (text: string, x: number, y: number) => void",
+      "font: string",
+      "globalAlpha: number",
+      "lineTo: (x: number, y: number) => void",
+      "lineWidth: number",
+      "moveTo: (x: number, y: number) => void",
+      "rect: (x: number, y: number, w: number, h: number) => void",
+      "restore: () => void",
+      "save: () => void",
+      "setTransform: (a: number, b: number, c: number, d: number, e: number, f: number) => void",
+      "stroke: () => void",
+      "strokeStyle: unknown",
+      "textAlign: string",
+      "textBaseline: string"
+    ],
+    "PlanNode": [
+      "at?: [x: number, z: number]",
+      "box?: [x: number, z: number, length: number, width: number, heading: number]",
+      "id: string",
+      "lines?: number[][]",
+      "live: boolean",
+      "type: string"
+    ],
+    "PlanPalette": [
+      "background: string",
+      "blocked: string",
+      "busy: string",
+      "down: string",
+      "heat: string",
+      "lane: string",
+      "loads: string[]",
+      "node: string",
+      "nodeEdge: string",
+      "text: string",
+      "track: string"
+    ],
+    "PlanState": [
+      "\"idle\" | \"busy\" | \"blocked\" | \"down\""
+    ],
+    "PlanStyle": [
+      "color: number",
+      "kind: string",
+      "length: number",
+      "width: number"
+    ],
+    "PlanTrack": [
+      "busy: Float32Array<ArrayBuffer>",
+      "done: Uint32Array<ArrayBuffer>",
+      "from: number",
+      "ids: Uint32Array<ArrayBuffer>",
+      "kinds: string[]",
+      "name: string",
+      "nodes: PlanNode[]",
+      "offsets: Uint32Array<ArrayBuffer>",
+      "planTrack: 1",
+      "sampleEvery: number",
+      "seed: number",
+      "states: Uint8Array<ArrayBuffer>",
+      "style: Uint16Array<ArrayBuffer>",
+      "styles: PlanStyle[]",
+      "times: Float64Array<ArrayBuffer>",
+      "to: number",
+      "trackIds: string[]",
+      "tracks: Float32Array<ArrayBuffer>[]",
+      "xz: Float32Array<ArrayBuffer>",
+      "yaw: Uint8Array<ArrayBuffer>"
+    ],
+    "planView": [
+      "(track: PlanTrack, options?: Pick<DrawPlanOptions, \"width\" | \"height\" | \"fit\" | \"margin\" | \"scale\">) => { scale: number; offsetX: number; offsetY: number; }"
+    ],
+    "recordPlan": [
+      "(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions) => PlanTrack"
+    ],
+    "RecordPlanOptions": [
+      "from: number",
+      "maxLoadSteps?: number",
+      "sampleEvery: number",
+      "seed?: number",
+      "to: number"
     ]
   },
   "./timeline": {

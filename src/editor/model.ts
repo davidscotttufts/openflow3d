@@ -10,7 +10,7 @@ import type { NodeSpec, ScenarioSpec, Segment, TrackSpec } from '../scenario/spe
 import { validateScenario } from '../scenario/validate.js';
 import { type Edit, applyEdit } from './edits.js';
 import { type FieldSpec, fieldsFor } from './fields.js';
-import { type Footprint, type XZ, anchorOf, arcThrough, corners, dir, dist, distToSegment, footprint, inFootprint, placedPorts, tidy, tracePath } from './geometry.js';
+import { type Footprint, type XZ, anchorOf, arcThrough, corners, dir, dist, distToSegment, footprint, inFootprint, pathStateAfter, placedPorts, tidy, tracePath } from './geometry.js';
 import { type PaletteKind, extraPaletteKind, freshId, paletteKinds, template, usedIds } from './palette.js';
 
 /** Options of a `LayoutModel`. */
@@ -617,9 +617,7 @@ export class LayoutModel {
         const t = tracePath(n.path);
         if (!t) continue;
         out.push({ id: n.id, port: 'start', at: t.start, heading: t.startHeading, y: t.y });
-        const last = n.path.segments[n.path.segments.length - 1];
-        const endY = last && 'to' in last ? last.to[1] : t.y;
-        out.push({ id: n.id, port: 'end', at: t.end, heading: t.endHeading, y: endY });
+        out.push({ id: n.id, port: 'end', at: t.end, heading: t.endHeading, y: pathStateAfter(n.path, n.path.segments.length).at[1] });
       } else if (n.type === 'station' && Array.isArray(n.position)) {
         const p = placedPorts(n.position, n.yaw);
         out.push({ id: n.id, port: 'in', at: p.in, heading: n.yaw ?? 0, y: n.position[1] }, { id: n.id, port: 'out', at: p.out, heading: n.yaw ?? 0, y: n.position[1] });
@@ -776,7 +774,17 @@ export class LayoutModel {
   private layoutWarnings(): EditorIssue[] {
     const out: EditorIssue[] = [];
     const ports = this.ports();
-    const fed = new Set(this.connections().map((c) => c.to));
+    // What each node hands its loads on to: the links the editor draws, and the ways out of an aisle's front lanes and a lift's levels.
+    const outOf = new Map<string, Set<string>>();
+    const leads = (from: string, to: unknown): void => {
+      if (typeof to === 'string') (outOf.get(from) ?? outOf.set(from, new Set()).get(from)!).add(to);
+    };
+    for (const c of this.connections()) leads(c.from, c.to);
+    for (const n of this.doc.nodes as unknown as { id: string; front?: unknown; levels?: unknown }[])
+      for (const list of [n.front, n.levels]) if (Array.isArray(list)) for (const l of list) leads(n.id, isObj(l) ? l.output : undefined);
+    const fed = new Set([...outOf.values()].flatMap((to) => [...to]));
+    /** The node a link names, also when it names one of its ports ("w.source", "a.F1.in", "vl.L2.in"). */
+    const nodeOf = (ref: string): string => (outOf.has(ref) ? ref : ref.replace(/\.(?:source|order|[FL]\d+\.in)$/, ''));
     this.doc.nodes.forEach((n, i) => {
       if (n.type !== 'track') return;
       const end = ports.find((p) => p.id === n.id && p.port === 'end');
@@ -784,6 +792,8 @@ export class LayoutModel {
       const exits = n.exits ?? [];
       for (const p of ports) {
         if (p.id === n.id || p.port !== 'start' || exits.includes(p.id) || dist(p.at, end.at) > 0.01) continue;
+        // One passes over the other, or the equipment this track leads into hands loads on to that one.
+        if (Math.abs((p.y ?? 0) - (end.y ?? 0)) > 0.05 || exits.some((e) => outOf.get(nodeOf(e))?.has(p.id))) continue;
         out.push({ path: `nodes[${i}].exits`, message: `ends where "${p.id}" starts but does not lead into it; connect them (drag the end onto it, or add it to exits)`, id: n.id, field: 'exits', severity: 'warning', code: 'trackNotJoined', params: { to: p.id } });
       }
       if (!exits.length) out.push({ path: `nodes[${i}].exits`, message: 'leads nowhere: loads stop at its end; connect its end to a track, station or sink', id: n.id, field: 'exits', severity: 'warning', code: 'trackLeadsNowhere', params: {} });

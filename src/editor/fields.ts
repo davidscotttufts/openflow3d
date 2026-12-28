@@ -104,6 +104,8 @@ export function fieldsFor(node: NodeSpec, spec: ScenarioSpec): FieldSpec[] {
     else if (p.type === 'string') f.kind = 'text';
     fields.push(f);
   }
+  // Left out of the compact schema (schema.ts), like the detail of an aisle's shuttle; a yes or no needs its own field here.
+  if (node.type === 'workstation') fields.push({ key: 'passThrough', kind: 'boolean', required: false, code: 'workstation.passThrough', description: 'Let loads whose `dest` is elsewhere pass through each port to its output, with no pick. Default false.' });
   return fields;
 }
 

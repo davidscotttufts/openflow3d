@@ -58,8 +58,9 @@ describe('the yielding helpers run the same steps as the direct calls', () => {
 // this list and uses the helpers; a new file that runs simulations goes on it only once measured.
 const LONG_RUNNING = /\b(runScenario|runOperations|operationsTimeline|scenarioTimeline|tryChanges|calibrate|delayImpact|delayTimelines|planAgainstActual|compareSites|sweepSite|optimizeSite|proveScenario|proveSite|forecast)\(|\.(run|advanceTo|seek)\(/;
 const MEASURED_FAST = new Set<string>([
+  'bundle-entries.test.ts',
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
-  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
+  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts', 'compose-site-ids.test.ts',
   'conservation-proof-fail.test.ts', 'engine-studio.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'view-seek.test.ts', 'editor-host.test.ts', 'motion-timing.test.ts', 'view-imported.test.ts', 'motion-visual.test.ts', 'host-mount.test.tsx', 'cosim-fmu.test.ts', 'cosim-rpc.test.ts', 'cosim-topple.test.ts', 'cosim.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
   'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts', 'emulate.test.ts',
@@ -67,13 +68,13 @@ const MEASURED_FAST = new Set<string>([
   'equipment-r11.test.ts', 'equipment-r3.test.ts', 'equipment-r4.test.ts', 'equipment-r4b.test.ts',
   'equipment-r5.test.ts', 'equipment-r8.test.ts', 'equipment-r9.test.ts', 'equipment-records.test.ts',
   'evidence.test.ts', 'fairer-defaults.test.ts', 'fleet-control.test.ts', 'flow.test.ts', 'gantt.test.tsx', 'graph.test.ts',
-  'junction-capacity.test.ts', 'kinematics.test.ts', 'kpicheck.test.ts', 'layout.test.ts', 'library-references.test.ts', 'library.test.ts', 'lift.test.ts', 'links.test.ts',
+  'junction-capacity.test.ts', 'kinematics.test.ts', 'kpicheck.test.ts', 'layout.test.ts', 'library-lift-ports.test.ts', 'library-references.test.ts', 'library.test.ts', 'lift-groups-browser.test.ts', 'lift-groups-page.test.ts', 'lift.test.ts', 'links.test.ts',
   'live-bridge-modbus.test.ts', 'live-bridge-opcua-client.test.ts', 'live-bridge-opcua.test.ts', 'live-conveyor.test.ts', 'live-grade.test.ts',
   'live.test.ts', 'machine-activities.test.ts', 'managed-fleet.test.ts', 'mcp-pool.test.ts',
   'models.test.ts', 'mount-r7.test.ts', 'mount-warmup.test.ts', 'operations-file.test.ts',
   'operations-import.test.ts', 'operations-react.test.tsx', 'ops-r10.test.ts', 'ops-r10b.test.ts',
   'ops-r10e.test.ts', 'page-a11y.test.ts', 'page-scripts-slim.test.ts', 'phase2b.test.ts', 'phase4.test.ts',
-  'phase6.test.ts', 'pibt.test.ts', 'pick-area.test.ts', 'pool-node.test.ts', 'porting.test.ts',
+  'phase6.test.ts', 'pibt.test.ts', 'pick-area.test.ts', 'plan.test.ts', 'pool-node.test.ts', 'porting.test.ts',
   'proof-r10.test.ts', 'proof.test.ts', 'r10-tools-cli.test.ts', 'r11-ai.test.ts', 'r2-tools.test.ts',
   'r3-ai2.test.ts', 'r3-tools.test.ts', 'r3f.test.tsx', 'rc9-engine-data.test.ts', 'r5-ai-view.test.ts', 'r5-ai.test.ts',
   'r5-data.test.ts', 'r7-ai.test.ts', 'r7-mcp.test.ts', 'r7-proof-checks-fail.test.ts',

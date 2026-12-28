@@ -1220,6 +1220,13 @@
                   "nearest"
                 ],
                 "description": "Where a load in front of a deeper one being retrieved is moved: \"first\" (the first free place on the level from the front) or \"nearest\" (the nearest free place). Default \"first\"."
+              },
+              "liftRoles": {
+                "enum": [
+                  "split",
+                  "both"
+                ],
+                "description": "\"split\": with lifts 2, lift 0 stores and lift 1 retrieves. \"both\": each lift stores and retrieves, oldest job first. Default \"split\"."
               }
             },
             "description": "An automated storage aisle: racks on both sides, a shuttle per level and a lift at the front."

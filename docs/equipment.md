@@ -316,6 +316,42 @@ unloaded and loaded again, see [operations](operations.md).
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
 
+### Lifts that work both ways
+
+`liftRoles` (since 1.5; core option and scenario field) says what an aisle's lifts do. `"split"` (the default, the
+aisle as before): with `lifts: 2`, lift 0 only stores and lift 1 only retrieves. `"both"`: every lift stores and
+retrieves, as the two lifts of a real aisle do between floors. Left out, the aisle is built and runs exactly as before.
+
+```json
+{ "type": "aisle", "id": "aisle", "position": [0, 0, 0], "levels": 12, "bays": 16, "lifts": 2, "liftRoles": "both",
+  "output": "out" }
+```
+
+- **Which job a lift takes next.** Each idle lift takes the oldest waiting job: a store waits from when its load
+  entered the infeed (or its front lane), a retrieval from when its load reached its level's out-buffer. On a tie, the
+  retrieval, if one can go now; else the store. Of two idle lifts, the one nearer the job's height (the feed's or the
+  lane's height, or the level) goes first; on a tie, lift 0. A trip out of the rack starts at the level whose load
+  has waited longest and, with `liftLoads` above 1, collects from the nearest levels after it. The rule draws no
+  random numbers. A `StoragePolicy.lift` hook still decides: its `alternate` is what this rule would do.
+- **Where the lifts stand.** As with `"split"`: lift 0 on the in side, lift 1 on the other; each hands loads to and
+  from both feeds (the 3D view draws a lift where it stands; `liftStates()` gives `role: "both"` for each).
+- **Front lanes.** Every lift serves every lane both ways the lane's role allows. A lane's `lift: k` may name either
+  lift for any role; that lift then serves the lane in and out. A named lift that is down hands its lanes to the other.
+- **With one lift** the option changes only the rule: the lift takes the oldest job, not in and out in turn.
+- **Everything else is as with `"split"`:** a lift that is down leaves the work to the other; shuttles that change
+  level book the first idle lift in index order, before loads; a lift for shuttles only (`changeLift`) carries
+  shuttles only; `limits()` splits each lift's own time as before (`lift/0`, `lift/1`); lift groups, the browser
+  script, every worker script and the 3D view work the same.
+- **When it helps.** With a balanced load in and out, a lift that has just set a load down on a level can take a load
+  out of the rack on its way back instead of returning empty, so a lift-bound aisle does more in an hour: the
+  cookbook aisle below picks 488 lines an hour against 453 with `"split"`. With only stores (or only retrievals),
+  the second lift takes half that work instead of standing idle.
+- **Checks.** The validator and the aisle refuse a value other than `"split"` or `"both"`
+  (`nodes[0].liftRoles: must be "split" or "both"`).
+
+See [docs/cookbook/storage-aisle-lifts-both.md](cookbook/storage-aisle-lifts-both.md): a taller pick-station aisle
+whose two lifts are what limits it.
+
 ### Front lanes at several heights
 
 `front` (since 1.4; core option `front` and the scenario field of the same name) gives an aisle several in- and
@@ -337,7 +373,8 @@ built exactly as before.
   fragments `"<aisle>.F<k>.in"` and `"<aisle>.F<k>.out"` can be ports; only heights are matched there.
 - **Which lift serves a lane.** By role: with two lifts the in lift (0) serves the in lanes and the out lift (1) the
   out lanes; one lift serves them all. `lift: k` names the lift; it has to be able to (lift 1 can't serve an in
-  lane). A named lift that is down hands its lanes to the other lift if that one can serve them.
+  lane, and with two lifts a both lane names none: each lift serves its own direction). A named lift that is down hands its lanes to the other lift if that one can serve them. With `liftRoles: "both"`
+  every lift serves every lane, and a both lane may name either lift (see "Lifts that work both ways").
 - **Side and place.** A lane's places are on its lift's side by default: the in side (`inSide` of the aisle) for in
   and both lanes, the other side for out lanes; a both lane takes loads in on one side and sets them down on the
   other. The lane's `inSide` (1 or −1) puts it on the other side. `distance` (metres, default the feed's distance) is
@@ -360,8 +397,11 @@ built exactly as before.
   `infeed` and `outfeed`; an in end waits while it holds loads, an out end is blocked while its output won't take
   the first load.
 - **Checks.** The validator reports, with paths, a lane outside the rack's height, a wrong role, a lift the aisle
-  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, and two lanes
-  too close on one side. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
+  doesn't have or that can't serve the lane's role ("F2 can't be reached"), an output on an in lane, two lanes
+  too close on one side, a front with no out or both lane on an aisle that retrieves (it has an output, or an order
+  release takes stock from it), a front with no in or both lane on an aisle something sends loads to, and loads
+  sent to the aisle's own id (F1's in end) when F1 is an out lane. The aisle throws when it has an output and no out
+  or both lane, and when it is asked for a load with none. Static checks warn of an in lane nothing feeds, an out lane with no output, and a `lift`
   node that brings loads to an in lane at that lane's height (the lifting may be counted twice: the aisle's own lift
   already reaches that height).
 - **Where it runs.** Everywhere: Node (`openflow3d`), `openflow3d.js`, every worker script (`worker.js`,
@@ -440,7 +480,8 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   the shuttle serving that level, so failing one level stops its band.
 - **What limits it.** `limits()` has one member per shuttle in the `shuttles` group (`shuttle/<i>`, from the bottom
   band); a shuttle that has booked the lift and is waiting for it counts as `waiting`. Each lift member has
-  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles, and
+  `movingShuttles`, the seconds of its `busy` time spent fetching, carrying and setting down shuttles (a lift that
+  reaches a shuttle's level before the shuttle counts the wait as `waiting`, as the shuttle lift does), and
   `levelChanges` gives the count and the lift time moving shuttles as a share of the run. When level changes take up
   the lift, `limitedBy` moves to `lifts`. `perShuttle` adds up each band's levels: with two levels per shuttle a level
   gets about half its shuttle's cycles, so `perShuttle` is about twice `perLevel`. A per-level figure set against a
@@ -456,7 +497,7 @@ levels, in place of one shuttle per level. Left out (or one level each), the ais
   unserved, or go outside the levels; `levels` outside 1 to the aisle's levels; both `levels` and `bands`; a
   `change` other than `"lift"` or `"climb"`; a `changeTime` that isn't 0 to 3600 s; `climbSpeed` (above 0, at most
   20 m/s) or `climbAccel` (above 0, at most 50 m/s²) without `change: "climb"` or out of range; `perBand` above the
-  smallest band's levels; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
+  smallest band's levels, or above 1 without `levels` or `bands`; `changeLift` with `change: "climb"` or without `levels` or `bands`, not an object, with an
   unknown field, or with `speed` (above 0, at most 20 m/s), `accel` (above 0, at most 50 m/s²), `transferTime` (0 to
   3600 s) or `position` (`"front-end"` or `"far-end"`) out of range. The aisle throws the same, naming the field.
 - **Where it runs.** Everywhere, `changeLift` included: Node (the CLI and the npm package), `openflow3d.js`, every
@@ -639,7 +680,7 @@ A carriage running up and down a mast between transfer levels. In a scenario it 
 ```
 
 - **Levels** are named `L1`, `L2`, … in list order, each at its own `height` (metres, world y; any order, but the static checks warn when they are not lowest first). `output` is where loads that leave at the level go; a level without one only takes loads on.
-- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
+- **Named ends:** a track (or any node with an output) feeds level k through the node `"<lift>.L<k>.in"`: `"exits": ["vl.L1.in"]`. The lift itself is not a target; naming it says so. A load's `dest` is the other way round: the lift (`"vl"`), never a level end. In a compose fragment, `"<lift>.L<k>.in"` and `"<lift>.L<k>.out"` can be ports ([compose.md](compose.md), "A lift level as a port").
 - **Where a load leaves**, at any of N levels: toward its `dest` (the level whose output is the dest, or the one fewest hops from it); a load without a dest leaves at its level's `to` (`"L3"`, which must have an output) if it has one, else at the first other level with an output.
 - **Options** as the class's: `carriage` (`loads` 1–3, `pitch`), `speed`, `accel`, `transferTime`, `queueCapacity` (each level's inlet), `boardingWait`. Each is checked with its path (`nodes[4].levels[1].height: is 0.8 m, as levels[0] is; each level needs its own height`).
 - **Figures:** `{ "utilisation": "vl" }` is the carriage's busy share, as for other equipment; counter `vl.moved`; the lift's id is a failure target.
@@ -688,7 +729,7 @@ Several lifts (or an aisle's front lanes) that lead to the same floor share the 
 - **A rule of your own:** `registerLiftGroupRule("liftGroup.<name>", make)` registers one by name, and `"rule": "<name>"` picks it (as `"nearest"` is short for `"liftGroup.nearest"`). `make` is called once per group and returns a function of `{ group, load, members: [{ id, assigned, hops }], all, today }` (the members that can be chosen, the group's whole list, the member the usual rule takes) and a `DecisionContext`; it answers a member's id, or null for `today`. An answer that is not one of `members` throws, naming the group and the load. `liftGroupRules()` lists them.
 - **Figures:** counters `down.assigned` (loads given to the group) and `down.assigned.<member>` (to each; a load chosen again counts for the member it was given last, so `down.assigned` is their sum), `down.reassigned`, and the stat `down.wait` (seconds from entering the member to being on the carriage). `openflow3d run --limits` prints each group's members with loads given, loads waiting and the lift's busy share (`"liftGroups"` in `--json`); `liftGroupsOf(sim)` gives the groups, and `group.report()` the same figures. `aisle.limits()` is unchanged: a load that passes through an aisle's lift is in its `passThrough` already.
 - **Checks**, each with its path: a member in two groups (`liftGroups[1].members[0]: "lift-b.L2.in" is already in liftGroups[0]; a member belongs to one group`), one that is not a lift level's or a front lane's in end, a group of fewer than two, a group id that is a node id, an unknown rule.
-- **Where it runs:** the npm package, the CLI and `openflow3d.js`; elsewhere (the worker scripts and built pages) a scenario with groups is refused when it is built, saying so.
+- **Where it runs:** the npm package, the CLI, `openflow3d.js`, every worker script (`worker.js`, `live-worker.js`, `worker-extra.js`) and every page script (built pages, `view.js`, `mcp-app.js`, `openwop-viewer.js`), with the same results for a seed. The 3D view draws the lifts as usual; a group has nothing of its own to draw.
 - Example: [docs/cookbook/lift-groups.json](cookbook/lift-groups.json): two lifts, 360 loads an hour down to one sink. Without the group lift a is 100% busy, lift b unused, 222 loads shipped and 115 arrivals turned away; with `shortestQueue`, 347 shipped and 2 turned away, lift a 90% busy and lift b 65%.
 
 In code, members are in ends: a lift's `inlet(level)` or an aisle lane's `port`, optionally named for the counters.

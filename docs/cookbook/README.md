@@ -24,6 +24,7 @@ all). Each has a short page saying when to use it and what to change.
 | [Storage aisle with a shuttle per two levels](storage-aisle-bands.md) | [storage-aisle-bands.json](storage-aisle-bands.json) | The pick-station aisle with 8 levels, each shuttle serving two and changing level by the lift |
 | [Storage aisle with climbing shuttles, two per band](storage-aisle-climb.md) | [storage-aisle-climb.json](storage-aisle-climb.json) | The pick-station aisle with two bands of four levels, two shuttles in each climbing the rack, never two on one level |
 | [Storage aisle three loads deep](storage-aisle-deep.md) | [storage-aisle-deep.json](storage-aisle-deep.json) | The pick-station aisle with racks three loads deep, the loads in front moved aside to the nearest free place |
+| [Storage aisle with two lifts that work both ways](storage-aisle-lifts-both.md) | [storage-aisle-lifts-both.json](storage-aisle-lifts-both.json) | The pick-station aisle, taller, with two lifts that each store and retrieve, the oldest job first |
 | [AMR fleet](amr-fleet.md) | [amr-fleet.json](amr-fleet.json) | Mobile robots carrying loads from a conveyor end to a drop point |
 | [Dock](dock.md) | [dock.json](dock.json) | Inbound trucks unloaded onto a conveyor that loads outbound trucks |
 | [Crew and stations](crew-stations.md) | [crew-stations.json](crew-stations.json) | Fewer people than stations: one operator walking between two |

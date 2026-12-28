@@ -30,6 +30,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FlowNode, Load } from '../core/load.js';
 import { Station } from '../core/equipment/station.js';
+import { WorkstationPort } from '../core/equipment/workstation.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { Track } from '../core/track.js';
@@ -1977,7 +1978,7 @@ export class FlowView {
   /** Console warnings for slots this view never draws: unknown names, and `node:<id>` for ids not in the simulation. */
   private warnUnusedSlots(models: ModelLibrary | null): void {
     if (!models) return;
-    for (const i of checkModelSlots(models.slots, [...this.sim.nodes].map((n) => n.id))) console.warn(`openflow3d: ${i.message}`);
+    for (const i of checkModelSlots(models.slots, [...this.sim.nodes].flatMap((n) => (n instanceof WorkstationPort && n.role === 'source' ? [n.id, n.station.id] : [n.id])))) console.warn(`openflow3d: ${i.message}`);
   }
 
   /** Swap the models in use (or go back to built-in shapes with null). The library stays yours to dispose. A slot it never draws (an unknown name, or `node:<id>` for a node not in the simulation) logs a warning with the likely slot. */

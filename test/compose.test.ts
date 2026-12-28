@@ -383,11 +383,14 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     expect((composeScenario(nested) as Loose).nodes[0].load.dest).toBe('far:inner:done');
   });
 
-  it('names a lift level end of the site as "/<id>.L<k>.in"', () => {
+  it('sends no load to a lift level end of the site, "/<id>.L<k>.in": to the lift, "/<id>"', () => {
     const s = site();
     s.nodes = [...(s.nodes ?? []), { type: 'lift', id: 'up', position: [8, 0, 0], levels: [{ height: 0.8 }, { height: 3.8, output: 'top' }] }, { type: 'sink', id: 'top' }];
+    s.fragments.feed.nodes[0].load.dest = '/up';
+    expect((composeScenario(s) as Loose).nodes.find((n: Loose) => n.load)?.load.dest).toBe('up');
+    // The engine routes to nodes: a level's in end is none, so 1.3 composed it and the run ignored it.
     s.fragments.feed.nodes[0].load.dest = '/up.L1.in';
-    expect((composeScenario(s) as Loose).nodes.find((n: Loose) => n.load)?.load.dest).toBe('up.L1.in');
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.dest: "/up.L1.in" is a lift level\'s in end, which a load can\'t be sent to: send it to the lift, "/up"']);
     s.fragments.feed.nodes[0].load.dest = '/up.L3.in';
     expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.dest: "/up.L3.in" names a node the composed site does not have (did you mean "/up.L1.in"?)']);
   });
@@ -407,6 +410,25 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     expect(messages(lone)).toEqual(['fragments.feed.nodes[0].load.dest: "/end:done" names a node the composed site does not have']);
   });
 
+  it('a route\'s stops are read as `dest` is: its own nodes get the instance in front, "/id" is a node of the site', () => {
+    const s = site();
+    s.fragments.feed.nodes[0].load = { route: ['bench', ['/end:bench', 'bench'], '/end:done'] };
+    s.fragments.feed.nodes.push({ type: 'station', id: 'bench', position: [1, 0.8, 2], processTime: 1, output: 'belt' });
+    s.fragments.end.nodes.push({ type: 'station', id: 'bench', position: [3, 0.8, 2], processTime: 1, output: 'belt' });
+    const scenario = composeScenario(s) as Loose;
+    expect(scenario.nodes.find((n: Loose) => n.id === 'feed:in').load.route).toEqual(['feed:bench', ['end:bench', 'feed:bench'], 'end:done']);
+    expect(validateScenario(scenario)).toEqual([]);
+    s.fragments.feed.nodes[0].load = { route: ['end:bench', '/end:dne'] };
+    const hint = (at: string, id: string) => `fragments.feed.nodes[0].load.${at}: unknown node "${id}" in fragment "feed": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/${id}"?)`;
+    expect(messages(s)).toEqual([hint('route[0]', 'end:bench')]);
+    s.fragments.feed.nodes[0].load = { route: [['bench', 'end:bench']] };
+    expect(messages(s)).toEqual([hint('route[0][1]', 'end:bench')]);
+    s.fragments.feed.nodes[0].load = { dest: 'end:done' };
+    expect(messages(s)).toEqual([hint('dest', 'end:done')]);
+    s.fragments.feed.nodes[0].load = { route: ['bench', '/end:dne'] };
+    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.route[1]: "/end:dne" names a node the composed site does not have (did you mean "/end:done"?)']);
+  });
+
   it('refuses what is not "/" and a composed id', () => {
     for (const bad of ['/', '//end:done', '/end/done', '/end::done', '/:done', '/end:', '/ end:done', '/a b:done']) {
       const s = site();
@@ -416,7 +438,7 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
   });
 
   it('is read nowhere else: exits, outputs, failures, KPIs and equipment name the fragment\'s own nodes', () => {
-    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports';
+    const where = 'starts with "/", which names a node of the whole site: that is read only where a load is sent ("dest", "route") or orders are released ("release.from", "release.to"). A fragment reaches other tracks through its ports';
     const exit = site();
     exit.fragments.feed.nodes[1].exits = ['/end:belt'];
     expect(messages(exit)).toEqual([`fragments.feed.nodes[1].exits[0]: "/end:belt" ${where}`]);

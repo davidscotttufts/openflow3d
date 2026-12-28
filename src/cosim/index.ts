@@ -5,6 +5,7 @@
 // 3.0 modelDescription.xml writer and an FMU modelDescription.xml reader
 // (binary FMUs run through openflow3d/cosim/node). Physics stays out of the flow engine: the
 // topple check runs beside it as a participant. Experimental (v1.x).
+import '../core/aisle-stages.js';
 export {
   BIND_FIELDS,
   COSIM_CAUSALITIES,

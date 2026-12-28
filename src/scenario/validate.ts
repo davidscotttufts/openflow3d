@@ -40,7 +40,7 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftRoles', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
   lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -69,7 +69,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const issues: ScenarioIssue[] = [];
   const err = (path: string, message: string) => issues.push({ path, message });
   const unknownKeys = (o: Obj, kind: string, path: string) => {
-    for (const k of Object.keys(o)) if (k !== '__proto__' && !KNOWN[kind]!.includes(k)) err(`${path}.${k}`, `unknown field for ${kind}${suggest(k, KNOWN[kind]!)}`);
+    for (const k of Object.keys(o)) if (k !== '__proto__' && !KNOWN[kind]!.includes(k)) err(`${path}.${k}`, `unknown field for ${kind}${kind + k === 'workstationsourceKinds' ? " (to send totes to a workstation, list it in an order release's `release.to`; see docs/equipment.md#workstation)" : suggest(k, KNOWN[kind]!)}`);
   };
   /** A misspelt key in a sub-object the JSON Schema closes (a chute, a pickup, a path). */
   const closed = (o: Obj, keys: string[], path: string) => {
@@ -127,8 +127,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (v.dest !== undefined) {
       if (Array.isArray(v.dest)) {
         if (!v.dest.length) err(`${path}.dest`, 'must list at least one node id');
-        v.dest.forEach((d, j) => ref(d, `${path}.dest[${j}]`));
-      } else ref(v.dest, `${path}.dest`);
+        v.dest.forEach((d, j) => sentTo(d, `${path}.dest[${j}]`));
+      } else sentTo(v.dest, `${path}.dest`);
     }
     const r = v.route;
     if (r !== undefined) {
@@ -139,7 +139,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       else r.forEach((x, j) => {
         const stop = (d: unknown, at: string) => {
           const n = issues.length;
-          ref(d, at);
+          sentTo(d, at);
           if (n === issues.length && j < r.length - 1 && ids.get(d as string) !== 'station' && !wsPorts.has(d as string)) err(at, 'must be a station or a workstation port: other nodes only as the last stop');
         };
         if (!Array.isArray(x)) stop(x, `${rp}[${j}]`);
@@ -229,10 +229,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   // Ids first, so references can be checked in any order.
   const ids = new Map<string, string>(); // id -> type
   const wsPorts = new Set<string>();
+  /** A lift level's in end, "<lift>.L<k>.in", and its lift's id: a load is never sent there. */
+  const liftEnds = new Map<string, string>();
   const levelsOf = new Map<string, number>();
   const liftsOf = new Map<string, number>();
   const partsOf = new Map<string, [string, number]>();
   const crewSize = new Map<string, number>();
+  /** Aisles with front lanes: [path, node], for the checks of the ways loads go (after the nodes and demand). */
+  const fronts = new Map<string, [string, Obj]>();
+  /** Every flow reference, [path, target]: what sends loads where. */
+  const flows: [string, string][] = [];
+  const fedBy = (v: string) => flows.find((f) => f[1] === v)?.[0];
+  /** Aisles an order release takes stock from, with the first path that says so. */
+  const releasedFrom = new Map<unknown, string>();
   s.nodes.forEach((n, i) => {
     const p = `nodes[${i}]`;
     if (!isObj(n)) return err(p, 'must be an object');
@@ -269,8 +278,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         const pid = `${n.id}.L${k}.in`;
         if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its level ${k} inlet) is already an id`);
         ids.set(pid, 'port');
+        liftEnds.set(pid, n.id);
       }
     // An aisle's in and both lanes are fed through "<aisle>.F<k>.in" (k from 1).
+    if (n.type === 'aisle' && Array.isArray(n.front)) fronts.set(n.id, [p, n]);
     if (n.type === 'aisle' && Array.isArray(n.front))
       n.front.slice(0, L.maxLevels).forEach((f, k) => {
         if (!isObj(f) || f.role === 'out') return;
@@ -301,6 +312,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     const t = ids.get(v);
     if (!t) return err(path, `unknown node "${v}"${suggest(v, [...ids.keys()])}`);
     if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}${t === 'lift' ? ` (a lift is fed at a level: "${v}.L1.in")` : ''}`);
+    else if (types === flowTargets) {
+      flows.push([path, v]);
+      // An aisle's own id is lane F1's in end: refused when F1 is an out lane, as "<aisle>.F<k>.in" of one is.
+      const f = fronts.get(v)?.[1].front as Obj[];
+      if (f?.[0]?.role === 'out')
+        err(path, `"${v}" is F1's in end, an out lane: send loads to an in or both lane${f.map((x, k) => (x?.role === 'in' || x?.role === 'both' ? ` ("${v}.F${k + 1}.in")` : '')).join('')}`);
+    }
+  };
+  /** Where a load is sent: a node, never a lift level's in end (the engine routes to nodes, and the lift is the node). */
+  const sentTo = (v: unknown, path: string) => {
+    const lift = typeof v === 'string' ? liftEnds.get(v) : undefined;
+    if (lift === undefined) return ref(v, path);
+    err(path, `"${v as string}" is a lift level's in end, which a load can't be sent to: send it to the lift, "${lift}"`);
   };
   const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock', ...nodeKinds().flatMap((k) => k.targets ?? [])];
   const out = (o: Obj, key: string, path: string) => {
@@ -453,6 +477,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (deep) deep(n, (q, m) => err(p + q, m));
         else if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2 in this script (up to 8 in Node)');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
+        if (n.liftRoles !== undefined && n.liftRoles !== 'split' && n.liftRoles !== 'both') err(`${p}.liftRoles`, 'must be "split" or "both"');
         positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
         positive(n, 'frontLength', p, { min: 0 });
@@ -480,7 +505,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.front !== undefined) {
           const check = frontLaneCheck.fn;
           if (!check) err(`${p}.front`, 'front lanes are not in this script; import openflow3d (or use openflow3d.js, a worker script or a page script)');
-          else check(n.front, { levels: num('levels', 8), levelHeight: num('levelHeight', 0.5), firstLevel: num('firstLevel', 0.6), lifts: n.lifts === 2 ? 2 : 1, inSide: n.inSide === 1 ? 1 : -1 }, (q, m) => err(`${p}.front${q}`, m));
+          else check(n.front, { levels: num('levels', 8), levelHeight: num('levelHeight', 0.5), firstLevel: num('firstLevel', 0.6), lifts: n.lifts === 2 ? 2 : 1, inSide: n.inSide === 1 ? 1 : -1, both: n.liftRoles === 'both' }, (q, m) => err(`${p}.front${q}`, m));
           if (Array.isArray(n.front)) n.front.forEach((x, j) => isObj(x) && x.role !== 'in' && out(x, 'output', `${p}.front[${j}]`));
         }
         if (n.fill !== undefined) {
@@ -746,7 +771,11 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else {
           closed(r, ['from', 'to', 'wip', 'returnTo', 'aisleChoice', 'policy'], `${p}.release`);
           if (!Array.isArray(r.from) || !r.from.length) err(`${p}.release.from`, 'must list at least one aisle');
-          else r.from.forEach((a, j) => ref(a, `${p}.release.from[${j}]`, ['aisle']));
+          else
+            r.from.forEach((a, j) => {
+              ref(a, `${p}.release.from[${j}]`, ['aisle']);
+              if (!releasedFrom.has(a)) releasedFrom.set(a, `${p}.release.from[${j}]`);
+            });
           if (!Array.isArray(r.to) || !r.to.length) err(`${p}.release.to`, 'must list at least one station or workstation');
           else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station', 'workstation']));
           positive(r, 'wip', `${p}.release`, { int: true, min: 1 });
@@ -757,6 +786,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       });
   }
 
+  // An aisle's front needs a lane each way loads go: an out or both lane if it retrieves (it has an output, or an
+  // order release takes from it), an in or both lane if anything sends it loads.
+  for (const [id, [p, n]] of fronts) {
+    const has = (r: string) => (n.front as Obj[]).some((x) => x?.role === r || x?.role === 'both');
+    const why = n.output !== undefined ? 'it has an output' : releasedFrom.has(id) && `${releasedFrom.get(id)} takes from it`;
+    if (why && !has('out')) err(`${p}.front`, `has no out or both lane, but ${why}`);
+    if (fedBy(id) && !has('in')) err(`${p}.front`, `has no in or both lane, but ${fedBy(id)} sends loads to it`);
+  }
   if (s.failures !== undefined) {
     if (!Array.isArray(s.failures)) err('$.failures', 'must be a list');
     else

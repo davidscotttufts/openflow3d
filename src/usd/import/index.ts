@@ -4,6 +4,7 @@
 // meshes. No three.js and no other dependency, so it runs wherever openflow3d
 // runs; binary USDC layers are refused with the usdcat command that converts
 // them. docs/usd-webgpu.md
+import '../../core/aisle-stages.js';
 export {
   importUsd,
   USD_IMPORT_LIMITS,

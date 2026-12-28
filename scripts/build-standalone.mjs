@@ -40,6 +40,8 @@ const entries = [
   ['src/standalone/worker-extra.ts', 'worker-extra.js', undefined],
   // The lock screen of pages built from a signed bundle (`openflow3d build --bundle`): WebCrypto only, no engine.
   ['src/standalone/bundle-page.ts', 'bundle-page.js', undefined],
+  // The 2D plan of a running plant (openflow3d/plan, experimental) for film renderers: the engine and the plan, no three.js, no DOM.
+  ['src/standalone/plan.ts', 'plan.js', 'OpenFlow3DPlan'],
 ];
 // The standalone files are single scripts: leave three's WebGPU build (it would
 // more than double them; createFlowView falls back to WebGL), the USDZ
@@ -227,7 +229,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions, noAisleLimits] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) ? [noWebGPU, noAisleLimits] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file), CAMERA_PAGES.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin, staticDraco] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : file === 'openflow3d-equipment-extra.js' ? [shareGlobalPlugin(root, EXTRA_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet, noQualityOptions, noAisleLimits] : file === 'live-worker.js' ? [noWebGPU, noLift, noAisleLimits] : workers.has(file) || file === 'plan.js' ? [noWebGPU, noAisleLimits] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

@@ -3,6 +3,7 @@
 // equipment's energy from what the engine already records (states, busy time,
 // distance driven, the tasks begun); it changes no result. Not part of
 // openflow3d.js or any page bundle.
+import '../core/aisle-stages.js';
 export {
   DEFAULT_ENERGY_FIGURES,
   ENERGY_KINDS,

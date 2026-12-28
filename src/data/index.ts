@@ -1,4 +1,5 @@
 // openflow3d/data: event logs in and out, distribution fitting, calibration.
+import '../core/aisle-stages.js';
 export { eventLog, toOcel, toXes, readEventLog, interarrivals, durations, type LogEvent, type LogOptions, type ReadEventLogOptions, type OcelLog, type EventMatch } from './eventlog.js';
 export { fitDistribution, FIT_FAMILIES, type Fit, type FitCandidate, type AnyFit, type AnyFitCandidate, type FitFamily, type FitOptions } from './fit.js';
 export { calibrate, type CalibrationTarget, type CalibrateOptions, type Calibration } from './calibrate.js';

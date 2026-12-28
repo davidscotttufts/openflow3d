@@ -233,7 +233,8 @@ export function reachableCheck(spec: ScenarioSpec, more: readonly { owner: strin
   for (const [i, d] of (spec.demand ?? []).entries()) {
     for (const a of d.release.from) {
       const seen = from(a);
-      const missing = d.release.to.filter((st) => !seen.has(st));
+      // A release sends stock totes to a workstation's source port: tracks lead to "<id>.source", never to the id itself.
+      const missing = d.release.to.filter((st) => !seen.has(byId.has(`${st}.source`) ? `${st}.source` : st));
       for (const st of missing) unreachable[`${a}->${st}`] = 1;
       if (missing.length) problems.push(`demand[${i}] releases from aisle "${a}" to ${missing.map((s) => `"${s}"`).join(', ')}, which nothing from "${a}" leads to`);
     }
