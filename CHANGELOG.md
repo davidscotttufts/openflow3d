@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **A workstation's robot arm is posed by the time** (no simulation result changes): the arm swung while picking and then settled back by a fraction of its angle at every frame drawn, so three redraws at one time gave three poses and a film frame drawn on its own could differ from the same frame in the film. It now settles from where the pick ended as a function of the time alone; at 60 frames a second it looks as before. `test/robot-arm-time.test.ts`.
+
 - **Small fixes after 1.6.0** (no simulation result changes): the validator quotes a value over its limit as given (`spacing: 100.0001` says "got 100.0001", not "got 100"); a storage aisle's `bufferBeside` is capped at 10 m in code too, with the scenario validator's message, and a rack too deep for buffers in the rack line within 10 m says so instead of an empty range ("10.5 to 10 m"); `drawPlan` moves a label that would overlap another below or above its box, or leaves it out; the compose gallery page sets its USDZ button's handler once. `test/r5-tools.test.ts`, `test/storage-buffer-beside.test.ts`, `test/plan.test.ts`.
 
 ## 1.6.0 (28 December 2026)

@@ -103,15 +103,29 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
     fore.position.set(-0.4, 0.62, 0);
     arm.add(upper, fore);
     g.add(base, arm);
+    // A pure function of the time: the same time is the same pose, however many frames are drawn.
     const update = (n: FlowNode, sim: Simulation) => {
-      const st = (n as WorkstationPort).station;
-      arm.rotation.y = st.picking ? Math.sin(sim.time * 2.4) * 1.3 : arm.rotation.y * 0.9;
+      arm.rotation.y = robotArmYaw((n as WorkstationPort).station, sim.time);
     };
     return { object: shadow(g), update };
   }
   // The operator, facing the work position.
   return seatedOperator(ctx, g, ws.id, node.id, ws.operatorAt);
 };
+
+/**
+ * The robot arm's swing at time `t`: while picking it swings; after a pick it
+ * settles back from where the pick ended (about 6 per second, as the old
+ * 0.9 per frame at 60 frames a second), with no state kept between frames.
+ */
+function robotArmYaw(st: WorkstationPort['station'], t: number): number {
+  const swing = (s: number) => Math.sin(s * 2.4) * 1.3;
+  if (st.picking) return swing(t);
+  const each = st['pickEach'], units = st['pickUnits'];
+  if (!(each > 0 && units > 0)) return 0;
+  const end = st['pickStart'] + each * units;
+  return swing(end) * Math.exp(-6.3 * Math.max(0, t - end));
+}
 
 /** An update that runs every model animator, or none when there are none. */
 export const animate = (animators: ModelAnimator[]): EquipmentVisual['update'] => (animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined);
