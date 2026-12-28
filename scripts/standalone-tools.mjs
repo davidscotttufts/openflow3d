@@ -83,7 +83,7 @@ export function checkToolImports(metafile, root) {
  * from the OpenFlow3D global, so the tools script holds only the tools.
  */
 /** Small internal helpers the tools bundle a copy of, as the global does not export them. */
-export const INLINE = new Set(['core/keys.ts']);
+export const INLINE = new Set(['core/keys.ts', 'assets/accessor-check.ts']);
 
 export function shareGlobalPlugin(root, opts = {}) {
   // Defaults: the tools script. Another script that sits on the global (the

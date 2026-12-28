@@ -80,6 +80,7 @@ const pages = [
   ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/ifc.md', 'ifc.html', 'Building import from IFC'],
   ['docs/editor.md', 'editor.html', 'Layout editor'],
+  ['docs/fit.md', 'fit.html', 'Fit tools: measuring a 3D model against a layout'],
   ['docs/compose.md', 'compose.html', 'Composing scenarios from fragments, and merging edits'],
   ['docs/project.md', 'project.html', 'Project manifests: one file that names a project\'s files'],
   ['docs/library.md', 'library.html', 'Bricks and libraries: parts that click into place'],
