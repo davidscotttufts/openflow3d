@@ -142,7 +142,11 @@ instance, so no member is in two groups.
   bring. A composed id without the `/` is refused with the hint:
   `fragments.g.liftGroups[0].members[0]: unknown node "a:lift-a.L2.in" in fragment "g": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/a:lift-a.L2.in"?)`.
 - The group's counters follow it: a fragment KPI on `down.assigned` or
-  `down.wait` reads `cell:down.assigned` and `cell:down.wait`.
+  `down.wait` reads `cell:down.assigned` and `cell:down.wait`. A KPI on one
+  member's share is written with the member as the group names it:
+  `down.assigned.lift-b.L2.in` reads `cell:down.assigned.cell:lift-b.L2.in`, and
+  a member named site-wide keeps its `/` (`share.assigned./a:lift-b.L2.in` reads
+  `g:share.assigned.a:lift-b.L2.in`).
 - A site's own `liftGroups` name members by their composed ids
   (`"cell:lift-a.L2.in"`, or `"/cell:lift-a.L2.in"`).
 - Group ids may not contain `:`. The composed groups are checked by the

@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Fixes from the round 21 regrade:** a fragment KPI on one member of a lift group named site-wide (`"share.assigned./a:lift-b.L2.in"`) reads the counter the run records (`g:share.assigned.a:lift-b.L2.in`) instead of 0, and docs/compose.md says how to write per-member KPIs; `CinemaSky` refuses `lamps.at: []` when it is set instead of on the first frame. `test/compose.test.ts`, `test/cinema-lamps.test.ts`.
+
 - **Fixes from grading round 21** (no simulation result changes for scenarios that already ran): a KPI on one member of a fragment's lift group (`"down.assigned.lift-b.L2.in"`) now has the member renamed too once the fragment is placed, so it reads the counter the run records instead of 0; `sky.lamps` round a plant with a `building` stand outside the walls, not inside the hall; `CinemaSky` says a lamp spec has nowhere to stand when the spec is set (constructor or `setSpec`), not on a later frame; the `SkyState.lamps` comment says they come on as the sun nears the horizon, as the docs do. `test/compose.test.ts`, `test/cinema-lamps.test.ts`.
 
 ### Changes
