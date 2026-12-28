@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **`check_scenario` says it gives the run's KPIs** (assistant tools and the MCP server; documentation and tests only, no result changes). Beside its `checks`, `check_scenario` returns `kpis`: the scenario's KPIs over the whole run, in the same shape as `run_scenario`'s and with the same values as `run_scenario` gives with no `warmup` on the same seed and duration. The field was always there but undocumented, so assistants ran the scenario again to quote figures. The tool description (both sides), docs/ai.md and docs/assistant.md now say so, and a test holds the two tools' KPIs equal.
+
 ## 1.5.1 (28 December 2026)
 
 A patch release, backwards compatible with 1.5.0: no API change. Rain shows in films, and a storage aisle no longer lets loads stand inside each other at its in-feed and front in lanes. Results change only for aisles with a lift standing over the in-feed and a short queue, and for `liftRoles: "both"` (the cookbook aisle with lifts that work both ways picks 492 lines an hour, 488 in 1.5.0); every other example and cookbook output is byte for byte the same. Proofs made with 1.5.0 of other scenarios still verify. Grading round 20 graded the in-feed fix C (loads going out were not counted) and the rain fix A−; both found gaps are fixed below.

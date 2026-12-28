@@ -24,7 +24,6 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 ## After the 1.5.0 release
 
 - [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.0 (`npm dist-tag add openflow3d@1.5.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.4.0 and 1.3.0 items below
-- [ ] `check_scenario` (assistant tools and the MCP server): return the run's KPIs beside the checks, so an assistant need not run the scenario again to quote them
 - [ ] `liftGroups` in compose fragments: let a fragment bring its own lift groups into the composed site, with its ids given the instance in front, as its routes now are
 - [ ] Older `meshFromGlb` messages can still print "undefined" or "NaN" for a missing or bad value; make them name the field and the value as the new ones do
 - [ ] `openflow3d-editor.js` is at its budget (30.0 of 30 KiB): the next editor change needs a smaller editor or a raise approved by the maintainer
