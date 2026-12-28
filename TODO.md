@@ -17,6 +17,10 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
+## After the 1.5.1 release
+
+- [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.1 (`npm dist-tag add openflow3d@1.5.1 next`, needs an npm login) or remove it
+
 ## After the 1.5.0 release
 
 - [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.0 (`npm dist-tag add openflow3d@1.5.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.4.0 and 1.3.0 items below

@@ -4,6 +4,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.5.1 (28 December 2026)
+
+A patch release, backwards compatible with 1.5.0: no API change. Rain shows in films, and a storage aisle no longer lets loads stand inside each other at its in-feed and front in lanes. Results change only for aisles with a lift standing over the in-feed and a short queue, and for `liftRoles: "both"` (the cookbook aisle with lifts that work both ways picks 492 lines an hour, 488 in 1.5.0); every other example and cookbook output is byte for byte the same. Proofs made with 1.5.0 of other scenarios still verify. Grading round 20 graded the in-feed fix C (loads going out were not counted) and the rain fix A−; both found gaps are fixed below.
+
+### Changes
+
 - **Rain falls in films** (`openflow3d/cinema`, experimental; no simulation result changes). `sky.weather.rain` greyed the sky and thickened the air, but no drop was ever drawn: the streaks were placed in an array the geometry had copied. Films with rain now show it, so their frames change; films without it are the same. `test/cinema-rain.test.ts`.
 
 - **Storage aisles with `liftRoles: "both"`: a lift carrying loads no longer comes down onto loads waiting to come in** (a correctness fix; no API change). With lifts serving both ways, the lift on the infeed's side also brings loads out, and its place at the infeed's height is the infeed's own place: it set loads going out down onto a load waiting there, and the infeed took a load into a place an outgoing load stood in. Over 600 s, with `feedX`, a one-place queue, 120 loads stocked and one retrieved every 3 s, 1,323 samples had a load coming in overlapping another (1,282 on a "both" front lane). With `liftRoles: "both"`, a lift carrying loads now waits, before it moves to a height where loads wait to come in, until none stands in its places there, and no load is let in to them until it has handed its loads on; if every other working lift is waiting too, it goes on, so lifts never wait for each other for ever. The same run takes 122 loads in and sends 84 out (133 and 91 before, when loads passed through each other). Results change only for aisles with `liftRoles: "both"`: in the cookbook aisle (`docs/cookbook/storage-aisle-lifts-both.json`) 492 lines an hour against 488 before; every other example and cookbook output is byte for byte the same. Loads going out can still overlap at the out-buffers as before; that is not changed here. `test/storage-front.test.ts`, `test/storage-lift-both.test.ts`.
