@@ -168,7 +168,7 @@ export interface SkyState {
   hour: number;
   /** Rain streaks' colour: darker and bluish grey by day, pale at night. */
   rainColor?: number;
-  /** How far pole lamps are on: 0 while the sun is up, 1 once it is down. */
+  /** How far pole lamps are on: 0 in daylight, rising as the sun nears the horizon (from 1° up), 1 once it is 3° below. */
   lamps?: number;
 }
 

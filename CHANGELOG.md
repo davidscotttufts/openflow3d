@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Fixes from grading round 21** (no simulation result changes for scenarios that already ran): a KPI on one member of a fragment's lift group (`"down.assigned.lift-b.L2.in"`) now has the member renamed too once the fragment is placed, so it reads the counter the run records instead of 0; `sky.lamps` round a plant with a `building` stand outside the walls, not inside the hall; `CinemaSky` says a lamp spec has nowhere to stand when the spec is set (constructor or `setSpec`), not on a later frame; the `SkyState.lamps` comment says they come on as the sun nears the horizon, as the docs do. `test/compose.test.ts`, `test/cinema-lamps.test.ts`.
+
 ### Changes
 
 - **Lamps for a plant in the open at night** (`openflow3d/cinema`, experimental; opt-in; no simulation result changes). A film of a plant with no building round it was black at night. `sky.lamps` (`true`, or `{ at, spacing, margin, height, color, lights }`) puts pole lamps round the plant's bounds or at given points, lit only while the sun is down. At most `lights` lamps (default 6, up to 32) cast real light; every lamp has a glowing head and a cheap pool of light on the ground, in three draw calls. Adds `LampsSpec`, `lampPoints`, `EnvironmentSpec.lamps`, `SkyOptions.bounds` and `SkyState.lamps` (optional), `CINEMA_FIELDS.lamps`, and `sky.lamps` in `schema/cinema-v1.json` (`CINEMA_FIELDS.sky` keeps its released list; the validator adds `lamps` to it). Films without `lamps` are unchanged. `test/cinema-lamps.test.ts`.

@@ -63,6 +63,18 @@ describe('lamps round a plant in the open', () => {
     sky.dispose();
   });
 
+  it('say when they have nowhere to stand as the spec is set, not on a later frame', () => {
+    const scene = new Scene();
+    expect(() => new CinemaSky({ hour: 23, lamps: true }, scene)).toThrow(/lamps need `at` or the `bounds` option/);
+    const sky = new CinemaSky({ hour: 23 }, scene);
+    expect(() => sky.setSpec({ hour: 23, lamps: true })).toThrow(/lamps need/);
+    sky.update(0, camera);
+    sky.setSpec({ hour: 23, lamps: { at: [[0, 0], [10, 0]] } });
+    sky.update(0, camera);
+    expect(lamps(scene).lights.length).toBe(2);
+    sky.dispose();
+  });
+
   it('are checked in a script', () => {
     const issues = (sky: unknown) => validateCinema({ cinema: 1, sky }).map((i) => i.path);
     expect(issues({ lamps: true })).toEqual([]);
