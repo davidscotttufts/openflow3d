@@ -31,6 +31,7 @@ interface Inner {
   firstLevel: number;
   slotOffset: number;
   handoverX: number;
+  inBufferPlace(i: number): [number, number];
   liftX: number;
   feedX: number;
   inZ: number;
@@ -433,7 +434,7 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
           const level = stops[k]!, ly = A.levelY(level) + A.slotOffset, buf = A.inBuf[level]!;
           const here = take.filter((_, i) => levels[i] === level);
           const aboard = take.filter((_, i) => stops.indexOf(levels[i]!) >= k);
-          A.comeDown(lift, ly, aboard, (release) => hand(lift, ly, here, acts.filter((_, i) => levels[i] === level), 'delivered', (j) => [A.handoverX - (buf.length + j + 1) * PITCH, ly, A.inZ], () => {
+          A.comeDown(lift, ly, aboard, (release) => hand(lift, ly, here, acts.filter((_, i) => levels[i] === level), 'delivered', (j) => { const [x, z] = A.inBufferPlace(buf.length + j); return [x, ly, z]; }, () => {
             A.shifting(buf, () => {
               for (const load of here) A.inBufReserved[level]!--, buf.push(load), A.spot.set(load, { k: 'inBuffer', level }), A.claimed.delete(load);
             }, here);

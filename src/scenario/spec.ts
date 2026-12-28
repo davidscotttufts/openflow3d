@@ -137,6 +137,8 @@ export interface HandlerSpec {
   levels?: number;
   /** An aisle's `shuttle` only (since 1.4): the bands as inclusive level ranges, [[0, 3], [4, 7]], covering every level once. */
   bands?: [number, number][];
+  /** An aisle's `shuttle` only (since 1.6): a telescopic load handler, m/s its arms reach out and back empty; a pull waits for them, within handlingTime. Default unset. */
+  armSpeed?: number;
   /** An aisle's `shuttle` only (since 1.4): how a shuttle changes level in its band; "lift" rides the aisle's lift, "climb" climbs the rack where it stands. Default "lift". */
   change?: 'lift' | 'climb';
   /** An aisle's `shuttle` only (since 1.4): seconds to get on or off the lift, or to latch onto the level climbed to. Default 5. */
@@ -192,6 +194,8 @@ export interface AisleSpec {
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too. Default false. */
   frontCrosswise?: boolean;
+  /** Each level's buffers in the rack line, this far from the aisle's centre; the shuttle hands over straight across. Default unset. */
+  bufferBeside?: number;
   /**
    * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (since 1.4).
    * Tracks feed lane k through "<aisle>.F<k>.in" (the aisle's own id is F1's); the aisle's own lifts reach every lane.
