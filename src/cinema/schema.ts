@@ -127,6 +127,24 @@ export const cinemaJsonSchema: Record<string, unknown> = {
           additionalProperties: false,
           properties: { cloud: keyedNumber('0–1'), rain: keyedNumber('0–1'), fog: keyedNumber('0–1'), lightning: { type: 'boolean' }, variation: { type: 'number', minimum: 0, maximum: 1 } },
         },
+        lamps: {
+          anyOf: [
+            { type: 'boolean' },
+            {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                at: { type: 'array', minItems: 1, items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, description: 'Where the poles stand, [x, z] each. Default: round the plant.' },
+                spacing: { type: 'number', minimum: 0.5, description: 'Metres between poles round the plant. Default 24.' },
+                margin: { type: 'number', minimum: 0, description: 'How far outside the plant, m. Default 4.' },
+                height: { type: 'number', minimum: 1, maximum: 40, description: 'Pole height, m. Default 8.' },
+                color: { type: 'integer', minimum: 0, maximum: 16777215 },
+                lights: { type: 'integer', minimum: 0, maximum: 32, description: 'Lamps with a real light, at most; the others only glow. Default 6.' },
+              },
+            },
+          ],
+          description: 'Pole lamps round a plant with no building, lit while the sun is down.',
+        },
       },
     },
     quality: { enum: [...QUALITY_NAMES] },

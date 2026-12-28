@@ -112,6 +112,8 @@ export const CINEMA_FIELDS = {
   rail: ['from', 'to'],
   person: ['action', 'path', 'facing', 'start', 'speed', 'loop', 'look'],
   clip: ['from', 'to', 'rate'],
+  // `sky` also takes `lamps`: added after 1.5.1, so `sky` keeps the type it was released with.
+  lamps: ['at', 'spacing', 'margin', 'height', 'color', 'lights'],
 } as const;
 
 const suggest = (k: string, known: readonly string[]) => {
@@ -208,7 +210,7 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
   if (s.sky !== undefined) {
     if (!isObj(s.sky)) err('sky', 'must be an object');
     else {
-      known(s.sky, CINEMA_FIELDS.sky, 'sky');
+      known(s.sky, [...CINEMA_FIELDS.sky, 'lamps'], 'sky');
       if (s.sky.hour !== undefined) keyed(s.sky.hour, 'sky.hour', 0, 24);
       number(s.sky, 'latitude', 'sky', -90, 90);
       number(s.sky, 'day', 'sky', 1, 366);
@@ -225,6 +227,13 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
           if (w.lightning !== undefined && typeof w.lightning !== 'boolean') err('sky.weather.lightning', 'must be true or false');
         }
       }
+      const l = s.sky.lamps;
+      if (isObj(l)) {
+        known(l, CINEMA_FIELDS.lamps, 'sky.lamps');
+        if (l.at !== undefined && (!Array.isArray(l.at) || !l.at.length || l.at.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(isNum)))) err('sky.lamps.at', 'must be a list of points [x, z]');
+        for (const [k, lo, hi] of [['spacing', 0.5], ['margin', 0], ['height', 1, 40], ['color', 0, 0xffffff], ['lights', 0, 32]] as const) number(l, k, 'sky.lamps', lo, hi);
+        for (const k of ['color', 'lights']) if (isNum(l[k]) && !Number.isInteger(l[k])) err(`sky.lamps.${k}`, 'must be a whole number');
+      } else flag(s.sky, 'lamps', 'sky');
     }
   }
 

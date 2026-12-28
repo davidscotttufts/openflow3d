@@ -1230,6 +1230,8 @@
     "Keyed": "type",
     "keyedAt": "function",
     "KeysShot": "interface",
+    "lampPoints": "function",
+    "LampsSpec": "interface",
     "Lens": "class",
     "LENS_BLUR": "const",
     "lifter": "function",

@@ -5,26 +5,34 @@
 // same sky. It uses the lights a lighting preset made (FlowView's): the
 // DirectionalLight named "sun" and the first HemisphereLight.
 import {
+  AdditiveBlending,
   BackSide,
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
+  CylinderGeometry,
   type DirectionalLight,
   Float32BufferAttribute,
   Fog,
   Group,
   type HemisphereLight,
+  InstancedMesh,
   LineBasicMaterial,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   type Object3D,
+  PlaneGeometry,
+  PointLight,
   type Scene,
   type ShaderMaterial,
   SphereGeometry,
   type WebGLRenderer,
 } from 'three';
-import { type EnvironmentSpec, type SkyState, skyAt } from './environment.js';
+import { type EnvironmentSpec, type LampsSpec, type SkyState, lampPoints, skyAt } from './environment.js';
 import { hash01 } from './math.js';
 import { paintSky, skyMaterial } from './light.js';
 
@@ -37,6 +45,8 @@ export interface SkyOptions {
   dome?: boolean;
   /** Draw the sky with clouds, the sun's disc and a finer gradient (one shader; what `look` uses). Default false. */
   clouds?: boolean;
+  /** The plant's outline on the ground, for `lamps` without `at` (`attachCinema` passes the view's). */
+  bounds?: { x0: number; x1: number; z0: number; z1: number } | null;
 }
 
 interface Saved {
@@ -63,6 +73,9 @@ export class CinemaSky {
   private lastKey = '';
   private exposed: { renderer: WebGLRenderer; was: number } | null = null;
   private readonly fog = new Fog(0xffffff, 1, 2);
+  private readonly bounds: SkyOptions['bounds'];
+  private lampSpec: EnvironmentSpec['lamps'];
+  private lamps: { group: Group; parts: InstancedMesh[]; lights: PointLight[]; power: number } | null = null;
 
   constructor(
     private spec: EnvironmentSpec,
@@ -74,6 +87,7 @@ export class CinemaSky {
     this.drops = Math.max(0, Math.floor(opts.drops ?? 2500));
     this.group.name = 'cinema-sky';
     this.clouds = opts.clouds ?? false;
+    this.bounds = opts.bounds;
     if (opts.dome ?? true) {
       const geo = new SphereGeometry(1, 48, 24);
       geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(geo.attributes.position!.count * 3), 3));
@@ -109,8 +123,8 @@ export class CinemaSky {
     const s = skyAt(this.spec, t);
     const scene = this.scene;
     if (!this.saved) this.saved = this.save();
-    const sun = scene.getObjectByName('sun') as DirectionalLight | undefined;
-    if (sun?.isDirectionalLight) {
+    const { sun, hemisphere: hemi } = skyLights(scene);
+    if (sun) {
       // Keep the sun's distance from its target; below the horizon it stays just above it, dark.
       const d = s.sun.direction;
       const up = Math.max(0.08, d.y);
@@ -121,7 +135,6 @@ export class CinemaSky {
       sun.intensity = s.sunIntensity;
       sun.updateMatrixWorld();
     }
-    const hemi = this.hemisphere();
     if (hemi) {
       hemi.color.setHex(s.skyColor);
       hemi.groundColor.setHex(s.ground);
@@ -150,7 +163,71 @@ export class CinemaSky {
     }
     this.placeRain(s.weather.rain, opts.still ? 0 : t, camera);
     this.rain.material.color.setHex(s.rainColor!);
+    this.light(s.lamps!);
     return s;
+  }
+
+  /** Turn the pole lamps on as far as `on` (0..1), making them first if the spec asks for them. */
+  private light(on: number): void {
+    const spec = this.spec.lamps;
+    if (spec !== this.lampSpec) {
+      this.dropLamps();
+      this.lampSpec = spec;
+      if (spec) this.lamps = this.makeLamps(spec === true ? {} : spec);
+    }
+    const L = this.lamps;
+    if (!L) return;
+    const [, head, pool] = L.parts;
+    (head!.material as MeshStandardMaterial).emissiveIntensity = 5 * on;
+    (pool!.material as MeshBasicMaterial).opacity = on;
+    for (const o of [pool!, ...L.lights]) o.visible = on > 0;
+    for (const p of L.lights) p.intensity = L.power * on;
+  }
+
+  private makeLamps(l: LampsSpec): NonNullable<CinemaSky['lamps']> {
+    const pts = lampPoints(l, this.bounds);
+    if (!pts.length) throw new RangeError('CinemaSky: lamps need `at` or `bounds`');
+    const h = l.height ?? 8;
+    const r = h * 1.5;
+    const color = new Color(l.color ?? 0xffd2a0);
+    const group = new Group();
+    group.name = 'lamps';
+    // A pool of light on the ground under each lamp: bright under it, nothing at its edge, added to what is there.
+    const disc = new PlaneGeometry(2 * r, 2 * r, 8, 8).rotateX(-Math.PI / 2).translate(0, 0.03, 0);
+    const at = disc.attributes.position!;
+    disc.setAttribute('color', new BufferAttribute(new Float32Array(at.count * 3).map((_, i) => Math.max(0, 1 - Math.hypot(at.getX(i / 3 | 0), at.getZ(i / 3 | 0)) / r) ** 2), 3));
+    const m = new Matrix4();
+    const parts = [
+      new InstancedMesh(new CylinderGeometry(0.08, 0.12, h, 6).translate(0, h / 2, 0), new MeshStandardMaterial({ color: 0x5c6268, roughness: 0.5, metalness: 0.6 }), pts.length),
+      new InstancedMesh(new BoxGeometry(0.8, 0.2, 0.4).translate(0, h, 0), new MeshStandardMaterial({ color: 0xd8dce0, emissive: color }), pts.length),
+      new InstancedMesh(disc, new MeshBasicMaterial({ color: color.clone().multiplyScalar(0.4), vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false }), pts.length),
+    ];
+    for (const p of parts) {
+      pts.forEach(([x, z], i) => p.setMatrixAt(i, m.makeTranslation(x, 0, z)));
+      group.add(p);
+    }
+    parts[0]!.castShadow = true;
+    // A few real lights, spread along the row; the rest only glow.
+    const n = Math.min(pts.length, Math.max(0, Math.floor(l.lights ?? 6)));
+    const lights = Array.from({ length: n }, (_, j) => {
+      const [x, z] = pts[Math.floor(((j + 0.5) * pts.length) / n)]!;
+      const p = new PointLight(color, 0, h * 3.5, 2);
+      p.position.set(x, h - 0.4, z);
+      group.add(p);
+      return p;
+    });
+    this.group.add(group);
+    return { group, parts, lights, power: 1.5 * h * h };
+  }
+
+  private dropLamps(): void {
+    this.lamps?.group.removeFromParent();
+    for (const p of this.lamps?.parts ?? []) {
+      p.geometry.dispose();
+      (p.material as MeshBasicMaterial).dispose();
+      p.dispose();
+    }
+    this.lamps = null;
   }
 
   /** No haze until the next update (indoors, where the sky's fog doesn't reach). */
@@ -159,21 +236,12 @@ export class CinemaSky {
     this.fog.far = 2000;
   }
 
-  private hemisphere(): HemisphereLight | null {
-    let h: HemisphereLight | null = null;
-    this.scene.traverse((o) => {
-      if (!h && (o as HemisphereLight).isHemisphereLight) h = o as HemisphereLight;
-    });
-    return h;
-  }
-
   private save(): Saved {
-    const sun = this.scene.getObjectByName('sun') as DirectionalLight | undefined;
-    const hemi = this.hemisphere();
+    const { sun, hemisphere: hemi } = skyLights(this.scene);
     return {
       background: this.scene.background,
       fog: this.scene.fog,
-      ...(sun?.isDirectionalLight ? { sun: { color: sun.color.getHex(), intensity: sun.intensity, position: [sun.position.x, sun.position.y, sun.position.z] as [number, number, number] } } : {}),
+      ...(sun ? { sun: { color: sun.color.getHex(), intensity: sun.intensity, position: [sun.position.x, sun.position.y, sun.position.z] as [number, number, number] } } : {}),
       ...(hemi ? { hemi: { color: hemi.color.getHex(), ground: hemi.groundColor.getHex(), intensity: hemi.intensity } } : {}),
     };
   }
@@ -250,18 +318,18 @@ export class CinemaSky {
     this.dome?.material.dispose();
     this.rain.geometry.dispose();
     this.rain.material.dispose();
+    this.dropLamps();
     if (this.exposed) this.exposed.renderer.toneMappingExposure = this.exposed.was;
     const s = this.saved;
     if (!s) return;
     this.scene.background = s.background;
     this.scene.fog = s.fog;
-    const sun = this.scene.getObjectByName('sun') as DirectionalLight | undefined;
-    if (sun?.isDirectionalLight && s.sun) {
+    const { sun, hemisphere: hemi } = skyLights(this.scene);
+    if (sun && s.sun) {
       sun.color.setHex(s.sun.color);
       sun.intensity = s.sun.intensity;
       sun.position.set(...s.sun.position);
     }
-    const hemi = this.hemisphere();
     if (hemi && s.hemi) {
       hemi.color.setHex(s.hemi.color);
       hemi.groundColor.setHex(s.hemi.ground);

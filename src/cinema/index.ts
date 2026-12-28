@@ -92,7 +92,7 @@ export { makePerson, placeCarried, lifter, makeCrowd, type Crowd, type PersonSpe
 export { stretchWrapper, type StretchWrapper, type StretchWrapperOptions } from './wrapper.js';
 export { recordTargets, simTarget, shotTargets, type RecordOptions } from './targets.js';
 export { Dollhouse, WallFader, buildingShell, yardSurface, type DollhouseOptions, type WallFaderOptions, type BuildingShell, type BuildingShellOptions, type WallOpening } from './cutaway.js';
-export { sunPosition, weatherAt, skyAt, mixColor, type EnvironmentSpec, type WeatherSpec, type WeatherState, type SkyState, type SunPosition } from './environment.js';
+export { sunPosition, weatherAt, skyAt, mixColor, lampPoints, type LampsSpec, type EnvironmentSpec, type WeatherSpec, type WeatherState, type SkyState, type SunPosition } from './environment.js';
 export { CinemaSky, skyLights, type SkyOptions } from './sky.js';
 export { QUALITY_PRESETS, QUALITY_NAMES, pickQuality, applyQuality, qualityPixelRatio, type QualityName, type QualityPreset } from './quality.js';
 export { Cinema, attachCinema, type CinemaOptions, type CinemaActor } from './director.js';
