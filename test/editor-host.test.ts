@@ -223,6 +223,22 @@ describe('codes on problems', () => {
     expect(w).toContain('trackLeadsNowhere');
   });
 
+  it('a track that passes over another, or leads into it through equipment, is not reported as unjoined', () => {
+    const track = (id: string, start: [number, number, number], segments: unknown[], exits: string[]) => ({ type: 'track', id, path: { start, segments }, speed: 0.5, exits });
+    const codes = (nodes: unknown[]) => new LayoutModel({ version: 1, nodes } as never).issues().filter((i) => i.severity === 'warning').map((i) => [i.id, i.code]);
+    const sinks = [{ type: 'sink', id: 'k1' }, { type: 'sink', id: 'k2' }];
+    const over = (y: number) => [track('low', [0, 0.8, 0], [{ straight: 4 }], ['k1']), track('high', [4, y, 0], [{ straight: 4 }], ['k2']), { type: 'source', id: 's1', rate: 60, output: 'low' }, { type: 'source', id: 's2', rate: 60, output: 'high' }, ...sinks];
+    expect(codes(over(3))).toEqual([]);
+    expect(codes(over(0.8))).toEqual([['low', 'trackNotJoined']]);
+    // the end of a climb is at the height it climbs to
+    const climb = [track('up', [0, 0.8, 0], [{ climb: [4, 2.2] }], ['k1']), track('next', [4, 3, 0], [{ straight: 4 }], ['k2']), { type: 'source', id: 's1', rate: 60, output: 'up' }, { type: 'source', id: 's2', rate: 60, output: 'next' }, ...sinks];
+    expect(codes(climb)).toEqual([['up', 'trackNotJoined']]);
+    expect(new LayoutModel({ version: 1, nodes: climb } as never).ports().find((p) => p.id === 'up' && p.port === 'end')!.y).toBeCloseTo(3);
+    // into a station, which hands its loads on to the track that starts there
+    const through = [track('a', [0, 0.8, 0], [{ straight: 4 }], ['st']), { type: 'station', id: 'st', position: [4, 0.8, 0], processTime: 1, output: 'b' }, track('b', [4, 0.8, 0], [{ straight: 4 }], ['k1']), { type: 'source', id: 's1', rate: 60, output: 'a' }, sinks[0]];
+    expect(codes(through)).toEqual([]);
+  });
+
   it("names every code the docs' list has, and no other", () => {
     const all: EditorIssueCode[] = ['required', 'unknownField', 'unknownNode', 'duplicateId', 'invalid', 'buildFailed', 'trackNotJoined', 'trackLeadsNowhere', 'nothingLeadsIn'];
     expect(new Set(all).size).toBe(all.length);

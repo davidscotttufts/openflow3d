@@ -210,7 +210,7 @@ Problems (`model.issues()`) keep their English `message`, and each also has a st
 | `duplicateId` | error | `key`, `value`: the id used twice |
 | `invalid` | error | `key`: any other value the validator turns down (show `message`, or your own text for the field) |
 | `buildFailed` | error | none: building failed in another way |
-| `trackNotJoined` | warning | `to`: the track it ends on but does not lead into |
+| `trackNotJoined` | warning | `to`: the track it ends on, at the same height, but does not lead into, itself or through a station, aisle or lift |
 | `trackLeadsNowhere` | warning | none |
 | `nothingLeadsIn` | warning | none |
 
