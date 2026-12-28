@@ -494,6 +494,13 @@ export function composeScenario(site: SiteSpec | unknown, options: ComposeOption
   top.liftGroups.forEach((g, i) => {
     if (Array.isArray(g.members)) g.members = g.members.map((v, j) => (typeof v === 'string' ? whole(v, `liftGroups[${i}].members[${j}]`) : v));
   });
+  // A KPI on one member named site-wide: "g:share.assigned./a:lift-b.L2.in" reads "g:share.assigned.a:lift-b.L2.in".
+  for (const k of top.kpis)
+    for (const kind of ['count', 'rate', 'mean']) {
+      const v = k[kind];
+      const at = typeof v === 'string' ? v.indexOf('.assigned./') : -1;
+      if (at >= 0 && isComposedId((v as string).slice(at + 11))) k[kind] = (v as string).slice(0, at + 10) + (v as string).slice(at + 11);
+    }
 
   const found = validateScenario(scenario);
   if (found.length) {
@@ -550,7 +557,9 @@ function place(x: Expanded, prefix: string, at: Placement): void {
       for (const id of [...ids, ...groups]) if (v.startsWith(`${id}.`) && id.length > best.length) best = id;
       // A group's counter for one member ("<group>.assigned.<lift>.L2.in"): the member is renamed too.
       const each = `${best}.assigned.`;
-      if (best && groups.includes(best) && v.startsWith(each)) k[kind] = `${prefix}${SEPARATOR}${each}${ren(v.slice(each.length))}`;
+      // A member named site-wide ("/a:lift-b.L2.in") keeps its "/" until the whole site is known.
+      const m = v.slice(each.length);
+      if (best && groups.includes(best) && v.startsWith(each)) k[kind] = `${prefix}${SEPARATOR}${each}${m.startsWith('/') ? m : ren(m)}`;
       else if (best) k[kind] = `${prefix}${SEPARATOR}${v}`;
     }
   }

@@ -68,6 +68,7 @@ describe('lamps round a plant in the open', () => {
     expect(() => new CinemaSky({ hour: 23, lamps: true }, scene)).toThrow(/lamps need `at` or the `bounds` option/);
     const sky = new CinemaSky({ hour: 23 }, scene);
     expect(() => sky.setSpec({ hour: 23, lamps: true })).toThrow(/lamps need/);
+    expect(() => new CinemaSky({ hour: 23, lamps: { at: [] } }, scene, { bounds })).toThrow(/lamps.at is empty/);
     sky.update(0, camera);
     sky.setSpec({ hour: 23, lamps: { at: [[0, 0], [10, 0]] } });
     sky.update(0, camera);

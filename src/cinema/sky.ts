@@ -189,6 +189,7 @@ export class CinemaSky {
   /** Lamps need somewhere to stand: say so when the spec is set, not on a later frame. */
   private checkLamps(spec: EnvironmentSpec): void {
     const l = spec.lamps;
+    if (l && l !== true && l.at && !l.at.length) throw new RangeError('CinemaSky: lamps.at is empty: give at least one point, or leave it out to stand lamps round the bounds');
     if (l && !(l !== true && l.at?.length) && !this.bounds) throw new RangeError('CinemaSky: lamps need `at` or the `bounds` option');
   }
 
