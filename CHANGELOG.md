@@ -4,6 +4,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **View and project gaps reported by a host app** (additions only; no simulation result changes):
+  - `openflow3d/xr`: `xrSupport(xr, { strings })` gives `reason` in your words, and every result has a `code` beside it (`no-webxr`, `insecure`, `no-device`, `bad-xr`, or null). `test/xr.test.ts`.
+  - `openflow3d/editor/three`: `editor.look(on)` and `editor.looking` for the 3D look (until now only the V key), with an `onLook(on)` option called on every change; and an `onViewDispose(view)` option, called with each view the editor made just before it frees it (rebuild, run, edit, restart, dispose), so a host can take its overlays off. `test/editor-dom.test.tsx`.
+  - `openflow3d/project`: areas, tracks and arm files are checked by `checkProject` with `validateAreas`, `validateRecording` and `validateArmFile`, as `{ "kind": "other", "format": "areas" | "tracks" | "arm" }` (`PROJECT_FORMATS`; the released kinds stay as they are); and an entry may name the scenario `node` it is for (a rig's or an arm's equipment), which `checkProject` checks against the scenario. schema/project-v1.json has both. `test/project.test.ts`.
+  - `openflow3d/rig/three`: `applyRigInstance` and `instancedParts` pose each copy of a model drawn as instanced meshes from its own pose, a pure function of the pose. `test/rig-instanced.test.ts`.
+  - New entry `openflow3d/kinematics/three`: `armLinks(arm)` draws an arm (a `KinematicArm` or its file) as plain links and joints, posed by `poseAt(motion, t)` or `setJoints(q)`, a pure function of t. In no page script. `test/kinematics-three.test.ts`.
 - **Small fixes after 1.6.0** (no simulation result changes): the validator quotes a value over its limit as given (`spacing: 100.0001` says "got 100.0001", not "got 100"); a storage aisle's `bufferBeside` is capped at 10 m in code too, with the scenario validator's message, and a rack too deep for buffers in the rack line within 10 m says so instead of an empty range ("10.5 to 10 m"); `drawPlan` moves a label that would overlap another below or above its box, or leaves it out; the compose gallery page sets its USDZ button's handler once. `test/r5-tools.test.ts`, `test/storage-buffer-beside.test.ts`, `test/plan.test.ts`.
 
 ## 1.6.0 (28 December 2026)

@@ -1787,6 +1787,8 @@
     "XRStrings": "interface",
     "xrSupport": "function",
     "XRSupport": "interface",
+    "XRSupportCode": "type",
+    "XRSupportOptions": "interface",
     "XRSystemLike": "interface",
     "XRVec": "interface"
   },
@@ -2508,6 +2510,11 @@
     "validateArmFile": "function",
     "Vec3": "type"
   },
+  "./kinematics/three": {
+    "armLinks": "function",
+    "ArmLinks": "class",
+    "ArmLinksOptions": "interface"
+  },
   "./interop": {
     "AasConceptDescription": "interface",
     "AasEnvironment": "interface",
@@ -2591,6 +2598,7 @@
     "PROJECT_CHECKED_KINDS": "const",
     "PROJECT_FIELDS": "const",
     "PROJECT_FILE_FIELDS": "const",
+    "PROJECT_FORMATS": "const",
     "PROJECT_KINDS": "const",
     "PROJECT_LIMITS": "const",
     "ProjectCheckContext": "interface",
@@ -2600,6 +2608,7 @@
     "ProjectFileIssue": "interface",
     "ProjectFileKind": "type",
     "projectFiles": "function",
+    "ProjectFormat": "type",
     "ProjectIssue": "interface",
     "projectJsonSchema": "const",
     "ProjectKind": "type",
@@ -2667,8 +2676,11 @@
   },
   "./rig/three": {
     "applyRig": "function",
+    "applyRigInstance": "function",
+    "instancedParts": "function",
     "partPaths": "function",
-    "restoreRig": "function"
+    "restoreRig": "function",
+    "RigInstancedPart": "interface"
   },
   "./compose": {
     "COMPOSE_LIMITS": "const",

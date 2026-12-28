@@ -54,6 +54,18 @@ import { xrSupport, defaultXRStrings } from 'openflow3d/xr';
 const support = await xrSupport();
 console.log(support.vr, support.ar);            // false false (no WebXR here)
 console.log(support.reason === defaultXRStrings.noXR); // true
+console.log(support.code);                      // no-webxr
+```
+
+`code` says the same as `reason` for a page to branch on or translate: `no-webxr`
+(no `navigator.xr`), `insecure` (not https or localhost), `no-device` (WebXR, but
+neither session) or `bad-xr` (the `xr` given is not a WebXR system); null when VR
+or AR can start. `reason` is in English unless you pass the `XRStrings` you
+translate, as for `enterXR`:
+
+```ts run
+const translated = await xrSupport(undefined, { strings: { noXR: 'Kein WebXR in diesem Browser' } });
+console.log(translated.reason, translated.code); // Kein WebXR in diesem Browser no-webxr
 ```
 
 `enterXR` rejects, with the same words, when:

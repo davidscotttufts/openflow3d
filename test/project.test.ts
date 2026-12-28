@@ -5,6 +5,7 @@ import {
   PROJECT_CHECKED_KINDS,
   PROJECT_FIELDS,
   PROJECT_FILE_FIELDS,
+  PROJECT_FORMATS,
   PROJECT_KINDS,
   PROJECT_LIMITS,
   ProjectError,
@@ -76,7 +77,7 @@ describe('validateProject', () => {
     expect(validateProject({ project: 1, scenario: 's.json', descripton: 'x' })).toEqual([
       { path: 'descripton', message: 'unknown field (did you mean "description"?). Fields: $schema, project, title, description, scenario, files' },
     ]);
-    expect(one({ kind: 'cinema', path: 'a.json', tittle: 'x' })).toEqual([{ path: 'files[0].tittle', message: 'unknown field (did you mean "title"?). Fields: kind, path, url, title, note' }]);
+    expect(one({ kind: 'cinema', path: 'a.json', tittle: 'x' })).toEqual([{ path: 'files[0].tittle', message: 'unknown field (did you mean "title"?). Fields: kind, path, url, title, note, format, node' }]);
     expect(PROJECT_FIELDS).toEqual(['$schema', 'project', 'title', 'description', 'scenario', 'files']);
     expect(PROJECT_FILE_FIELDS).toEqual(['kind', 'path', 'url', 'title', 'note']);
   });
@@ -322,6 +323,46 @@ describe('checkProject', () => {
     expect(PROJECT_CHECKED_KINDS).toEqual(['scenario', 'compose', 'cinema', 'operations', 'cameras', 'models', 'library', 'splat-alignment']);
   }, 60_000);
 
+  it('checks areas, tracks and arm files (kind "other" with a format) with their own validators, and a file\'s node against the scenario', async () => {
+    const scenario = json('examples/operations/forklift-dock.json') as Loose;
+    const node = scenario.nodes[0].id as string;
+    const good = {
+      'scenario.json': scenario,
+      'areas.json': { areas: 1, list: [{ id: 'a1', polygon: [[0, 0], [4, 0], [4, 3]] }] },
+      'tracks.json': { tracks: 1, points: { F1: [[0, 0, 0], [1, 1, 0]] } },
+      'arm.json': json('examples/kinematics/generic-arm.json'),
+    };
+    const manifest = (n = node) => ({
+      project: 1,
+      scenario: 'scenario.json',
+      files: [
+        { kind: 'other', format: 'areas', path: 'areas.json' },
+        { kind: 'other', format: 'tracks', path: 'tracks.json' },
+        { kind: 'other', format: 'arm', path: 'arm.json', node: n },
+      ],
+    });
+    expect(PROJECT_FORMATS).toEqual(['areas', 'tracks', 'arm']);
+    expect(validateProject(manifest())).toEqual([]);
+    expect(projectFiles(manifest())[3]).toEqual({ kind: 'other', path: 'arm.json', format: 'arm', node, from: 'files[2]' });
+    const { read, asked } = reader(good);
+    expect(await checkProject(manifest(), read)).toEqual([]);
+    expect(asked).toEqual(['scenario.json', 'areas.json', 'tracks.json', 'arm.json']);
+    const bad = { ...good, 'areas.json': { areas: 2, list: [] }, 'tracks.json': 'time,tag,x,y\n0,F1,0,0', 'arm.json': { arm: 1 } };
+    const issues = await checkProject(manifest('nope'), reader(bad).read);
+    expect(issues.filter((i) => i.file === 'areas.json')).toEqual([{ file: 'areas.json', path: 'areas', message: 'must be 1 (the format version)' }]);
+    expect(issues.filter((i) => i.file === 'tracks.json')).toEqual([{ file: 'tracks.json', path: '$', message: 'is not JSON' }]);
+    expect(issues.filter((i) => i.file === 'arm.json').map((i) => i.path)).toEqual(['$', 'geometry', 'joints']);
+    expect(issues.find((i) => i.file === 'arm.json')!.message).toBe('is for node "nope" (files[2].node), which the scenario does not have');
+    // A host's own check for "other" still comes first; null still skips the kind.
+    expect(await checkProject(manifest(), reader(bad).read, { validators: { other: null } })).toEqual([]);
+    // Without a format, "other" is still never read.
+    expect(await checkProject({ project: 1, scenario: 'scenario.json', files: [{ kind: 'other', path: 'areas.json' }] }, reader(bad).read)).toEqual([]);
+    const one = (f: unknown) => validateProject({ project: 1, scenario: 's.json', files: [f] });
+    expect(one({ kind: 'rig', path: 'r.json', node: '' })).toEqual([{ path: 'files[0].node', message: 'must be a node id (1 to 200 characters), got string' }]);
+    expect(one({ kind: 'rig', path: 'r.json', format: 'arm' })).toEqual([{ path: 'files[0].format', message: 'is for kind "other" only (a file of kind "rig" has its own format)' }]);
+    expect(one({ kind: 'other', path: 'r.json', format: 'aera' })).toEqual([{ path: 'files[0].format', message: 'must be one of areas, tracks, arm, got "aera"' }]);
+  }, 60_000);
+
   it('takes a read that gives promises, or JSON text', async () => {
     const files = disk();
     const read = async (path: string) => JSON.stringify(files[path]);
@@ -485,7 +526,8 @@ describe('the JSON Schema', () => {
     const s = projectJsonSchema as Loose;
     const entry = s.properties.files.items;
     expect(Object.keys(s.properties)).toEqual([...PROJECT_FIELDS]);
-    expect(Object.keys(entry.properties)).toEqual([...PROJECT_FILE_FIELDS]);
+    expect(Object.keys(entry.properties)).toEqual([...PROJECT_FILE_FIELDS, 'format', 'node']);
+    expect(entry.properties.format.enum).toEqual([...PROJECT_FORMATS]);
     expect(entry.properties.kind.enum).toEqual([...PROJECT_KINDS]);
     expect(s.required).toEqual(['project', 'scenario']);
     expect(s.additionalProperties).toBe(false);

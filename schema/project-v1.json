@@ -95,6 +95,20 @@
             "type": "string",
             "maxLength": 10000,
             "description": "A note for people. Nothing reads it."
+          },
+          "format": {
+            "enum": [
+              "areas",
+              "tracks",
+              "arm"
+            ],
+            "description": "For kind \"other\": a format the engine checks: areas, a tracks recording or a robot arm file."
+          },
+          "node": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The scenario node the file is for, such as the equipment a rig or an arm belongs to."
           }
         }
       }
