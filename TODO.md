@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 27, 2026 (1.4.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -13,8 +13,18 @@ Open work for openflow3d, as of December 27, 2026 (1.4.0). The current state is 
 - [x] Round 15 (main after the 1.1, wave 5 and extra-equipment merges, before 1.1.0): three graders (core A− to B, wave 5 B to A−, extra equipment A, the editor palette B), every bug and docs finding fixed (#338)
 - [x] Round 17 (the 1.3 work, before 1.3.0): twin artifact, host mounting and the Studio formats graded A or A−, the twin and round 17 areas B until line-wrapped base64 was accepted; every blocker fixed in the 1.3 train (#366, #377)
 - [x] Round 18 (the 1.4 work, before 1.4.0): storage aisles mostly A (front lanes B until the in-only front was refused), routes, pass-through and lift groups A, A− and A, the brick library B− to A until #393, cross-cutting A and B; every blocker fixed in the 1.4 train (#391–#394, #396)
+- [x] Round 19 (the 1.5 work, before 1.5.0): fit A−, rig A, plan B, `liftRoles` A, checks, editor, model slot and references A, bundlers B, results A; on regrade bundlers A−, plan decoding A and the GLB cap C until #407 (zero-copy primitives were skipped); every blocker fixed (#406, #407)
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
+
+## After the 1.5.0 release
+
+- [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.0 (`npm dist-tag add openflow3d@1.5.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.4.0 and 1.3.0 items below
+- [ ] `check_scenario` (assistant tools and the MCP server): return the run's KPIs beside the checks, so an assistant need not run the scenario again to quote them
+- [ ] `liftGroups` in compose fragments: let a fragment bring its own lift groups into the composed site, with its ids given the instance in front, as its routes now are
+- [ ] Older `meshFromGlb` messages can still print "undefined" or "NaN" for a missing or bad value; make them name the field and the value as the new ones do
+- [ ] `openflow3d-editor.js` is at its budget (30.0 of 30 KiB): the next editor change needs a smaller editor or a raise approved by the maintainer
+- [ ] The bundler fix (`sideEffects` and the entries that register the storage-aisle modules) is tested with Vite and esbuild only: add Rollup to `test/bundle-entries.test.ts`
 
 ## After the 1.4.0 release (the maintainer)
 
