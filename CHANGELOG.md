@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **Compose: a fragment may bring its own lift groups** (`openflow3d/compose`, experimental; an addition, no result changes). A site or fragment may have `liftGroups`, as a scenario does. When a fragment is placed, its group ids and members get the instance in front, as its routes and `dest` already do (`cell:down`, `cell:lift-a.L2.in`), and a fragment KPI on the group's counters (`down.assigned`) follows. A member may name an in end of the whole site as `"/<composed id>"`, and a composed id written without the `/` gets the same "did you mean "/…"" hint as a route. `validateComposeFile` checks the list's shape and refuses a `:` in a group id. A group the scenario validator refuses names the fragment it came from. schema/compose-v1.json and docs/compose.md ("Lift groups in a fragment") have it. The message for a `/id` where it is not read now lists lift group members among the places it is read. Sites and fragments with no `liftGroups` compose exactly as before.
+
 ## 1.5.1 (28 December 2026)
 
 A patch release, backwards compatible with 1.5.0: no API change. Rain shows in films, and a storage aisle no longer lets loads stand inside each other at its in-feed and front in lanes. Results change only for aisles with a lift standing over the in-feed and a short queue, and for `liftRoles: "both"` (the cookbook aisle with lifts that work both ways picks 492 lines an hour, 488 in 1.5.0); every other example and cookbook output is byte for byte the same. Proofs made with 1.5.0 of other scenarios still verify. Grading round 20 graded the in-feed fix C (loads going out were not counted) and the rain fix A−; both found gaps are fixed below.

@@ -13,6 +13,10 @@ const parts = {
   failures: part('failures'),
   kpis: { ...part('kpis'), description: 'KPIs, as in a scenario. A placed fragment\'s KPI names get "<instance>: " in front.' },
   equipment: part('equipment'),
+  liftGroups: {
+    ...part('liftGroups'),
+    description: 'Lifts that share traffic, as in a scenario. A placed fragment\'s group ids and members get "<instance>:" in front; a fragment\'s member may name an in end of the whole site as "/" and its composed id ("/cell:vl.L2.in").',
+  },
   use: {
     type: 'array',
     description: 'Fragments placed here.',

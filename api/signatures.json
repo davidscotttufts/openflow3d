@@ -16335,6 +16335,7 @@
       "failures?: FailureSpec[]",
       "kind: \"fragment\"",
       "kpis?: KpiSpec[]",
+      "liftGroups?: LiftGroupSpec[]",
       "name?: string",
       "nodes?: NodeSpec[]",
       "ports?: Record<string, PortSpec>",
@@ -16373,6 +16374,7 @@
       "equipment?: EquipmentUse[]",
       "failures?: FailureSpec[]",
       "kpis?: KpiSpec[]",
+      "liftGroups?: LiftGroupSpec[]",
       "nodes?: NodeSpec[]",
       "use?: InstanceSpec[]"
     ],
@@ -16398,6 +16400,7 @@
       "fragments?: Record<string, string | FragmentSpec>",
       "kind: \"site\"",
       "kpis?: KpiSpec[]",
+      "liftGroups?: LiftGroupSpec[]",
       "name?: string",
       "nodes?: NodeSpec[]",
       "seed?: number",
