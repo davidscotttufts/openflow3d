@@ -25,6 +25,8 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 - [ ] Older `meshFromGlb` messages can still print "undefined" or "NaN" for a missing or bad value; make them name the field and the value as the new ones do
 - [ ] `openflow3d-editor.js` is at its budget (30.0 of 30 KiB): the next editor change needs a smaller editor or a raise approved by the maintainer
 - [ ] The bundler fix (`sideEffects` and the entries that register the storage-aisle modules) is tested with Vite and esbuild only: add Rollup to `test/bundle-entries.test.ts`
+- [ ] Storage aisles: with an in-feed queue longer than one, loads moving up the queue still pass under a lifted load before it is clear (as before #409); pallets in a short in-feed queue overlap the same way
+- [ ] Films outdoors: lamps for a plant with no building round it (at night it is black), and a darker rain colour by day (asked by the OpenFlow3D Studio session)
 
 ## After the 1.4.0 release (the maintainer)
 
