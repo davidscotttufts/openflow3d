@@ -419,7 +419,12 @@ describe('a node of the whole site, named from a fragment as "/id"', () => {
     expect(scenario.nodes.find((n: Loose) => n.id === 'feed:in').load.route).toEqual(['feed:bench', ['end:bench', 'feed:bench'], 'end:done']);
     expect(validateScenario(scenario)).toEqual([]);
     s.fragments.feed.nodes[0].load = { route: ['end:bench', '/end:dne'] };
-    expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.route[0]: unknown node "end:bench" in fragment "feed"; a fragment names only its own nodes, and reaches others through its ports']);
+    const hint = (at: string, id: string) => `fragments.feed.nodes[0].load.${at}: unknown node "${id}" in fragment "feed": a node of the whole site, by its composed id, is written with a "/" first (did you mean "/${id}"?)`;
+    expect(messages(s)).toEqual([hint('route[0]', 'end:bench')]);
+    s.fragments.feed.nodes[0].load = { route: [['bench', 'end:bench']] };
+    expect(messages(s)).toEqual([hint('route[0][1]', 'end:bench')]);
+    s.fragments.feed.nodes[0].load = { dest: 'end:done' };
+    expect(messages(s)).toEqual([hint('dest', 'end:done')]);
     s.fragments.feed.nodes[0].load = { route: ['bench', '/end:dne'] };
     expect(messages(s)).toEqual(['fragments.feed.nodes[0].load.route[1]: "/end:dne" names a node the composed site does not have (did you mean "/end:done"?)']);
   });

@@ -4,6 +4,7 @@
 // and Run, which plays the edited layout in the same place. Everything it
 // changes goes through LayoutModel (./model.ts): this file only turns pointer
 // and key events into model calls and draws the model.
+import '../core/aisle-stages.js';
 import { WebGLRenderer } from 'three';
 import { Simulation } from '../core/simulation.js';
 import { buildScenario } from '../scenario/build.js';

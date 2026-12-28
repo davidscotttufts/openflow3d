@@ -6,6 +6,7 @@
 // A file beside the scenario describes them (schema/operations-v1.json); the
 // scenario stays as it is. Not part of openflow3d.js or the page scripts. What
 // draws a pick area is in openflow3d/operations/three, so this needs no three.js.
+import '../core/aisle-stages.js';
 export { ActivityLog, activitiesCSV, recordActivities, type ActivityFilter, type ActivityRow, type RecordActivitiesOptions } from './activities.js';
 export { importOperations, type ImportIssue, type ImportOptions, type ImportResult } from './import.js';
 export { SiteLinks, recordLinks, type LinkFrom, type LinkedLoad, type LinkedOrder, type LinkedTruck, type Links, type RecordLinksOptions } from './links.js';

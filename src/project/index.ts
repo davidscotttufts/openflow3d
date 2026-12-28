@@ -2,6 +2,7 @@
 // that names a project's scenario and side files by relative path and kind.
 // Node and browser, no DOM, no three.js; in no page bundle. It opens no file:
 // `checkProject` is given a `read` function by the caller.
+import '../core/aisle-stages.js';
 export { PROJECT_FIELDS, PROJECT_FILE_FIELDS, PROJECT_KINDS, PROJECT_LIMITS } from './spec.js';
 export type { Project, ProjectFile, ProjectFileEntry, ProjectFileKind, ProjectIssue, ProjectKind } from './spec.js';
 export { projectPath, projectUrl } from './path.js';

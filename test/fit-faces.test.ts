@@ -212,6 +212,50 @@ describe('the GLB reader', () => {
     expect(performance.now() - before).toBeLessThan(5000);
   }, 60_000);
 
+  it('refuses a file whose copies would make more vertices and triangles than fit in memory, before making any', () => {
+    // A 240-vertex mesh (int8, quantized) and 250,000 copies of it: a 1 MB file that would make 60 million vertices
+    // (about 720 MB), as copies (EXT_mesh_gpu_instancing) or as plain nodes.
+    const file = (mode: 'copies' | 'nodes', n = 250_000, k = 240) => {
+      const pos = new Int8Array(k * 4);
+      for (let i = 0; i < k; i++) (pos[i * 4] = i % 3 ? 1 : 0), (pos[i * 4 + 2] = i % 3 === 2 ? 1 : 0);
+      const bin = new Uint8Array(pos.length + 4 + n * 4);
+      bin.set(new Uint8Array(pos.buffer));
+      bin.set([0, 1, 2, 0], pos.length);
+      const json: Record<string, unknown> = {
+        asset: { version: '2.0' },
+        extensionsUsed: ['KHR_mesh_quantization', 'EXT_mesh_gpu_instancing'],
+        extensionsRequired: ['KHR_mesh_quantization'],
+        buffers: [{ byteLength: bin.length }],
+        bufferViews: [{ byteLength: pos.length, byteStride: 4 }, { byteOffset: pos.length, byteLength: 3 }, { byteOffset: pos.length + 4, byteLength: n * 4, byteStride: 4 }],
+        accessors: [{ bufferView: 0, componentType: 5120, count: k, type: 'VEC3' }, { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' }, { bufferView: 2, componentType: 5120, count: n, type: 'VEC3' }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      };
+      json.nodes = mode === 'nodes' ? Array.from({ length: n }, () => ({ mesh: 0 })) : [{ mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 2 } } } }];
+      json.scenes = [{ nodes: mode === 'nodes' ? Array.from({ length: n }, (_, i) => i) : [0] }];
+      return glb(json, bin);
+    };
+    for (const mode of ['copies', 'nodes'] as const) {
+      const data = file(mode);
+      expect(data.length).toBeLessThan(mode === 'copies' ? 1.1e6 : 6e6);
+      const t0 = performance.now();
+      expect(() => meshFromGlb(data)).toThrow(/^meshFromGlb: the scene's meshes, with their copies, come to \d+ vertices and \d+ triangles \(\d+ MiB\); a file may make at most 192 MiB of them, or 8 times its own size \(here 192 MiB\)$/);
+      expect(performance.now() - t0).toBeLessThan(5000);
+    }
+    // A tenth of that is read: 6 million vertices.
+    expect(meshFromGlb(file('copies', 25_000)).mesh.positions.length).toBe(25_000 * 240 * 3);
+  }, 60_000);
+
+  it('refuses a node whose matrix, translation, rotation or scale is not numbers, naming the node', () => {
+    const at = (node: Record<string, unknown>) => () => read({ nodes: [{ name: 'tri', mesh: 0, ...node }] });
+    expect(at({ matrix: Array(16).fill('a') })).toThrow(/^meshFromGlb: node 0 \("tri"\) has matrix \["a","a",.*; it must be 16 finite numbers$/);
+    expect(at({ matrix: Array(15).fill(2) })).toThrow(/^meshFromGlb: node 0 \("tri"\) has matrix \[2,2,.*; it must be 16 finite numbers$/);
+    expect(at({ matrix: [...Array(15).fill(0), null] })).toThrow(/node 0 \("tri"\) has matrix/);
+    expect(at({ translation: [null, 'x', 1] })).toThrow('meshFromGlb: node 0 ("tri") has translation [null,"x",1]; it must be 3 finite numbers');
+    expect(at({ rotation: [0, 0, 0] })).toThrow('meshFromGlb: node 0 ("tri") has rotation [0,0,0]; it must be 4 finite numbers');
+    expect(at({ scale: 2 })).toThrow('meshFromGlb: node 0 ("tri") has scale 2; it must be 3 finite numbers');
+    expect(read({ nodes: [{ mesh: 0, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1] }] }).mesh.positions[0]).toBe(5);
+  });
+
   it('says what is wrong with a file whose JSON has the wrong shape, wherever it is', () => {
     expect(() => read({ nodes: 5 as never })).toThrow('meshFromGlb: nodes must be a list');
     expect(() => read({ nodes: [{ mesh: 0, children: 3 }] })).toThrow('meshFromGlb: node 0 children must be a list');
