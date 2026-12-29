@@ -1,5 +1,5 @@
 // Everything in one global, `OpenFlow3D`, for pages without a bundler.
-import { BufferAttribute, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, PropertyBinding, SkinnedMesh, Vector3, Vector4, WebGLRenderer } from 'three';
+import { BufferAttribute, Color, ColorManagement, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, PropertyBinding, SkinnedMesh, SRGBTransfer, Vector3, Vector4, WebGLRenderer } from 'three';
 import type { SharedThree } from './registry.js';
 
 export * from '../core/index.js';
@@ -19,4 +19,4 @@ export { BAND_SHAPES } from '../scenario/limits.js';
  * of three (one copy, and `instanceof` holds) instead of bundling their own.
  * Not part of the API.
  */
-export const _three: SharedThree = { BufferAttribute, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, PropertyBinding, SkinnedMesh, Vector3, Vector4, WebGLRenderer };
+export const _three: SharedThree = { BufferAttribute, Color, ColorManagement, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, PropertyBinding, SkinnedMesh, SRGBTransfer, Vector3, Vector4, WebGLRenderer };
