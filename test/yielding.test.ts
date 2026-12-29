@@ -61,6 +61,8 @@ const MEASURED_FAST = new Set<string>([
   'bundle-entries.test.ts',
   // Measured 2026-12-28: all twelve tests together 1.2 s (longest 0.4 s).
   'storage-buffer-beside.test.ts',
+  // Measured 2026-12-28: its one test 0.5 s.
+  'storage-lift-down.test.ts',
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
   'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts', 'compose-site-ids.test.ts',
   'conservation-proof-fail.test.ts', 'engine-studio.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',

@@ -68,6 +68,13 @@ recordPlan(scenario, { from, to, sampleEvery, seed?, maxLoadSteps? }): PlanTrack
   system added up over every step from 0 to `to`. When the steps alone are more than the cap, `recordPlan` throws
   before it runs; otherwise it throws as soon as the run passes the cap. A renderer can so bound its warm-up.
   Stored loads count too: an aisle holding 1,500 totes adds 1,500 a step.
+- **What a recording will cost, beforehand.** `estimatePlan(scenario, options)` takes the same options and says
+  what `recordPlan` would make: `samples`, `loadSamples` (the load positions kept), `peakLoads`, `bytes` (the
+  track's typed arrays, 15 bytes a load position, close to what `encodePlanTrack` writes), and `loadSteps`, the
+  work the cap counts, with `overLimit` when it is over `maxLoadSteps`. It runs the same run without keeping the
+  samples and without the cap, so it takes about as long, with little memory: a host can raise `maxLoadSteps` to
+  `loadSteps`, or record less, knowing the size. A full store (thousands of loads stored from the start) passes
+  the default cap within minutes, although the run itself is quick: ask `estimatePlan` first.
 - Equipment from `openflow3d/equipment-extra` (stacker cranes, cube-grid storage, tugger trains) is not in this
   entry point: such a scenario fails to build.
 
@@ -106,6 +113,7 @@ drawPlan(ctx, track, t, options?): void
 | `palette` | `PLAN_PALETTE` | Colours: `background` (null leaves the canvas as it is), `track`, `node`, `nodeEdge`, `lane`, `busy`, `blocked`, `down`, `heat`, `text`, and `loads` (by kind). Loads with a colour in the scenario keep it. The defaults are neutral greys; pass your own |
 | `labels` | true | Each piece of equipment's id, at its middle |
 | `fontSize` | 11 | Label size, CSS px |
+| `font` | `sans-serif` | Label font family, as CSS gives it (`"Barlow, sans-serif"`). Give one the page has loaded, so the same film draws the same labels on every machine |
 | `heat` | false | Shade equipment by its busy share since `from` (`planBusyShare`) |
 | `reducedMotion` | false | Draw the nearest sample: loads jump from sample to sample instead of gliding |
 | `lineWidths` | `{ track: 3, node: 1.5, lane: 1 }` | Line widths in CSS px |

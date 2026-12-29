@@ -715,9 +715,9 @@ export class StorageAisle implements FlowNode {
     return this.liftList.length;
   }
 
-  /** The role a lift is playing now: if another lift is down, the rest serve both directions. */
+  /** The role a lift is playing now: once another lift is down and has finished its trip, the rest serve both directions. */
   private roleOf(lift: Lift): Lift['role'] {
-    if (lift.role !== 'both' && this.liftList.some((l) => l !== lift && l.down)) return 'both';
+    if (lift.role !== 'both' && this.liftList.some((l) => l !== lift && l.down && !l.active)) return 'both';
     return lift.role;
   }
 
@@ -1008,7 +1008,9 @@ export class StorageAisle implements FlowNode {
     const arm = armLevel !== undefined && as !== undefined && as > 0 && onDeck !== offDeck ? { level: armLevel, pull: !onDeck, kr: Math.min(0.6, (lz / as + FINGER_TIME) / h) } : undefined;
     // across first from the deck, and (bufferBeside) into a buffer in the rack line, by the lift: buffers carry loads
     // along the rack line to and from the lifts, clear of the shuttle's stop
-    const zFirst = onDeck || (this.beside && Math.abs(Math.abs(b[2]) - this.bufferZ) < 1e-6);
+    // and (one lift doing the other's work while it is down) from a lift to the other's side: across by the lifts, through
+    // the other lift's line, not along its own line through the buffers or the feed beside it
+    const zFirst = onDeck || (this.beside && Math.abs(Math.abs(b[2]) - this.bufferZ) < 1e-6) || (!this.liftsBoth && this.spot.get(load)?.k === 'lift' && a[2] * b[2] < 0);
     this.xfer.set(load, { t0: this.sim.time, h, to: f, k1: la + lz > 1e-9 ? (zFirst ? lz : la) / (la + lz) : 0, from: a, spot: this.spot.get(load), arm, zFirst });
   }
 
@@ -1491,14 +1493,15 @@ export class StorageAisle implements FlowNode {
     const inbound: { load: Load; level: number; slot: number }[] = [];
     let inProbe = false, first: Load | undefined;
     if (role !== 'out') {
-      first = this.infeed.find((l) => !this.claimed.has(l));
+      // (with a lift down, not while the other still takes the first load: the next would pass through it)
+      first = this.infeed.find((l, i) => !this.claimed.has(l) && (this.liftsBoth || !i));
       inProbe = !!(first && this.pickInboundLevel(first));
     }
     // Outbound: the nearest levels (to the lift's height) with unclaimed loads, up to the room left at the outfeed.
     const outRoom = role !== 'in' ? this.queueCapacity - this.outfeed.length - this.outfeedReserved : 0;
     const outLevels: number[] = [];
     if (outRoom > 0) {
-      for (let lv = 0; lv < this.levels; lv++) if ((this.outBuf[lv] as Load[]).some((l) => !this.claimed.has(l))) outLevels.push(lv);
+      for (let lv = 0; lv < this.levels; lv++) if ((this.outBuf[lv] as Load[]).some((l, i) => !this.claimed.has(l) && (this.liftsBoth || !i))) outLevels.push(lv);
       outLevels.sort((p, q) => Math.abs(this.levelY(p) - y) - Math.abs(this.levelY(q) - y));
       // both ways: the level whose load has waited longest first (ties: the nearer)
       if (this.liftsBoth) outLevels.sort((p, q) => this.headAge(p) - this.headAge(q));
