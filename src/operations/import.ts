@@ -1,7 +1,7 @@
 import { assertKnownKeys } from '../core/keys.js';
 import type { ScenarioIssue } from '../scenario/error.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
-import { DAY, csvTable, moment, plain, secondsFrom, startText, zoneText } from './csv-table.js';
+import { DAY, coded, csvTable, moment, plain, secondsFrom, startText, timeCode, zoneText } from './csv-table.js';
 import type { AppointmentSpec, ListedOrder, OperationsSpec } from './spec.js';
 import { validateOperations } from './validate.js';
 
@@ -33,6 +33,14 @@ export interface ImportIssue {
   /** Line in the file, from 1 (the header). */
   line: number;
   message: string;
+  /**
+   * What is wrong, as a stable name, for a page in another language: always set by `importOperations`. One of
+   * missing, duplicate, unreadable, bad-date, bad-clock, before-start, bad-direction, bad-count, no-dock, no-door,
+   * refused, left-out, no-truck, no-plan or other-truck (docs/operations.md).
+   */
+  code?: string;
+  /** The values the message names, by name. */
+  params?: Record<string, string | number>;
   /** False: the row was left out. True: it was used, without what the message says. */
   used: boolean;
 }
@@ -80,11 +88,11 @@ const WAYS: Record<string, AppointmentSpec['direction']> = { in: 'inbound', inbo
  */
 export function importOperations(scenario: unknown, operations: unknown, opts: ImportOptions): ImportResult {
   assertKnownKeys(opts, ['trucks', 'orders', 'start', 'columns', 'doors', 'area'], 'importOperations');
-  if (opts.trucks === undefined && opts.orders === undefined) throw new Error('importOperations: give trucks, orders or both (CSV text)');
+  if (opts.trucks === undefined && opts.orders === undefined) throw coded(new Error('importOperations: give trucks, orders or both (CSV text)'), 'no-files');
   assertKnownKeys(opts.columns ?? {}, ['trucks', 'orders'], 'importOperations columns');
   // The problems that are there already aren't the files'.
   const before = validateOperations(operations, scenario);
-  if (before.some((i) => i.path === '$' || i.path.startsWith('scenario'))) throw new Error(`importOperations: ${before.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+  if (before.some((i) => i.path === '$' || i.path.startsWith('scenario'))) throw coded(new Error(`importOperations: ${before.map((i) => `${i.path}: ${i.message}`).join('\n')}`), 'invalid');
   const spec = scenario as ScenarioSpec;
   const ops = JSON.parse(JSON.stringify(operations)) as OperationsSpec;
   const issues: ImportIssue[] = [];
@@ -97,7 +105,7 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
   let zone = 0;
   if (opts.start !== undefined) {
     const s = moment(opts.start);
-    if (typeof s === 'string' || !('date' in s)) throw new Error(`importOperations: start must be a date, such as 2026-03-02 or 2026-03-02 06:00 (got ${JSON.stringify(opts.start)})`);
+    if (typeof s === 'string' || !('date' in s)) throw coded(new Error(`importOperations: start must be a date, such as 2026-03-02 or 2026-03-02 06:00 (got ${JSON.stringify(opts.start)})`), 'bad-start', { value: String(opts.start) });
     t0 = s.date;
     zone = s.zone ?? 0;
   } else {
@@ -119,14 +127,14 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
   if (trucks) {
     const named = new Map<string, number>();
     for (const r of trucks.rows) {
-      const bad = (message: string) => void issues.push({ file: 'trucks', line: r.line, message, used: false });
+      const bad = (message: string, code: string, params?: Record<string, string | number>) => void issues.push({ file: 'trucks', line: r.line, message, code, ...(params && { params }), used: false });
       const id = r.get('truck');
       if (!id) {
-        bad('has no truck');
+        bad('has no truck', 'missing', { field: 'truck' });
         continue;
       }
       if (named.has(id)) {
-        bad(`truck "${id}" is already on line ${named.get(id)}`);
+        bad(`truck "${id}" is already on line ${named.get(id)}`, 'duplicate', { truck: id, line: named.get(id)! });
         continue;
       }
       const at = seconds(r.get('at'), 'arrival');
@@ -134,20 +142,22 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
       const way = r.get('direction');
       const direction = way ? WAYS[plain(way)] : undefined;
       const counts: Partial<Record<'loads' | 'takes', number>> = {};
-      let wrong = typeof at === 'string' ? at : typeof leaveBy === 'string' ? leaveBy : way && !direction ? `direction "${way}" is none of inbound, outbound or both` : undefined;
+      type Wrong = [string, string, Record<string, string | number>];
+      const time = (t: unknown, f: string): Wrong | undefined => (typeof t === 'string' ? [t, timeCode(t), { field: f, value: r.get(f as TruckField) }] : undefined);
+      let wrong: Wrong | undefined = time(at, 'at') ?? time(leaveBy, 'leaveBy') ?? (way && !direction ? [`direction "${way}" is none of inbound, outbound or both`, 'bad-direction', { value: way }] : undefined);
       for (const k of ['loads', 'takes'] as const) {
         const v = r.get(k);
         if (!v) continue;
         if (/^\d+(\.0*)?$/.test(v) && Number(v) >= 1) counts[k] = Number(v);
-        else wrong ??= `${k} "${v}" is not a whole number of 1 or more`;
+        else wrong ??= [`${k} "${v}" is not a whole number of 1 or more`, 'bad-count', { field: k, value: v }];
       }
       const ramp = r.get('door');
       const door = ramp ? (opts.doors && Object.hasOwn(opts.doors, ramp) ? opts.doors[ramp] : docks.get(ramp.toLowerCase())) : undefined;
       const yard = door === undefined ? (yards.length === 1 ? yards[0] : undefined) : yards.find((y) => y.doors.includes(door));
-      if (ramp && (door === undefined || !docks.has(door.toLowerCase()))) wrong ??= `there is no dock "${door ?? ramp}" in the scenario`;
-      else if (!ramp && !yard) wrong ??= yards.length ? 'has no door, and there are several yards it could go to' : 'has no door, and there is no yard to send it to one';
+      if (ramp && (door === undefined || !docks.has(door.toLowerCase()))) wrong ??= [`there is no dock "${door ?? ramp}" in the scenario`, 'no-dock', { door: door ?? ramp }];
+      else if (!ramp && !yard) wrong ??= [yards.length ? 'has no door, and there are several yards it could go to' : 'has no door, and there is no yard to send it to one', 'no-door', { yards: yards.length }];
       if (wrong !== undefined) {
-        bad(wrong);
+        bad(...wrong);
         continue;
       }
       named.set(id, r.line);
@@ -166,18 +176,19 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
   // The validator knows best what a door can take: leave out the rows it refuses.
   for (let again = trucks !== undefined; again; ) {
     again = false;
-    const refused = new Map<Booked, string>();
+    const refused = new Map<Booked, [string, Record<string, string | number>]>();
     for (const i of validateOperations(ops, scenario)) {
       for (const [prefix, map] of [['docks.', atDoor], ['yards', atYard]] as const)
         for (const [key, list] of map) {
           const base = prefix === 'docks.' ? `docks.${key}.appointments[` : `yards[${yards.findIndex((y) => y.id === key)}].appointments[`;
           if (!i.path.startsWith(base)) continue;
           const b = list[Number.parseInt(i.path.slice(base.length), 10)];
-          if (b && !refused.has(b)) refused.set(b, `truck "${b.a.id}": ${i.path.slice(i.path.indexOf(']', base.length) + 2)} ${i.message}`);
+          const field = i.path.slice(i.path.indexOf(']', base.length) + 2);
+          if (b && !refused.has(b)) refused.set(b, [`truck "${b.a.id}": ${field} ${i.message}`, { ...i.params, truck: b.a.id!, field, reason: i.code! }]);
         }
     }
     for (const map of [atDoor, atYard]) for (const [k, list] of map) map.set(k, list.filter((b) => !refused.has(b)));
-    for (const [b, message] of refused) issues.push({ file: 'trucks', line: b.line, message, used: false });
+    for (const [b, [message, params]] of refused) issues.push({ file: 'trucks', line: b.line, message, code: 'refused', params, used: false });
     if (refused.size) {
       again = true;
       putTrucks();
@@ -191,8 +202,8 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
   if (orders) {
     const areas = ops.pickAreas ?? [];
     const area = opts.area === undefined && areas.length === 1 ? areas[0]!.id : opts.area;
-    if (area === undefined) throw new Error(`importOperations: ${areas.length ? `say which pick area the orders are for (area: ${areas.map((a) => a.id).join(', ')})` : 'the operations have no pick area for the orders to be picked in'}`);
-    if (!areas.some((a) => a.id === area)) throw new Error(`importOperations: there is no pick area "${area}"`);
+    if (area === undefined) throw coded(new Error(`importOperations: ${areas.length ? `say which pick area the orders are for (area: ${areas.map((a) => a.id).join(', ')})` : 'the operations have no pick area for the orders to be picked in'}`), areas.length ? 'which-area' : 'no-area');
+    if (!areas.some((a) => a.id === area)) throw coded(new Error(`importOperations: there is no pick area "${area}"`), 'no-such-area', { area });
     const was = (ops.orders ?? []).find((o) => o.area === area);
     const plan = ops.shipping?.find((s) => s.id === was?.shipping) ?? (ops.shipping?.length === 1 && areas.find((a) => a.id === area)!.output !== undefined ? ops.shipping[0] : undefined);
     const toLoad = new Set(
@@ -206,15 +217,15 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
     const without = new Map<string, number>();
     const numbered = orders.has('at');
     for (const r of orders.rows) {
-      const say = (message: string, used: boolean) => void issues.push({ file: 'orders', line: r.line, message, used });
+      const say = (message: string, used: boolean, code: string, params: Record<string, string | number>) => void issues.push({ file: 'orders', line: r.line, message, code, params, used });
       const id = r.get('order');
       const sku = r.get('sku');
       if (!id || !sku) {
-        say(`has no ${id ? 'sku' : 'order'}`, false);
+        say(`has no ${id ? 'sku' : 'order'}`, false, 'missing', { field: id ? 'sku' : 'order' });
         continue;
       }
       if (without.has(id)) {
-        say(`order "${id}" was left out (line ${without.get(id)})`, false);
+        say(`order "${id}" was left out (line ${without.get(id)})`, false, 'left-out', { order: id, line: without.get(id)! });
         continue;
       }
       const truck = r.get('truck');
@@ -222,15 +233,15 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
       if (!o) {
         const at = numbered ? seconds(r.get('at'), 'order time') : 0;
         if (typeof at === 'string') {
-          say(at, false);
+          say(at, false, timeCode(at), { field: 'at', value: r.get('at') });
           without.set(id, r.line);
           continue;
         }
         o = { id, at, skus: [] };
         byId.set(id, o);
         if (truck && toLoad.has(truck)) o.truck = truck;
-        else if (truck) say(plan ? `no truck "${truck}" is booked to load at the doors of "${plan.id}" with a time to leave by; order "${id}" goes on the first that can take it` : `order "${id}" names truck "${truck}", but there is no shipping plan to put it on one`, true);
-      } else if (truck && o.truck !== undefined && truck !== o.truck) say(`order "${id}" is on truck "${o.truck}"; this line says "${truck}"`, true);
+        else if (truck) say(plan ? `no truck "${truck}" is booked to load at the doors of "${plan.id}" with a time to leave by; order "${id}" goes on the first that can take it` : `order "${id}" names truck "${truck}", but there is no shipping plan to put it on one`, true, plan ? 'no-truck' : 'no-plan', { order: id, truck, ...(plan && { plan: plan.id }) });
+      } else if (truck && o.truck !== undefined && truck !== o.truck) say(`order "${id}" is on truck "${o.truck}"; this line says "${truck}"`, true, 'other-truck', { order: id, truck: o.truck, said: truck });
       o.skus.push(sku);
       linesUsed++;
     }

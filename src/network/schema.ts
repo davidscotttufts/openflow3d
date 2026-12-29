@@ -79,6 +79,13 @@ export const capacityCurveJsonSchema = {
           type: 'array',
           items: { type: 'object', additionalProperties: false, required: ['id', 'kind', 'baseline', 'scaled'], properties: { id: str, kind: str, baseline: num, scaled: { type: 'boolean' } } },
         },
+        bookings: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['trucks', 'orders', 'scaled'],
+          description: "The operations file's booked trucks and listed orders, and whether they were scaled with the volume. Only when it has some.",
+          properties: { trucks: { type: 'integer', minimum: 0 }, orders: { type: 'integer', minimum: 0 }, scaled: { type: 'boolean' } },
+        },
         mix: { type: ['object', 'null'], additionalProperties: num },
         staff: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'type'], properties: { id: str, type: { enum: ['crew', 'station'] } } } },
         shifts: {
