@@ -143,7 +143,7 @@ describe('Dockerfile', () => {
     expect(b?.[1]).toBe(a?.[1]);
     expect(b?.[2]).toBe(a?.[2]);
     const version = a?.[1];
-    expect(['22', '24']).toContain(version);
+    expect(['22', '24', '26']).toContain(version);
     // The CI matrix runs that version.
     expect(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8')).toMatch(new RegExp(`node: \\[[^\\]]*\\b${version}\\b`));
   });

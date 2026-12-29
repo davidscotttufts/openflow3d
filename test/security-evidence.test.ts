@@ -44,7 +44,7 @@ describe('the YAML reader', () => {
     }
     const ci = parseYaml(real['ci.yml']!);
     expect(ci.on).toEqual({ push: { branches: ['main'] }, pull_request: null });
-    expect(ci.jobs.check.strategy.matrix.node).toEqual([22, 24]);
+    expect(ci.jobs.check.strategy.matrix.node).toEqual([22, 24, 26]);
   });
 
   it('reads block text, flow lists and maps, quotes and comments', () => {
