@@ -347,6 +347,10 @@ interface Lift {
   active: boolean;
   preferOut: boolean;
   down: boolean;
+  /** Two lifts: the height and half-band where it hands loads across the other's line (`moveThen`); waiting to; on a trip that does. */
+  x?: number[];
+  w?: Lift | false;
+  c?: Lift;
 }
 
 interface Shuttle {
@@ -770,7 +774,7 @@ export class StorageAisle implements FlowNode {
   }
 
   private park(l: Lift): void {
-    l.mover.start(this.sim.time, 0);
+    this.moveThen(l.mover, 0, () => {});
   }
 
   /** Current position of each level's shuttle along the aisle (local x). */
@@ -1008,9 +1012,9 @@ export class StorageAisle implements FlowNode {
     const arm = armLevel !== undefined && as !== undefined && as > 0 && onDeck !== offDeck ? { level: armLevel, pull: !onDeck, kr: Math.min(0.6, (lz / as + FINGER_TIME) / h) } : undefined;
     // across first from the deck, and (bufferBeside) into a buffer in the rack line, by the lift: buffers carry loads
     // along the rack line to and from the lifts, clear of the shuttle's stop
-    // and (one lift doing the other's work while it is down) from a lift to the other's side: across by the lifts, through
-    // the other lift's line, not along its own line through the buffers or the feed beside it
-    const zFirst = onDeck || (this.beside && Math.abs(Math.abs(b[2]) - this.bufferZ) < 1e-6) || (!this.liftsBoth && this.spot.get(load)?.k === 'lift' && a[2] * b[2] < 0);
+    // and from a lift to the other lift's side: across by the lifts, through the other lift's line (`moveThen`), not along
+    // its own line through the buffers or the feed beside it
+    const zFirst = onDeck || (this.beside && Math.abs(Math.abs(b[2]) - this.bufferZ) < 1e-6) || (this.spot.get(load)?.k === 'lift' && a[2] * b[2] < 0);
     this.xfer.set(load, { t0: this.sim.time, h, to: f, k1: la + lz > 1e-9 ? (zFirst ? lz : la) / (la + lz) : 0, from: a, spot: this.spot.get(load), arm, zFirst });
   }
 
@@ -1280,6 +1284,8 @@ export class StorageAisle implements FlowNode {
       else if (near(this.seenLocal(l, this.sim.time), at, l, load)) clear = false;
     }
     for (const [lift, y] of this.holding) for (let i = 0; i < this.liftLoads; i++) if (near(this.liftPlace(lift, i, y), at, load, load)) clear = false;
+    // (nor, at any height, in the other lift's places while a lift is on a trip across its line)
+    for (const { c } of this.liftList) for (let i = 0; i < this.liftLoads; i++) if (c && near(this.liftPlace(c, i, at[1]), at, load, load)) clear = false;
     return clear;
   }
 
@@ -1291,9 +1297,10 @@ export class StorageAisle implements FlowNode {
    */
   private comeDown(lift: Lift, y: number, loads: readonly Load[], go: (release: () => void) => void): void {
     const t = this.sim.time, w = this.waitingDown;
+    lift.x = undefined;
     if (
       this.liftsBoth &&
-      this.inQueues().some((q) => loads.some((c, i) => near(this.seenLocal(q, t), this.liftPlace(lift, i, y), q, c))) &&
+      this.inWay(lift, y, loads) &&
       this.liftList.some((l) => l !== lift && !l.down && !w.has(l))
     ) {
       w.add(lift);
@@ -1410,9 +1417,34 @@ export class StorageAisle implements FlowNode {
     this.sim.schedule(delay, fn);
   }
 
-  private moveThen(m: Mover, target: number, fn: () => void): void {
-    this.after(m.start(this.sim.time, target), fn);
+  /**
+   * Moves `m` to `target`, then calls `fn`. A lift doesn't move into the height where the other lift holds its line
+   * (`x`). Given the place `z` (aisle frame) it hands `loads` to or from there: on the other lift's side, across that
+   * lift's line, it first waits until the other's carriage is a load's height (plus 2 cm) or more from `target` and
+   * won't pass it and, unless the other is idle or waiting, no other load waits on a feed or lane in its places there;
+   * it then holds that line till it moves on. The other lift idle or waiting there moves aside out of the band.
+   */
+  private moveThen(m: Mover, target: number, fn: () => void, z = 0, loads: readonly Load[] = []): void {
+    const L = this.liftList, l = L.find((k) => k.mover === m)!, o = L[1 - L.indexOf(l)]!, cut = (a: number, b: number, [c, H]: number[] = [0, -1]) => Math.min(a, b) < c! + H! && Math.max(a, b) > c! - H!;
+    if (o && ((l.x = undefined), cut(m.positionAt(this.sim.time), target, o.x))) return this.after(0.05, () => this.moveThen(m, target, fn, z, loads));
+    const go = (): void => {
+      const t = this.sim.time, p = o.mover.positionAt(t), b = [target, (loads[0]?.height ?? 0) + 0.02], idle = (!o.active && !o.down) || o.w;
+      // (sent aside: back first)
+      if (m.target !== target) return this.moveThen(m, target, fn, z, loads);
+      l.w = l.c = o;
+      if (!cut(p, o.mover.target, b) && (idle || !this.inWay(o, target, loads))) return (l.w = false), (l.x = b), fn();
+      if (idle && !o.mover.isMoving(t) && !o.x) (l.x = b), o.mover.start(t, target > b[1]! ? target - b[1]! - 0.01 : target + b[1]! + 0.01);
+      this.after(0.05, go);
+    };
+    this.after(m.start(this.sim.time, target), z * o?.z > 0 ? go : fn);
   }
+
+  /** True if a load waiting to come in, other than `loads`, stands in `lift`'s places for `loads` at height `y`. */
+  private inWay(lift: Lift, y: number, loads: readonly Load[]): boolean {
+    const t = this.sim.time;
+    return this.inQueues().some((q) => !loads.includes(q) && loads.some((c, i) => near(this.seenLocal(q, t), this.liftPlace(lift, i, y), q, c)));
+  }
+
 
   /** Slots on `level` with nothing in them and nothing on its way to them. */
   private freeOn(level: number): number {
@@ -1493,15 +1525,15 @@ export class StorageAisle implements FlowNode {
     const inbound: { load: Load; level: number; slot: number }[] = [];
     let inProbe = false, first: Load | undefined;
     if (role !== 'out') {
-      // (with a lift down, not while the other still takes the first load: the next would pass through it)
-      first = this.infeed.find((l, i) => !this.claimed.has(l) && (this.liftsBoth || !i));
+      // (not while the other lift still takes the first load: the next would pass through it)
+      first = this.infeed.find((l, i) => !i && !this.claimed.has(l));
       inProbe = !!(first && this.pickInboundLevel(first));
     }
     // Outbound: the nearest levels (to the lift's height) with unclaimed loads, up to the room left at the outfeed.
     const outRoom = role !== 'in' ? this.queueCapacity - this.outfeed.length - this.outfeedReserved : 0;
     const outLevels: number[] = [];
     if (outRoom > 0) {
-      for (let lv = 0; lv < this.levels; lv++) if ((this.outBuf[lv] as Load[]).some((l, i) => !this.claimed.has(l) && (this.liftsBoth || !i))) outLevels.push(lv);
+      for (let lv = 0; lv < this.levels; lv++) if ((this.outBuf[lv] as Load[]).some((l, i) => !i && !this.claimed.has(l))) outLevels.push(lv);
       outLevels.sort((p, q) => Math.abs(this.levelY(p) - y) - Math.abs(this.levelY(q) - y));
       // both ways: the level whose load has waited longest first (ties: the nearer)
       if (this.liftsBoth) outLevels.sort((p, q) => this.headAge(p) - this.headAge(q));
@@ -1515,8 +1547,8 @@ export class StorageAisle implements FlowNode {
       return;
     }
     let doOut = canOut && (!canIn || lift.preferOut);
-    // both ways: the oldest job (ties: the retrieval)
-    if (this.liftsBoth && canIn && canOut) doOut = this.headAge(outLevels[0]!) <= this.readyAt.get(first!)!;
+    // both ways: the oldest job (ties: the retrieval), one on the other lift's side as if 20 s younger
+    if (this.liftsBoth && canIn && canOut) doOut = this.headAge(outLevels[0]!) + 20 * Math.sign(lift.z * this.inZ) <= this.readyAt.get(first!)!;
     if (this.policy?.lift) {
       const pick = this.policy.lift(
         { aisle: this, lift: liftIdx, role, height: y, canIn, canOut, infeedWaiting: this.infeed.filter((l) => !this.claimed.has(l)).length, outLevels: outLevels.slice(), alternate: doOut ? 'out' : 'in' },
@@ -1566,9 +1598,10 @@ export class StorageAisle implements FlowNode {
             const level = stops[k] as number;
             const off = acts.filter((_, i) => inbound[i]!.level === level);
             const aboard = inbound.filter((x) => stops.indexOf(x.level) >= k).map((x) => x.load);
+            const here = inbound.filter((x) => x.level === level).map((x) => x.load);
             this.comeDown(lift, this.levelY(level) + this.slotOffset, aboard, (release) => this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => this.entry(level, () => {
               this.note(off, 'delivered');
-              const buf = this.inBuf[level] as Load[], here = inbound.filter((x) => x.level === level).map((x) => x.load);
+              const buf = this.inBuf[level] as Load[];
               // set down on the buffer's places by the lift (bufferBeside: at its lift end; the buffer then carries them on to
               // the places they queue in, towards the shuttle's stop), else straight onto those places
               here.forEach((load, j) => { const [x, z] = this.inDrop(buf.length, here.length, j); this.transfer(load, h, [x, this.levelY(level) + this.slotOffset, z]); });
@@ -1585,11 +1618,11 @@ export class StorageAisle implements FlowNode {
                 release();
                 next(k + 1);
               });
-            })));
+            }), this.inZ, here));
           };
           next(0);
         });
-      });
+      }, this.inZ, inbound.map((x) => x.load));
       return;
     }
 
@@ -1631,7 +1664,7 @@ export class StorageAisle implements FlowNode {
             this.releaseOutfeed();
             this.trackFront();
           });
-        }));
+        }, -this.inZ, picks.map((x) => x.load)));
         return;
       }
       const level = stops[k] as number;
@@ -1649,9 +1682,9 @@ export class StorageAisle implements FlowNode {
         }
       };
       const aboard = picks.filter((x) => stops.indexOf(x.level) <= k).map((x) => x.load);
+      const here = picks.filter((x) => x.level === level);
       this.comeDown(lift, this.levelY(level) + this.slotOffset, aboard, (release) => this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => clear(() => {
         this.note(on, 'reached');
-        const here = picks.filter((x) => x.level === level);
         here.forEach(({ load }, j) => this.transfer(load, h, this.liftPlace(lift, carried + j, this.levelY(level) + this.slotOffset)));
         this.after(h, () => {
           this.note(on, 'lifted');
@@ -1666,12 +1699,13 @@ export class StorageAisle implements FlowNode {
           release();
           next(k + 1);
         });
-      })));
+      }), -this.inZ, here.map((x) => x.load)));
     };
     next(0);
   }
 
   private liftDone(lift: Lift): void {
+    lift.x = lift.c = undefined;
     lift.active = false;
     lift.busy.set(this.sim.time, false);
     lift.split.set(this.sim.time, 'starved');

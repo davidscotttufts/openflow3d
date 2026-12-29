@@ -5,7 +5,7 @@
 // without a vehicle give the same results as before.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   DEFAULT_DELIVERY_TIMING,
   LoadPlanError,
@@ -296,8 +296,8 @@ describe('a second, plainer count: every case on its own', () => {
     span: fc.double({ min: 1, max: 6, noNaN: true }),
   });
 
-  it('matches checkBalance at departure and after every stop', () => {
-    fc.assert(
+  it('matches checkBalance at departure and after every stop', async () => {
+    await fc.assert(
       fc.property(arb, (a) => {
         const stops = Array.from({ length: a.stops }, (_, i) => `S${i + 1}`);
         const rows = a.rows.map((r, ri) => r.map((on, li) => (on || (ri === 0 && li === 0) ? `P${ri}${li}` : null)));

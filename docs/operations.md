@@ -145,6 +145,34 @@ console.log(built.doors[0]!.visits[0]!.left, sim.metrics.count('door.leftLate'))
 
 The classes `DockDoor`, `TruckYard`, `PickArea`, `ShipPlan` and `ManagedFleet` can also be used without a file.
 
+### Problems in other languages
+
+Each problem `validateOperations` finds has, beside its `path` and English `message`, a stable `code` and the values
+the message names as `params`, so a page can say it in its own words. The message stays as it is.
+
+```ts
+import { validateOperations } from 'openflow3d/operations';
+
+const [p] = validateOperations({ operations: 1, docks: { d: { appointments: [{ at: -5 }] } } }, scenario);
+// { path: 'docks.d.appointments[0].at', message: 'must be a number of seconds, 0 or more',
+//   code: 'bad-value', params: { field: 'at', rule: 'seconds' } }
+```
+
+| `code` | What is wrong (`params`) |
+|---|---|
+| `scenario` | A problem of the scenario itself: its message is the scenario validator's |
+| `not-object`, `not-list`, `not-id`, `empty-list` | The value isn't of the kind needed, or a list is empty |
+| `unknown-field`, `required` | A field that isn't known, or one that is missing (`field`) |
+| `bad-value` | A value out of its range (`field`; `rule`: `string`, `id`, `name`, `number`, `whole`, `positive`, `seconds`, `metres`, `count`, `share`, `shares`, `zeroPlus`, `oneOf`, `both`, `dist`, `duration`, `gap`, `lines`, `rate`, `point`, `xz`, `desk`, `object`, `color`, `flag`, `skus`, `shifts`, `version`) |
+| `no-such-id`, `wrong-type` | No node or other thing of that id, or one of another type (`id`, `type`, `expected`: types joined by `\|`) |
+| `id-taken`, `duplicate`, `door-taken` | An id already in use, a name used twice, a door that already belongs to a yard or plan (`id`, `name`, `by`) |
+| `not-after` | A time not after another (`after`: `at` or `from`) |
+| `too-many`, `over-capacity`, `too-big` | Past a count or size (`max`) |
+| `not-own-door`, `takes-needs-both`, `direction-required`, `no-door-suits`, `load-not-unloaded`, `staging-inbound` | Booked trucks that don't fit their doors (`id`, `direction`, `mode`) |
+| `no-skill`, `no-stock`, `share-or-skus`, `low-not-below-resume`, `no-waypoint`, `charger-in-the-way` | Crews, stock and charging (`skill`, `crew`, `aisle`, `id`, `fleet`) |
+| `mixed-doors`, `staging-needed`, `no-truck-to-load`, `no-share`, `plan-needed`, `output-needed` | Yards, shipping plans and their doors (`id`, `area`) |
+| `not-with-list`, `shipping-needed`, `no-truck`, `one-measure` | Order lists and KPIs (`truck`, `plan`) |
+
 ## Booked trucks
 
 ```json
@@ -421,6 +449,15 @@ list can also be written by hand, as `list` in place of `rate` and `skus`:
 
 `examples/operations/import/` has invented exports for the `ship-waves` site, and `gate.csv`, the trucks that have come, for `truck-yard`.
 
+Each row `importOperations` reports has a `code` and `params` beside its message, for a page in another language:
+`missing` (`field`), `duplicate` (`truck`, `line`), `unreadable`, `bad-date`, `bad-clock` or `before-start` (a time:
+`field`, `value`), `bad-direction` and `bad-count` (`field`, `value`), `no-dock` (`door`), `no-door` (`yards`),
+`refused` (the validator refused the truck: `truck`, `field`, and `reason`, its code), `left-out` (`order`, `line`),
+`no-truck` and `no-plan` (`order`, `truck`, `plan`), `other-truck` (`order`, `truck`, `said`). What it throws has a
+`code` and `params` too: `no-files`, `invalid`, `bad-start` (`value`), `which-area`, `no-area`, `no-such-area`
+(`area`), and from reading a file (`importArrivals` and stock scans too) `not-text`, `empty-file`, `no-column`
+(`column`) and `missing-column` (`field`).
+
 ## Will it leave on time?
 
 ```sh
@@ -577,6 +614,21 @@ const view = new FlowView({ container, source: operationsTimeline(scenario, oper
 showProblem(view, problems[0]!);
 ```
 
+### What limits it?
+
+`explainBottleneck(scenario, operations, { seed?, duration?, warmup?, streams?, interval? })` is the MCP server's
+`explain_bottleneck` with an operations file, as a function: it runs the site and gives the utilisation of every
+part after the warm-up, the shifting-bottleneck shares (how long each part was the busiest fully busy one), whether
+it keeps up, a short explanation in English, and the KPIs of both files. The same result as the server's, and with
+`operations` undefined the same as the assistant's tool for the scenario alone (`openflow3d/assistant`).
+
+```ts no-check
+import { explainBottleneck } from 'openflow3d/operations';
+
+const r = explainBottleneck(scenario, operations, { duration: 14_400, warmup: 1800 });
+console.log(r.explanation, r.bottlenecks[0]?.id, r.keepingUp);
+```
+
 ## Why was it late?
 
 ```sh
@@ -658,7 +710,7 @@ late by as much, the same orders come in and the same equipment breaks down.
 So every difference is the delay's. The truck keeps its booking and its
 `leaveBy`; in a run where it would not have come, it still doesn't. It gives:
 
-- **`summary`**: a few lines in plain words, the most important first.
+- **`summary`**: a few lines in plain words, the most important first. **`summaryCodes`** has each line as a stable `code` and the values it names (`params`; times in seconds), in the same order, for a page in another language: `delayed` or `arrives`, `no-show-same`, `no-show-gone`, `no-show`, `not-come`, `leaves-late`, `more-wait`, `door-busier`, `team-waits`, `orders-slip`, `pushed`, `chain`, `absorbed`, `fix` and `no-fix`.
 - **`delayed`**: the late truck itself: when it came and left, as it is and with the delay, over the runs it came both ways (`came`); the runs it came in (`comes`) and didn't come at all (`noShows`) on each side, the rest being runs it hadn't come by the end; and its chance of leaving after its `leaveBy`, of the runs it was coming both ways (`due`). A truck that hasn't come or left by the end of the run, after its `leaveBy`, counts as late.
 - **`doors`**: for each door, how long a truck stood at it as it is and with the delay, with the difference and its interval, and how often the late truck went to it. **`waited`**: every truck that waited a minute or more for a door, with the dock or yard it is booked at (`at`), how often and how long, and `new`, the runs in which it waited only with the delay.
 - **`teams`**: how long work waited for a person or vehicle of each crew and fleet. **`orders`**, with a shipping plan: orders and lines late a run, orders not on the truck they were promised, and each order that slips, with its truck and the one it goes on instead.

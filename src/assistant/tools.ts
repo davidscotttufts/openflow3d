@@ -10,6 +10,7 @@ import { editDistance } from '../core/keys.js';
 import { Simulation } from '../core/simulation.js';
 import { FlowMonitor, sanityChecks, type SanityCheck } from '../ai/checks.js';
 import { diffScenarios } from '../ai/diff.js';
+import type { BuiltScenario } from '../scenario/assemble.js';
 import { buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { SCENARIO_LIMITS } from '../scenario/limits.js';
@@ -175,7 +176,8 @@ function endOf(duration: unknown, spec: ScenarioSpec, limits: ToolLimits): numbe
   return end;
 }
 
-function warmupWithin(w: number, end: number): number {
+/** @internal */
+export function warmupWithin(w: number, end: number): number {
   if (!(w >= 0) || !(w < end)) throw new Error(`warmup (${w} s) must be 0 or more and less than the duration (${end} s).`);
   return w;
 }
@@ -212,6 +214,69 @@ function measure(spec: ScenarioSpec, a: Record<string, unknown>, limits: ToolLim
   });
   const kpis = Object.fromEntries(built.kpis.map((k, i) => [k.name, values[i]!]));
   return { sim, built, end, warmup: w, kpis, busiest: utilisationReport(sim, mark), counters: sim.metrics.snapshot() };
+}
+
+/**
+ * explain_bottleneck on a simulation already built (`built` from `sim`, not yet run): run it to `end`, measure
+ * from `w`, and say what limits throughput. Shared with `explainBottleneck` (openflow3d/operations). @internal
+ */
+export function explainRun(sim: Simulation, built: BuiltScenario, end: number, w: number, interval: number) {
+  let mark!: ReturnType<typeof markBusy>;
+  let sb!: ShiftingBottleneck;
+  type Multi = { id: string; capacity: number; serverBusyTime(): number };
+  const multi = [...built.nodes.values()].filter((n) => typeof (n as unknown as Multi).serverBusyTime === 'function' && (n as unknown as Multi).capacity > 1) as unknown as Multi[];
+  const served = new Map<string, number>();
+  const monitor = new FlowMonitor(sim);
+  const kpiValues = runMeasured(sim, built, built.kpis, end, w, () => {
+    mark = markBusy(sim);
+    for (const n of multi) served.set(n.id, n.serverBusyTime());
+    sb = new ShiftingBottleneck(sim, { interval });
+  });
+  const busiest = utilisationReport(sim, mark);
+  const shares = sb.shares();
+  const top = shares[0];
+  const second = shares.find((s) => s.id !== top?.id && s.total > 0.05);
+  const span = sim.time - mark.time;
+  const busy = (id: string): number => {
+    const n = multi.find((m) => m.id === id);
+    return n && span > 0 ? (n.serverBusyTime() - served.get(id)!) / (n.capacity * span) : (busiest.find((b) => b.id === id)?.busy ?? 0);
+  };
+  const busyText = (id: string) => `${Math.round(busy(id) * 100)}% ${multi.some((m) => m.id === id) ? 'of its capacity in use' : 'busy'}`;
+  const checks = sanityChecks(sim, monitor);
+  const behindChecks = checks.filter((c) => (c.name === 'keeping up' || c.name === 'arrivals turned away') && c.status === 'warn');
+  const orders = monitor.backlogs.orders;
+  const openOrders = orders.length ? orders[orders.length - 1]![1] : 0;
+  const completedOrders = sim.metrics.count('orders.completed');
+  const ordersBehind = openOrders > 10 && openOrders > completedOrders;
+  const keepingUp = !behindChecks.length && !ordersBehind;
+  const measured = sim.time - w;
+  let explanation: string;
+  if (!top || top.total < 0.05) {
+    const busiestText = busiest[0] ? `the busiest is ${busiest[0].id} at ${Math.round(busiest[0].busy * 100)}%` : 'no part reports busy time';
+    if (keepingUp) explanation = busiest[0] ? `No part was fully busy for long: ${busiestText}. The run keeps up with demand, so throughput is set by demand, not capacity.` : 'No part reports busy time.';
+    else {
+      const why = [...behindChecks.map((c) => c.detail), ...(ordersBehind ? [`${openOrders} orders are still open at the end against ${completedOrders} completed.`] : [])];
+      explanation = `No single part was fully busy for long (${busiestText}), yet the run is not keeping up: ${why.join(' ')} The limit is not one saturated part: look for a release rule or WIP cap, blocking between parts, or vehicles and people waiting on each other.`;
+      if (interval > measured / 10) explanation += ` The sampling interval (${interval} s over ${round(measured)} s measured) may also be too coarse to see a part fully busy: try a shorter interval.`;
+    }
+  } else {
+    explanation = `${top.id} was the bottleneck ${Math.round(top.total * 100)}% of the time (${Math.round(top.sole * 100)}% alone), ${busyText(top.id)}.`;
+    if (second) explanation += ` Next: ${second.id} (${Math.round(second.total * 100)}% of the time, ${busyText(second.id)}); adding capacity at ${top.id} moves the limit there.`;
+    else explanation += ' No other part shares the role: adding capacity there raises throughput until another part fills up.';
+    if (keepingUp) explanation += ' The run keeps up with demand overall, so this part limits the peaks, not the average throughput.';
+  }
+  return {
+    explanation,
+    keepingUp,
+    measured,
+    seed: sim.seed,
+    duration: end,
+    warmup: w,
+    streams: sim.streamMode,
+    bottlenecks: shares.filter((s) => s.total > 0).slice(0, 8).map((s) => ({ id: s.id, total: round(s.total), sole: round(s.sole), shifting: round(s.shifting), busy: round(busy(s.id)) })),
+    busiest: busiest.slice(0, 12).map((b) => ({ id: b.id, busy: round(b.busy) })),
+    kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, round(kpiValues[i]!)])),
+  };
 }
 
 type Handler = (a: Record<string, unknown>, limits: ToolLimits) => unknown;
@@ -285,64 +350,7 @@ const handlers: Record<SimulationToolName, Handler> = {
     const sim = timedSimulation({ seed: (a.seed as number | undefined) ?? spec.seed, dt: spec.dt, streams: spec.streams }, limits);
     const built = buildScenario(sim, spec);
     const end = endOf(a.duration, spec, limits);
-    const w = warmupWithin((a.warmup as number | undefined) ?? 0, end);
-    let mark!: ReturnType<typeof markBusy>;
-    let sb!: ShiftingBottleneck;
-    type Multi = { id: string; capacity: number; serverBusyTime(): number };
-    const multi = [...built.nodes.values()].filter((n) => typeof (n as unknown as Multi).serverBusyTime === 'function' && (n as unknown as Multi).capacity > 1) as unknown as Multi[];
-    const served = new Map<string, number>();
-    const monitor = new FlowMonitor(sim);
-    const interval = (a.interval as number | undefined) ?? 60;
-    const kpiValues = runMeasured(sim, built, built.kpis, end, w, () => {
-      mark = markBusy(sim);
-      for (const n of multi) served.set(n.id, n.serverBusyTime());
-      sb = new ShiftingBottleneck(sim, { interval });
-    });
-    const busiest = utilisationReport(sim, mark);
-    const shares = sb.shares();
-    const top = shares[0];
-    const second = shares.find((s) => s.id !== top?.id && s.total > 0.05);
-    const span = sim.time - mark.time;
-    const busy = (id: string): number => {
-      const n = multi.find((m) => m.id === id);
-      return n && span > 0 ? (n.serverBusyTime() - served.get(id)!) / (n.capacity * span) : (busiest.find((b) => b.id === id)?.busy ?? 0);
-    };
-    const busyText = (id: string) => `${Math.round(busy(id) * 100)}% ${multi.some((m) => m.id === id) ? 'of its capacity in use' : 'busy'}`;
-    const checks = sanityChecks(sim, monitor);
-    const behindChecks = checks.filter((c) => (c.name === 'keeping up' || c.name === 'arrivals turned away') && c.status === 'warn');
-    const orders = monitor.backlogs.orders;
-    const openOrders = orders.length ? orders[orders.length - 1]![1] : 0;
-    const completedOrders = sim.metrics.count('orders.completed');
-    const ordersBehind = openOrders > 10 && openOrders > completedOrders;
-    const keepingUp = !behindChecks.length && !ordersBehind;
-    const measured = sim.time - w;
-    let explanation: string;
-    if (!top || top.total < 0.05) {
-      const busiestText = busiest[0] ? `the busiest is ${busiest[0].id} at ${Math.round(busiest[0].busy * 100)}%` : 'no part reports busy time';
-      if (keepingUp) explanation = busiest[0] ? `No part was fully busy for long: ${busiestText}. The run keeps up with demand, so throughput is set by demand, not capacity.` : 'No part reports busy time.';
-      else {
-        const why = [...behindChecks.map((c) => c.detail), ...(ordersBehind ? [`${openOrders} orders are still open at the end against ${completedOrders} completed.`] : [])];
-        explanation = `No single part was fully busy for long (${busiestText}), yet the run is not keeping up: ${why.join(' ')} The limit is not one saturated part: look for a release rule or WIP cap, blocking between parts, or vehicles and people waiting on each other.`;
-        if (interval > measured / 10) explanation += ` The sampling interval (${interval} s over ${round(measured)} s measured) may also be too coarse to see a part fully busy: try a shorter interval.`;
-      }
-    } else {
-      explanation = `${top.id} was the bottleneck ${Math.round(top.total * 100)}% of the time (${Math.round(top.sole * 100)}% alone), ${busyText(top.id)}.`;
-      if (second) explanation += ` Next: ${second.id} (${Math.round(second.total * 100)}% of the time, ${busyText(second.id)}); adding capacity at ${top.id} moves the limit there.`;
-      else explanation += ' No other part shares the role: adding capacity there raises throughput until another part fills up.';
-      if (keepingUp) explanation += ' The run keeps up with demand overall, so this part limits the peaks, not the average throughput.';
-    }
-    return {
-      explanation,
-      keepingUp,
-      measured,
-      seed: sim.seed,
-      duration: end,
-      warmup: w,
-      streams: sim.streamMode,
-      bottlenecks: shares.filter((s) => s.total > 0).slice(0, 8).map((s) => ({ id: s.id, total: round(s.total), sole: round(s.sole), shifting: round(s.shifting), busy: round(busy(s.id)) })),
-      busiest: busiest.slice(0, 12).map((b) => ({ id: b.id, busy: round(b.busy) })),
-      kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, round(kpiValues[i]!)])),
-    };
+    return explainRun(sim, built, end, warmupWithin((a.warmup as number | undefined) ?? 0, end), (a.interval as number | undefined) ?? 60);
   },
   diff_scenarios: (a) => {
     const spec = (x: unknown, name: string) => {
