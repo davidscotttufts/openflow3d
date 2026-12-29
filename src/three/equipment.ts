@@ -270,7 +270,8 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
     }
   } else {
     const qLen = 0.8 + (a.queueCapacity - 1) * 0.7 + 0.35;
-    for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(-qLen, a.transferHeight - 0.06, z - 0.28, -0.45, a.transferHeight, z + 0.28));
+    const fz = a.feedBeside ? a.bufferZ : 0.4; // (feedBeside: in the rack line, in line with the buffers)
+    for (const z of [-fz, fz]) buffers.push(boxMatrix(-qLen, a.transferHeight - 0.06, z - 0.28, -0.45, a.transferHeight, z + 0.28));
   }
   root.add(instanced(buffers, ctx.material(t.belt, { roughness: 0.8 })));
 

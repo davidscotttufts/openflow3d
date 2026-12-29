@@ -40,7 +40,7 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill', 'entryTime', 'entrySpeed'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftRoles', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'bufferBeside', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftRoles', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'inSide', 'feedX', 'frontCrosswise', 'bufferBeside', 'feedBeside', 'front', 'shuttle', 'lift', 'output', 'fill', 'policy', 'placement', 'rehandleTo'],
   lift: ['type', 'id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'boardingWait'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -490,6 +490,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.inSide !== undefined && n.inSide !== 1 && n.inSide !== -1) err(`${p}.inSide`, 'must be 1 or -1 (the side of the aisle, on its local z, the in-feed is on)');
         if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
         if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
+        if (n.feedBeside !== undefined && typeof n.feedBeside !== 'boolean') err(`${p}.feedBeside`, 'must be true or false');
+        else if (n.feedBeside === true && n.bufferBeside === undefined) err(`${p}.feedBeside`, 'needs bufferBeside (the buffers in the rack line, for the feeds to stand in line with)');
         if (n.bufferBeside !== undefined) {
           // as the aisle checks it (aisleWidth 1 in a scenario): a buffer's load clear of the shuttle's lane, no further out than the rack's back
           const m = bufferBesideProblem(n.bufferBeside, 0.5, num('slotDepth', 0.65), num('depth', 1), '0.5');

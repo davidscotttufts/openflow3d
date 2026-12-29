@@ -196,6 +196,8 @@ export interface AisleSpec {
   frontCrosswise?: boolean;
   /** Each level's buffers in the rack line, this far from the aisle's centre; the shuttle hands over straight across. Default unset. */
   bufferBeside?: number;
+  /** With bufferBeside: the feeds and lifts in the rack line too (StorageAisleOptions.feedBeside). */
+  feedBeside?: boolean;
   /**
    * Front lanes F1, F2, … at several heights, in place of the one in- and out-feed at `transferHeight` (since 1.4).
    * Tracks feed lane k through "<aisle>.F<k>.in" (the aisle's own id is F1's); the aisle's own lifts reach every lane.
