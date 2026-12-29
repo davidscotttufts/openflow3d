@@ -297,6 +297,43 @@ describe('Camera View', () => {
     expect(ray.ray.distanceToPoint(target)).toBeLessThan(1e-6);
   });
 
+  it('leaves a press on a camera to the view with clicks: false, and can switch it later', async () => {
+    const { v, cams, container } = setup({ reducedMotion: true, layer: { clicks: false } });
+    v.perspective.position.set(7.5, 12, 14);
+    v.controls.target.set(2, 0, 0);
+    v.controls.update();
+    v.perspective.updateMatrixWorld(true);
+    const at = client(v, new Vector3(...cams.poseOf('trk-front').position));
+    const canvas = container.querySelector('canvas')! as HTMLCanvasElement & Record<string, unknown>;
+    canvas.setPointerCapture = canvas.releasePointerCapture = () => {}; // jsdom has neither; the view's controls use them
+    const reached: string[] = [];
+    container.addEventListener('pointerdown', () => reached.push('down'));
+    const press = async () => {
+      for (const type of ['pointerdown', 'pointerup']) container.querySelector('canvas')!.dispatchEvent(new MouseEvent(type, { clientX: at[0], clientY: at[1], bubbles: true }));
+      await Promise.resolve();
+    };
+    expect(cams.clicks).toBe(false);
+    await press();
+    expect(cams.active).toBeNull();
+    expect(reached).toEqual(['down']);
+    cams.setClicks(true);
+    expect(cams.clicks).toBe(true);
+    await press();
+    expect(cams.active).toBe('trk-front');
+    expect(reached).toEqual(['down']);
+  });
+
+  it('hides the camera bar after Back: its stylesheet gives the hidden bar display:none over its display:flex', async () => {
+    const { cams } = setup({ reducedMotion: true });
+    await cams.enter('trk-front');
+    const bar = cams.bar!;
+    await cams.back();
+    expect(bar.hidden).toBe(true);
+    // jsdom lets [hidden] win over any author rule, so the rule itself is checked (a browser check is in the PR).
+    const css = [...document.querySelectorAll('style')].map((x) => x.textContent ?? '').join('\n');
+    expect(css).toMatch(/\.of3d-cam-bar\[hidden\][^{]*\{display:none\}/);
+  });
+
   it('gives way when the host changes the view during a camera view', async () => {
     const { v, cams } = setup({ reducedMotion: true });
     await cams.enter('trk-front');

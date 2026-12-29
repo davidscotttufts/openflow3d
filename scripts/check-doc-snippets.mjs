@@ -219,7 +219,7 @@ try {
       const own = sub && sub.includes('/') ? exportsMap[`./${sub}`]?.import : undefined;
       return typeof own === 'string' && existsSync(join(root, own)) ? own : `dist/${sub ?? 'core'}/index.js`;
     };
-    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(live\/node|usd\/import|rig\/three|[\w-]+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, built(sub))).href}'`);
+    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(live\/node|usd\/import|rig\/three|kinematics\/three|[\w-]+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, built(sub))).href}'`);
     const { code } = await transform(src, { loader: 'ts', format: 'esm', target: 'node20' });
     const file = join(dir, `page${i}.mjs`);
     writeFileSync(file, code);

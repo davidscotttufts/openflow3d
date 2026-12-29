@@ -15,8 +15,12 @@ export const MODEL_SLOTS: readonly string[] = [
   'track.roller',
   'track.support',
 ];
-/** Slot name prefixes: `load:<kind>`, `node:<id>`, `vehicle:<kind>`. */
-export const MODEL_SLOT_PREFIXES: readonly string[] = ['load:', 'node:', 'vehicle:'];
+/**
+ * Slot name prefixes: `load:<kind>`, `node:<id>`, `vehicle:<kind>`, and `scenery:<name>`: a fixed model that is no
+ * piece of equipment (the hall, a mezzanine, a machine that is not simulated), drawn once at its own place in the
+ * world (its `offset` and `rotateY`; real size, as `fit: 'none'`).
+ */
+export const MODEL_SLOT_PREFIXES: readonly string[] = ['load:', 'node:', 'vehicle:', 'scenery:'];
 
 /** True if a renderer looks up this slot name (a misspelt slot is never used). */
 export function isKnownSlot(slot: string): boolean {

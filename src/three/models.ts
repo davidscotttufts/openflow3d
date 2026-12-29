@@ -95,6 +95,9 @@ export interface ModelSpec {
  *   stretched in z only, to the bed's width
  * - `track.support`: each conveyor support, both legs in one model (across along z,
  *   stretched from the floor to under the bed); replaces the pair of plain legs
+ * - `scenery:<name>`: a fixed model that is not equipment (the hall, a mezzanine, a machine
+ *   that is not simulated), drawn once at real size at its own place: `offset` is where it
+ *   stands in the world, in metres, and `rotateY` its heading
  */
 export type ModelSlots = Record<string, ModelSpec | ModelSource>;
 

@@ -99,6 +99,21 @@ export interface XRSupport {
   ar: boolean;
   /** Why neither works, in plain words; null when one does. */
   reason: string | null;
+  /**
+   * Why neither works, as a code a page can translate or branch on: `no-webxr` (no
+   * `navigator.xr`), `insecure` (not https or localhost), `no-device` (WebXR, but
+   * neither session), `bad-xr` (the `xr` given is not a WebXR system); null when one does.
+   */
+  code: XRSupportCode | null;
+}
+
+/** `XRSupport.code`: why neither VR nor AR can start. */
+export type XRSupportCode = 'no-webxr' | 'insecure' | 'no-device' | 'bad-xr';
+
+/** Options of `xrSupport`. */
+export interface XRSupportOptions {
+  /** Translated text for `reason` (the `noXR`, `insecure` and `noMode` strings, as for `enterXR`). */
+  strings?: Partial<XRStrings>;
 }
 
 const KEYS = ['mode', 'scale', 'tableSize', 'snapAngle', 'fade', 'smoothMove', 'ride', 'menu', 'strings', 'xr'];
@@ -147,14 +162,24 @@ function missing(s: XRStrings): string {
  * (for an `xr` that is not a WebXR system, it says that). Use it to show or
  * hide an "Enter VR" button before the person presses it.
  */
-export async function xrSupport(xr?: XRSystemLike): Promise<XRSupport> {
+export function xrSupport(xr?: XRSystemLike): Promise<XRSupport>;
+/** With `options.strings`, `reason` is in your words (the `noXR`, `insecure` and `noMode` strings). */
+export function xrSupport(xr: XRSystemLike | undefined, options: XRSupportOptions): Promise<XRSupport>;
+export async function xrSupport(xr?: XRSystemLike, options: XRSupportOptions = {}): Promise<XRSupport> {
   let sys: XRSystemLike | null;
+  let s: XRStrings;
   try {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('xrSupport: options must be an object { strings }');
+    warnUnknownKeys((m) => console.warn(m), 'xrSupport', options, ['strings']);
+    s = resolveXRStrings(options.strings);
     sys = system(xr, 'xrSupport');
   } catch (e) {
-    return { vr: false, ar: false, reason: (e as Error).message };
+    return { vr: false, ar: false, reason: (e as Error).message, code: 'bad-xr' };
   }
-  if (!sys) return { vr: false, ar: false, reason: missing(resolveXRStrings(undefined)) };
+  if (!sys) {
+    const insecure = (globalThis as { isSecureContext?: boolean }).isSecureContext === false;
+    return { vr: false, ar: false, reason: missing(s), code: insecure ? 'insecure' : 'no-webxr' };
+  }
   const ask = async (m: 'immersive-vr' | 'immersive-ar') => {
     try {
       return (await sys.isSessionSupported(m)) === true;
@@ -163,7 +188,7 @@ export async function xrSupport(xr?: XRSystemLike): Promise<XRSupport> {
     }
   };
   const [vr, ar] = [await ask('immersive-vr'), await ask('immersive-ar')];
-  return { vr, ar, reason: vr || ar ? null : resolveXRStrings(undefined).noMode('vr') };
+  return vr || ar ? { vr, ar, reason: null, code: null } : { vr, ar, reason: s.noMode('vr'), code: 'no-device' };
 }
 
 /** The view's XR session, or null. */

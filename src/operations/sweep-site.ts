@@ -2,6 +2,7 @@ import { type DecisionVariable, type EvaluateOptions, type Evaluation, type Opti
 import { assertKnownKeys } from '../core/keys.js';
 import { Simulation } from '../core/simulation.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
+import { runMeasured } from '../scenario/warmup.js';
 import { buildSite } from './build-site.js';
 import { assertOperations } from './validate.js';
 
@@ -18,15 +19,15 @@ function joined(site: Site, who: string): unknown {
   return { ...(site.scenario as object), operations: site.operations };
 }
 
-const run: RunCandidate = (both, seed, duration) => {
+const run: RunCandidate = (both, seed, duration, warmup = 0) => {
   const { operations, ...rest } = both as Record<string, unknown>;
   // Again for each candidate: a value can make a file invalid.
   const ops = assertOperations(operations, rest);
   const scenario = rest as unknown as ScenarioSpec;
   const sim = new Simulation({ seed, dt: scenario.dt, streams: scenario.streams });
   const built = buildSite(sim, scenario, ops);
-  sim.run(duration ?? scenario.duration ?? 3600);
-  return { kpis: Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)])) };
+  const values = runMeasured(sim, built, built.kpis, duration ?? scenario.duration ?? 3600, warmup);
+  return { kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, values[i]!])) };
 };
 
 /**

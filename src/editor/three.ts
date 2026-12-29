@@ -61,6 +61,10 @@ export interface LayoutEditorOptions extends LayoutModelOptions {
   theme?: 'light' | 'dark';
   /** Called after every change with the scenario as it is now. */
   onChange?: (scenario: LayoutModel['scenario']) => void;
+  /** Called with a view the editor made just before it frees it (on a rebuild, `run`, `edit`, `restart` or `dispose`), while it still works: take your overlays off it here. */
+  onViewDispose?: (view: EditorView) => void;
+  /** Called when the 3D look while editing goes on or off (the V key, `look`, or the editor ending it). */
+  onLook?: (on: boolean) => void;
   /** Called by Export with the JSON text; default: the browser downloads it as `<name>.json`. */
   onExport?: (json: string) => void;
   /** Milliseconds to wait after a change before rebuilding the 3D view and the build check. Default 250. */
@@ -89,6 +93,10 @@ export interface LayoutEditor {
    * something else (`play()`, `pause()`, `speed`, `seek(t)`, `setView(mode)`).
    */
   restart(): boolean;
+  /** True while the 3D look is on (editing, the preview in an orbit view). */
+  readonly looking: boolean;
+  /** Turn the 3D look on or off, as the V key does. Only while editing with a preview. */
+  look(on: boolean): void;
   /** Show the whole layout. */
   fit(): void;
   /** Rebuild the 3D view and the build check now, instead of after `settle` ms. */
@@ -364,6 +372,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
   const dropView = () => {
     state.offFrame?.();
     state.offFrame = null;
+    if (state.view) options.onViewDispose?.(state.view);
     state.view?.dispose();
     state.view = null;
   };
@@ -415,6 +424,7 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     if (on) announce(t.looking);
     syncCamera();
     redraw();
+    options.onLook?.(on);
   };
   const refreshPreview = () => {
     if (!preview || state.mode !== 'edit' || state.disposed) return;
@@ -1027,6 +1037,10 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     get view() {
       return state.view;
     },
+    get looking() {
+      return state.look;
+    },
+    look: (on: boolean) => look(!!on),
     setTool,
     run,
     edit,

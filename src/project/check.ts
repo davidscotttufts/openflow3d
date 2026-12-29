@@ -2,14 +2,17 @@
 // The caller reads the files: nothing here opens a file or a URL.
 import { checkModelSlots } from '../assets/slots.js';
 import { checkModelOptions } from '../assets/spec.js';
+import { validateAreas } from '../areas/areas.js';
 import { validateCameras } from '../cameras/validate.js';
 import { validateCinema } from '../cinema/script.js';
 import { validateComposeFile } from '../compose/compose.js';
 import { validateOperations } from '../operations/validate.js';
+import { validateArmFile } from '../kinematics/schema.js';
 import { validateEquipment } from '../scenario/equipment.js';
 import { validateScenario } from '../scenario/validate.js';
 import { readSplatAlignment } from '../splat/sidecar.js';
-import type { ProjectFile, ProjectFileKind, ProjectIssue } from './spec.js';
+import { validateRecording } from '../tracks/recording.js';
+import type { ProjectFile, ProjectFileKind, ProjectFormat, ProjectIssue } from './spec.js';
 import { projectFiles, validateProject } from './validate.js';
 
 type Obj = Record<string, unknown>;
@@ -100,11 +103,29 @@ const checkSplat: ProjectValidator = (json) => {
   }
 };
 
+/** An arm file: its validator gives `path: message` lines. */
+const checkArm: ProjectValidator = (json) =>
+  validateArmFile(json).map((line) => {
+    const m = /^([A-Za-z_$][\w$.[\]]*): (.*)$/s.exec(line);
+    return m && m[1] !== 'arm file' ? { path: m[1]!, message: m[2]! } : { path: '$', message: m ? m[2]! : line };
+  });
+
+/** Paths of the areas and tracks validators: "" is the file itself. */
+const rooted = (issues: ProjectIssue[]): ProjectIssue[] => issues.map((i) => ({ path: i.path || '$', message: i.message }));
+
+/** The checks of the formats a file of kind `other` can say it has (`format`). */
+const BY_FORMAT: Record<ProjectFormat, ProjectValidator> = {
+  areas: (json) => rooted(validateAreas(json)),
+  tracks: (json) => rooted(validateRecording(json)),
+  arm: checkArm,
+};
+
 /**
  * The built-in checks: each kind's own validator. `operations` is checked
  * against the scenario, so it waits for a valid one; `cinema`, `cameras` and
  * `models` use the scenario when it is valid and are checked alone when it
- * is not. `timeline`, `rig` and `other` have none.
+ * is not. `timeline`, `rig` and `other` have none, except a file of kind
+ * `other` with a `format` (areas, tracks, arm): that format's own validator.
  */
 const BUILT_IN: Partial<Record<ProjectFileKind, ProjectValidator>> = {
   scenario: (json) => validateScenario(json),
@@ -142,7 +163,11 @@ export async function checkProject(project: unknown, read: ProjectRead, options:
   let scenario: unknown | null = null;
 
   for (const file of projectFiles(project)) {
-    const check = Object.hasOwn(checks, file.kind) ? checks[file.kind] : undefined;
+    if (file.node !== undefined && isObj(scenario) && Array.isArray(scenario.nodes) && !scenario.nodes.some((n: unknown) => isObj(n) && n.id === file.node))
+      out.push({ file: file.path ?? file.url ?? file.from, path: '$', message: clip(`is for node ${JSON.stringify(file.node)} (${file.from}.node), which the scenario does not have`) });
+    // A host's own check for "other" comes first; else a format's own.
+    const own = Object.hasOwn(checks, file.kind) ? checks[file.kind] : undefined;
+    const check = own === undefined && file.kind === 'other' && file.format !== undefined ? BY_FORMAT[file.format] : own;
     if (!check || file.path === undefined) continue;
     const at = file.path;
     const say = (path: string, message: string) => void out.push({ file: at, path: clip(path), message });
