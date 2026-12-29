@@ -17,15 +17,19 @@ import type { recordStates, stateSummaryCSV, statesCSV, summarizeStates } from '
 export interface SharedThree {
   BufferAttribute: typeof THREE.BufferAttribute;
   Color: typeof THREE.Color;
+  /** USDZ export reads a texture's transfer (three 0.188 and later). */
+  ColorManagement: typeof THREE.ColorManagement;
   DoubleSide: typeof THREE.DoubleSide;
   Group: typeof THREE.Group;
   InstancedMesh: typeof THREE.InstancedMesh;
   Matrix4: typeof THREE.Matrix4;
   Mesh: typeof THREE.Mesh;
   MeshStandardMaterial: typeof THREE.MeshStandardMaterial;
+  /** Used by the USDZ exporter up to three 0.187; kept so an openflow3d-tools.js from 1.6 or earlier still finds it. */
   NoColorSpace: typeof THREE.NoColorSpace;
   PropertyBinding: typeof THREE.PropertyBinding;
   SkinnedMesh: typeof THREE.SkinnedMesh;
+  SRGBTransfer: typeof THREE.SRGBTransfer;
   Vector3: typeof THREE.Vector3;
   Vector4: typeof THREE.Vector4;
   /** For openflow3d-editor.js. */

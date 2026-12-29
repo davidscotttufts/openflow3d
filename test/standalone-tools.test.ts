@@ -71,7 +71,8 @@ describe.skipIf(!distFresh())('openflow3d.js and openflow3d-tools.js', () => {
     // after the benchmark's round 1 schema text. The library alone is several times this,
     // so the bound only has to catch it being bundled again; the gzip budget in
     // scripts/standalone-budgets.mjs (40 KiB) is the real size limit and is unchanged.
-    expect(code.length).toBeLessThan(120_000);
+    // About 120 kB from three 0.188, whose USDZ exporter grew (its texture colour space).
+    expect(code.length).toBeLessThan(125_000);
     expect(code).not.toContain('class FlowView');
     expect(code).not.toContain('WebGLRenderer');
     expect(code).toContain('globalThis.OpenFlow3D');
@@ -107,7 +108,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   it('the global provides every name the tools use (pinned, so a change shows here)', async () => {
     const { meta, provided } = await tooling();
     expect(tools.neededFromGlobal(meta, root)).toEqual([
-      'BAND_SHAPES', 'BusyTracker', 'Crew', 'FILE_UNITS', 'Fleet', 'RESOURCE_STATES', 'SCENARIO_LIMITS', 'Simulation', 'Station', 'StorageAisle', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'failures', 'glbProblem', 'nodeKind',
+      'BAND_SHAPES', 'BusyTracker', 'Crew', 'FILE_UNITS', 'Fleet', 'RESOURCE_STATES', 'SCENARIO_LIMITS', 'Simulation', 'Station', 'StorageAisle', 'Track', '_three.BufferAttribute', '_three.Color', '_three.ColorManagement', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.PropertyBinding', '_three.SRGBTransfer', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'failures', 'glbProblem', 'nodeKind',
     ]);
     expect(tools.missingFromGlobal(meta, root, provided)).toEqual([]);
   }, 120_000);
@@ -122,7 +123,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   it('the registry and _three hold exactly their declared names', async () => {
     const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true, inspectGltf: true, formatReport: true, writeGlb: true, boxMesh: true, recordStates: true, summarizeStates: true, statesCSV: true, stateSummaryCSV: true };
     expect(Object.keys(registry).sort()).toEqual(Object.values(tools.TOOLS_OUT as Record<string, string[]>).flat().sort());
-    const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, Vector3: true, Vector4: true, WebGLRenderer: true };
+    const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, ColorManagement: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, SRGBTransfer: true, Vector3: true, Vector4: true, WebGLRenderer: true };
     const { _three } = await import('../src/standalone/global.js');
     expect(Object.keys(_three).sort()).toEqual(Object.keys(three).sort());
     if (distFresh()) {
