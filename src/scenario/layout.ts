@@ -72,7 +72,8 @@ const isFiniteXY = (p: unknown): p is [number, number] => Array.isArray(p) && p.
 function checkLayout(layout: unknown): Layout {
   if (!layout || typeof layout !== 'object' || Array.isArray(layout)) throw new Error('layout must be an object { conveyors: [...], stations: [...] }');
   // A misspelt key (`statoins`, `pionts`) would otherwise drop what it holds without a word.
-  assertKnownKeys(layout, ['conveyors', 'stations'], 'layout', 'key');
+  // `building` and `nodes` are what `importUsd`'s layout carries beside them: passed over here.
+  assertKnownKeys(layout, ['conveyors', 'stations', 'building', 'nodes'], 'layout', 'key');
   const l = layout as { conveyors?: unknown; stations?: unknown };
   const conveyors = l.conveyors ?? [];
   const stations = l.stations ?? [];

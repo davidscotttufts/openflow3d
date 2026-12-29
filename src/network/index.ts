@@ -16,7 +16,7 @@ export {
   type CurveSite,
   type ShiftPattern,
 } from './curve.js';
-export { demandGenerators, type DemandGenerator } from './demand.js';
+export { demandGenerators, scaleDemand, type DemandGenerator } from './demand.js';
 export {
   CapacityCurveError,
   capacityCurveCsv,

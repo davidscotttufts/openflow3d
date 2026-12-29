@@ -153,6 +153,19 @@ scales all of them together, in the proportions they have over the measured
 window (or by `mix`), so a daily rate profile keeps its shape. Booked trucks,
 docks and listed orders stay as they are.
 
+The same scaling is yours to use: `demandGenerators(scenario, operations, from, to)`
+lists the generators with their mean rate over (from, to], and
+`scaleDemand(scenario, operations, generators, factors)` returns copies of both
+files with each listed generator's volume multiplied by its factor (a `Map` from
+generator id to a factor ≥ 0; ids not in it stay as they are):
+
+```js
+import { demandGenerators, scaleDemand } from 'openflow3d/network';
+const gens = demandGenerators(scenario, operations, 0, 3600);
+const busier = scaleDemand(scenario, operations, gens, new Map(gens.map((g) => [g.id, 1.2])));
+// busier.scenario, busier.operations: 20% more of every demand
+```
+
 Each point (`curve.points`) has, over the seeds:
 
 - `throughput`: units done per hour in the window, mean with its interval;

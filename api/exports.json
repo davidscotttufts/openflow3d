@@ -2415,6 +2415,7 @@
     "readDemandForecast": "function",
     "ReadForecastOptions": "interface",
     "runCurveJob": "function",
+    "scaleDemand": "function",
     "ShiftPattern": "interface",
     "shiftSeconds": "function"
   },
