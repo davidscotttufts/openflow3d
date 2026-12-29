@@ -170,6 +170,11 @@ export interface DelayImpact {
   duration: number;
   /** A few lines in plain words, most important first. */
   summary: string[];
+  /**
+   * Each line of `summary` as a stable code and the values it names, in the same order, for a page that says them in
+   * its own words (docs/operations.md lists the codes). Times are seconds; shares are runs out of `runs`.
+   */
+  summaryCodes?: { code: string; params: Record<string, string | number> }[];
   delayed: DelayedTruck;
   doors: DoorImpact[];
   /** Trucks that waited for a door, longest wait with the delay first. */
@@ -588,47 +593,51 @@ export function* delayImpactSteps(scenario: unknown, operations: unknown, opts: 
     const fix = result.fixes.find((f) => f.back);
     if (fix) result.fix = fix;
   }
-  result.summary = summarize(result, lateBefore, lateAfter, opts.fixes !== false);
+  const codes: DelayImpact['summaryCodes'] = [];
+  result.summary = summarize(result, lateBefore, lateAfter, opts.fixes !== false, (code, params) => codes.push({ code, params }));
+  result.summaryCodes = codes;
   return result;
 }
 
 const runsOf = (k: number, n: number) => `${k} of ${n} runs`;
 const share = (c: Chance, n: number) => Math.round(c.share * n);
 
-function summarize(r: DelayImpact, lateBefore: number, lateAfter: number, looked: boolean): string[] {
+function summarize(r: DelayImpact, lateBefore: number, lateAfter: number, looked: boolean, code: (code: string, params: Record<string, string | number>) => void): string[] {
   const out: string[] = [];
+  const add = (text: string, c: string, params: Record<string, string | number>) => (out.push(text), code(c, params));
   const d = r.delayed;
   const n = r.seeds.length;
   const how = 'delay' in r.change && r.change.delay !== undefined ? `comes ${minutes(r.change.delay)} later than it would have` : `comes at ${clock((r.change as { arrives: number }).arrives)}`;
-  out.push(`${d.truck} ${how}; it stays booked for ${clock(d.booked)}${d.leaveBy === undefined ? '' : `, to leave by ${clock(d.leaveBy)}`}.`);
+  const delay = 'delay' in r.change ? r.change.delay : undefined;
+  add(`${d.truck} ${how}; it stays booked for ${clock(d.booked)}${d.leaveBy === undefined ? '' : `, to leave by ${clock(d.leaveBy)}`}.`, delay !== undefined ? 'delayed' : 'arrives', { truck: d.truck, ...(delay !== undefined ? { delay } : { arrives: (r.change as { arrives: number }).arrives }), booked: d.booked, ...(d.leaveBy !== undefined && { leaveBy: d.leaveBy }) });
   const comes = d.comes ?? { before: d.came, after: d.came };
   const noShows = d.noShows ?? { before: n - d.came, after: n - d.came };
   const due = d.due ?? d.came;
   if (noShows.before === noShows.after) {
-    if (noShows.after) out.push(`It doesn't come at all in ${runsOf(noShows.after, n)}, as it is either.`);
-  } else if (!noShows.after) out.push(`It comes in every run, though as it is it doesn't come at all in ${runsOf(noShows.before, n)}.`);
-  else out.push(`It doesn't come at all in ${runsOf(noShows.after, n)}, against ${noShows.before} as it is.`);
+    if (noShows.after) add(`It doesn't come at all in ${runsOf(noShows.after, n)}, as it is either.`, 'no-show-same', { after: noShows.after, runs: n });
+  } else if (!noShows.after) add(`It comes in every run, though as it is it doesn't come at all in ${runsOf(noShows.before, n)}.`, 'no-show-gone', { before: noShows.before, runs: n });
+  else add(`It doesn't come at all in ${runsOf(noShows.after, n)}, against ${noShows.before} as it is.`, 'no-show', { after: noShows.after, before: noShows.before, runs: n });
   const notYet = { before: n - comes.before - noShows.before, after: n - comes.after - noShows.after };
-  if (notYet.after || notYet.before) out.push(`It hasn't come by the end of the run, at ${clock(r.duration)}, in ${runsOf(notYet.after, n)}, against ${notYet.before} as it is.`);
-  if (d.leaveBy !== undefined && due) out.push(`It leaves after its time in ${runsOf(share(d.late.after, due), due)}, against ${share(d.late.before, due)} as it is.`);
+  if (notYet.after || notYet.before) add(`It hasn't come by the end of the run, at ${clock(r.duration)}, in ${runsOf(notYet.after, n)}, against ${notYet.before} as it is.`, 'not-come', { end: r.duration, after: notYet.after, before: notYet.before, runs: n });
+  if (d.leaveBy !== undefined && due) add(`It leaves after its time in ${runsOf(share(d.late.after, due), due)}, against ${share(d.late.before, due)} as it is.`, 'leaves-late', { after: share(d.late.after, due), before: share(d.late.before, due), runs: due });
   const fresh = r.waited.filter((w) => w.new > 0 && !(w.truck === d.truck && w.at === d.at));
-  if (fresh.length) out.push(`${fresh.length === 1 ? '1 more truck waits' : `${fresh.length} more trucks wait`} for a door: ${fresh.slice(0, 5).map((w) => `${w.truck} (in ${w.new} of ${n} runs)`).join(', ')}${fresh.length > 5 ? ', …' : ''}.`);
+  if (fresh.length) add(`${fresh.length === 1 ? '1 more truck waits' : `${fresh.length} more trucks wait`} for a door: ${fresh.slice(0, 5).map((w) => `${w.truck} (in ${w.new} of ${n} runs)`).join(', ')}${fresh.length > 5 ? ', …' : ''}.`, 'more-wait', { trucks: fresh.map((w) => w.truck).join(', '), count: fresh.length });
   const busier = r.doors.filter((x) => x.busy.significant && x.busy.diff.mean > 0).sort((a, b) => b.busy.diff.mean - a.busy.diff.mean)[0];
-  if (busier) out.push(`${busier.door} has a truck at it ${minutes(busier.busy.diff.mean)} longer.`);
-  for (const t of r.teams) if (t.wait.significant && t.wait.diff.mean > 0) out.push(`Work waits ${Math.round(t.wait.diff.mean)} s longer for ${t.team}.`);
+  if (busier) add(`${busier.door} has a truck at it ${minutes(busier.busy.diff.mean)} longer.`, 'door-busier', { door: busier.door, seconds: busier.busy.diff.mean });
+  for (const t of r.teams) if (t.wait.significant && t.wait.diff.mean > 0) add(`Work waits ${Math.round(t.wait.diff.mean)} s longer for ${t.team}.`, 'team-waits', { team: t.team, seconds: Math.round(t.wait.diff.mean) });
   if (r.orders && r.orders.slipped.length) {
     const lines = r.orders.lines.diff.mean;
-    out.push(`${r.orders.slipped.length === 1 ? '1 order ships' : `${r.orders.slipped.length} orders ship`} late or on another truck more often; ${r.orders.late.diff.mean >= 0 ? '+' : ''}${fmt(r.orders.late.diff.mean)} orders (${lines >= 0 ? '+' : ''}${fmt(lines)} lines) late a run.`);
+    add(`${r.orders.slipped.length === 1 ? '1 order ships' : `${r.orders.slipped.length} orders ship`} late or on another truck more often; ${r.orders.late.diff.mean >= 0 ? '+' : ''}${fmt(r.orders.late.diff.mean)} orders (${lines >= 0 ? '+' : ''}${fmt(lines)} lines) late a run.`, 'orders-slip', { count: r.orders.slipped.length, orders: Number(fmt(r.orders.late.diff.mean)), lines: Number(fmt(lines)) });
   }
   if (r.pushed.length) {
     const by = new Map(r.departures.map((x) => [x.truck, x]));
-    out.push(`The delay makes ${r.pushed.length === 1 ? 'another truck' : `${r.pushed.length} other trucks`} leave late: ${r.pushed.slice(0, 5).map((id) => `${id} (${share(by.get(id)!.late.before, by.get(id)!.runs)} → ${share(by.get(id)!.late.after, by.get(id)!.runs)} of ${by.get(id)!.runs} runs)`).join(', ')}${r.pushed.length > 5 ? ', …' : ''}.`);
+    add(`The delay makes ${r.pushed.length === 1 ? 'another truck' : `${r.pushed.length} other trucks`} leave late: ${r.pushed.slice(0, 5).map((id) => `${id} (${share(by.get(id)!.late.before, by.get(id)!.runs)} → ${share(by.get(id)!.late.after, by.get(id)!.runs)} of ${by.get(id)!.runs} runs)`).join(', ')}${r.pushed.length > 5 ? ', …' : ''}.`, 'pushed', { trucks: r.pushed.join(', '), count: r.pushed.length });
     const first = r.chain[0];
-    if (first) out.push(`${first.truck} waits for ${first.by} at ${first.door} (in ${first.runs} of ${n} runs)${r.chain.length > 1 ? `, and that goes on to ${r.chain.slice(1, 4).map((c) => c.truck).join(', ')}` : ''}.`);
-  } else if (lateAfter <= lateBefore + 1e-9) out.push('The rest of the schedule absorbs it: no other truck leaves late more often.');
+    if (first) add(`${first.truck} waits for ${first.by} at ${first.door} (in ${first.runs} of ${n} runs)${r.chain.length > 1 ? `, and that goes on to ${r.chain.slice(1, 4).map((c) => c.truck).join(', ')}` : ''}.`, 'chain', { truck: first.truck, by: first.by, door: first.door, in: first.runs, runs: n, then: r.chain.slice(1, 4).map((c) => c.truck).join(', ') });
+  } else if (lateAfter <= lateBefore + 1e-9) add('The rest of the schedule absorbs it: no other truck leaves late more often.', 'absorbed', {});
   if (lateAfter > lateBefore + 1e-9 && looked) {
-    if (r.fix) out.push(`Smallest fix tried: ${describeChange(r.fix.change)}. Other trucks late a run: ${fmt(r.fix.othersLate.before)} as it is, ${fmt(r.fix.othersLate.delayed)} with the delay, ${fmt(r.fix.othersLate.after)} with this.`);
-    else out.push(`None of the ${r.tried.length} changes tried brings the rest of the schedule back.`);
+    if (r.fix) add(`Smallest fix tried: ${describeChange(r.fix.change)}. Other trucks late a run: ${fmt(r.fix.othersLate.before)} as it is, ${fmt(r.fix.othersLate.delayed)} with the delay, ${fmt(r.fix.othersLate.after)} with this.`, 'fix', { fix: r.fix.kind, change: describeChange(r.fix.change), before: Number(fmt(r.fix.othersLate.before)), delayed: Number(fmt(r.fix.othersLate.delayed)), after: Number(fmt(r.fix.othersLate.after)) });
+    else add(`None of the ${r.tried.length} changes tried brings the rest of the schedule back.`, 'no-fix', { tried: r.tried.length });
   }
   return out;
 }

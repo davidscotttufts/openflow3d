@@ -5,6 +5,10 @@ export interface ScenarioIssue {
   /** Where the problem is, like "nodes[3].exits[1]". */
   path: string;
   message: string;
+  /** A stable name for the kind of problem, for pages that say it in their own words (`validateOperations` gives one: docs/operations.md). */
+  code?: string;
+  /** The values the message names, by name, beside `code`. */
+  params?: Record<string, string | number>;
 }
 
 export class ScenarioError extends Error {

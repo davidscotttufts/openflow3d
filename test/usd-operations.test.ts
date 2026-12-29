@@ -9,7 +9,7 @@ import { importUsd } from '../src/usd/import/index.js';
 const json = (f: string) => JSON.parse(readFileSync(new URL(`../examples/operations/${f}`, import.meta.url), 'utf8'));
 const scenario = json('forklift-dock.json');
 const operations = json('forklift-dock-operations.json');
-const errors = (r: { problems: { severity: string }[] }) => r.problems.filter((p) => p.severity === 'error');
+const errors = <P extends { severity: string }>(r: { problems: P[] }): P[] => r.problems.filter((p) => p.severity === 'error');
 
 describe('the operations file in a stage', () => {
   it('goes out with scenario: true and comes back with importUsd, from USDA and USDZ, and runs the same', () => {
