@@ -111,6 +111,9 @@ export const LIFT_GROUPS: {
   build?: (sim: import('../core/simulation.js').Simulation, groups: readonly { id: string; members: string[]; rule?: string }[], node: (id: string) => import('../core/load.js').FlowNode | undefined) => void;
 } = {};
 
+/** @internal What is wrong with a storage aisle's `feedBeside` ('' if nothing), as the aisle and the validator say it. */
+export const feedBesideProblem = (v: unknown, beside: boolean): string => (v === undefined || v === false || (v === true && beside) ? '' : 'must be true (with bufferBeside) or false');
+
 /**
  * @internal What is wrong with a storage aisle's `bufferBeside` (metres from the aisle's centre), or '' when it fits:
  * the aisle and the scenario validator give the same message. A buffer's load (up to slotDepth across) stands clear of

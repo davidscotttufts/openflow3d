@@ -50,10 +50,9 @@ describe('StorageAisle feedBeside', () => {
     expect(shipped()).toBe(8);
   });
 
-  it('without bufferBeside changes nothing: the buffers, and so the feeds, are 0.4 m out', () => {
-    const { aisle } = build({ feedBeside: true }, 0.4);
-    expect(aisle.feedBeside).toBe(true);
-    expect(aisle.bufferZ).toBe(0.4);
+  it('needs bufferBeside in code too, as in a scenario (false is fine without it)', () => {
+    expect(() => build({ feedBeside: true }, 0.4)).toThrow('feedBeside must be true (with bufferBeside) or false');
+    expect(build({ feedBeside: false }, 0.4).aisle.feedBeside).toBe(false);
   });
 
   it('is a scenario field: checked like the others', () => {
