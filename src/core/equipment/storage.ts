@@ -774,7 +774,7 @@ export class StorageAisle implements FlowNode {
   }
 
   private park(l: Lift): void {
-    l.mover.start(this.sim.time, 0);
+    this.moveThen(l.mover, 0, () => {});
   }
 
   /** Current position of each level's shuttle along the aisle (local x). */
