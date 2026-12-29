@@ -4,6 +4,8 @@
 // export, member or overload is fine; a removed export, a changed kind or a
 // changed or removed signature line is listed.
 import { execFileSync } from 'node:child_process';
+// The parser of TypeScript 5.9 (as scripts/api-surface.mjs uses): TypeScript 7 has no such API.
+import ts from 'typescript-5';
 
 /**
  * A signature line with each run of string literals in a union in alphabetical
@@ -21,7 +23,69 @@ const unionOrder = (line) =>
  */
 const withoutDescriptions = (line) => line.replace(/\bdescription: "(?:[^"\\]|\\.)*"/g, 'description: string');
 
-const comparable = (line) => unionOrder(withoutDescriptions(line));
+const printer = ts.createPrinter({ removeComments: true });
+
+/**
+ * A type printed with the members of each object type (when all are plain
+ * properties) in name order and the parts of each union in text order, or null
+ * when `text` doesn't parse as a type. Neither order is part of a type: the
+ * compiler that writes the .d.ts files (TypeScript 5.9 or 7) decides it, and
+ * TypeScript prints a type read from them in that order. Everything else
+ * (names, optionality, `readonly`, literal values, parameter and tuple order,
+ * overload order, intersections) stays as it was.
+ */
+function orderedType(text) {
+  const sf = ts.createSourceFile('t.ts', `type T = ${text};`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  if (sf.parseDiagnostics.length || sf.statements.length !== 1 || !ts.isTypeAliasDeclaration(sf.statements[0])) return null;
+  const print = (n) => printer.printNode(ts.EmitHint.Unspecified, n, sf);
+  const order = (context) => {
+    const visit = (node) => {
+      node = ts.visitEachChild(node, visit, context);
+      if (ts.isTypeLiteralNode(node)) {
+        // Call, construct and index signatures and methods keep their order (an overload's place matters).
+        const keyed = node.members.every((m) => ts.isPropertySignature(m)) ? node.members.map((m) => [print(m.name), m]) : [];
+        const members = keyed.length && new Set(keyed.map(([k]) => k)).size === keyed.length ? keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, m]) => m) : [...node.members];
+        return ts.setEmitFlags(ts.factory.updateTypeLiteralNode(node, ts.factory.createNodeArray(members)), ts.EmitFlags.SingleLine);
+      }
+      if (ts.isTupleTypeNode(node) || ts.isMappedTypeNode(node)) return ts.setEmitFlags(node, ts.EmitFlags.SingleLine);
+      if (ts.isUnionTypeNode(node)) {
+        const types = node.types.map((t) => [print(t), t]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, t]) => t);
+        return ts.factory.updateUnionTypeNode(node, ts.factory.createNodeArray(types));
+      }
+      return node;
+    };
+    return (root) => ts.visitNode(root, visit);
+  };
+  const type = ts.transform(sf.statements[0].type, [order]).transformed[0];
+  return print(type);
+}
+
+function orderedLine(line) {
+  const statik = line.startsWith('static ') ? 'static ' : '';
+  const rest = line.slice(statik.length);
+  const whole = orderedType(rest);
+  if (whole !== null) return statik + whole;
+  // A member: printed inside an object type, `{ name: type; }`, then unwrapped.
+  const inObject = orderedType(`{ ${rest} }`);
+  if (inObject !== null && inObject.startsWith('{ ') && inObject.endsWith('; }')) return statik + inObject.slice(2, -3);
+  // A member whose name isn't an identifier (api-surface.mjs prints names unquoted: `high-bay: {…}`): its type alone.
+  const named = /^((?:readonly )?[^\s"'{}()[\];,:]+(?::[^\s"'{}()[\];,:]+)*\??: )(.*)$/s.exec(rest);
+  const type = named && orderedType(named[2]);
+  if (type !== null && type !== undefined) return statik + named[1] + type;
+  return null;
+}
+
+/**
+ * A signature line (as scripts/api-surface.mjs writes it: a type, a function
+ * signature, `new` and a signature, or a member `name: type`, maybe `static`)
+ * in the order orderedType gives; the line as it was where it doesn't parse.
+ */
+export const canonicalOrder = (line) => orderedLine(line) ?? line;
+
+const comparable = (line) => {
+  const plain = withoutDescriptions(line);
+  return orderedLine(plain) ?? unionOrder(plain);
+};
 
 /**
  * Where a member (`readonly name?: type; `) printed in an object type starts at
