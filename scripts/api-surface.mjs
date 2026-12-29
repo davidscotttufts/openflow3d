@@ -9,7 +9,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+// TypeScript 7 (the native compiler) has no compiler API like this one, so the
+// listing reads the build with TypeScript 5.9, kept as the `typescript-5` dev dependency.
+import ts from 'typescript-5';
 import { apiRemovals, lastReleaseWithApi } from './api-diff.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
