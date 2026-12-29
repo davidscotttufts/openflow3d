@@ -139,7 +139,7 @@ jobs:
 
   node-min:
     # The lowest Node that package.json's engines allows (>=20.16). The dev
-    # tools (vite 7 and jsdom 29, under vitest) need Node 20.19, so this job
+    # tools (vite 7 and jsdom 31, under vitest) need Node 22, so this job
     # builds on 22, then runs what ships (library, CLI, worker pool, MCP and
     # env servers) on 20.16.
     runs-on: ubuntu-latest
