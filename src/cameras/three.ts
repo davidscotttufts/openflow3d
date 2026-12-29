@@ -63,6 +63,8 @@ export interface CameraLayerOptions {
   list?: boolean;
   /** Show the bar (name, kind, Back) in a camera's view. Default true. */
   bar?: boolean;
+  /** A press on a camera's body looks through it. Default true; false leaves presses to the view and the host (change it later with `setClicks`). */
+  clicks?: boolean;
   /** Where the bar goes in a camera's view: along the bottom (the default, clear of a page's own toolbar at the top) or the top. It is kept inside the view's rectangle either way. */
   barPosition?: 'top' | 'bottom';
   /** Leave sensitive cameras out of this view too (they are always left out of exports and shares unless allowed). Default false. */
@@ -106,6 +108,7 @@ const CSS = `
 .of3d-cam-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .of3d-cam-list button{font:inherit;text-align:left;border:1px solid #c9d1da;background:#fff;border-radius:5px;padding:4px 8px;cursor:pointer}
 .of3d-cam-list button:focus-visible,.of3d-cam-bar button:focus-visible,.of3d-cam-grid button:focus-visible,.of3d-cam-grid select:focus-visible{outline:3px solid #f0a000;outline-offset:1px}
+.of3d-cam-bar[hidden],.of3d-cam-frame[hidden]{display:none}
 .of3d-cam-bar{position:absolute;z-index:6;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:rgba(20,26,33,.86);color:#fff;border-radius:6px;padding:6px 10px;font:13px/1.35 system-ui,sans-serif}
 .of3d-cam-bar b{font-weight:600}
 .of3d-cam-bar span{opacity:.85}
@@ -223,6 +226,7 @@ export class CameraLayer {
   private coverageMesh: Mesh | null = null;
   private disposed = false;
   private pressed: { id: string; x: number; y: number } | null = null;
+  private clicksOn: boolean;
 
   constructor(
     readonly view: FlowView,
@@ -231,6 +235,7 @@ export class CameraLayer {
   ) {
     this.strings = { ...defaultCameraStrings, ...opts.strings, kinds: { ...defaultCameraStrings.kinds, ...opts.strings?.kinds } };
     this.visibilityValue = opts.visibility ?? 'shown';
+    this.clicksOn = opts.clicks !== false;
     this.clock = opts.clock ?? DEFAULT_CLOCK;
     this.glideSeconds = view.reducedMotion ? 0 : (opts.glide ?? 1);
     this.coneLength = opts.coneLength ?? 3;
@@ -261,6 +266,17 @@ export class CameraLayer {
     this.visibilityValue = mode;
     this.applyVisibility();
     redraw(this.view);
+  }
+
+  /** Whether a press on a camera's body looks through it (option `clicks`). */
+  get clicks(): boolean {
+    return this.clicksOn;
+  }
+
+  /** Let a press on a camera's body look through it, or leave presses to the view and the host (while a tool picks points, say). */
+  setClicks(on: boolean): void {
+    this.clicksOn = on === true;
+    if (!this.clicksOn) this.pressed = null;
   }
 
   /** The camera whose view is shown, or null. */
@@ -562,6 +578,7 @@ export class CameraLayer {
   private installEvents(): void {
     const c = this.container;
     const down = (e: PointerEvent) => {
+      if (!this.clicksOn) return;
       const id = this.cameraAt(e.clientX, e.clientY);
       if (id === null) return;
       // A press on a camera is the camera's: the view doesn't start a drag or a pick.

@@ -42,4 +42,34 @@ describe('measuring tool', () => {
     click(100, 100);
     expect(got.length).toBe(3);
   });
+
+  it('follows the camera shown now when given a function, or asks the host for the floor points', () => {
+    const canvas = document.createElement('div');
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON: () => ({}) });
+    const camAt = (h: number) => {
+      const c = new PerspectiveCamera(90, 1, 0.1, 1000);
+      c.position.set(0, h, 0.0001);
+      c.lookAt(0, 0, 0);
+      c.updateMatrixWorld(true);
+      return c;
+    };
+    let shown = camAt(10);
+    const got: (number | null)[] = [];
+    const click = (x: number, y: number) => canvas.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y }));
+    const stop = measureTool(canvas, () => shown, (m) => void got.push(m ? Math.round(m.floor * 1000) / 1000 : null));
+    click(100, 100);
+    shown = camAt(20); // the view changed camera: the second point is through the new one
+    click(200, 100);
+    expect(got).toEqual([null, 20]);
+    stop();
+    const host: (number | null)[] = [];
+    const points = [{ x: 1, z: 1 }, { x: 4, z: 5 }];
+    const stop2 = measureTool(canvas, shown, (m) => void host.push(m ? m.floor : null), { floorAt: () => points.shift() ?? null });
+    click(0, 0);
+    click(0, 0);
+    click(0, 0); // no point from the host: nothing happens
+    expect(host).toEqual([null, 5]);
+    stop2();
+    expect(() => measureTool(canvas, shown, () => {}, { floorAt: 1 as never })).toThrow(/floorAt must be a function/);
+  });
 });

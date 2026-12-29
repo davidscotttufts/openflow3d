@@ -178,6 +178,9 @@ openCameraGrid(cams);           // every camera, small
     the controls.
   - If the host switches the view (`setView`) during a camera view, the
     camera view gives way.
+  - `clicks: false` (or `setClicks(false)` later, while a tool of the page
+    picks points, say) leaves a press on a camera's body to the view and the
+    page; the list's buttons still enter.
 - **Keyboard and screen readers.** A list of the cameras, one button each, is
   in the page for screen readers. It appears on screen when it has keyboard
   focus. Each button says the camera's name, its kind and what it sees: pass
@@ -254,7 +257,10 @@ console.log(camerasForExport(file).list.map((c) => c.id)); // [ 'trk-front' ]
 
 `cameraCoverage(file, { sim })` lays a grid of floor cells over the site
 (0.5 m by default, `cell`) and, for each camera and cell, asks two
-questions:
+questions. A grid over `maxCells` (400,000) is refused; `cell: 'auto'` keeps
+0.5 m where it fits and otherwise takes the smallest larger cell, in whole
+centimetres, that does (0.51 m for a 320 m square hall). The result's `cell`
+says which. The questions:
 
 1. Is the cell in the camera's picture? This is answered through the lens
    model, distortion included, within `range`.

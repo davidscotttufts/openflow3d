@@ -197,17 +197,41 @@ export function measure(a: { x: number; y?: number; z: number }, b: { x: number;
 }
 
 /**
+ * Where a floor tool finds the point under a click: `camera` is the camera, or
+ * a function giving the one shown now (`() => view.camera`, so a change of
+ * view is followed); `floorAt`, given, is asked instead, for a host whose
+ * clicks land on something other than the 3D canvas (a plan drawn over it).
+ */
+export interface FloorToolOptions {
+  /** The floor point under a click, or null for none; replaces the camera's ray. */
+  floorAt?: (e: MouseEvent) => { x: number; y?: number; z: number } | null;
+}
+
+/** @internal The floor point under a click: the host's `floorAt`, else the ray of the camera (a camera, or a function giving the one shown now). */
+export function floorPointer(canvas: HTMLElement, camera: Camera | (() => Camera), floorAt?: FloorToolOptions['floorAt']): (e: MouseEvent) => Vector3 | null {
+  if (floorAt !== undefined && typeof floorAt !== 'function') throw new TypeError('floorAt must be a function (click) => { x, z } | null');
+  return (e) => {
+    if (floorAt) {
+      const p = floorAt(e);
+      return p ? new Vector3(p.x, p.y ?? 0, p.z) : null;
+    }
+    const r = canvas.getBoundingClientRect();
+    return floorPoint(typeof camera === 'function' ? camera() : camera, ((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  };
+}
+
+/**
  * Click two points on the floor to measure between them. `onMeasure` gets the
  * result (and `null` when cleared by a third click or Escape). Returns a
- * function that stops it.
+ * function that stops it. `camera` may be a function giving the camera shown
+ * now, and `opts.floorAt` may find the points instead (`FloorToolOptions`).
  */
-export function measureTool(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number } | null, first?: Vector3) => void): () => void {
+export function measureTool(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number } | null, first?: Vector3) => void): () => void;
+export function measureTool(canvas: HTMLElement, camera: Camera | (() => Camera), onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number } | null, first?: Vector3) => void, opts?: FloorToolOptions): () => void;
+export function measureTool(canvas: HTMLElement, camera: Camera | (() => Camera), onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number } | null, first?: Vector3) => void, opts: FloorToolOptions = {}): () => void {
   let a: Vector3 | null = null;
   let done = false;
-  const at = (e: MouseEvent) => {
-    const r = canvas.getBoundingClientRect();
-    return floorPoint(camera, ((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  };
+  const at = floorPointer(canvas, camera, opts.floorAt);
   const click = (e: MouseEvent) => {
     const p = at(e);
     if (!p) return;

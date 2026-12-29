@@ -266,6 +266,28 @@ view's time, with the phase times, the joint angles and a button to download
 the trajectory CSV. The arm is added to `view.scene` and posed in a
 `view.on('frame', ...)` listener; nothing in the renderer changes.
 
+`openflow3d/kinematics/three` draws an arm the same way in your own page or
+film: `armLinks(arm)` (a `KinematicArm`, or the arm file as `loadArm` reads it)
+gives `ArmLinks`, a cylinder per link and a ball at each joint in one `Group`
+(`object`), its frame the arm's base frame turned to three.js's y up.
+`poseAt(motion, t)` poses it where the motion is at `t` seconds, and
+`setJoints(q)` at given angles. A pose is a pure function of its input, so a
+frame drawn alone matches the same frame of a film.
+
+```ts run
+import { moveJoints } from 'openflow3d/kinematics';
+import { armLinks } from 'openflow3d/kinematics/three';
+
+// `arm` is the arm made above with loadArm (an arm file works too: armLinks(file)).
+const motion = moveJoints(arm, arm.rest, [0.6, -0.3, 0.4, 0.2, 0.5, -0.4]);
+const drawn = armLinks(arm);  // add drawn.object to your scene, where the arm stands
+drawn.poseAt(motion, 0.5);    // in a frame listener: drawn.poseAt(motion, view.time - start)
+console.log(drawn.object.children.length > 0); // true
+drawn.dispose();
+```
+
+It is in no page script.
+
 ## What it does not do
 
 - No dynamics: payload, motor torque and gravity are not modelled. Joint speed

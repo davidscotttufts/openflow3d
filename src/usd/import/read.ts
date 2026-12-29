@@ -132,6 +132,13 @@ export interface UsdImportOptions {
   maxLayers?: number;
   /** Told about each problem as it is found (also in `problems`). */
   onWarning?: (message: string) => void;
+  /**
+   * Put static meshes of no known kind (kind `other`: a machine, a mezzanine, anything not named
+   * as a wall, column, rack or stair) on the plan as obstacles of kind `other`, like `importIfc`
+   * does. Default false: they stay in the backdrop only, and a warning says how many there are.
+   * Meshes of scenario nodes are never obstacles.
+   */
+  otherObstacles?: boolean;
 }
 
 /** The default limits. */
@@ -149,7 +156,7 @@ export class UsdImportError extends Error {
   }
 }
 
-const OPTION_KEYS = ['backdrop', 'maxTriangles', 'instancing', 'layers', 'maxBytes', 'maxDepth', 'maxPrims', 'maxLayers', 'onWarning'];
+const OPTION_KEYS = ['backdrop', 'maxTriangles', 'instancing', 'layers', 'maxBytes', 'maxDepth', 'maxPrims', 'maxLayers', 'onWarning', 'otherObstacles'];
 const USDC_HELP =
   'it is a binary USD file (USDC crate), which is not read. Convert it to text with usdcat from the OpenUSD tools: `usdcat in.usdc -o out.usda` (for a .usdz with a binary layer: `usdcat --flatten in.usdz -o out.usda`), then import the .usda';
 const GENERATOR = 'openflow3d animated export';
@@ -1036,7 +1043,12 @@ export function importUsd(source: UsdSource, opts: UsdImportOptions = {}): UsdIm
     if (typeof carried !== 'string') problem('/', 'customLayerData.openflow3dScenario must be a string of JSON', 'error');
     if (base && (typeof base !== 'object' || Array.isArray(base))) problem('/', 'customLayerData.openflow3dScenario must be a JSON object', 'error');
     else if (base) {
-      const missing = usdNodes.filter((n) => !nodes.get(n.id)!.spec).map((n) => n.id);
+      // A workstation's sides (`<id>.source`, `<id>.order`) are drawn as their own prims but made by the workstation's spec.
+      const madeBy = (id: string) => {
+        const m = /^(.+)\.(source|order)$/.exec(id);
+        return !!m && (nodes.get(m[1]!)?.spec as { type?: unknown } | undefined)?.type === 'workstation';
+      };
+      const missing = usdNodes.filter((n) => !nodes.get(n.id)!.spec && !madeBy(n.id)).map((n) => n.id);
       if (missing.length) problem('/', `${missing.length} node prim${missing.length === 1 ? '' : 's'} without openflow3d:spec (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}): not in the scenario`, 'error');
       specs.sort((a, b) => a.order - b.order || a.seq - b.seq);
       const { nodes: _ignored, ...rest } = base as Record<string, unknown>;
@@ -1072,8 +1084,10 @@ export function importUsd(source: UsdSource, opts: UsdImportOptions = {}): UsdIm
   let backdrop: UsdBackdrop | undefined;
   if (backdropWanted) backdrop = buildBackdrop(kept, instancing, triangles, dropped);
 
-  // ---- the plan: obstacles from walls, columns, racks and stairs
+  // ---- the plan: obstacles from walls, columns, racks and stairs (and other shapes, when asked)
   const obstacles: BuildingObstacle[] = [];
+  const others = opts.otherObstacles === true;
+  let otherShapes = 0;
   const lo2: [number, number] = [Infinity, Infinity];
   const hi2: [number, number] = [-Infinity, -Infinity];
   for (const it of kept) {
@@ -1091,11 +1105,17 @@ export function importUsd(source: UsdSource, opts: UsdImportOptions = {}): UsdIm
       hi2[0] = Math.max(hi2[0], x);
       hi2[1] = Math.max(hi2[1], -z);
     }
-    if (!(it.kind === 'wall' || it.kind === 'column' || it.kind === 'rack' || it.kind === 'stair')) continue;
+    if (it.kind === 'other' && !it.node) {
+      if (!others) {
+        otherShapes++;
+        continue;
+      }
+    } else if (!(it.kind === 'wall' || it.kind === 'column' || it.kind === 'rack' || it.kind === 'stair')) continue;
     const hull = convexHull(pts).map(([x, y]) => [mm(x), mm(y)] as [number, number]);
     if (hull.length < 3 || polygonArea(hull) <= 0) continue;
     obstacles.push({ id: it.path, kind: it.kind, name: it.path.slice(it.path.lastIndexOf('/') + 1), outlines: [hull], bottom: mm(bottom), top: mm(top) });
   }
+  if (otherShapes) problem('/', `${otherShapes} static mesh${otherShapes === 1 ? '' : 'es'} of no known kind (not named as a wall, column, rack or stair) in the backdrop but not on the plan; set otherObstacles: true to outline ${otherShapes === 1 ? 'it' : 'them'} as obstacles of kind "other"`);
   const building: BuildingPlan = {
     bounds: Number.isFinite(lo2[0]) ? { min: [mm(lo2[0]), mm(lo2[1])], max: [mm(hi2[0]), mm(hi2[1])] } : { min: [0, 0], max: [0, 0] },
     storeys: [],

@@ -210,6 +210,18 @@ describe('the cameras file', () => {
 });
 
 describe('coverage', () => {
+  it("makes the cell coarser for a large hall with cell: 'auto', and keeps 0.5 m where it fits", () => {
+    const file: CamerasFile = { cameras: 1, list: [{ id: 'c', kind: 'inspection', position: [0, 4, 0], target: [1, 0, 1] }] };
+    expect(() => cameraCoverage(file, { bounds: [0, 0, 320, 320] })).toThrow(/over the limit/);
+    const r = cameraCoverage(file, { bounds: [0, 0, 320, 320], cell: 'auto' });
+    expect(r.cell).toBe(0.51); // 628 × 628 = 394,384 cells; 0.5 m would be 640 × 640
+    expect(Math.ceil(320 / r.cell) ** 2).toBeLessThanOrEqual(400_000);
+    expect(Math.ceil(320 / (r.cell - 0.01)) ** 2).toBeGreaterThan(400_000);
+    expect(cameraCoverage(file, { bounds: [0, 0, 20, 10], cell: 'auto' }).cell).toBe(0.5);
+    expect(cameraCoverage(file, { bounds: [0, 0, 100, 100], cell: 'auto', maxCells: 100 }).cell).toBe(10);
+    expect(() => cameraCoverage(file, { cell: 'big' as never })).toThrow(/or 'auto'/);
+  });
+
   it('finds the blind spot behind the rack: the security camera south of the aisle sees none of the floor north of it', () => {
     const { sim } = built();
     const file = only(siteCameras(), 'sec-south');

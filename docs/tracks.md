@@ -28,8 +28,13 @@ the same format, so planned and real sit side by side.
 - **Analyses**, pure functions with no page needed: paths, an occupancy or
   dwell grid over the floor, and distance, moving, still and unseen time per
   tag, for any window, tags, kind or team.
+- **Tables:** `readTracksCsv` reads a location system's CSV export (time, tag,
+  x, y and an optional z; commas, semicolons or tabs) into a recording, in
+  metres, centimetres, millimetres or feet, moved to an origin and turned over
+  if its y runs the other way, and counts the rows it left out.
 - **Planned against real:** `recordSimTracks` records a simulation's people and
-  vehicles, and `compareMovement` sets the two side by side.
+  vehicles, `simPositions` says where each is now, and `compareMovement` sets
+  the two side by side.
 - **Drawing** (`openflow3d/tracks/three`): paths as lines, a grid as a
   coloured floor layer, and a marker per tag, in any three.js scene such as
   `FlowView`'s; replayed on the view's timeline or a player clock, with a
@@ -76,6 +81,24 @@ A grid splits each stretch into steps of at most `step` seconds (default 1) and
 counts each step in the cell its middle falls in. Smaller steps follow cell
 edges more closely and cost more time. Give `bounds` to get the same grid for
 two recordings.
+
+## A table from a location system
+
+```ts run
+import { readTracksCsv } from 'openflow3d/tracks';
+
+const csv = 'time;tag;x;y\n0;F1;0;0\n1;F1;1500;0\n2;F1;3000;0\n2;F1;;\n';
+const { recording, rows, skipped, problems } = readTracksCsv(csv, { unit: 'mm', origin: [12, 4], mirror: true });
+console.log(rows, skipped, problems); // 3 1 [ { line: 5, message: 'x, y or z is not a number' } ]
+console.log(recording.points.F1); // [ [ 0, 12, 4 ], [ 1, 13.5, 4 ], [ 2, 15, 4 ] ]
+```
+
+The header names the columns in any order: time (`time`, `t` or `timestamp`;
+seconds, or ISO 8601 date-times counted from the earliest row), tag (`tag`,
+`id` or `name`), `x`, `y` across the floor and an optional `z` height. Each
+tag's positions are put in time order. `origin` is where the table's (0, 0) is
+in the plant, and `mirror` turns its y over (z = origin − y) for a system whose
+y runs the other way.
 
 ## Live
 
@@ -152,6 +175,10 @@ for (const m of trackMovement(planned)) console.log(m.tag, `${m.metres.toFixed(0
 // compareMovement(planned, real) → [{ group: 'person', planned: { tags, metresPerHour, movingShare }, real: { … } }]
 console.log(compareMovement(planned, planned)[0]?.group); // person
 ```
+
+`simPositions(sim)` gives where each person and vehicle is now, as
+`{ tag, kind, team, x, z }` with the same tags, without recording anything: for
+counting who is in an area during a run.
 
 The recorder names people `<crew>/person/<n>` and vehicles
 `<fleet>/vehicle/<n>`, and puts each in a team named after its crew or fleet,

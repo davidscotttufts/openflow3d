@@ -1,7 +1,7 @@
 // openflow3d/rig/three (experimental): a rig's pose on three.js objects.
 // Parts are found by name, their transforms as the model has them are
 // remembered, and `restoreRig` puts them back. In no page bundle.
-import { Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, Mesh, type Object3D, Quaternion, Vector3 } from 'three';
 import type { RigJointPose, RigPose } from './evaluate.js';
 import { resolvePart } from './parts.js';
 
@@ -175,4 +175,56 @@ export function restoreRig(root: Object3D): void {
   if (!state) return;
   putBack(state);
   states.delete(root);
+}
+
+/** One mesh of a model drawn as instances: the instanced mesh, and the node of the model it copies. */
+export interface RigInstancedPart {
+  mesh: InstancedMesh;
+  /** The mesh's node in the model (`template` of `applyRigInstance`), whose pose each copy gets. */
+  node: Object3D;
+}
+
+/**
+ * One instanced mesh for each mesh of `template` (same geometry and
+ * material, room for `count` copies), each paired with the node it copies:
+ * the parts `applyRigInstance` poses. The template itself is not drawn; add
+ * the meshes to the scene.
+ */
+export function instancedParts(template: Object3D, count: number): RigInstancedPart[] {
+  if (!(Number.isInteger(count) && count >= 1)) throw new RangeError(`instancedParts: count must be a whole number of copies, 1 or more, got ${String(count)}`);
+  const out: RigInstancedPart[] = [];
+  template.traverse((o) => {
+    if (o !== template && o instanceof Mesh && !(o instanceof InstancedMesh)) {
+      const mesh = new InstancedMesh(o.geometry, o.material, count);
+      mesh.name = o.name;
+      out.push({ mesh, node: o });
+    }
+  });
+  return out;
+}
+
+/**
+ * Pose one copy of a model drawn as instances, where no copy has named parts
+ * of its own: the pose (from `evaluateRig` with that copy's time and signals)
+ * is put on `template`, the model as made, as `applyRig` does, and each
+ * part's matrix, after `matrix` (where the copy stands), is written to
+ * instance `index` of its mesh. Call it for every copy with its own pose;
+ * each call starts from the model at rest, so the same pose always gives the
+ * same matrices. Returns the joints `applyRig` skipped.
+ */
+export function applyRigInstance(template: Object3D, pose: Pick<RigPose, 'joints'>, parts: readonly RigInstancedPart[], index: number, matrix?: Matrix4): string[] {
+  for (const p of parts) {
+    if (!p || !(p.mesh instanceof InstancedMesh)) throw new TypeError('applyRigInstance: each part must be { mesh: InstancedMesh, node }');
+    if (!p.node || !isUnder(p.node, template)) throw new Error(`applyRigInstance: the node of mesh "${p.mesh.name}" is not inside the template`);
+    if (!(Number.isInteger(index) && index >= 0 && index < p.mesh.instanceMatrix.count)) throw new RangeError(`applyRigInstance: index must be a copy of mesh "${p.mesh.name}" (0 to ${p.mesh.instanceMatrix.count - 1}), got ${String(index)}`);
+  }
+  const missing = applyRig(template, pose);
+  const m = new Matrix4();
+  for (const { mesh, node } of parts) {
+    relOf(node, template, m);
+    if (matrix) m.premultiply(matrix);
+    mesh.setMatrixAt(index, m);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  return missing;
 }

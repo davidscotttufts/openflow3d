@@ -1787,6 +1787,8 @@
     "XRStrings": "interface",
     "xrSupport": "function",
     "XRSupport": "interface",
+    "XRSupportCode": "type",
+    "XRSupportOptions": "interface",
     "XRSystemLike": "interface",
     "XRVec": "interface"
   },
@@ -1966,6 +1968,7 @@
     "attachCameraEditor": "function",
     "attachCameras": "function",
     "attachLiveVideo": "function",
+    "AutoCellCoverageOptions": "interface",
     "BlindSpot": "interface",
     "BOX_EDGES": "const",
     "boxCorners": "function",
@@ -2414,6 +2417,7 @@
     "readDemandForecast": "function",
     "ReadForecastOptions": "interface",
     "runCurveJob": "function",
+    "scaleDemand": "function",
     "ShiftPattern": "interface",
     "shiftSeconds": "function"
   },
@@ -2508,6 +2512,11 @@
     "validateArmFile": "function",
     "Vec3": "type"
   },
+  "./kinematics/three": {
+    "armLinks": "function",
+    "ArmLinks": "class",
+    "ArmLinksOptions": "interface"
+  },
   "./interop": {
     "AasConceptDescription": "interface",
     "AasEnvironment": "interface",
@@ -2591,6 +2600,7 @@
     "PROJECT_CHECKED_KINDS": "const",
     "PROJECT_FIELDS": "const",
     "PROJECT_FILE_FIELDS": "const",
+    "PROJECT_FORMATS": "const",
     "PROJECT_KINDS": "const",
     "PROJECT_LIMITS": "const",
     "ProjectCheckContext": "interface",
@@ -2600,6 +2610,7 @@
     "ProjectFileIssue": "interface",
     "ProjectFileKind": "type",
     "projectFiles": "function",
+    "ProjectFormat": "type",
     "ProjectIssue": "interface",
     "projectJsonSchema": "const",
     "ProjectKind": "type",
@@ -2667,8 +2678,11 @@
   },
   "./rig/three": {
     "applyRig": "function",
+    "applyRigInstance": "function",
+    "instancedParts": "function",
     "partPaths": "function",
-    "restoreRig": "function"
+    "restoreRig": "function",
+    "RigInstancedPart": "interface"
   },
   "./compose": {
     "COMPOSE_LIMITS": "const",
@@ -2825,8 +2839,12 @@
     "positionsAt": "function",
     "ReadResult": "type",
     "readTagMessage": "function",
+    "readTracksCsv": "function",
+    "ReadTracksCsvOptions": "interface",
     "recordingSpan": "function",
     "recordSimTracks": "function",
+    "SimPosition": "interface",
+    "simPositions": "function",
     "SimTracksOptions": "interface",
     "SimTracksRecorder": "class",
     "STILL_SPEED": "const",
@@ -2852,6 +2870,7 @@
     "trackPaths": "function",
     "TrackPoint": "type",
     "TRACKS_SUMMARY_TOOL": "const",
+    "TracksCsvResult": "interface",
     "tracksJsonSchema": "const",
     "TracksPlayer": "class",
     "TracksRecording": "interface",
@@ -2936,6 +2955,7 @@
     "BuildingMode": "type",
     "eastNorthToPlan": "function",
     "floorPoint": "function",
+    "FloorToolOptions": "interface",
     "flowViewLayers": "function",
     "groundImage": "function",
     "GroundImageOptions": "interface",

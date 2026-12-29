@@ -42,7 +42,17 @@ export interface ProjectFileEntry {
   title?: string;
   /** A note for people. Nothing reads it. */
   note?: string;
+  /** For `kind: "other"`: a format the engine checks (`checkProject` runs its validator); see `PROJECT_FORMATS`. */
+  format?: ProjectFormat;
+  /** The scenario node the file is for, such as the equipment a rig or an arm belongs to (at most `maxTitle` characters). `checkProject` checks that the scenario has it. */
+  node?: string;
 }
+
+/** The formats a file of kind `other` can say it has, each checked by its own validator: areas (`validateAreas`), a tracks recording (`validateRecording`), a robot arm (`validateArmFile`). */
+export const PROJECT_FORMATS = ['areas', 'tracks', 'arm'] as const;
+
+/** A format of a file of kind `other` (see `PROJECT_FORMATS`). */
+export type ProjectFormat = (typeof PROJECT_FORMATS)[number];
 
 /** A project manifest: the scenario and every side file of one project. */
 export interface Project {
@@ -68,6 +78,10 @@ export interface ProjectFile {
   url?: string;
   title?: string;
   note?: string;
+  /** The format of a file of kind `other`, when the entry gave one. */
+  format?: ProjectFormat;
+  /** The scenario node the file is for, when the entry gave one. */
+  node?: string;
   /** Where the manifest names it: `scenario` or `files[2]`. */
   from: string;
 }

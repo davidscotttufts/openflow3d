@@ -139,6 +139,11 @@ editor.onChange((file) => {
 });
 ```
 
+`view.camera` is the camera at the moment of the call; pass `() => view.camera`
+to follow a change of view (orbit to plan, say). A page whose clicks land on
+something other than the canvas, such as a plan drawn over it, passes
+`floorAt: (click) => ({ x, z })` (or `null`) and finds the floor points itself.
+
 Click the corners on the floor, then double-click, press Enter or click the
 first corner again to close the area; Backspace takes back the last corner and
 Escape drops the draft. The editor checks every change against the file's rules
