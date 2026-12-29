@@ -620,7 +620,9 @@ showProblem(view, problems[0]!);
 `explain_bottleneck` with an operations file, as a function: it runs the site and gives the utilisation of every
 part after the warm-up, the shifting-bottleneck shares (how long each part was the busiest fully busy one), whether
 it keeps up, a short explanation in English, and the KPIs of both files. The same result as the server's, and with
-`operations` undefined the same as the assistant's tool for the scenario alone (`openflow3d/assistant`).
+`operations` undefined the same as the assistant's tool for the scenario alone (`openflow3d/assistant`). `duration`
+is at most 2,592,000 s (30 days, `SCENARIO_LIMITS.maxDuration`), as in a scenario; longer is a RangeError. An
+invalid scenario or operations file is a ScenarioError whose message says which file.
 
 ```ts no-check
 import { explainBottleneck } from 'openflow3d/operations';

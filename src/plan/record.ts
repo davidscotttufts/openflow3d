@@ -176,6 +176,9 @@ function run(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions, who: 're
 
   const sim = new Simulation({ seed, dt, streams: spec.streams });
   const built = (opts.build ?? assembleScenario)(sim, spec);
+  const it = (v: unknown) => typeof (v as { [Symbol.iterator]?: unknown } | null)?.[Symbol.iterator] === 'function';
+  if (!(isObj(built) && built.nodes instanceof Map && it(built.equipment) && it(built.aisles) && it(built.stations)))
+    throw new TypeError(`${who}: build must return what buildScenario or buildOperations does: { nodes (a Map), equipment, aisles, stations }`);
   const byId = new Map<string, object>();
   for (const o of [...built.nodes.values(), ...built.equipment, ...built.aisles, ...built.stations, ...sim.busySources]) {
     const id = (o as { id?: unknown }).id;
