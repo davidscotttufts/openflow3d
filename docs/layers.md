@@ -81,7 +81,10 @@ const stop = measureTool(view.renderer.domElement, view.camera, (m) => {
 });
 ```
 
-A third click starts a new measurement; Escape clears it.
+A third click starts a new measurement; Escape clears it. Pass
+`() => view.camera` in place of the camera to follow a change of view, and
+`{ floorAt: (click) => ({ x, z }) }` as a fourth argument to give the points
+yourself (a plan drawn over the canvas, say).
 
 ## The site on the earth
 

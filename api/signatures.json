@@ -4376,7 +4376,8 @@
       "level?: number",
       "maximize?: boolean",
       "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
-      "seeds?: number[]"
+      "seeds?: number[]",
+      "warmup?: number"
     ],
     "Evaluation": [
       "kpis: Record<string, Summary>",
@@ -4478,7 +4479,8 @@
       "seed?: number",
       "seeds?: number[]",
       "sigma?: number",
-      "start?: number[]"
+      "start?: number[]",
+      "warmup?: number"
     ],
     "OptimizeResult": [
       "best: Evaluation",
@@ -4713,7 +4715,8 @@
       "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
       "screen?: number",
       "seed?: number",
-      "seeds?: number[]"
+      "seeds?: number[]",
+      "warmup?: number"
     ],
     "SurrogateSearchResult": [
       "best: Evaluation",
@@ -12522,6 +12525,17 @@
     "attachLiveVideo": [
       "(layer: CameraLayer, opts: LiveVideoOptions) => LiveVideo"
     ],
+    "AutoCellCoverageOptions": [
+      "bounds?: [number, number, number, number]",
+      "cell: \"auto\"",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "maxCells?: number",
+      "minBlindSpot?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>",
+      "sim?: Simulation"
+    ],
     "BlindSpot": [
       "area: number",
       "bounds: [number, number, number, number]",
@@ -12557,7 +12571,8 @@
       "up: CameraPoint"
     ],
     "cameraCoverage": [
-      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult"
+      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult",
+      "(file: CamerasFile, opts: AutoCellCoverageOptions) => CoverageResult"
     ],
     "cameraCoverageAnswer": [
       "(args: unknown, ctx: CameraCoverageContext) => CameraCoverageAnswer"
@@ -12681,6 +12696,7 @@
       "bar: HTMLElement",
       "cameraAt: (clientX: number, clientY: number) => string | null",
       "cameras: readonly CameraSpec[]",
+      "clicks: boolean",
       "container: HTMLElement",
       "dispose: () => void",
       "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
@@ -12693,6 +12709,7 @@
       "poseOf: (id: string) => CameraPose",
       "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
       "replaceCamera: (spec: CameraSpec) => void",
+      "setClicks: (on: boolean) => void",
       "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
       "setVisibility: (mode: CameraVisibility) => void",
       "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
@@ -12703,6 +12720,7 @@
     "CameraLayerOptions": [
       "bar?: boolean",
       "barPosition?: \"top\" | \"bottom\"",
+      "clicks?: boolean",
       "clock?: GlideClock",
       "coneLength?: number",
       "describe?: (camera: CameraSpec) => string | null",
@@ -14457,7 +14475,8 @@
       "maxLayers?: number",
       "maxPrims?: number",
       "maxTriangles?: number",
-      "onWarning?: (message: string) => void"
+      "onWarning?: (message: string) => void",
+      "otherObstacles?: boolean"
     ],
     "UsdLayout": [
       "building: BuildingPlan",
@@ -14983,6 +15002,9 @@
     ],
     "runCurveJob": [
       "(job: CurveJob) => CurveSample"
+    ],
+    "scaleDemand": [
+      "(scenario: ScenarioSpec, ops: OperationsSpec | undefined, gens: readonly DemandGenerator[], factor: ReadonlyMap<string, number>) => { scenario: ScenarioSpec; operations: OperationsSpec | undefined; }"
     ],
     "ShiftPattern": [
       "name: string",
@@ -17107,11 +17129,32 @@
     "readTagMessage": [
       "(payload: unknown, omlox?: OmloxOptions) => ReadResult"
     ],
+    "readTracksCsv": [
+      "(text: string, opts?: ReadTracksCsvOptions) => TracksCsvResult"
+    ],
+    "ReadTracksCsvOptions": [
+      "maxRows?: number",
+      "mirror?: boolean",
+      "name?: string",
+      "origin?: readonly [number, number]",
+      "source?: string",
+      "unit?: number | \"m\" | \"cm\" | \"mm\" | \"ft\""
+    ],
     "recordingSpan": [
       "(r: TracksRecording) => [from: number, to: number]"
     ],
     "recordSimTracks": [
       "(sim: Simulation, opts?: SimTracksOptions) => SimTracksRecorder"
+    ],
+    "SimPosition": [
+      "kind: \"person\" | \"vehicle\"",
+      "tag: string",
+      "team: string",
+      "x: number",
+      "z: number"
+    ],
+    "simPositions": [
+      "(sim: Simulation, opts?: { only?: readonly string[]; }) => SimPosition[]"
     ],
     "SimTracksOptions": [
       "every?: number",
@@ -17262,6 +17305,12 @@
       "description: string",
       "name: string",
       "parameters: { type: \"object\"; properties: { from: { type: string; description: string; }; to: { type: string; description: string; }; kind: { type: string; enum: TagKind[]; description: string; }; team: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
+    "TracksCsvResult": [
+      "problems: { line: number; message: string; }[]",
+      "recording: TracksRecording",
+      "rows: number",
+      "skipped: number"
     ],
     "tracksJsonSchema": [
       "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tracks-v1.json\"",
@@ -17516,7 +17565,8 @@
   },
   "./areas/three": {
     "areaDrawTool": [
-      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; }) => () => void"
+      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; }) => () => void",
+      "(canvas: HTMLElement, camera: Camera | (() => Camera), editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; } & FloorToolOptions) => () => void"
     ],
     "AreasLayer": [
       "new (file: AreasFile, opts?: AreasLayerOptions) => AreasLayer",
@@ -17678,6 +17728,9 @@
     "floorPoint": [
       "(camera: Camera, ndcX: number, ndcY: number, height?: number) => Vector3 | null"
     ],
+    "FloorToolOptions": [
+      "floorAt?: (e: MouseEvent) => { x: number; y?: number; z: number; } | null"
+    ],
     "flowViewLayers": [
       "(view: { scene: Object3D; }) => LayerSet"
     ],
@@ -17722,7 +17775,8 @@
       "(a: { x: number; y?: number; z: number; }, b: { x: number; y?: number; z: number; }) => { distance: number; floor: number; dx: number; dz: number; }"
     ],
     "measureTool": [
-      "(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void) => () => void"
+      "(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void) => () => void",
+      "(canvas: HTMLElement, camera: Camera | (() => Camera), onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void, opts?: FloorToolOptions) => () => void"
     ],
     "metresPerDegree": [
       "(latDeg: number) => { lat: number; lon: number; }"

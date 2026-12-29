@@ -81,8 +81,30 @@ export function demandGenerators(scenario: ScenarioSpec, ops: OperationsSpec | u
   return out;
 }
 
-/** Copies of both files with each generator's volume multiplied by its factor (by generator id; others are left as they are). */
+/**
+ * Copies of both files with each generator's volume multiplied by its factor
+ * (by generator id; others are left as they are). `gens` comes from
+ * `demandGenerators` on the same files. Throws on a factor that is not a
+ * finite number ≥ 0, or an id no generator has.
+ */
 export function scaleDemand(scenario: ScenarioSpec, ops: OperationsSpec | undefined, gens: readonly DemandGenerator[], factor: ReadonlyMap<string, number>): { scenario: ScenarioSpec; operations: OperationsSpec | undefined } {
+  if (!(factor instanceof Map)) throw new TypeError('scaleDemand: factors must be a Map of generator id → factor');
+  for (const [id, k] of factor) {
+    if (!(typeof k === 'number' && Number.isFinite(k) && k >= 0)) throw new RangeError(`scaleDemand: the factor for "${id}" must be a finite number ≥ 0, not ${String(k)}`);
+    if (!gens.some((g) => g.id === id)) throw new Error(`scaleDemand: no demand generator "${id}" (generators: ${gens.map((g) => g.id).join(', ') || 'none'})`);
+  }
+  // Generators listed for other files would scale whatever stands at their index.
+  for (const g of gens) {
+    if (!factor.has(g.id)) continue;
+    const n = g.from === 'source' ? scenario.nodes[g.index] : undefined;
+    const ok = g.from === 'source' ? n?.type === 'source' && n.id === g.id : g.from === 'demand' ? !!scenario.demand?.[g.index] : ops?.orders?.[g.index]?.rate !== undefined;
+    if (!ok) throw new Error(`scaleDemand: generator "${g.id}" is not in these files; list the generators with demandGenerators(scenario, operations, from, to) on the same files`);
+  }
+  return scaleGenerators(scenario, ops, gens, factor);
+}
+
+/** `scaleDemand` without the checks, for factors this module made. @internal */
+export function scaleGenerators(scenario: ScenarioSpec, ops: OperationsSpec | undefined, gens: readonly DemandGenerator[], factor: ReadonlyMap<string, number>): { scenario: ScenarioSpec; operations: OperationsSpec | undefined } {
   const nodes = [...scenario.nodes];
   const demand = scenario.demand ? [...scenario.demand] : undefined;
   const orders = ops?.orders ? [...ops.orders] : undefined;

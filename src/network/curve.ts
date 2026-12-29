@@ -16,7 +16,7 @@ import { type Summary, summaryOf } from '../scenario/replicate.js';
 import type { CrewSpec, ScenarioSpec, StationSpec } from '../scenario/spec.js';
 import { capacitySweep } from '../scenario/sweep.js';
 import { assertScenario } from '../scenario/validate.js';
-import { type DemandGenerator, demandGenerators, scaleDemand, volumeFactors } from './demand.js';
+import { type DemandGenerator, demandGenerators, scaleGenerators, volumeFactors } from './demand.js';
 
 /** A scenario alone, or a scenario with its operations file. */
 export type CurveSite = unknown | { scenario: unknown; operations?: unknown };
@@ -481,7 +481,7 @@ export async function capacityCurve(site: CurveSite, opts: CapacityCurveOptions)
   const grid = options.map((option) => {
     const s = staffed(scenario, operations, option);
     return volumes.map((volume) => {
-      const scaled = scaleDemand(s.scenario, s.operations, gens, volumeFactors(gens, volume, mix, who));
+      const scaled = scaleGenerators(s.scenario, s.operations, gens, volumeFactors(gens, volume, mix, who));
       return seeds.map((seed) =>
         run({ scenario: scaled.scenario, ...(scaled.operations && { operations: scaled.operations }), seed, duration, warmup, ...(opts.streams && { streams: opts.streams }), leadTime, targetTime: opts.targetTime, staff: targets.map((t) => t.id) }),
       );
