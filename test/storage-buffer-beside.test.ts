@@ -97,7 +97,7 @@ describe('StorageAisle bufferBeside', () => {
 
 // Loads overlapping (boxes more than 1 cm into each other each way; totes 0.6 × 0.4 × 0.25 m), sampled every 0.05 s,
 // where one of them is on a level buffer or the shuttle, and loads a lift set down beyond the buffers' lift end.
-const crowd = (extra: Record<string, unknown>, T = 600, fail = false, skipAtLifts = false) => {
+const crowd = (extra: Record<string, unknown>, T = 600, fail = false) => {
   const sim = new Simulation({ seed: 7 });
   let shipped = 0;
   const outTrack = sim.track({ id: 'outfeed', path: Path.line(vec3(-1, 0.8, 0.4), vec3(-6, 0.8, 0.4)) }).connect(new Sink(sim, { id: 'out', onConsume: () => { shipped++; } }));
@@ -117,7 +117,7 @@ const crowd = (extra: Record<string, unknown>, T = 600, fail = false, skipAtLift
     sim.schedule(t + 33, () => aisle.setLiftDown(k % 2, false));
   }
   const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, kinds: Record<string, number> = {};
-  let overlaps = 0, atLifts = 0, beyond = 0;
+  let overlaps = 0, beyond = 0;
   const half = (s: number) => [(0.6 * (1 - s) + 0.4 * s) / 2, (0.6 * s + 0.4 * (1 - s)) / 2];
   for (let t = 0.05; t < T; t += 0.05) {
     sim.advanceTo(t);
@@ -133,14 +133,12 @@ const crowd = (extra: Record<string, unknown>, T = 600, fail = false, skipAtLift
       for (let j = i + 1; j < near.length; j++) {
         const a = near[i]!, b = near[j]!, [ax, az] = half(a[3]), [bx, bz] = half(b[3]);
         if (!/Buffer|shuttle/.test(a[4] + b[4]) || Math.abs(a[0] - b[0]) >= ax! + bx! - 0.01 || Math.abs(a[2] - b[2]) >= az! + bz! - 0.01 || Math.abs(a[1] - b[1]) >= 0.24) continue;
-        // (both-way lifts: where a load crosses the front by the lifts, through the other lift's line)
-        if (skipAtLifts && Math.abs(a[0] - aisle.liftX) < 0.7 && Math.abs(b[0] - aisle.liftX) < 0.7) { atLifts++; continue; }
         overlaps++;
         const k = [a[4], b[4]].sort().join('+');
         kinds[k] = (kinds[k] ?? 0) + 1;
       }
   }
-  return { overlaps, kinds, atLifts, beyond, shipped };
+  return { overlaps, kinds, beyond, shipped };
 };
 
 // Main, before these fixes, over these 600 s: 80 overlaps with bufferCapacity 1, 7 with 4 and 1 with depth 1 (264 in
@@ -176,13 +174,11 @@ describe('StorageAisle bufferBeside: no load shares space with another', () => {
     expect(r.shipped).toBeGreaterThan(110);
   });
 
-  // What is left with both-way lifts: a lift on the out side reaches the in-buffer, and one on the in side the
-  // out-buffer, across the front by the lifts, through the other lift's line (as the in-feed reaches the out-side lift
-  // there); a load on the other lift at that height, or the in-feed's, can touch it. Nowhere else.
-  it('both-way lifts: none away from the lifts', () => {
-    const r = crowd({ liftRoles: 'both' }, 600, false, true);
-    expect(r).toMatchObject({ overlaps: 0, beyond: 0, shipped: 63 });
-    expect(r.atLifts).toBeLessThanOrEqual(30);
+  // Both-way lifts: a lift on the out side reaches the in-buffer, and one on the in side the out-buffer, across the
+  // front by the lifts, through the other lift's line, only while that line is clear at that height (22 overlaps there
+  // over these 600 s before; test/storage-lift-down.test.ts counts every kind).
+  it('both-way lifts', () => {
+    expect(crowd({ liftRoles: 'both' })).toMatchObject({ overlaps: 0, beyond: 0, shipped: 65 });
   });
 });
 
