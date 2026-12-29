@@ -15,6 +15,8 @@ import { buildPath } from '../../scenario/build-path.js';
 import type { Layout } from '../../scenario/layout.js';
 import type { NodeSpec, PathSpec, ScenarioSpec } from '../../scenario/spec.js';
 import { validateScenario } from '../../scenario/validate.js';
+import type { OperationsSpec } from '../../operations/spec.js';
+import { validateOperations } from '../../operations/validate.js';
 import { nodeAnchor } from '../tags.js';
 import { readPackage, safeName, type PackageFile } from './unzip.js';
 import { parseUsda, UNSAFE_KEYS, UsdAsset, UsdaSyntaxError, UsdPathValue, UsdWord, type UsdaLayer, type UsdaPrimSpec, type UsdaProperty, type UsdMeta, type UsdValue } from './usda.js';
@@ -27,7 +29,7 @@ export type UsdBackdrop = IfcBackdrop;
 
 /** Something read with its prim path: a problem with the stage, or with what it holds. */
 export interface UsdProblem {
-  /** The prim's path (`/World/Layout/belt`), or `/` for the stage itself, or `scenario:<path>` for the rebuilt scenario. */
+  /** The prim's path (`/World/Layout/belt`), or `/` for the stage itself, or `scenario:<path>` for the rebuilt scenario (`operations:<path>` for its operations file). */
   path: string;
   message: string;
   /** `error`: something was left out or could not be read; `warning`: read, with a guess. */
@@ -89,6 +91,11 @@ export interface UsdImport {
   layout: UsdLayout;
   /** The scenario, when the stage carries one (exported with `exportAnimatedUSD(…, { scenario: true })`): every node's spec, moved with its prim. Check `problems` for its validation issues. */
   scenario?: ScenarioSpec;
+  /**
+   * The operations file the stage carries beside its scenario (exported from an `operationsTimeline` with
+   * `scenario: true`), checked against the scenario: its problems are in `problems` with paths `operations:<path>`.
+   */
+  operations?: OperationsSpec;
   /** The static meshes (unless `backdrop: false`). */
   backdrop?: UsdBackdrop;
   stage: UsdStageInfo;
@@ -1056,6 +1063,18 @@ export function importUsd(source: UsdSource, opts: UsdImportOptions = {}): UsdIm
       for (const i of validateScenario(scenario)) problem(`scenario:${i.path}`, i.message, 'error');
     }
   }
+  let operations: OperationsSpec | undefined;
+  const ops = cld instanceof Map ? cld.get('openflow3dOperations') : undefined;
+  if (ops !== undefined) {
+    const o = typeof ops === 'string' ? safeJson(ops, '/', 'customLayerData.openflow3dOperations', problem) : null;
+    if (typeof ops !== 'string') problem('/', 'customLayerData.openflow3dOperations must be a string of JSON', 'error');
+    else if (o !== null && (typeof o !== 'object' || Array.isArray(o))) problem('/', 'customLayerData.openflow3dOperations must be a JSON object', 'error');
+    else if (o !== null && !scenario) problem('/', 'customLayerData.openflow3dOperations without the scenario it is for (openflow3dScenario): left out', 'warning');
+    else if (o !== null) {
+      operations = o as OperationsSpec;
+      for (const i of validateOperations(o, scenario)) if (!i.path.startsWith('scenario')) problem(`operations:${i.path}`, i.message, 'error');
+    }
+  }
 
   // ---- the backdrop: static meshes, not loads, not geometry the scenario redraws
   const keep = items.filter((it) => {
@@ -1144,6 +1163,7 @@ export function importUsd(source: UsdSource, opts: UsdImportOptions = {}): UsdIm
   return {
     layout: { conveyors, stations, building, nodes: usdNodes },
     ...(scenario ? { scenario } : {}),
+    ...(operations ? { operations } : {}),
     ...(backdrop ? { backdrop } : {}),
     stage: { format, version: root.parsed.version, upAxis, metersPerUnit, ...(defaultPrim ? { defaultPrim } : {}), ...(generator ? { generator } : {}), layers: [...layers.keys()] },
     references,

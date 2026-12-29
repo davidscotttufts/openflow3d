@@ -135,6 +135,29 @@
             }
           }
         },
+        "bookings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "trucks",
+            "orders",
+            "scaled"
+          ],
+          "description": "The operations file's booked trucks and listed orders, and whether they were scaled with the volume. Only when it has some.",
+          "properties": {
+            "trucks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "orders": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "scaled": {
+              "type": "boolean"
+            }
+          }
+        },
         "mix": {
           "type": [
             "object",

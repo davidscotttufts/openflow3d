@@ -195,7 +195,7 @@ $('compare').addEventListener('click', async () => {
     rows.push(tr);
     $('compare-rows').replaceChildren(...rows);
   }
-  say.textContent = 'Done: an hour of each, seed 1. Both lifts are busy most of the time either way; working both ways picks more lines.';
+  say.textContent = 'Done: an hour of each, seed 1. Both lifts are busy most of the time either way, and pick about as many lines: what a lift working both ways saves on a trip it loses waiting while the other lift\'s line is in the way.';
   button.disabled = false;
 });
 
