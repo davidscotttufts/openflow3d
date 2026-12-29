@@ -2869,6 +2869,7 @@
       "maxSeekSteps: number",
       "maxStepsPerFrame: number",
       "nodeDrawing: (id: string) => NodeDrawing",
+      "nodeTint: (id: string) => string | null",
       "on: { (event: \"select\", fn: Listener<Load | null>): () => void; (event: \"frame\", fn: Listener<FlowView>): () => void; (event: \"rider\", fn: Listener<RiderInfo | null>): () => void; (event: \"pick\", fn: Listener<PickedAsset | null>): () => void; }",
       "openGallery: (asset?: PickedAsset | null) => boolean",
       "pause: () => void",
@@ -2901,6 +2902,7 @@
       "setModels: (models: ModelLibrary | null) => void",
       "setMotion: (motion: LoadMotion | null) => void",
       "setNodeDrawing: (ids: string | readonly string[], drawing: NodeDrawing) => void",
+      "setNodeTint: (ids: string | readonly string[], colour: string | number | null) => void",
       "setQuality: (quality: QualityPreset | QualityOptions) => void",
       "setView: (mode: ViewMode) => void",
       "showStats: (show: boolean) => void",
@@ -3011,6 +3013,7 @@
       "keyOf: (object: { userData: Record<string, unknown>; }) => string | null",
       "kind: HeatKind",
       "show: (kind: HeatKind | null) => void",
+      "tints: Map<string, Color>",
       "update: (sim: Simulation) => void"
     ],
     "HEIGHTS": [

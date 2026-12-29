@@ -20,6 +20,7 @@ import {
   Vector3,
   WebGLRenderer,
   type LineBasicMaterial,
+  type Material,
   PCFShadowMap,
   MeshBasicMaterial,
   DoubleSide,
@@ -1949,7 +1950,7 @@ export class FlowView {
     const want = this.batchMode === 'auto' ? this.visuals.size > 150 : this.batchMode;
     if (want) {
       const lib = this.models;
-      const roots = [...this.visuals].map(([id, v]) => ({ id, object: v.object, static: !v.update && !this.drawing.has(id) }));
+      const roots = [...this.visuals].map(([id, v]) => ({ id, object: v.object, static: !v.update && !this.drawing.has(id) && !this.heatLayer?.tints.has(id) }));
       const res = batchStatic(roots, { keep: (g) => !!lib?.owns(g) });
       this.batchGroup = res.group;
       this.equipment.add(res.group);
@@ -2004,6 +2005,7 @@ export class FlowView {
 
   /** Build the equipment again (with `models`), freeing the old shapes. */
   private rebuild(models: ModelLibrary | null): void {
+    this.untint();
     for (const v of this.visuals.values()) {
       v.object.removeFromParent();
       this.freeObject(v.object);
@@ -2025,6 +2027,7 @@ export class FlowView {
     this.models = models;
     this.buildEquipment();
     this.applyDrawing();
+    this.applyTints();
   }
 
   // ------------------------------------------------------------ nodes drawn by imported models
@@ -2070,6 +2073,72 @@ export class FlowView {
       if (!to.parent) this.equipment.add(to);
       if (v.object.parent !== to) to.add(v.object);
     }
+  }
+
+  // ------------------------------------------------------------ node tints
+
+  /** Each tinted mesh's own material(s), put back when the tint goes, and the copies made for it. */
+  private readonly untinted = new Map<Mesh, [Mesh['material'], Material[]]>();
+
+  /** The tint on node `id` as `#rrggbb`, or null (see `setNodeTint`). */
+  nodeTint(id: string): string | null {
+    const c = this.heatLayer.tints.get(id);
+    return c ? `#${c.getHexString()}` : null;
+  }
+
+  /**
+   * Colour nodes on their own, to mark a blocked stretch, say: `colour` is a CSS colour
+   * (`'#d33'`, `'red'`, `'rgb(220 50 50)'`) or a number (`0xdd3333`), and null takes the tint off.
+   * The node's built-in shapes take the colour, and so does its heat-map patch while a heat map
+   * is shown. Tints stay through `setModels` and rebuilds. An unknown id or a bad colour throws,
+   * and then no node changes.
+   */
+  setNodeTint(ids: string | readonly string[], colour: string | number | null): void {
+    this.assertLive('setNodeTint');
+    const c = colour === null ? null : tintColour(colour);
+    const list = typeof ids === 'string' ? [ids] : ids;
+    // Every id first, so an unknown one changes nothing.
+    for (const id of list) this.sim.node(id);
+    const tints = this.heatLayer.tints;
+    let batched = false;
+    for (const id of list) {
+      // A batched node's meshes are merged with others': only a rebuild takes them out or puts them back.
+      batched ||= tints.has(id) !== !!c && !!this.batchGroup && !this.visuals.get(id)?.update;
+      if (c) tints.set(id, c);
+      else tints.delete(id);
+    }
+    if (batched) {
+      this.rebuild(this.models);
+      this.syncFrame();
+    } else this.applyTints();
+    this.heatLayer.update(this.sim);
+    if (!this.running) this.render();
+  }
+
+  /** Put back the materials tints replaced. */
+  private untint(): void {
+    for (const [m, [own, copies]] of this.untinted) {
+      for (const x of copies) x.dispose();
+      m.material = own;
+    }
+    this.untinted.clear();
+  }
+
+  /** Give tinted nodes' meshes copies of their materials in the tint's colour. */
+  private applyTints(): void {
+    this.untint();
+    for (const [id, c] of this.heatLayer.tints)
+      this.visuals.get(id)?.object.traverse((o) => {
+        const m = o as Mesh;
+        if (!m.material) return;
+        const copies = [m.material].flat().map((x) => {
+          const t = x.clone();
+          (t as MeshBasicMaterial).color?.copy(c);
+          return t;
+        });
+        this.untinted.set(m, [m.material, copies]);
+        m.material = Array.isArray(m.material) ? copies : copies[0]!;
+      });
   }
 
   // ------------------------------------------------------------ heat map
@@ -2140,6 +2209,7 @@ export class FlowView {
     this.controls.dispose();
     this.lighting.dispose();
     this.loads.dispose();
+    this.untint();
     this.freeObject(this.scene);
     this.materials.dispose();
     this.heatLayer.dispose();
@@ -2206,6 +2276,16 @@ const CONTEXT_EVENTS = ['webglcontextlost', 'webglcontextrestored'];
 /** 'high' and 'low' are what `quality` always gave; a test keeps them so. */
 const settings = (preset: QualityPreset, shadows: boolean, shadowMapSize: number, pixelRatio: number, lodScale = 1): ViewQualitySettings => ({ preset, shadows, shadowMapSize, pixelRatio, anisotropy: 0, lodScale });
 const PRESETS: Record<QualityPreset, ViewQualitySettings> = { high: settings('high', true, 2048, 2), medium: settings('medium', true, 1024, 1.5, 0.75), low: settings('low', false, 1024, 1) };
+
+/** A tint's colour: a CSS colour string or a number 0 to 0xffffff. */
+function tintColour(v: unknown): Color {
+  const c = new Color(NaN, 0, 0);
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 0xffffff) c.setHex(v);
+  // Checked first: three.js only warns about an unknown name.
+  else if (typeof v === 'string' && (v.trim().toLowerCase() in Color.NAMES || /^\s*(#|rgba?\(|hsla?\()/i.test(v))) c.setStyle(v);
+  if (Number.isNaN(c.r)) throw new RangeError(`FlowView.setNodeTint: colour must be a CSS colour string, a number 0 to 0xffffff, or null, got ${shown(v)}`);
+  return c;
+}
 
 const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality qualityOptions keyboard walk galleryRenderer onContextLost onContextRestored motion drawnByModel'.split(' ');
 const NODE_DRAWINGS: readonly NodeDrawing[] = ['built-in', 'imported', 'hidden'];

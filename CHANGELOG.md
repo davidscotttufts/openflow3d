@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **`FlowView.setNodeTint(ids, colour)`** (an addition): colour the nodes you name on their own, to mark a blocked stretch after a run, say. One id or a list; a CSS colour string or a number; null takes the tint off; `nodeTint(id)` says which (`#rrggbb` or null). The node's built-in shapes (or its `node:<id>` model) take the colour on copies of their materials, and while a heat map is shown its heat patch shows the tint instead of heat. Tints stay through `setModels`, `setNodeDrawing` and rebuilds; a tinted node is left out of batching. An unknown id or a bad colour throws and changes nothing. `HeatLayer` gains `tints`. docs/course/07-3d-view.md, `test/view-tint.test.ts`.
+
 - Size budget: `openwop-viewer.js` 309.5 → 314.5 KiB for the storage-aisle fixes (measured 309.6 plus about 1.5%), approved by the maintainer (one-time, 2026-12-29).
 
 - **Fixes from a grading of 1.6** (no API changes; every example and cookbook output is byte for byte the same; `test/grading-161.test.ts`):
