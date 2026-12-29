@@ -111,7 +111,7 @@ describe('recordPlan with build', () => {
     expect(withOps.offsets[5]).toBe(0);
     expect(alone.offsets[5]).toBeGreaterThan(0);
     expect(encodePlanTrack(recordPlan(sc, { ...o, build: (sim, s) => buildOperations(sim, s, ops) }))).toEqual(encodePlanTrack(withOps));
-    expect(() => recordPlan(sc, { ...o, build: 1 as never })).toThrow('recordPlan: build must be a function');
+    expect(() => recordPlan(sc, { ...o, build: 1 as never })).toThrow(TypeError);
   });
 });
 

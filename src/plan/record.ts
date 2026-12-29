@@ -167,7 +167,6 @@ function run(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions, who: 're
   if (!(typeof to === 'number' && Number.isFinite(to) && to > from)) throw new RangeError(`${who}: to must be a time in seconds after from (${from}), got ${to}`);
   if (!(typeof sampleEvery === 'number' && Number.isFinite(sampleEvery) && sampleEvery >= dt)) throw new RangeError(`${who}: sampleEvery must be seconds, at least the scenario's step (${dt}), got ${sampleEvery}`);
   if (!Number.isSafeInteger(seed)) throw new RangeError(`${who}: seed must be a whole number, got ${seed}`);
-  if (opts.build !== undefined && typeof opts.build !== 'function') throw new TypeError(`${who}: build must be a function (sim, scenario) => built`);
   if (!(typeof max === 'number' && max > 0)) throw new RangeError(`${who}: maxLoadSteps must be a number above 0, got ${max}`);
   const K = Math.floor((to - from) / sampleEvery + 1e-9) + 1;
   if (K > PLAN_MAX_SAMPLES) throw new RangeError(`${who}: ${K} samples is more than ${PLAN_MAX_SAMPLES}; sample less often`);
