@@ -3,7 +3,7 @@ import { Component, StrictMode, act } from 'react';
 import { type RootState, advance, createRoot, extend } from '@react-three/fiber';
 import * as THREE from 'three';
 import { type Group, Material, Mesh } from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
 import { FlowScene } from '../src/r3f/index.js';
 import type { EquipmentRenderer } from '../src/three/index.js';
@@ -54,6 +54,13 @@ async function mount(el: React.ReactNode) {
 afterEach(async () => {
   for (const r of roots.splice(0)) await act(async () => r.unmount());
 });
+// jsdom (31 on) has window.reportError, so React reports the render errors the tests below expect
+// as a browser would, as error events on the window: those are handled here.
+const expectedError = (e: ErrorEvent) => {
+  if (/^FlowScene: /.test(String((e.error as Error | undefined)?.message ?? e.message))) e.preventDefault();
+};
+beforeEach(() => window.addEventListener('error', expectedError));
+afterEach(() => window.removeEventListener('error', expectedError));
 
 const equipment = (s: RootState) => s.scene.getObjectByName('openflow3d-equipment') as Group;
 

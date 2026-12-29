@@ -5,7 +5,7 @@ import { type Load, Path, Simulation, Sink, StorageAisle, vec3 } from '../src/co
 // front (docs/equipment.md, "Lifts that work both ways": a lift that is down leaves the work to the other). Loads off
 // the slots are sampled every 0.05 s: boxes more than 1 cm into each other each way (totes 0.6 × 0.4 × 0.25 m), and the
 // furthest any load moves in one sample.
-const run = (extra: Record<string, unknown>, T = 600) => {
+const run = (extra: Record<string, unknown>, fail = true, T = 600) => {
   const sim = new Simulation({ seed: 7 });
   let shipped = 0, created = 0;
   const size = { kind: 'tote', length: 0.6, width: 0.4, height: 0.25 } as const;
@@ -20,7 +20,7 @@ const run = (extra: Record<string, unknown>, T = 600) => {
   });
   for (let t = 0.5; t < T; t += 2) sim.schedule(t, () => void (inTrack.canAccept(size as never) && (inTrack.accept(sim.createLoad({ ...size })), created++)));
   // a shuttle down 40 s and a lift down 20 s, every 97 s, in turn
-  for (let t = 50, k = 0; t < T; t += 97, k++) {
+  for (let t = 50, k = 0; fail && t < T; t += 97, k++) {
     sim.schedule(t, () => aisle.setShuttleDown(k % 4, true));
     sim.schedule(t + 40, () => aisle.setShuttleDown(k % 4, false));
     sim.schedule(t + 13, () => aisle.setLiftDown(k % 2, true));
@@ -49,7 +49,7 @@ const run = (extra: Record<string, unknown>, T = 600) => {
   }
   let held = 0;
   for (const l of sim.loads) if (l.holder) held++;
-  return { overlaps, kinds, jump, shipped, conserved: created === shipped + held };
+  return { overlaps, kinds, jump, shipped, conserved: created === shipped + held, at: [...sim.loads].map((l) => l.holder && aisle.locate(l)?.at).join() };
 };
 
 describe('StorageAisle: two "split" lifts, one down', () => {
@@ -66,5 +66,24 @@ describe('StorageAisle: two "split" lifts, one down', () => {
       expect(r.jump).toBeLessThan(0.15); // under the fastest handling over 0.05 s
       expect(r.shipped).toBeGreaterThanOrEqual(58); // 60 on main
     }
+  });
+});
+
+describe('StorageAisle: two lifts that work both ways', () => {
+  // Main handed loads across the other lift's line whatever stood there, and a lift took the in-feed's second load while
+  // the other still took the first, which then jumped 1.13 m. Over these 600 s, with buffers in the rack line and arms:
+  // 22 overlaps at the buffers by the lifts and 56 between the lifts' loads (44 and 39 with failures); without: 16 and
+  // 32 (16 and 19), and 215 (274) at the buffers beside the lifts; over 600 more in each case with the in-feed's loads.
+  it('a lift reaches across the other lift\'s line only while it is clear at that height, with failures too', () => {
+    const shipped: number[] = [];
+    for (const extra of [{ liftRoles: 'both' }, { liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }])
+      for (const fail of [false, true]) {
+        const r = run(extra, fail);
+        expect(r, JSON.stringify({ ...extra, fail })).toMatchObject({ overlaps: 0, kinds: {}, conserved: true });
+        expect(r.jump).toBeLessThan(0.25); // the fastest handling over 0.05 s (a load onto a buffer in the rack line)
+        shipped.push(r.shipped);
+      }
+    expect(shipped).toEqual([62, 59, 65, 59]); // main: 63, 55, 63 and 59
+    expect(run({ liftRoles: 'both' }, true)).toEqual(run({ liftRoles: 'both' }, true));
   });
 });

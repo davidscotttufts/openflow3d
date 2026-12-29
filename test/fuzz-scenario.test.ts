@@ -3,7 +3,7 @@
 // shapes the hand-written tests think of. A failing property prints the
 // smallest input that breaks it and the seed to replay it with.
 import { readFileSync } from 'node:fs';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson } from '../src/scenario/fingerprint.js';
 import { validateScenario } from '../src/scenario/validate.js';
@@ -31,8 +31,8 @@ function mutate(base: unknown, pick: number[], value: unknown): unknown {
 }
 
 describe('scenario fuzzing (fast-check)', () => {
-  it('the validator never throws, whatever it is given, and always answers with a list of issues', () => {
-    fc.assert(
+  it('the validator never throws, whatever it is given, and always answers with a list of issues', async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), (input) => {
         const issues = validateScenario(input);
         expect(Array.isArray(issues)).toBe(true);
@@ -41,8 +41,8 @@ describe('scenario fuzzing (fast-check)', () => {
     );
   });
 
-  it('the validator never throws on a real scenario with one value replaced', () => {
-    fc.assert(
+  it('the validator never throws on a real scenario with one value replaced', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.nat(), { minLength: 1, maxLength: 6 }), fc.jsonValue({ maxDepth: 2 }), (pick, value) => {
         expect(Array.isArray(validateScenario(mutate(example, pick, value)))).toBe(true);
       }),
@@ -51,7 +51,7 @@ describe('scenario fuzzing (fast-check)', () => {
   });
 
   it('a mutated scenario the validator accepts builds and runs, or is refused with an Error, never a crash of another kind', async () => {
-    const cases = fc.sample(fc.tuple(fc.array(fc.nat(), { minLength: 1, maxLength: 6 }), fc.jsonValue({ maxDepth: 1 })), { numRuns: 60, seed: 20261223 });
+    const cases = await fc.sample(fc.tuple(fc.array(fc.nat(), { minLength: 1, maxLength: 6 }), fc.jsonValue({ maxDepth: 1 })), { numRuns: 60, seed: 20261223 });
     let ran = 0;
     for (const [pick, value] of cases) {
       const input = mutate(example, pick, value);
@@ -68,7 +68,7 @@ describe('scenario fuzzing (fast-check)', () => {
     expect(ran).toBeGreaterThan(0);
   });
 
-  it('the canonical form does not depend on the order of keys', () => {
+  it('the canonical form does not depend on the order of keys', async () => {
     const shuffle = (v: unknown, seed: number): unknown => {
       if (Array.isArray(v)) return v.map((x, i) => shuffle(x, seed + i));
       if (v === null || typeof v !== 'object') return v;
@@ -76,7 +76,7 @@ describe('scenario fuzzing (fast-check)', () => {
       entries.sort((a, b) => ((a[0].length * 31 + seed) % 7) - ((b[0].length * 31 + seed) % 7) || (seed % 2 ? 1 : -1));
       return Object.fromEntries(entries.map(([k, x]) => [k, shuffle(x, seed + 1)]));
     };
-    fc.assert(
+    await fc.assert(
       fc.property(fc.jsonValue(), fc.nat(), (value, seed) => {
         expect(canonicalJson(shuffle(value, seed))).toBe(canonicalJson(value));
       }),

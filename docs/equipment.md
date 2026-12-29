@@ -331,13 +331,25 @@ retrieves, as the two lifts of a real aisle do between floors. Left out, the ais
 ```
 
 - **Which job a lift takes next.** Each idle lift takes the oldest waiting job: a store waits from when its load
-  entered the infeed (or its front lane), a retrieval from when its load reached its level's out-buffer. On a tie, the
+  entered the infeed (or its front lane), a retrieval from when its load reached its level's out-buffer; a job on the
+  other lift's side (a retrieval for lift 0, a store for lift 1) counts as 20 s younger, so each lift mostly works its
+  own side and reaches across when that side has nothing older. On a tie, the
   retrieval, if one can go now; else the store. Of two idle lifts, the one nearer the job's height (the feed's or the
   lane's height, or the level) goes first; on a tie, lift 0. A trip out of the rack starts at the level whose load
   has waited longest and, with `liftLoads` above 1, collects from the nearest levels after it. The rule draws no
   random numbers. A `StoragePolicy.lift` hook still decides: its `alternate` is what this rule would do.
 - **Where the lifts stand.** As with `"split"`: lift 0 on the in side, lift 1 on the other; each hands loads to and
   from both feeds (the 3D view draws a lift where it stands; `liftStates()` gives `role: "both"` for each).
+- **Reaching across the other lift's line.** A lift that takes a load from, or hands one to, the other side (the
+  other lift's feed or level buffer) moves it across the front by the lifts, through the other lift's line. It does
+  that only once the other lift's carriage is a load's height (plus 2 cm) or more from that height and won't pass it,
+  and no load waiting to come in stands in the other lift's places there; till it moves on, the other lift doesn't
+  move into that height. The other lift standing there idle, or itself waiting to reach across, moves out of the way.
+  So no two loads share space at the lifts. A lift takes only the first load of the in-feed, a front lane or a level's
+  out-buffer (the next would pass through it). With the feed at the lifts (`feedX` given), no load comes in to the
+  other lift's places while a lift is on a trip across its line, so the in-feed takes fewer loads: in
+  `test/storage-front.test.ts`'s run of stores only, 130 in 600 s against 175 before (when loads passed through each
+  other). Since the release after 1.6.0.
 - **Front lanes.** Every lift serves every lane both ways the lane's role allows. A lane's `lift: k` may name either
   lift for any role; that lift then serves the lane in and out. A named lift that is down hands its lanes to the other.
 - **With one lift** the option changes only the rule: the lift takes the oldest job, not in and out in turn.
@@ -345,10 +357,12 @@ retrieves, as the two lifts of a real aisle do between floors. Left out, the ais
   level book the first idle lift in index order, before loads; a lift for shuttles only (`changeLift`) carries
   shuttles only; `limits()` splits each lift's own time as before (`lift/0`, `lift/1`); lift groups, the browser
   script, every worker script and the 3D view work the same.
-- **When it helps.** With a balanced load in and out, a lift that has just set a load down on a level can take a load
-  out of the rack on its way back instead of returning empty, so a lift-bound aisle does more in an hour: the
-  cookbook aisle below picks 492 lines an hour against 453 with `"split"`. With only stores (or only retrievals),
-  the second lift takes half that work instead of standing idle.
+- **When it helps.** With only stores (or only retrievals), the second lift takes half that work instead of standing
+  idle. With a balanced load in and out, each lift working its own side is about as fast as `"split"`: the cookbook
+  aisle below picks 454 lines an hour against 453 with `"split"`, both lifts busy 97% of the time against 91% and 98%.
+  Reaching across the other lift's line costs waiting at the lifts, which eats what a trip that stores on the way up and
+  retrieves on the way down saves. (Before the release after 1.6.0 it picked 492, with loads passing through each
+  other at the lifts.)
 - **Checks.** The validator and the aisle refuse a value other than `"split"` or `"both"`
   (`nodes[0].liftRoles: must be "split" or "both"`).
 
