@@ -4829,6 +4829,14 @@
       "validity?: Record<string, [number, number]>",
       "version: string"
     ],
+    "equipmentRecords": [
+      "(scenario: unknown, opts?: EquipmentRecordsOptions) => ScenarioEquipmentRecords"
+    ],
+    "EquipmentRecordsOptions": [
+      "basis?: { source: string; confidence: EquipmentConfidence; date?: string; url?: string; }",
+      "prefix?: string",
+      "version?: string"
+    ],
     "eventLog": [
       "(sim: Simulation) => LogEvent[]"
     ],
@@ -5027,6 +5035,11 @@
       "nodeWidth?: number",
       "width?: number"
     ],
+    "ScenarioEquipmentRecords": [
+      "records: EquipmentRecord[]",
+      "skipped: string[]",
+      "uses: Record<string, string>"
+    ],
     "ShadowOptions": [
       "h?: number",
       "k?: number"
@@ -5073,6 +5086,9 @@
     "applyRandomisation": [
       "(view: FlowView, params: FrameParams) => () => void"
     ],
+    "AsyncDeflate": [
+      "(data: Uint8Array) => Uint8Array | Promise<Uint8Array>"
+    ],
     "cocoDataset": [
       "(frames: readonly LabelledFrame[], description?: string) => CocoDataset"
     ],
@@ -5100,6 +5116,9 @@
     ],
     "encodePng": [
       "(image: PngImage, opts?: { deflate?: (data: Uint8Array) => Uint8Array; }) => Uint8Array"
+    ],
+    "encodePngAsync": [
+      "(image: PngImage, opts?: { deflate?: AsyncDeflate; }) => Promise<Uint8Array>"
     ],
     "FrameParams": [
       "camera?: { position: [number, number, number]; target: [number, number, number]; roll: number; fov: number | null; }",
@@ -5194,6 +5213,9 @@
     ],
     "synthFrameFiles": [
       "(frame: SynthFrame, opts?: { name?: string; deflate?: (data: Uint8Array) => Uint8Array; }) => Record<string, Uint8Array>"
+    ],
+    "synthFrameFilesAsync": [
+      "(frame: SynthFrame, opts?: { name?: string; deflate?: AsyncDeflate; }) => Promise<Record<string, Uint8Array>>"
     ],
     "SynthFrameMetadata": [
       "camera: { projection: \"perspective\" | \"orthographic\"; position: [number, number, number]; quaternion: [number, number, number, number]; fov: number | null; near: number; far: number; intrinsics: { fx: number; fy: number; cx: number; cy: number; } | null; }",
@@ -17877,6 +17899,7 @@
     "DrawPlanOptions": [
       "devicePixelRatio?: number",
       "fit?: boolean",
+      "font?: string",
       "fontSize?: number",
       "heat?: boolean",
       "height?: number",
@@ -17891,6 +17914,9 @@
     "encodePlanTrack": [
       "(track: PlanTrack) => Uint8Array",
       "(track: PlanTrack, options: { base64: true; }) => string"
+    ],
+    "estimatePlan": [
+      "(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions) => PlanEstimate"
     ],
     "PLAN_MAX_LOAD_STEPS": [
       "50000000"
@@ -17930,6 +17956,15 @@
       "strokeStyle: unknown",
       "textAlign: string",
       "textBaseline: string"
+    ],
+    "PlanEstimate": [
+      "bytes: number",
+      "loadSamples: number",
+      "loadSteps: number",
+      "maxLoadSteps: number",
+      "overLimit: boolean",
+      "peakLoads: number",
+      "samples: number"
     ],
     "PlanNode": [
       "at?: [x: number, z: number]",
