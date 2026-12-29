@@ -8763,6 +8763,18 @@
     "bookStock": [
       "(site: Pick<BuiltOperations, \"nodes\">) => StockBook"
     ],
+    "BottleneckExplanation": [
+      "bottlenecks: { id: string; total: number; sole: number; shifting: number; busy: number; }[]",
+      "busiest: { id: string; busy: number; }[]",
+      "duration: number",
+      "explanation: string",
+      "keepingUp: boolean",
+      "kpis: Record<string, number>",
+      "measured: number",
+      "seed: number",
+      "streams: \"shared\" | \"separate\"",
+      "warmup: number"
+    ],
     "buildOperations": [
       "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
     ],
@@ -9032,6 +9044,16 @@
     ],
     "drain": [
       "<T>(steps: Steps<T>) => T"
+    ],
+    "explainBottleneck": [
+      "(scenario: unknown, operations?: unknown, options?: ExplainBottleneckOptions) => BottleneckExplanation"
+    ],
+    "ExplainBottleneckOptions": [
+      "duration?: number",
+      "interval?: number",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\"",
+      "warmup?: number"
     ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
@@ -14454,6 +14476,7 @@
       "backdrop?: IfcBackdrop",
       "counts: { prims: number; meshes: number; triangles: number; loads: number; animated: number; }",
       "layout: UsdLayout",
+      "operations?: OperationsSpec",
       "problems: UsdProblem[]",
       "references: UsdReference[]",
       "scenario?: ScenarioSpec",

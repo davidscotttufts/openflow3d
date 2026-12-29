@@ -577,6 +577,21 @@ const view = new FlowView({ container, source: operationsTimeline(scenario, oper
 showProblem(view, problems[0]!);
 ```
 
+### What limits it?
+
+`explainBottleneck(scenario, operations, { seed?, duration?, warmup?, streams?, interval? })` is the MCP server's
+`explain_bottleneck` with an operations file, as a function: it runs the site and gives the utilisation of every
+part after the warm-up, the shifting-bottleneck shares (how long each part was the busiest fully busy one), whether
+it keeps up, a short explanation in English, and the KPIs of both files. The same result as the server's, and with
+`operations` undefined the same as the assistant's tool for the scenario alone (`openflow3d/assistant`).
+
+```ts no-check
+import { explainBottleneck } from 'openflow3d/operations';
+
+const r = explainBottleneck(scenario, operations, { duration: 14_400, warmup: 1800 });
+console.log(r.explanation, r.bottlenecks[0]?.id, r.keepingUp);
+```
+
 ## Why was it late?
 
 ```sh

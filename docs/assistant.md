@@ -33,7 +33,7 @@ The loop runs with no DOM: in a page, a worker or Node.
 | `current_scenario` | the scenario on the page | page only |
 | `apply_scenario` | proposes a new scenario to the user | page only |
 
-The six simulation tools give the same results as the MCP server's tools of the same name (a test runs both on the same scenarios and compares them). The MCP handlers read files and run in Node worker threads, so they can't run in a page; these call the library directly, with the same steps. They take scenarios inline, with no `path` and no operations file. A tool given no scenario uses the one on the page (a copy: no tool changes the page's scenario). Arguments are checked, and a misspelt or wrong one is answered to the model with the problem, as is any malformed tool call (unknown tool, arguments that are not JSON): the model can fix it, and nothing is thrown.
+The six simulation tools give the same results as the MCP server's tools of the same name (a test runs both on the same scenarios and compares them). The MCP handlers read files and run in Node worker threads, so they can't run in a page; these call the library directly, with the same steps. They take scenarios inline, with no `path` and no operations file; for a site with one, `explainBottleneck(scenario, operations, options)` in `openflow3d/operations` gives what the server's explain_bottleneck gives with `operations`. A tool given no scenario uses the one on the page (a copy: no tool changes the page's scenario). Arguments are checked, and a misspelt or wrong one is answered to the model with the problem, as is any malformed tool call (unknown tool, arguments that are not JSON): the model can fix it, and nothing is thrown.
 
 ## Limits
 

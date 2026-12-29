@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **A site's bottleneck, and its operations in an OpenUSD stage** (additions only; no simulation result changes): `explainBottleneck(scenario, operations, options)` in `openflow3d/operations` gives what the MCP server's explain_bottleneck gives with `operations` (and, without them, what the assistant's tool gives), so a host need not import bin/mcp-tools.mjs; `exportAnimatedUSD(operationsTimeline(scenario, operations), { scenario: true })` writes the operations file in `customLayerData.openflow3dOperations`, and `importUsd` gives it back as `operations`, checked against the scenario (problems at `operations:<path>`). `test/explain-operations.test.ts`, `test/usd-operations.test.ts`.
 - **View and project gaps reported by a host app** (additions only; no simulation result changes):
   - `openflow3d/xr`: `xrSupport(xr, { strings })` gives `reason` in your words, and every result has a `code` beside it (`no-webxr`, `insecure`, `no-device`, `bad-xr`, or null). `test/xr.test.ts`.
   - `openflow3d/editor/three`: `editor.look(on)` and `editor.looking` for the 3D look (until now only the V key), with an `onLook(on)` option called on every change; and an `onViewDispose(view)` option, called with each view the editor made just before it frees it (rebuild, run, edit, restart, dispose), so a host can take its overlays off. `test/editor-dom.test.tsx`.
