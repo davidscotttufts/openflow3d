@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Storage aisles: a "split" lift waiting to reach across isn't kept waiting, and arms wait for a rolling load** (no example or cookbook result changes): after the previous fix, with `"split"`, the feed at the lifts (`feedX`) and a lift failing, the lift doing the down lift's work waited at a level to reach across the other lift's line while the other, back up, went on feeding through that height: nothing shipped for 475 to 830 s. Now a lift the other waits for starts no new trip, so it is idle and moved aside (longest gap over 7200 s, every role, layout, arms, `feedX` and failure case at two seeds: 83 s). With telescopic arms (`shuttle.armSpeed`) the shuttle pulled the in-buffer's first load while it still rolled up to its place, so the next load ran into it (10 or 11 overlaps with `liftLoads: 2`); the shuttle now starts once the load is in its place, which changes results with arms only. `test/storage-lift-wait.test.ts`.
 - Size budget: `openwop-viewer.js` 309.5 → 314.5 KiB for the storage-aisle fixes (measured 309.6 plus about 1.5%), approved by the maintainer (one-time, 2026-12-29).
 
 - **Fixes from a grading of 1.6** (no API changes; every example and cookbook output is byte for byte the same; `test/grading-161.test.ts`):

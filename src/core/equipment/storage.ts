@@ -1404,7 +1404,9 @@ export class StorageAisle implements FlowNode {
   private dispatch(): void {
     const t = this.sim.time;
     for (const lift of this.liftOrder()) {
-      if (!lift.active && !lift.down) this.dispatchLift(lift);
+      // ("split": not while the other, doing a down lift's work, waits to reach across its line: it stays idle, so it is
+      // moved aside, and the other goes first)
+      if (!lift.active && !lift.down) !this.liftsBoth && this.liftList.some((o) => o.w === lift) ? lift.split.set(t, 'waiting') : this.dispatchLift(lift);
       else if (!lift.active) lift.split.set(t, 'down');
     }
     for (let lv = 0; lv < this.levels; lv++) {
@@ -1815,33 +1817,10 @@ export class StorageAisle implements FlowNode {
       this.claimed.add(load);
       const act = [this.begin(`shuttle/${level}`, 'store', load)];
       this.moveThen(sh.mover, this.handoverX, () => {
-        this.note(act, 'reached');
-        this.transfer(load, h, [this.handoverX, this.levelY(level) + this.slotOffset, 0], undefined, level);
-        this.after(h, () => {
-          this.note(act, 'lifted');
-          const buf = this.inBuf[level] as Load[];
-          this.shifting(buf, () => buf.splice(buf.indexOf(load), 1));
-          this.spot.set(load, { k: 'shuttle', level });
-          this.moveThen(sh.mover, this.slotLocal(slot)[0], () => {
-            this.note(act, 'delivered');
-            this.transfer(load, h, this.slotLocal(slot), undefined, level);
-            this.after(h, () => {
-              this.note(act, 'ended');
-              this.slots[slot] = load;
-              this.reserved[slot] = false;
-              this.reservedCount--;
-              this.storedCount++;
-              this.targetSlot.delete(load);
-              this.claimed.delete(load);
-              this.spot.set(load, { k: 'slot', slot });
-              load.log(this.sim.time, this.id, 'stored');
-              this.sim.metrics.mark(`${this.id}.stored`, this.sim.time);
-              this.storedBy[level]!++;
-              this.opts.onStored?.(load, this.sim);
-              this.shuttleDone(sh);
-            });
-          });
-        });
+        // (arms reach to the load's place: a load still moving up to it gets there first)
+        const x = this.shuttleSpec.armSpeed && this.xfer.get(load), w = x ? x.t0 + x.h - this.sim.time : 0;
+        if (w > 0) return this.after(w, () => this.shuttleStore(sh, level, load, slot, act));
+        this.shuttleStore(sh, level, load, slot, act);
       });
       return;
     }
@@ -1975,6 +1954,38 @@ export class StorageAisle implements FlowNode {
             this.retrievedBy[level]!++;
             this.shuttleDone(sh);
           });
+        });
+      });
+    });
+  }
+
+  /** A shuttle at its stop takes `load` off the in-buffer and stores it in `slot`. */
+  private shuttleStore(sh: Shuttle, level: number, load: Load, slot: number, act: (Activity | undefined)[]): void {
+    const h = this.shuttleSpec.handlingTime;
+    this.note(act, 'reached');
+    this.transfer(load, h, [this.handoverX, this.levelY(level) + this.slotOffset, 0], undefined, level);
+    this.after(h, () => {
+      this.note(act, 'lifted');
+      const buf = this.inBuf[level] as Load[];
+      this.shifting(buf, () => buf.splice(buf.indexOf(load), 1));
+      this.spot.set(load, { k: 'shuttle', level });
+      this.moveThen(sh.mover, this.slotLocal(slot)[0], () => {
+        this.note(act, 'delivered');
+        this.transfer(load, h, this.slotLocal(slot), undefined, level);
+        this.after(h, () => {
+          this.note(act, 'ended');
+          this.slots[slot] = load;
+          this.reserved[slot] = false;
+          this.reservedCount--;
+          this.storedCount++;
+          this.targetSlot.delete(load);
+          this.claimed.delete(load);
+          this.spot.set(load, { k: 'slot', slot });
+          load.log(this.sim.time, this.id, 'stored');
+          this.sim.metrics.mark(`${this.id}.stored`, this.sim.time);
+          this.storedBy[level]!++;
+          this.opts.onStored?.(load, this.sim);
+          this.shuttleDone(sh);
         });
       });
     });
