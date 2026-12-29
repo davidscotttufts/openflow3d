@@ -1,6 +1,6 @@
 // openflow3d/tracks: messages, live cards, recordings and their checks, and the analyses, on small cases worked by hand.
 import { describe, expect, it } from 'vitest';
-import { LiveTracks, compareMovement, positionAt, positionsAt, readTagMessage, recordSimTracks, recordingSpan, trackGrid, trackIssues, trackMovement, trackPaths, validateRecording, validateTagMap, type TagMap, type TracksRecording } from '../src/tracks/index.js';
+import { LiveTracks, compareMovement, positionAt, positionsAt, readTagMessage, readTracksCsv, recordSimTracks, recordingSpan, simPositions, trackGrid, trackIssues, trackMovement, trackPaths, validateRecording, validateTagMap, type TagMap, type TracksRecording } from '../src/tracks/index.js';
 import { TracksLayer } from '../src/tracks/three.js';
 import { Simulation } from '../src/core/index.js';
 import { buildScenario } from '../src/scenario/index.js';
@@ -153,6 +153,65 @@ describe('a simulation recorded as tracks', () => {
     const [m] = trackMovement(r);
     expect(m!.metres).toBeGreaterThan(50);
     expect(() => recordSimTracks(a, { only: ['nope'] })).toThrow(/not a crew or fleet/);
+  });
+});
+
+describe('where people and vehicles are now', () => {
+  it('lists each with the tags recordSimTracks gives, at the last point a recording would have, and only reads', () => {
+    const spec = {
+      version: 1 as const,
+      nodes: [
+        { type: 'source', id: 'in', output: 'belt', rate: 120 },
+        { type: 'track', id: 'belt', path: { start: [0, 0.8, 0], segments: [{ to: [5, 0.8, 0] }] }, speed: 1, exits: ['st'] },
+        { type: 'station', id: 'st', position: [5.6, 0.8, 0], processTime: 20, output: 'out', crew: 'crew' },
+        { type: 'crew', id: 'crew', home: [10, 0, 5], size: 2, returnHome: true },
+        { type: 'sink', id: 'out' },
+      ],
+    };
+    const a = new Simulation({ seed: 4 });
+    buildScenario(a, spec as never);
+    const rec = recordSimTracks(a, { every: 1 });
+    a.run(301);
+    const now = simPositions(a);
+    expect(now.map((p) => [p.tag, p.kind, p.team])).toEqual([['crew/person/0', 'person', 'crew'], ['crew/person/1', 'person', 'crew']]);
+    const r = rec.recording();
+    for (const p of now) {
+      const last = r.points[p.tag]!.at(-1)!;
+      expect([p.x, p.z]).toEqual([last[1], last[2]]);
+    }
+    expect(simPositions(a, { only: ['crew'] })).toEqual(now);
+    expect(() => simPositions(a, { only: ['nope'] })).toThrow(/not a crew or fleet/);
+    const b = new Simulation({ seed: 4 });
+    buildScenario(b, spec as never);
+    b.run(301);
+    expect(a.metrics.snapshot()).toEqual(b.metrics.snapshot());
+  });
+});
+
+describe('a table of positions (CSV)', () => {
+  it('reads time, tag, x and y into a recording, in time order per tag, and counts the rows left out', () => {
+    const csv = 'Time,Tag,X,Y\n0,F1,0,0\n2,F1,2000,1000\n1,F1,1000,500\n0,P7,500,500\n1,P7,,3\nnot,F1,1,1\n\n3,P7,600,600\n';
+    const { recording, rows, skipped, problems } = readTracksCsv(csv, { unit: 'mm', origin: [10, 20], mirror: true });
+    expect(validateRecording(recording)).toEqual([]);
+    expect(recording.points).toEqual({
+      F1: [[0, 10, 20], [1, 11, 19.5], [2, 12, 19]],
+      P7: [[0, 10.5, 19.5], [3, 10.6, 19.4]],
+    });
+    expect([rows, skipped]).toEqual([5, 2]);
+    expect(problems).toEqual([{ line: 6, message: 'x, y or z is not a number' }, { line: 7, message: 'time "not" is not seconds or an ISO 8601 date-time' }]);
+  });
+
+  it('reads semicolons with decimal commas, a height column, and date-times from the earliest row', () => {
+    const csv = 'timestamp;id;x;y;z\n2026-12-28T10:00:01Z;A;1,5;2;0,5\n2026-12-28T10:00:00Z;A;1;2;0\n';
+    const { recording } = readTracksCsv(csv, { name: 'uwb' });
+    expect(recording).toEqual({ tracks: 1, name: 'uwb', points: { A: [[0, 1, 2, 0], [1, 1.5, 2, 0.5]] } });
+  });
+
+  it('says what is missing from the header and refuses bad options', () => {
+    expect(() => readTracksCsv('time,tag,x\n0,a,1')).toThrow(/no y column/);
+    expect(() => readTracksCsv('')).toThrow(/empty/);
+    expect(() => readTracksCsv('time,tag,x,y', { unit: 'yd' as never })).toThrow(/unit must be/);
+    expect(() => readTracksCsv('time,tag,x,y', { orign: [0, 0] } as never)).toThrow(/orign/);
   });
 });
 

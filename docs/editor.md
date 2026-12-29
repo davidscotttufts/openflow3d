@@ -107,6 +107,8 @@ While editing, the toolbar has:
 
 3D look uses the 3D view under the plan, so it needs `preview` (the default) and a layout that builds; otherwise the button is disabled. Each button has a name and a tooltip with its key, and Tab reaches them in the toolbar.
 
+A host app turns the 3D look on or off with `editor.look(true)` / `editor.look(false)` (the same as V, and only while editing with a preview), reads `editor.looking`, and hears every change, also when the editor ends the look itself (Run, a rebuild), through the `onLook(on)` option.
+
 When running, the toolbar has the controls of the view instead:
 
 | Control | Key (with the 3D view focused) | What it does |
@@ -163,7 +165,7 @@ editor.dispose(); // also releases the editor's renderer
 
 **Parts.** `parts` leaves out the toolbar (`toolbar: false`), the palette (`palette: false`) or the side panel with items, properties and problems (`side: false`). The plan fills the room they leave. Everything they do is on the handle (`setTool`, `run`, `edit`, `restart`, `fit`) and the model (`place`, `undo`, `redo`, `select`, `setField`, `issues`, `fields`, `exportScenario`).
 
-**Run controls.** While running, `editor.view` is the `FlowView` (unless your `createView` returns something else): `play()`, `pause()`, `playing`, `speed`, `time`, `seek(t)` (forward only: a run is a live simulation) and `setView('plan' | 'orbit' | 'walk')`, with `on('frame', …)` to follow it. `editor.restart()` starts the run again from time 0, keeping the speed and the view, and returns false when not running. `editor.view` changes on every `run()`, `restart()` and rebuild of the preview, so read it each time rather than keeping it.
+**Run controls.** While running, `editor.view` is the `FlowView` (unless your `createView` returns something else): `play()`, `pause()`, `playing`, `speed`, `time`, `seek(t)` (forward only: a run is a live simulation) and `setView('plan' | 'orbit' | 'walk')`, with `on('frame', …)` to follow it. `editor.restart()` starts the run again from time 0, keeping the speed and the view, and returns false when not running. `editor.view` changes on every `run()`, `restart()` and rebuild of the preview, so read it each time rather than keeping it. Anything you add to a view (cameras, overlays) goes with it: the `onViewDispose(view)` option is called with each view just before the editor frees it, while it still works, so you can take your overlays off and put them on the next one (`createView` tells you of that).
 
 **One renderer.** The editor makes one `WebGLRenderer` and draws every view on it. With your own `createView`, `options` has no renderer unless you set `shareRenderer: true`: then `options.renderer` is the editor's, so your views share its one WebGL context too, however often the layout is rebuilt. `dispose()` disposes it and gives its WebGL context back.
 
@@ -253,7 +255,7 @@ console.log(`${spur} carried loads to ${pack}:`, sim.metrics.snapshot()[`${pack}
 
 Changes that belong together are one undo step: call `begin(label)`, make the changes (a drag calls `dragEnd` or `move` on every pointer move), then `commit()`, or `cancel()` to go back. `snapTo` snaps a point to the nearest port (a track's start or end, a station's in or out, a sink) and else to the grid; `hitTest` finds the item under a point; `ports`, `connections`, `junctions`, `shapes` and `bounds` describe the layout for drawing.
 
-`mountLayoutEditor` takes the model's options (`grid`, `snap`, `snapRadius`, `height`, `historyLimit`) and also `strings` (every visible text, for translation, as `EditorStrings`), `preview: false` (no 3D view under the plan), `viewOptions` (models, lighting, theme and so on for the views it makes), `createView` (your own view factory), `shareRenderer` (pass your factory the editor's renderer), `parts`, `theme`, `onChange`, `onExport` (default: download `<name>.json`) and `settle`.
+`mountLayoutEditor` takes the model's options (`grid`, `snap`, `snapRadius`, `height`, `historyLimit`) and also `strings` (every visible text, for translation, as `EditorStrings`), `preview: false` (no 3D view under the plan), `viewOptions` (models, lighting, theme and so on for the views it makes), `createView` (your own view factory), `shareRenderer` (pass your factory the editor's renderer), `parts`, `theme`, `onChange`, `onViewDispose`, `onLook`, `onExport` (default: download `<name>.json`) and `settle`.
 
 ## More equipment in the palette
 

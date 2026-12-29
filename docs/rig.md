@@ -396,6 +396,40 @@ if (model.getObjectByName('Carriage')!.position.y !== 0) throw new Error('expect
 - `restoreRig(object3d)` puts every part back and forgets the model. Call it
   before you change the model's nodes.
 
+### Models drawn as instances
+
+A model drawn many times as instanced meshes (one `InstancedMesh` per mesh of
+the model) has no named parts per copy, so `applyRig` on the instanced meshes
+finds nothing. `applyRigInstance` poses one copy at a time: it puts the copy's
+pose on the model as made (the template, which is not drawn) and writes each
+part's matrix, after where the copy stands, into that copy's instance.
+`instancedParts(template, count)` makes the instanced meshes from the template.
+
+```ts run
+import { BoxGeometry, Matrix4, Mesh, MeshBasicMaterial } from 'three';
+import { applyRigInstance, instancedParts } from 'openflow3d/rig/three';
+
+// The template: the model as made, with a part named "Carriage" (the rig above lifts it by lift.height).
+const template = new Group();
+const carriage = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+carriage.name = 'Carriage';
+template.add(carriage);
+
+const parts = instancedParts(template, 3); // add parts.map((p) => p.mesh) to the scene
+for (let i = 0; i < 3; i++) {
+  const copyPose = evaluateRig(rig, { signals: { 'lift.height': i } }); // each copy's own signals
+  applyRigInstance(template, copyPose, parts, i, new Matrix4().makeTranslation(4 * i, 0, 0));
+}
+const at2 = new Matrix4();
+parts[0]!.mesh.getMatrixAt(2, at2);
+console.log(at2.elements[12], at2.elements[13]); // 8 1 (the carriage rises half the lift height)
+```
+
+Each call starts from the template at rest, so a copy's matrices depend only
+on its pose and where it stands. The view's own instanced slots (loads,
+shuttles and lifts of an aisle) are not rigged by the view; draw those copies
+yourself to rig them.
+
 It is in no page script: import it in your own code.
 
 ## API
@@ -413,3 +447,4 @@ It is in no page script: import it in your own code.
 | `axisAngle`, `rotate`, `mulQuat`, `composeTransforms` | The rotations a pose is made with |
 | `RIG_LIMITS`, `RIG_JOINT_TYPES`, `RIG_DRIVER_TYPES`, `RIG_EQUIPMENT_SIGNALS`, `rigJsonSchema` | The caps, the names, the schema |
 | `applyRig`, `restoreRig`, `partPaths` (`openflow3d/rig/three`) | A pose on three.js objects |
+| `applyRigInstance`, `instancedParts` (`openflow3d/rig/three`) | A pose on one copy of a model drawn as instances |

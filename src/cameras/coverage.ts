@@ -296,7 +296,7 @@ export function cameraSees(cam: PlacedCamera, sight: SightGrid, pt: CameraPoint)
 export interface CoverageOptions {
   /** The simulation the cameras' equipment is in (racks, conveyors, …, and attached cameras' carriers). Without it only the file's occluders block the view. */
   sim?: Simulation | null;
-  /** Size of a floor cell, metres. Default 0.5. */
+  /** Size of a floor cell, metres. Default 0.5. `'auto'` (with `AutoCellCoverageOptions`): see there. */
   cell?: number;
   /** Height above the floor that counts as seen, metres. Default 0 (the floor). */
   height?: number;
@@ -386,16 +386,37 @@ export function inPolygon(x: number, z: number, poly: readonly FloorPoint[]): bo
 }
 
 /**
+ * `cameraCoverage`'s options with `cell: 'auto'`: 0.5 m, or the smallest
+ * larger cell (in whole centimetres) that keeps the floor under `maxCells`,
+ * for bounds not known beforehand. The result's `cell` says which was used.
+ */
+export interface AutoCellCoverageOptions extends Omit<CoverageOptions, 'cell'> {
+  cell: 'auto';
+}
+
+/** For `cell: 'auto'`: 0.5 m, or the smallest larger whole-centimetre cell with at most `max` cells over w × h metres (at most 100 m). */
+function autoCell(w: number, h: number, max: number): number {
+  const fits = (c: number) => Math.max(1, Math.ceil(w / c)) * Math.max(1, Math.ceil(h / c)) <= max;
+  if (fits(0.5)) return 0.5;
+  let cm = Math.max(50, Math.ceil(Math.sqrt((w * h) / max) * 100));
+  while (cm < 10_000 && !fits(cm / 100)) cm++;
+  return cm / 100;
+}
+
+/**
  * The floor the cameras see: per cell, how many cameras see it; per camera,
  * its footprint; per zone, the share covered once and twice; and the blind
  * spots (connected patches of open floor no camera sees), largest first.
  * Cells under a box (a rack, a wall, a table) are not open floor and count
  * in no zone's area. The file is not validated here: use `validateCameras`.
  */
-export function cameraCoverage(file: CamerasFile, opts: CoverageOptions = {}): CoverageResult {
+export function cameraCoverage(file: CamerasFile, opts?: CoverageOptions): CoverageResult;
+export function cameraCoverage(file: CamerasFile, opts: AutoCellCoverageOptions): CoverageResult;
+export function cameraCoverage(file: CamerasFile, opts: CoverageOptions | AutoCellCoverageOptions = {}): CoverageResult {
   const sim = opts.sim ?? null;
-  const cell = opts.cell ?? 0.5;
-  if (!(cell > 0 && cell <= 100)) throw new RangeError(`cameraCoverage: cell must be metres above 0 (at most 100), got ${opts.cell}`);
+  const auto = opts.cell === 'auto';
+  let cell = auto ? 0.5 : ((opts.cell as number | undefined) ?? 0.5);
+  if (!(cell > 0 && cell <= 100)) throw new RangeError(`cameraCoverage: cell must be metres above 0 (at most 100) or 'auto', got ${opts.cell}`);
   const height = opts.height ?? 0;
   if (!(height >= 0 && height <= 100)) throw new RangeError(`cameraCoverage: height must be metres from 0 to 100, got ${opts.height}`);
   const { list, leftOut } = camerasCounted(file, opts.includeSensitive ?? true, opts.only);
@@ -405,9 +426,10 @@ export function cameraCoverage(file: CamerasFile, opts: CoverageOptions = {}): C
   const bounds = opts.bounds ?? defaultBounds(file, occluders, cams);
   const [x0, z0, x1, z1] = bounds;
   if (!(x1 > x0 && z1 > z0)) throw new RangeError(`cameraCoverage: bounds must be [minX, minZ, maxX, maxZ] with max above min, got ${JSON.stringify(bounds)}`);
+  const max = opts.maxCells ?? 400_000;
+  if (auto) cell = autoCell(x1 - x0, z1 - z0, max);
   const cols = Math.max(1, Math.ceil((x1 - x0) / cell));
   const rows = Math.max(1, Math.ceil((z1 - z0) / cell));
-  const max = opts.maxCells ?? 400_000;
   if (cols * rows > max) throw new RangeError(`cameraCoverage: ${cols} × ${rows} cells is over the limit of ${max}; use a larger cell (now ${cell} m) or smaller bounds`);
   const counts = new Uint8Array(cols * rows);
   const footprints = new Map<string, Uint8Array>(cams.map((c) => [c.spec.id, new Uint8Array(cols * rows)]));

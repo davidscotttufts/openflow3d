@@ -47,6 +47,8 @@ Each entry of `files` has:
 | `url` | A file kept somewhere else. Give this or `path`. |
 | `title` | A short name to show. |
 | `note` | A note for people. Nothing reads it. |
+| `format` | For kind `other`: `areas`, `tracks` or `arm`, a format the engine checks (see below). |
+| `node` | The scenario node the file is for, such as the equipment a rig or an arm belongs to. `checkProject` says so when the scenario has no such node. |
 
 The schema is [`schema/project-v1.json`](../schema/project-v1.json).
 
@@ -63,7 +65,15 @@ The schema is [`schema/project-v1.json`](../schema/project-v1.json).
 | `rig` | A rig | Nothing yet: give your own check |
 | `library` | Equipment records: one, a list, or `{ "records": [...] }` ([equipment-records.md](equipment-records.md)) | `validateEquipment`, record by record |
 | `splat-alignment` | A splat alignment file ([splat.md](splat.md)) | `readSplatAlignment` |
-| `other` | Anything else | Never |
+| `other` | Anything else | Never, unless it has a `format` |
+| `other` with `"format": "areas"` | Areas drawn on the floor ([areas.md](areas.md)) | `validateAreas` |
+| `other` with `"format": "tracks"` | A recording of people and vehicles ([tracks.md](tracks.md)) | `validateRecording` |
+| `other` with `"format": "arm"` | A robot arm file ([kinematics.md](kinematics.md)) | `validateArmFile` |
+
+Areas, tracks and arm files are `other` with a `format` (`PROJECT_FORMATS`) so
+that the 1.x kinds stay as released: `{ "kind": "other", "format": "arm",
+"path": "cell/arm.json", "node": "cell" }`. A host's own check for `other`
+(`validators.other`) comes before the format's.
 
 The scenario itself is checked with `validateScenario`. A project may have
 several files of one kind: two films, say.
@@ -178,7 +188,10 @@ Some details:
   is never given a URL: an entry with a `url` is listed and not fetched.
 - A file that is missing (`read` throws or gives `undefined`) or is not JSON is
   one issue at `$`. The issue does not quote the file.
-- Kinds with no check are not read: `timeline`, `rig` and `other`.
+- Kinds with no check are not read: `timeline`, `rig` and `other` (an `other`
+  with a `format` is read and checked).
+- An entry's `node` is checked against the scenario once the scenario is valid,
+  whatever the kind.
 - An operations file is checked against the scenario, so it is checked once the
   scenario is valid. A cinema script, a cameras file and a `models.json` use the
   scenario when it is valid, and are checked on their own when it is not.
@@ -249,4 +262,5 @@ if (rigIssues.length !== 1) throw new Error('expected the rig check to run');
 | `checkProject(project, read, options?)` | Every problem with the manifest and its files |
 | `projectPath(path)`, `projectUrl(url)` | The path and URL rules on their own; they throw a `RangeError` |
 | `PROJECT_KINDS`, `PROJECT_CHECKED_KINDS`, `PROJECT_LIMITS` | The kinds, the kinds with a check, the caps |
+| `PROJECT_FORMATS` | The formats a file of kind `other` can have, each with a check |
 | `projectJsonSchema` | The JSON Schema |

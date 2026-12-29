@@ -94,7 +94,7 @@ describe('openflow3d/xr: support and refusals', () => {
     expect(live(v)).toBe(defaultXRStrings.noXR);
     expect(renderer.xr.enabled).toBe(false);
     expect(currentXR(v)).toBeNull();
-    expect(await xrSupport()).toEqual({ vr: false, ar: false, reason: defaultXRStrings.noXR });
+    expect(await xrSupport()).toEqual({ vr: false, ar: false, reason: defaultXRStrings.noXR, code: 'no-webxr' });
     vi.stubGlobal('isSecureContext', false);
     await expect(enterXR(v)).rejects.toThrow(/secure page/);
     vi.unstubAllGlobals();
@@ -104,7 +104,7 @@ describe('openflow3d/xr: support and refusals', () => {
     const { v } = view();
     const sys = new FakeXRSystem(['immersive-vr']);
     await expect(enterXR(v, { xr: sys as never, mode: 'ar' })).rejects.toThrow("can't start an immersive AR session");
-    expect(await xrSupport(sys as never)).toEqual({ vr: true, ar: false, reason: null });
+    expect(await xrSupport(sys as never)).toEqual({ vr: true, ar: false, reason: null, code: null });
     expect(currentXR(v)).toBeNull();
   });
 
@@ -688,8 +688,20 @@ describe('openflow3d/xr: round 12', () => {
   });
 
   it('xrSupport gives a reason when neither VR nor AR can start', async () => {
-    expect(await xrSupport(new FakeXRSystem([]) as never)).toEqual({ vr: false, ar: false, reason: defaultXRStrings.noMode('vr') });
+    expect(await xrSupport(new FakeXRSystem([]) as never)).toEqual({ vr: false, ar: false, reason: defaultXRStrings.noMode('vr'), code: 'no-device' });
     expect((await xrSupport(new FakeXRSystem(['immersive-ar']) as never)).reason).toBeNull();
+  });
+
+  it('xrSupport takes translated strings and gives a code beside the reason', async () => {
+    const strings = { noMode: () => 'Keine VR-Sitzung möglich', noXR: 'Kein WebXR', insecure: 'Nur über https' };
+    expect(await xrSupport(new FakeXRSystem([]) as never, { strings })).toEqual({ vr: false, ar: false, reason: 'Keine VR-Sitzung möglich', code: 'no-device' });
+    vi.stubGlobal('navigator', { ...navigator, xr: undefined });
+    expect(await xrSupport(undefined, { strings })).toEqual({ vr: false, ar: false, reason: 'Kein WebXR', code: 'no-webxr' });
+    vi.stubGlobal('isSecureContext', false);
+    expect(await xrSupport(undefined, { strings })).toEqual({ vr: false, ar: false, reason: 'Nur über https', code: 'insecure' });
+    vi.unstubAllGlobals();
+    const bad = await xrSupport(new FakeXRSystem([]) as never, { strings: 7 as never });
+    expect(bad).toMatchObject({ vr: false, ar: false, code: 'bad-xr' });
   });
 
   it('xrSupport never rejects, even for an xr that is not a WebXR system', async () => {
@@ -697,6 +709,7 @@ describe('openflow3d/xr: round 12', () => {
       const r = await xrSupport(bad as never);
       expect(r).toMatchObject({ vr: false, ar: false });
       expect(r.reason).toMatch(/^xrSupport: xr must be a WebXR system/);
+      expect(r.code).toBe('bad-xr');
     }
     await expect(enterXR(view().v, { xr: null as never })).rejects.toThrow(/^enterXR: xr must be a WebXR system/);
   });

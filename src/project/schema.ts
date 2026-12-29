@@ -1,7 +1,7 @@
 // The JSON Schema of a project manifest (schema/project-v1.json).
 // `validateProject` checks more than a schema can (paths that leave the
 // folder, a file named twice, credentials in a URL); keep them in step.
-import { PROJECT_KINDS, PROJECT_LIMITS } from './spec.js';
+import { PROJECT_FORMATS, PROJECT_KINDS, PROJECT_LIMITS } from './spec.js';
 
 const L = PROJECT_LIMITS;
 const title = { type: 'string', maxLength: L.maxTitle };
@@ -47,6 +47,8 @@ export const projectJsonSchema = {
           url: { type: 'string', maxLength: L.maxUrl, pattern: '^[Hh][Tt][Tt][Pp][Ss]?://[^\\s@/?#]+([/?#]\\S*)?$', description: 'A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.' },
           title: { ...title, description: 'A short name to show.' },
           note: { type: 'string', maxLength: L.maxText, description: 'A note for people. Nothing reads it.' },
+          format: { enum: [...PROJECT_FORMATS], description: 'For kind "other": a format the engine checks: areas, a tracks recording or a robot arm file.' },
+          node: { type: 'string', minLength: 1, maxLength: L.maxTitle, description: 'The scenario node the file is for, such as the equipment a rig or an arm belongs to.' },
         },
       },
     },

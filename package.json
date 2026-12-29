@@ -184,6 +184,10 @@
       "types": "./dist/kinematics/index.d.ts",
       "import": "./dist/kinematics/index.js"
     },
+    "./kinematics/three": {
+      "types": "./dist/kinematics/three.d.ts",
+      "import": "./dist/kinematics/three.js"
+    },
     "./interop": {
       "types": "./dist/interop/index.d.ts",
       "import": "./dist/interop/index.js"

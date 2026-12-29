@@ -4376,7 +4376,8 @@
       "level?: number",
       "maximize?: boolean",
       "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
-      "seeds?: number[]"
+      "seeds?: number[]",
+      "warmup?: number"
     ],
     "Evaluation": [
       "kpis: Record<string, Summary>",
@@ -4478,7 +4479,8 @@
       "seed?: number",
       "seeds?: number[]",
       "sigma?: number",
-      "start?: number[]"
+      "start?: number[]",
+      "warmup?: number"
     ],
     "OptimizeResult": [
       "best: Evaluation",
@@ -4713,7 +4715,8 @@
       "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
       "screen?: number",
       "seed?: number",
-      "seeds?: number[]"
+      "seeds?: number[]",
+      "warmup?: number"
     ],
     "SurrogateSearchResult": [
       "best: Evaluation",
@@ -11290,6 +11293,8 @@
       "edit: () => void",
       "fit: () => void",
       "flush: () => void",
+      "look: (on: boolean) => void",
+      "looking: boolean",
       "mode: \"run\" | \"edit\"",
       "model: LayoutModel",
       "restart: () => boolean",
@@ -11307,6 +11312,8 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "onLook?: (on: boolean) => void",
+      "onViewDispose?: (view: EditorView) => void",
       "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
@@ -11336,6 +11343,8 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "onLook?: (on: boolean) => void",
+      "onViewDispose?: (view: EditorView) => void",
       "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
@@ -11434,12 +11443,20 @@
       "webgpu: string"
     ],
     "xrSupport": [
-      "(xr?: XRSystemLike) => Promise<XRSupport>"
+      "(xr?: XRSystemLike) => Promise<XRSupport>",
+      "(xr: XRSystemLike | undefined, options: XRSupportOptions) => Promise<XRSupport>"
     ],
     "XRSupport": [
       "ar: boolean",
+      "code: XRSupportCode",
       "reason: string",
       "vr: boolean"
+    ],
+    "XRSupportCode": [
+      "\"no-webxr\" | \"insecure\" | \"no-device\" | \"bad-xr\""
+    ],
+    "XRSupportOptions": [
+      "strings?: Partial<XRStrings>"
     ],
     "XRSystemLike": [
       "isSessionSupported: (mode: \"immersive-vr\" | \"immersive-ar\") => Promise<boolean>",
@@ -12530,6 +12547,17 @@
     "attachLiveVideo": [
       "(layer: CameraLayer, opts: LiveVideoOptions) => LiveVideo"
     ],
+    "AutoCellCoverageOptions": [
+      "bounds?: [number, number, number, number]",
+      "cell: \"auto\"",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "maxCells?: number",
+      "minBlindSpot?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>",
+      "sim?: Simulation"
+    ],
     "BlindSpot": [
       "area: number",
       "bounds: [number, number, number, number]",
@@ -12565,7 +12593,8 @@
       "up: CameraPoint"
     ],
     "cameraCoverage": [
-      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult"
+      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult",
+      "(file: CamerasFile, opts: AutoCellCoverageOptions) => CoverageResult"
     ],
     "cameraCoverageAnswer": [
       "(args: unknown, ctx: CameraCoverageContext) => CameraCoverageAnswer"
@@ -12689,6 +12718,7 @@
       "bar: HTMLElement",
       "cameraAt: (clientX: number, clientY: number) => string | null",
       "cameras: readonly CameraSpec[]",
+      "clicks: boolean",
       "container: HTMLElement",
       "dispose: () => void",
       "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
@@ -12701,6 +12731,7 @@
       "poseOf: (id: string) => CameraPose",
       "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
       "replaceCamera: (spec: CameraSpec) => void",
+      "setClicks: (on: boolean) => void",
       "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
       "setVisibility: (mode: CameraVisibility) => void",
       "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
@@ -12711,6 +12742,7 @@
     "CameraLayerOptions": [
       "bar?: boolean",
       "barPosition?: \"top\" | \"bottom\"",
+      "clicks?: boolean",
       "clock?: GlideClock",
       "coneLength?: number",
       "describe?: (camera: CameraSpec) => string | null",
@@ -14465,7 +14497,8 @@
       "maxLayers?: number",
       "maxPrims?: number",
       "maxTriangles?: number",
-      "onWarning?: (message: string) => void"
+      "onWarning?: (message: string) => void",
+      "otherObstacles?: boolean"
     ],
     "UsdLayout": [
       "building: BuildingPlan",
@@ -14991,6 +15024,9 @@
     ],
     "runCurveJob": [
       "(job: CurveJob) => CurveSample"
+    ],
+    "scaleDemand": [
+      "(scenario: ScenarioSpec, ops: OperationsSpec | undefined, gens: readonly DemandGenerator[], factor: ReadonlyMap<string, number>) => { scenario: ScenarioSpec; operations: OperationsSpec | undefined; }"
     ],
     "ShiftPattern": [
       "name: string",
@@ -15589,6 +15625,24 @@
       "[number, number, number]"
     ]
   },
+  "./kinematics/three": {
+    "armLinks": [
+      "(arm: KinematicArm | unknown, opts?: ArmLinksOptions) => ArmLinks"
+    ],
+    "ArmLinks": [
+      "new (arm: KinematicArm | unknown, opts?: ArmLinksOptions) => ArmLinks",
+      "arm: KinematicArm",
+      "dispose: () => void",
+      "object: Group<Object3DEventMap>",
+      "poseAt: (motion: Motion, t: number) => ArmLinks",
+      "setJoints: (q: readonly number[]) => ArmLinks"
+    ],
+    "ArmLinksOptions": [
+      "color?: number",
+      "jointColor?: number",
+      "radius?: number"
+    ]
+  },
   "./interop": {
     "AasConceptDescription": [
       "embeddedDataSpecifications?: { dataSpecification: AasReference; dataSpecificationContent: Record<string, unknown>; }[]",
@@ -16013,6 +16067,9 @@
     "PROJECT_FILE_FIELDS": [
       "readonly [\"kind\", \"path\", \"url\", \"title\", \"note\"]"
     ],
+    "PROJECT_FORMATS": [
+      "readonly [\"areas\", \"tracks\", \"arm\"]"
+    ],
     "PROJECT_KINDS": [
       "readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]"
     ],
@@ -16035,15 +16092,19 @@
       "stack?: string"
     ],
     "ProjectFile": [
+      "format?: \"areas\" | \"tracks\" | \"arm\"",
       "from: string",
       "kind: ProjectFileKind",
+      "node?: string",
       "note?: string",
       "path?: string",
       "title?: string",
       "url?: string"
     ],
     "ProjectFileEntry": [
+      "format?: \"areas\" | \"tracks\" | \"arm\"",
       "kind: \"models\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\"",
+      "node?: string",
       "note?: string",
       "path?: string",
       "title?: string",
@@ -16060,6 +16121,9 @@
     "projectFiles": [
       "(project: unknown) => ProjectFile[]"
     ],
+    "ProjectFormat": [
+      "\"areas\" | \"tracks\" | \"arm\""
+    ],
     "ProjectIssue": [
       "message: string",
       "path: string"
@@ -16069,7 +16133,7 @@
       "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
       "additionalProperties: false",
       "description: \"The files of one project: the scenario and its side files, each by a path relative to this file and a kind. Each file has its own format and schema; this one only names them. See docs/project.md.\"",
-      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 2048; }; readonly project: { readonly const: 1; readonly description: \"The manifest format version.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly description: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"What the project is, for people.\"; }; readonly scenario: { readonly description: \"The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly files: { readonly type: \"array\"; readonly maxItems: 1000; readonly description: \"The side files. A file is listed once.\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly oneOf: readonly [{ readonly required: readonly [\"path\"]; }, { readonly required: readonly [\"url\"]; }]; readonly properties: { readonly kind: { readonly enum: readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]; readonly description: \"What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\\\"other\\\", never checked).\"; }; readonly path: { readonly description: \"The file, relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly url: { readonly type: \"string\"; readonly maxLength: 2048; readonly pattern: \"^[Hh][Tt][Tt][Pp][Ss]?://[^\\\\s@/?#]+([/?#]\\\\S*)?$\"; readonly description: \"A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly note: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"A note for people. Nothing reads it.\"; }; }; }; }; }",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 2048; }; readonly project: { readonly const: 1; readonly description: \"The manifest format version.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly description: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"What the project is, for people.\"; }; readonly scenario: { readonly description: \"The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly files: { readonly type: \"array\"; readonly maxItems: 1000; readonly description: \"The side files. A file is listed once.\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly oneOf: readonly [{ readonly required: readonly [\"path\"]; }, { readonly required: readonly [\"url\"]; }]; readonly properties: { readonly kind: { readonly enum: readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]; readonly description: \"What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\\\"other\\\", never checked).\"; }; readonly path: { readonly description: \"The file, relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly url: { readonly type: \"string\"; readonly maxLength: 2048; readonly pattern: \"^[Hh][Tt][Tt][Pp][Ss]?://[^\\\\s@/?#]+([/?#]\\\\S*)?$\"; readonly description: \"A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly note: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"A note for people. Nothing reads it.\"; }; readonly format: { readonly enum: readonly [\"areas\", \"tracks\", \"arm\"]; readonly description: \"For kind \\\"other\\\": a format the engine checks: areas, a tracks recording or a robot arm file.\"; }; readonly node: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 200; readonly description: \"The scenario node the file is for, such as the equipment a rig or an arm belongs to.\"; }; }; }; }; }",
       "required: readonly [\"project\", \"scenario\"]",
       "title: \"openflow3d project manifest\"",
       "type: \"object\""
@@ -16325,11 +16389,21 @@
     "applyRig": [
       "(root: Object3D, pose: Pick<RigPose, \"joints\">) => string[]"
     ],
+    "applyRigInstance": [
+      "(template: Object3D, pose: Pick<RigPose, \"joints\">, parts: readonly RigInstancedPart[], index: number, matrix?: Matrix4) => string[]"
+    ],
+    "instancedParts": [
+      "(template: Object3D, count: number) => RigInstancedPart[]"
+    ],
     "partPaths": [
       "(root: Object3D) => string[][]"
     ],
     "restoreRig": [
       "(root: Object3D) => void"
+    ],
+    "RigInstancedPart": [
+      "mesh: InstancedMesh<BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>, Material<MaterialEventMap> | Material<MaterialEventMap>[], Object3DEventMap>",
+      "node: Object3D<Object3DEventMap>"
     ]
   },
   "./compose": {
@@ -17077,11 +17151,32 @@
     "readTagMessage": [
       "(payload: unknown, omlox?: OmloxOptions) => ReadResult"
     ],
+    "readTracksCsv": [
+      "(text: string, opts?: ReadTracksCsvOptions) => TracksCsvResult"
+    ],
+    "ReadTracksCsvOptions": [
+      "maxRows?: number",
+      "mirror?: boolean",
+      "name?: string",
+      "origin?: readonly [number, number]",
+      "source?: string",
+      "unit?: number | \"m\" | \"cm\" | \"mm\" | \"ft\""
+    ],
     "recordingSpan": [
       "(r: TracksRecording) => [from: number, to: number]"
     ],
     "recordSimTracks": [
       "(sim: Simulation, opts?: SimTracksOptions) => SimTracksRecorder"
+    ],
+    "SimPosition": [
+      "kind: \"person\" | \"vehicle\"",
+      "tag: string",
+      "team: string",
+      "x: number",
+      "z: number"
+    ],
+    "simPositions": [
+      "(sim: Simulation, opts?: { only?: readonly string[]; }) => SimPosition[]"
     ],
     "SimTracksOptions": [
       "every?: number",
@@ -17232,6 +17327,12 @@
       "description: string",
       "name: string",
       "parameters: { type: \"object\"; properties: { from: { type: string; description: string; }; to: { type: string; description: string; }; kind: { type: string; enum: TagKind[]; description: string; }; team: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
+    "TracksCsvResult": [
+      "problems: { line: number; message: string; }[]",
+      "recording: TracksRecording",
+      "rows: number",
+      "skipped: number"
     ],
     "tracksJsonSchema": [
       "$id: \"https://davidscotttufts.github.io/openflow3d/schema/tracks-v1.json\"",
@@ -17486,7 +17587,8 @@
   },
   "./areas/three": {
     "areaDrawTool": [
-      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; }) => () => void"
+      "(canvas: HTMLElement, camera: Camera, editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; }) => () => void",
+      "(canvas: HTMLElement, camera: Camera | (() => Camera), editor: AreasEditor, opts?: { newId?: () => string; onDraft?: (corners: readonly [number, number][]) => void; snap?: number; closeWithin?: number; onError?: (error: Error) => void; } & FloorToolOptions) => () => void"
     ],
     "AreasLayer": [
       "new (file: AreasFile, opts?: AreasLayerOptions) => AreasLayer",
@@ -17648,6 +17750,9 @@
     "floorPoint": [
       "(camera: Camera, ndcX: number, ndcY: number, height?: number) => Vector3 | null"
     ],
+    "FloorToolOptions": [
+      "floorAt?: (e: MouseEvent) => { x: number; y?: number; z: number; } | null"
+    ],
     "flowViewLayers": [
       "(view: { scene: Object3D; }) => LayerSet"
     ],
@@ -17692,7 +17797,8 @@
       "(a: { x: number; y?: number; z: number; }, b: { x: number; y?: number; z: number; }) => { distance: number; floor: number; dx: number; dz: number; }"
     ],
     "measureTool": [
-      "(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void) => () => void"
+      "(canvas: HTMLElement, camera: Camera, onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void) => () => void",
+      "(canvas: HTMLElement, camera: Camera | (() => Camera), onMeasure: (m: { a: Vector3; b: Vector3; distance: number; floor: number; } | null, first?: Vector3) => void, opts?: FloorToolOptions) => () => void"
     ],
     "metresPerDegree": [
       "(latDeg: number) => { lat: number; lon: number; }"
