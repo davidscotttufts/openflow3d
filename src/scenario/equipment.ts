@@ -479,7 +479,12 @@ export function equipmentRecords(scenario: unknown, opts: EquipmentRecordsOption
       const mttr = toQuantity(f.mttr);
       if (mtbf !== undefined && mttr !== undefined) failures.push({ ...(t !== node.id && { component: t.slice(node.id.length + 1) }), mtbf, mttr });
     }
-    const base = `${prefix}.${cls}.${node.id.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'node'}`.replace(/\.-/g, '.n');
+    // Hyphens trimmed from both ends with a scan, not a regular expression (linear on any input).
+    const slug = node.id.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    let a = 0, z = slug.length;
+    while (slug[a] === '-') a++;
+    while (z > a && slug[z - 1] === '-') z--;
+    const base = `${prefix}.${cls}.${slug.slice(a, z) || 'node'}`.replace(/\.-/g, '.n');
     let id = base;
     for (let k = 2; taken.has(id); k++) id = `${base}-${k}`;
     const record: EquipmentRecord = { openebf: OPENEBF_VERSION, id, version, name: `${node.id} (${cls})`, class: cls, behaviour, ...(failures.length ? { failures } : {}), basis: structuredClone(basis) };
