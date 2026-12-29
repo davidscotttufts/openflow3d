@@ -259,7 +259,9 @@ console.log(camerasForExport(file).list.map((c) => c.id)); // [ 'trk-front' ]
 (0.5 m by default, `cell`) and, for each camera and cell, asks two
 questions. A grid over `maxCells` (400,000) is refused; `cell: 'auto'` keeps
 0.5 m where it fits and otherwise takes the smallest larger cell, in whole
-centimetres, that does (0.51 m for a 320 m square hall). The result's `cell`
+centimetres, that does (0.51 m for a 320 m square hall), up to the 100 m
+largest cell: a floor too big for `maxCells` cells of 100 m is refused with a
+RangeError. `maxCells` is a whole number, 1 or more. The result's `cell`
 says which. The questions:
 
 1. Is the cell in the camera's picture? This is answered through the lens

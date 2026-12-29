@@ -165,7 +165,8 @@ export function bookingsOf(ops: OperationsSpec | undefined): { trucks: number; o
 
 /**
  * A copy of the operations with each list of booked trucks and of listed orders `k` times as long (rounded, at least
- * one): picked evenly, so above 1 some come twice, as "<name>~2" at the same time, and below 1 some are left out. Every
+ * one): picked evenly, so above 1 some come twice, as "<name>~2" at the same time (or "~3" and on, a name no other truck in
+ * the file, or order in the list, has), and below 1 some are left out. Every
  * truck keeps the name it had; a listed order whose truck is left out goes on the first that can take it. @internal
  */
 export function scaleBookings(ops: OperationsSpec, k: number): OperationsSpec {
@@ -177,24 +178,32 @@ export function scaleBookings(ops: OperationsSpec, k: number): OperationsSpec {
       return named(list[j]!, j, seen[j]!);
     });
   };
+  // A copy's name is new against every truck in the file (an order's, every order in its list): with trucks "T" and
+  // "T~2", the copy of "T" is "T~3".
+  const truckNames = new Set<string>();
+  for (const [d, o] of Object.entries(ops.docks ?? {})) o.appointments?.forEach((a, j) => truckNames.add(a.id ?? `${d}/${j + 1}`));
+  for (const y of ops.yards ?? []) y.appointments?.forEach((a, j) => truckNames.add(a.id ?? `${y.id}/${j + 1}`));
+  const fresh = (taken: Set<string>, name: string, c: number) => {
+    if (c < 2) return name;
+    while (taken.has(`${name}~${c}`)) c++;
+    taken.add(`${name}~${c}`);
+    return `${name}~${c}`;
+  };
   const kept = new Set<string>();
   const trucks = (list: AppointmentSpec[] | undefined, owner: string) =>
     list?.length
       ? pick(list, (a, j, c) => {
-          const id = `${a.id ?? `${owner}/${j + 1}`}${c > 1 ? `~${c}` : ''}`;
+          const id = fresh(truckNames, a.id ?? `${owner}/${j + 1}`, c);
           kept.add(id);
           return { ...a, id };
         })
       : list;
   const docks = ops.docks && Object.fromEntries(Object.entries(ops.docks).map(([d, o]) => [d, o.appointments ? { ...o, appointments: trucks(o.appointments, d) } : o]));
   const yards = ops.yards?.map((y) => (y.appointments ? { ...y, appointments: trucks(y.appointments, y.id) } : y));
-  const orders = ops.orders?.map((o) =>
-    o.list?.length
-      ? {
-          ...o,
-          list: pick(o.list, ({ truck, ...l }, j, c) => ({ ...l, id: `${l.id ?? j + 1}${c > 1 ? `~${c}` : ''}`, ...(truck !== undefined && kept.has(truck) && { truck }) })),
-        }
-      : o,
-  );
+  const orders = ops.orders?.map((o) => {
+    if (!o.list?.length) return o;
+    const names = new Set(o.list.map((l, j) => `${l.id ?? j + 1}`));
+    return { ...o, list: pick(o.list, ({ truck, ...l }, j, c) => ({ ...l, id: fresh(names, `${l.id ?? j + 1}`, c), ...(truck !== undefined && kept.has(truck) && { truck }) })) };
+  });
   return { ...ops, ...(docks && { docks }), ...(yards && { yards }), ...(orders && { orders }) };
 }

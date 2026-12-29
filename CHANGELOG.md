@@ -4,6 +4,13 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Fixes from a grading of 1.6** (no API changes; every example and cookbook output is byte for byte the same; `test/grading-161.test.ts`):
+  - `readTracksCsv` reads a tag named `__proto__`, `constructor` or `toString` as a tag (it threw a TypeError), and reads a date-time with no offset (no `Z` or `+02:00`) as UTC, so the same table gives the same times in every time zone (it used the machine's: 3660 s in UTC was 60 s in New York across a clock change). It checks `maxRows` (a whole number, 0 or more), `origin` (two finite numbers) and the options object, with messages naming each. docs/tracks.md.
+  - `capacityCurve` with `scaleBookings: true` names each copy of a booked truck apart from every truck in the file (and of a listed order, from every order in its list): with trucks `T` and `T~2`, the copy of `T` is `T~3` (two were `T~2`, and the curve threw a ScenarioError). docs/network.md.
+  - `explainBottleneck` refuses a `duration` over 2,592,000 s (30 days, `SCENARIO_LIMITS.maxDuration`, as a scenario does) with a RangeError, rather than running for ever; its errors name `explainBottleneck` and say whether the scenario or the operations file is invalid (still a ScenarioError, with the same `issues`); null options are a TypeError that says so. docs/operations.md.
+  - `cameraCoverage` checks `maxCells` (a whole number, 1 or more; -5 or NaN gave an empty result), and `cell: 'auto'` never goes over 100 m: a floor too big for `maxCells` cells of 100 m is a RangeError that says so (a 1,000 km hall got a 1581 m cell). docs/cameras.md.
+  - `xrSupport`'s `reason` for bad `strings` names `xrSupport`, not `enterXR`.
+  - `recordPlan` and `estimatePlan` check what `build` returns and say what it must be (`{ nodes (a Map), equipment, aisles, stations }`), rather than failing on "reading 'values'".
 - Size budget: `plan.js` 92 → 93.5 KiB for the operations `build` option of `recordPlan` (measured 92.0 plus about 1.5%), approved by the maintainer (one-time, 2026-12-29).
 
 - **Plans and films of a site run with its operations file** (additions only; no simulation result changes): `recordPlan` (`openflow3d/plan`) takes `build`, how the run is built, so `build: (sim, s) => buildOperations(sim, s, operations)` gives a plan with the booked trucks and shifts; `applyCinemaScript`, `recordTargets` and `dockLoader` (`openflow3d/cinema`) take the same `build`, so trailer-loading forklifts and follow shots are planned from the run the view shows, and a page made by `openflow3d build --operations --cinema` passes it. Without `build`, as before. `test/plan.test.ts`, `test/cinema.test.ts`, `test/cinema-view.test.ts`.

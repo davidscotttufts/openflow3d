@@ -308,7 +308,7 @@ export interface CoverageOptions {
   only?: readonly string[];
   /** PTZ heads: pan, tilt and zoom by camera id. */
   ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number }>;
-  /** Most floor cells. Default 400,000. */
+  /** Most floor cells, a whole number 1 or more. Default 400,000. */
   maxCells?: number;
   /** Smallest blind spot reported, square metres. Default 1. */
   minBlindSpot?: number;
@@ -389,17 +389,19 @@ export function inPolygon(x: number, z: number, poly: readonly FloorPoint[]): bo
  * `cameraCoverage`'s options with `cell: 'auto'`: 0.5 m, or the smallest
  * larger cell (in whole centimetres) that keeps the floor under `maxCells`,
  * for bounds not known beforehand. The result's `cell` says which was used.
+ * The cell is at most 100 m: a floor too big for that is a RangeError.
  */
 export interface AutoCellCoverageOptions extends Omit<CoverageOptions, 'cell'> {
   cell: 'auto';
 }
 
-/** For `cell: 'auto'`: 0.5 m, or the smallest larger whole-centimetre cell with at most `max` cells over w × h metres (at most 100 m). */
+/** For `cell: 'auto'`: 0.5 m, or the smallest larger whole-centimetre cell with at most `max` cells over w × h metres (at most 100 m; a RangeError when even that is too many). */
 function autoCell(w: number, h: number, max: number): number {
   const fits = (c: number) => Math.max(1, Math.ceil(w / c)) * Math.max(1, Math.ceil(h / c)) <= max;
   if (fits(0.5)) return 0.5;
-  let cm = Math.max(50, Math.ceil(Math.sqrt((w * h) / max) * 100));
+  let cm = Math.min(10_000, Math.max(50, Math.ceil(Math.sqrt((w * h) / max) * 100)));
   while (cm < 10_000 && !fits(cm / 100)) cm++;
+  if (!fits(cm / 100)) throw new RangeError(`cameraCoverage: with cell 'auto', even the largest cell (100 m) gives more than maxCells (${max}) over ${w} × ${h} m; give smaller bounds or a larger maxCells`);
   return cm / 100;
 }
 
@@ -427,6 +429,7 @@ export function cameraCoverage(file: CamerasFile, opts: CoverageOptions | AutoCe
   const [x0, z0, x1, z1] = bounds;
   if (!(x1 > x0 && z1 > z0)) throw new RangeError(`cameraCoverage: bounds must be [minX, minZ, maxX, maxZ] with max above min, got ${JSON.stringify(bounds)}`);
   const max = opts.maxCells ?? 400_000;
+  if (!(Number.isInteger(max) && max >= 1)) throw new RangeError(`cameraCoverage: maxCells must be a whole number, 1 or more, got ${opts.maxCells}`);
   if (auto) cell = autoCell(x1 - x0, z1 - z0, max);
   const cols = Math.max(1, Math.ceil((x1 - x0) / cell));
   const rows = Math.max(1, Math.ceil((z1 - z0) / cell));
