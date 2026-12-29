@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- Size budget: `openwop-viewer.js` 309.5 → 314.5 KiB for the storage-aisle fixes (measured 309.6 plus about 1.5%), approved by the maintainer (one-time, 2026-12-29).
+
 - **Fixes from a grading of 1.6** (no API changes; every example and cookbook output is byte for byte the same; `test/grading-161.test.ts`):
   - `readTracksCsv` reads a tag named `__proto__`, `constructor` or `toString` as a tag (it threw a TypeError), and reads a date-time with no offset (no `Z` or `+02:00`) as UTC, so the same table gives the same times in every time zone (it used the machine's: 3660 s in UTC was 60 s in New York across a clock change). It checks `maxRows` (a whole number, 0 or more), `origin` (two finite numbers) and the options object, with messages naming each. docs/tracks.md.
   - `capacityCurve` with `scaleBookings: true` names each copy of a booked truck apart from every truck in the file (and of a listed order, from every order in its list): with trucks `T` and `T~2`, the copy of `T` is `T~3` (two were `T~2`, and the curve threw a ScenarioError). docs/network.md.
