@@ -60,6 +60,8 @@ const LONG_RUNNING = /\b(runScenario|runOperations|operationsTimeline|scenarioTi
 const MEASURED_FAST = new Set<string>([
   // Measured 2026-12-29: its 30 tests 2.3 s (longest 1.2 s).
   'cinema.test.ts',
+  // Measured 2026-12-29: its four tests 0.14 s (longest 0.11 s).
+  'storage-feed-beside.test.ts',
   // Measured 2026-12-29: its three tests 0.5 s (longest 0.4 s).
   'usd-operations.test.ts',
   // Measured 2026-12-29: its six tests 1.5 s (longest 0.2 s).

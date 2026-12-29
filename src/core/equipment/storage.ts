@@ -254,6 +254,13 @@ export interface StorageAisleOptions {
    */
   bufferBeside?: number;
   /**
+   * With `bufferBeside`: the in- and out-feeds and the aisle's lifts stand in the rack line too, as far from the centre
+   * as the buffers, as on racks whose lifts stand beside the aisle in line with the level buffers. A load then goes
+   * straight along the rack line from the feed and lift to the buffer and back, never across the front. Default false:
+   * the feeds and lifts 0.4 m from the centre (where the buffers are without `bufferBeside`, so it changes nothing there).
+   */
+  feedBeside?: boolean;
+  /**
    * Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 3 s. Since 1.4, also the levels each shuttle serves
    * (`levels` or `bands`) and how it changes level (`change`, `changeTime`): docs/equipment.md, "Shuttles that serve
    * several levels". Those need the banded-shuttle module, which the Node entry (the CLI and the npm package) loads;
@@ -480,6 +487,8 @@ export class StorageAisle implements FlowNode {
   readonly bufferZ: number;
   /** Whether `bufferBeside` is set: the level buffers stand in the rack line. */
   readonly beside: boolean;
+  /** Whether `feedBeside` is set: the feeds and lifts stand in the rack line, in line with the buffers. */
+  readonly feedBeside: boolean;
   readonly liftHalf: number;
   /** First in-rack buffer place along the aisle. */
   readonly bufferX: number;
@@ -537,7 +546,7 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
-    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'bufferBeside', 'shuttle', 'lift', 'lifts', 'liftRoles', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy', 'placement', 'rehandleTo']);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'tiers', 'tierHeight', 'bayGroup', 'uprightGap', 'aisleWidth', 'slotOffset', 'transferHeight', 'frontLength', 'inSide', 'feedX', 'frontCrosswise', 'bufferBeside', 'feedBeside', 'shuttle', 'lift', 'lifts', 'liftRoles', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'front', 'onStored', 'onRetrieved', 'policy', 'placement', 'rehandleTo']);
     for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime', ...(h > 'm' ? ['armSpeed', ...BAND_KEYS] : [])]);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
@@ -592,9 +601,10 @@ export class StorageAisle implements FlowNode {
     const liftX0 = this.liftHalf - 0.4;
     this.liftX = opts.feedX ?? liftX0;
     this.feedX = opts.feedX ?? -0.8;
-    this.inZ = (opts.inSide ?? -1) * SIDE_OFFSET;
     this.beside = opts.bufferBeside !== undefined;
     this.bufferZ = opts.bufferBeside ?? SIDE_OFFSET;
+    this.feedBeside = opts.feedBeside === true; // without bufferBeside the buffers, and so the feeds, are 0.4 m out anyway
+    this.inZ = (opts.inSide ?? -1) * (this.feedBeside ? this.bufferZ : SIDE_OFFSET);
     // a buffer's load (at most slotDepth across) clear of the shuttle's lane, no further out than the rack's back, at most 10 m
     const besideProblem = this.beside && bufferBesideProblem(this.bufferZ, this.aisleWidth / 2, this.slotDepth, this.depth, 'aisleWidth / 2');
     if (besideProblem) throw new RangeError(`"${id}": bufferBeside ${besideProblem}`);
