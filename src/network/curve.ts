@@ -16,7 +16,7 @@ import { type Summary, summaryOf } from '../scenario/replicate.js';
 import type { CrewSpec, ScenarioSpec, StationSpec } from '../scenario/spec.js';
 import { capacitySweep } from '../scenario/sweep.js';
 import { assertScenario } from '../scenario/validate.js';
-import { type DemandGenerator, demandGenerators, scaleGenerators, volumeFactors } from './demand.js';
+import { type DemandGenerator, bookingsOf, demandGenerators, scaleBookings, scaleGenerators, volumeFactors } from './demand.js';
 
 /** A scenario alone, or a scenario with its operations file. */
 export type CurveSite = unknown | { scenario: unknown; operations?: unknown };
@@ -108,11 +108,17 @@ export interface CapacityCurveOptions {
   measure?: { leadTime?: string | string[]; unit?: string };
   /** Labour and other costs, as inputs. Without them there are no cost figures. */
   costs?: CurveCosts;
+  /**
+   * Scale the operations file's booked trucks and listed orders with the volume too, by the volume over the demand's
+   * own (`scaleBookings`: picked evenly, a copy at the same time as its truck or order). Default false: they stay as
+   * they are at every volume; the result's `metadata.bookings` and `assumptions` say how they were treated.
+   */
+  scaleBookings?: boolean;
   /** Run one replication: default `runCurveJob` in this thread; give one that sends the job to a worker (`curveWorkers`) to run in parallel. */
   run?: (job: CurveJob) => CurveSample | Promise<CurveSample>;
 }
 
-const OPTIONS = ['volumes', 'staffing', 'shifts', 'targetTime', 'serviceLevel', 'keepUp', 'seeds', 'duration', 'warmup', 'streams', 'level', 'demand', 'mix', 'measure', 'costs', 'run'];
+const OPTIONS = ['volumes', 'staffing', 'shifts', 'targetTime', 'serviceLevel', 'keepUp', 'seeds', 'duration', 'warmup', 'streams', 'level', 'demand', 'mix', 'measure', 'costs', 'run', 'scaleBookings'];
 
 /** One volume × staffing level × shift pattern, over the seeds. */
 export interface CurvePoint {
@@ -182,6 +188,8 @@ export interface CurveMetadata {
   unit: string;
   leadTime: string[];
   demand: { id: string; kind: string; baseline: number; scaled: boolean }[];
+  /** Booked trucks and listed orders of the operations file, and whether they were scaled with the volume (`scaleBookings`). Only when it has some. */
+  bookings?: { trucks: number; orders: number; scaled: boolean };
   mix: Record<string, number> | null;
   staff: { id: string; type: 'crew' | 'station' }[];
   shifts: ShiftPattern[] | null;
@@ -448,6 +456,7 @@ export async function capacityCurve(site: CurveSite, opts: CapacityCurveOptions)
   checkStreams(opts.streams, who);
   checkLevel(opts.level, who);
   const level = opts.level ?? 0.95;
+  if (opts.scaleBookings !== undefined && typeof opts.scaleBookings !== 'boolean') throw new TypeError(`${who}: scaleBookings must be true or false, not ${JSON.stringify(opts.scaleBookings)}`);
   if (opts.run !== undefined && typeof opts.run !== 'function') throw new TypeError(`${who}: run must be a function, not ${typeof opts.run}`);
 
   // Demand.
@@ -460,6 +469,9 @@ export async function capacityCurve(site: CurveSite, opts: CapacityCurveOptions)
   if (!gens.length) throw new Error(`${who}: the site has no demand to scale: give a source a rate or interval, or orders a rate`);
   for (const g of gens) if (!(Number.isFinite(g.baseline) && g.baseline > 0)) throw new Error(`${who}: demand "${g.id}" offers ${g.baseline} per hour in the measured window; a volume can only be set for demand that offers some`);
   const mix = checkMix(opts.mix, who);
+  const base = gens.reduce((n, g) => n + g.baseline, 0);
+  const booked = bookingsOf(operations);
+  const bookings = booked.trucks + booked.orders ? { ...booked, scaled: opts.scaleBookings === true } : undefined;
   // Check the mix once, before any run.
   volumeFactors(gens, 1, mix, who);
 
@@ -482,6 +494,7 @@ export async function capacityCurve(site: CurveSite, opts: CapacityCurveOptions)
     const s = staffed(scenario, operations, option);
     return volumes.map((volume) => {
       const scaled = scaleGenerators(s.scenario, s.operations, gens, volumeFactors(gens, volume, mix, who));
+      if (opts.scaleBookings && scaled.operations) scaled.operations = scaleBookings(scaled.operations, volume / base);
       return seeds.map((seed) =>
         run({ scenario: scaled.scenario, ...(scaled.operations && { operations: scaled.operations }), seed, duration, warmup, ...(opts.streams && { streams: opts.streams }), leadTime, targetTime: opts.targetTime, staff: targets.map((t) => t.id) }),
       );
@@ -519,6 +532,11 @@ export async function capacityCurve(site: CurveSite, opts: CapacityCurveOptions)
 
   const assumptions = [
     `Volumes are offered ${unit}s per hour over the measured window (${warmup} s to ${duration} s), set by scaling ${gens.map((g) => `"${g.id}"`).join(', ')}${mix ? ' with the mix given' : ' in the proportions the files have'}; other demand stays as it is.`,
+    ...(bookings
+      ? [
+          `The operations file's ${bookings.trucks} booked trucks and ${bookings.orders} listed orders ${bookings.scaled ? `are scaled with the volume, by the volume over the ${Math.round(base * 100) / 100} an hour the demand offers as it is: picked evenly, a copy comes at the same time as its truck or order` : 'stay as they are at every volume: they are not scaled (scaleBookings: true scales them too)'}.`,
+        ]
+      : []),
     `Throughput is ${unit}s finished in the window per hour; their lead times are the values of ${leadTime.map((x) => `"${x}"`).join(', ')}. ${unit[0]!.toUpperCase()}${unit.slice(1)}s still open at the end are not in the service level: read it with keepsUp.`,
     'A crew is busy over its people\'s paid hours; a station over its places; anything else over the window. Paid hours are shift hours, breaks included.',
     `Labour hours are those of the staffed ${targets.map((t) => `"${t.id}"`).join(', ')} only; other people's cost belongs in fixedPerHour.`,
@@ -542,6 +560,7 @@ export async function capacityCurve(site: CurveSite, opts: CapacityCurveOptions)
     unit,
     leadTime: [...leadTime],
     demand: all.map((g: DemandGenerator) => ({ id: g.id, kind: g.kind, baseline: g.baseline, scaled: gens.includes(g) })),
+    ...(bookings && { bookings }),
     mix: mix ?? null,
     staff: targets,
     shifts: opts.shifts ? opts.shifts.map((p) => ({ name: p.name, shifts: p.shifts.map((w) => [...w] as [number, number]) })) : null,
