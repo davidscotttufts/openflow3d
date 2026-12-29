@@ -1,6 +1,6 @@
 // openflow3d/timeline: the timeline file, its checks, values as a pure
 // function of time, exact frame times and the edits.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { EASES, ease } from '../src/cinema/math.js';
 import {
@@ -261,11 +261,11 @@ describe('curves', () => {
     expect(bezierEase([0.2, 0.3, 0.4, 0.5], NaN)).toBe(0);
   });
 
-  it('solves the Bézier to 1e-10 in x, and y never goes back for handles in 0..1', () => {
+  it('solves the Bézier to 1e-10 in x, and y never goes back for handles in 0..1', async () => {
     const unit = fc.double({ min: 0, max: 1, noNaN: true });
     // x(s) and y(s) of the curve itself: pick s, then ask for y at x(s).
     const b = (p1: number, p2: number, s: number) => 3 * (1 - s) * (1 - s) * s * p1 + 3 * (1 - s) * s * s * p2 + s * s * s;
-    fc.assert(
+    await fc.assert(
       fc.property(unit, unit, unit, unit, unit, (x1, y1, x2, y2, s) => {
         const x = b(x1, x2, s);
         const slope = 3 * (1 - s) * (1 - s) * x1 + 6 * (1 - s) * s * (x2 - x1) + 3 * s * s * (1 - x2);
@@ -277,7 +277,7 @@ describe('curves', () => {
       }),
       { numRuns: 500, seed: 7 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(unit, unit, unit, unit, unit, unit, (x1, y1, x2, y2, a, c) => {
         const [lo, hi] = a < c ? [a, c] : [c, a];
         expect(bezierEase([x1, y1, x2, y2], hi)).toBeGreaterThanOrEqual(bezierEase([x1, y1, x2, y2], lo) - 1e-9);
@@ -462,7 +462,7 @@ describe('evaluateTimeline is a pure function of t', () => {
     expect(evaluateTimeline(fresh, 0).get('camera.position')).toEqual([0, 2, 10]);
   });
 
-  it('any order, any timeline (property)', () => {
+  it('any order, any timeline (property)', async () => {
     const curve = fc.oneof(fc.constantFrom<TimelineCurve>('step', 'linear', 'in', 'out', 'in-out', 'smooth', 'smoother'), fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: -1, max: 2, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: -1, max: 2, noNaN: true })).map((bezier) => ({ bezier }) as TimelineCurve));
     const clip = fc.record({
       start: fc.integer({ min: -2, max: 8 }),
@@ -488,7 +488,7 @@ describe('evaluateTimeline is a pure function of t', () => {
         }),
       })),
     }));
-    fc.assert(
+    await fc.assert(
       fc.property(timeline, fc.array(fc.double({ min: -3, max: 13, noNaN: true }), { minLength: 2, maxLength: 12 }), (t, ts) => {
         expect(validateTimeline(t)).toEqual([]);
         const forward = ts.map((time) => [...evaluateTimeline(t, time)]);
