@@ -319,7 +319,7 @@ describe('the plan bundle', () => {
     for (const s of ['performance.now', 'Date.now', '.fetch(']) expect(text.includes(s), s).toBe(false);
     expect(text.match(FORBIDDEN) ?? []).toEqual([]);
     const g = new Function(`${text}; return OpenFlow3DPlan;`)();
-    expect(Object.keys(g).sort()).toEqual(['PLAN_MAX_LOAD_STEPS', 'PLAN_MAX_SAMPLES', 'PLAN_PALETTE', 'PLAN_STATES', 'checkPlanScenario', 'decodePlanTrack', 'describePlan', 'drawPlan', 'encodePlanTrack', 'planBounds', 'planBusyShare', 'planView', 'recordPlan']);
+    expect(Object.keys(g).sort()).toEqual(['PLAN_MAX_LOAD_STEPS', 'PLAN_MAX_SAMPLES', 'PLAN_PALETTE', 'PLAN_STATES', 'checkPlanScenario', 'decodePlanTrack', 'describePlan', 'drawPlan', 'encodePlanTrack', 'estimatePlan', 'planBounds', 'planBusyShare', 'planView', 'recordPlan']);
     const tr = g.recordPlan(scenario, opts);
     expect(Buffer.from(g.encodePlanTrack(tr)).equals(Buffer.from(encodePlanTrack(track)))).toBe(true);
   });

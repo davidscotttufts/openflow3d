@@ -122,25 +122,57 @@ function shapeOf(n: NodeSpec): Pick<PlanNode, 'box' | 'at' | 'lines'> | null {
  * checkPlanScenario. Throws when the run would take more than `maxLoadSteps` (see RecordPlanOptions).
  */
 export function recordPlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions): PlanTrack {
+  return run(scenario, opts, 'recordPlan') as PlanTrack;
+}
+
+/** What `estimatePlan` found: what `recordPlan` with the same options would hold and cost. */
+export interface PlanEstimate {
+  /** Samples the recording would have. */
+  samples: number;
+  /** Load positions it would keep: the placed loads added up over every sample. */
+  loadSamples: number;
+  /** The most loads in one sample. */
+  peakLoads: number;
+  /** The work `maxLoadSteps` counts: the loads in the system added up over every step from 0 to `to`. */
+  loadSteps: number;
+  /** The `maxLoadSteps` that applies (the option, else PLAN_MAX_LOAD_STEPS). */
+  maxLoadSteps: number;
+  /** Whether recordPlan with these options would throw at the cap (raise maxLoadSteps to at least loadSteps). */
+  overLimit: boolean;
+  /** About the track's size in bytes: its typed arrays, close to what encodePlanTrack writes. 15 bytes a load position. */
+  bytes: number;
+}
+
+/**
+ * What `recordPlan(scenario, opts)` would make, before making it: the samples, the load positions and bytes it would
+ * keep, and the load-steps its `maxLoadSteps` cap counts, with whether they pass it. It runs the same run without
+ * keeping the samples and without the cap, so it takes about as long but needs little memory (as estimateAnimatedUSD).
+ */
+export function estimatePlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions): PlanEstimate {
+  return run(scenario, opts, 'estimatePlan') as PlanEstimate;
+}
+
+function run(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions, who: 'recordPlan' | 'estimatePlan'): PlanTrack | PlanEstimate {
+  const keep = who === 'recordPlan';
   const problems = checkPlanScenario(scenario);
-  if (problems.length) throw new TypeError(`recordPlan: ${problems.slice(0, 5).join('; ')}`);
-  if (!isObj(opts)) throw new TypeError('recordPlan: options must be an object, { from, to, sampleEvery, seed?, maxLoadSteps? }');
-  assertKnownKeys(opts, ['seed', 'from', 'to', 'sampleEvery', 'maxLoadSteps', 'build'], 'recordPlan');
+  if (problems.length) throw new TypeError(`${who}: ${problems.slice(0, 5).join('; ')}`);
+  if (!isObj(opts)) throw new TypeError(`${who}: options must be an object, { from, to, sampleEvery, seed?, maxLoadSteps? }`);
+  assertKnownKeys(opts, ['seed', 'from', 'to', 'sampleEvery', 'maxLoadSteps', 'build'], who);
   const spec = scenario as ScenarioSpec;
   const { from, to, sampleEvery } = opts;
   const seed = opts.seed ?? spec.seed ?? 1;
   const max = opts.maxLoadSteps ?? PLAN_MAX_LOAD_STEPS;
   const dt = spec.dt ?? 0.02;
-  if (!(typeof from === 'number' && Number.isFinite(from) && from >= 0)) throw new RangeError(`recordPlan: from must be a time in seconds, 0 or more, got ${from}`);
-  if (!(typeof to === 'number' && Number.isFinite(to) && to > from)) throw new RangeError(`recordPlan: to must be a time in seconds after from (${from}), got ${to}`);
-  if (!(typeof sampleEvery === 'number' && Number.isFinite(sampleEvery) && sampleEvery >= dt)) throw new RangeError(`recordPlan: sampleEvery must be seconds, at least the scenario's step (${dt}), got ${sampleEvery}`);
-  if (!Number.isSafeInteger(seed)) throw new RangeError(`recordPlan: seed must be a whole number, got ${seed}`);
-  if (opts.build !== undefined && typeof opts.build !== 'function') throw new TypeError('recordPlan: build must be a function (sim, scenario) => built');
-  if (!(typeof max === 'number' && max > 0)) throw new RangeError(`recordPlan: maxLoadSteps must be a number above 0, got ${max}`);
+  if (!(typeof from === 'number' && Number.isFinite(from) && from >= 0)) throw new RangeError(`${who}: from must be a time in seconds, 0 or more, got ${from}`);
+  if (!(typeof to === 'number' && Number.isFinite(to) && to > from)) throw new RangeError(`${who}: to must be a time in seconds after from (${from}), got ${to}`);
+  if (!(typeof sampleEvery === 'number' && Number.isFinite(sampleEvery) && sampleEvery >= dt)) throw new RangeError(`${who}: sampleEvery must be seconds, at least the scenario's step (${dt}), got ${sampleEvery}`);
+  if (!Number.isSafeInteger(seed)) throw new RangeError(`${who}: seed must be a whole number, got ${seed}`);
+  if (opts.build !== undefined && typeof opts.build !== 'function') throw new TypeError(`${who}: build must be a function (sim, scenario) => built`);
+  if (!(typeof max === 'number' && max > 0)) throw new RangeError(`${who}: maxLoadSteps must be a number above 0, got ${max}`);
   const K = Math.floor((to - from) / sampleEvery + 1e-9) + 1;
-  if (K > PLAN_MAX_SAMPLES) throw new RangeError(`recordPlan: ${K} samples is more than ${PLAN_MAX_SAMPLES}; sample less often`);
+  if (K > PLAN_MAX_SAMPLES) throw new RangeError(`${who}: ${K} samples is more than ${PLAN_MAX_SAMPLES}; sample less often`);
   const steps = Math.round(to / dt);
-  if (steps > max) throw new RangeError(`recordPlan: running to ${to} s is ${steps} steps, more than maxLoadSteps (${max}) even with one load; record a shorter stretch or raise maxLoadSteps`);
+  if (keep && steps > max) throw new RangeError(`${who}: running to ${to} s is ${steps} steps, more than maxLoadSteps (${max}) even with one load; record a shorter stretch or raise maxLoadSteps`);
 
   const sim = new Simulation({ seed, dt, streams: spec.streams });
   const built = (opts.build ?? assembleScenario)(sim, spec);
@@ -187,21 +219,30 @@ export function recordPlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOpt
   const styleIx = new Map<string, number>();
   const last = new Float64Array(N).fill(-1);
   let cost = 0;
+  let kept = 0;
+  let peak = 0;
   const TURN = 128 / Math.PI;
   for (let k = 0; k < K; k++) {
     const target = from + k * sampleEvery;
     while (sim.time + dt / 2 < target) {
       sim.step();
       cost += sim.loadCount;
-      if (cost > max) throw new RangeError(`recordPlan: the run passed maxLoadSteps (${max} load-steps) at ${Math.round(sim.time)} s, before ${to} s; record a shorter stretch, sample from an earlier time or raise maxLoadSteps`);
+      if (keep && cost > max) throw new RangeError(`${who}: the run passed maxLoadSteps (${max} load-steps) at ${Math.round(sim.time)} s, before ${to} s; record a shorter stretch, sample from an earlier time or raise maxLoadSteps`);
     }
     times[k] = sim.time;
     offsets[k] = ids.length;
+    if (!keep) {
+      let n = 0;
+      sim.forEachLoad(() => n++);
+      kept += n;
+      peak = Math.max(peak, n);
+      continue;
+    }
     sim.forEachLoad((load, p) => {
       const key = `${load.kind}\u0000${load.color ?? ''}\u0000${load.length}\u0000${load.width}`;
       let s = styleIx.get(key);
       if (s === undefined) {
-        if (styles.length >= 65535) throw new RangeError('recordPlan: more than 65,535 different load looks');
+        if (styles.length >= 65535) throw new RangeError(`${who}: more than 65,535 different load looks`);
         s = styles.length;
         styleIx.set(key, s);
         styles.push({ kind: load.kind, color: load.color ?? null, length: load.length, width: load.width });
@@ -221,6 +262,11 @@ export function recordPlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOpt
       busy[k * N + i] = b / probes[i]!.parts;
       states[k * N + i] = probes[i]!.state(grew);
     }
+  }
+  if (!keep) {
+    // The typed arrays of the track: times 8 + offsets 4 + done 4 a sample, a state and busy share (5) a live node a sample, 15 a load position, 8 a track point.
+    const bytes = K * 16 + 4 + K * N * 5 + kept * 15 + tracks.reduce((a, t) => a + t.byteLength, 0);
+    return { samples: K, loadSamples: kept, peakLoads: peak, loadSteps: cost, maxLoadSteps: max, overLimit: cost > max, bytes };
   }
   offsets[K] = ids.length;
   const track: PlanTrack = {

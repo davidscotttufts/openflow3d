@@ -90,12 +90,34 @@ different value is reported as an override), and numeric values are inside the r
 | `depalletizer` | `depalletizer` | `cycleTime` |
 | `dock-door` | `dock` | `handlingTime`, `manoeuvreTime` → `maneuverTime`, `maxDwell` |
 | `crew` | `crew` | `walkSpeed` → `speed`, `breaks`, `fatiguePerHour` → `fatigue` |
+| `stacker-crane` | `stacker` | `travelSpeed`, `liftSpeed`, `handlingTime`, `bays`, `levels`, `bayPitch`, `levelHeight`, `storageAssignment` → `assignment`, `dualCommand` → `dual` |
+| `cube-grid-storage` | `cubegrid` | `robots`, `robot.speed` → `speed`, `robot.handlingTime` → `handleTime`, `columns`, `rows`, `stackDepth` → `depth`, `cellSize`, `binHeight` |
+| `tugger-train` | `tugger` | `speed`, `trains`, `trailers`, `trailerCapacity`, `stopDwell` → `dwell`, `departure`, `departureInterval` → `interval` |
+
+The last three are the nodes of `openflow3d/equipment-extra` (experimental): import that entry before applying
+such records or checking their values against the node (without it, `validateEquipment` checks the record's shape
+only, and a scenario with those nodes does not read).
 
 A value openflow3d cannot represent is refused with a message, never dropped: every track accumulates, so
 a `non-accumulating` conveyor record is an error.
 
 In code: `applyEquipment`, `equipmentConformance`, `validateEquipment` and `equipmentDigest` from
 `openflow3d/data`.
+
+## Records from a scenario
+
+`equipmentRecords(scenario, { prefix?, basis?, version? })` goes the other way: one record for each node of a class
+above, holding only the figures the node sets (a field left to its default is left out) and its own failures, and
+the `uses` that set the nodes from them again, so `applyEquipment(scenario, records, uses)` changes no value. Record
+ids are `<prefix>.<class>.<node id>` (default prefix `scenario`); `basis` defaults to
+`{ source: "scenario <name>", confidence: "estimate" }`: say where the figures really come from before sharing
+them. A node that sets none of its class's figures, or one OpenEBF has no form for (a `gamma` distribution, say),
+is listed in `skipped` with the reason.
+
+```js
+import { equipmentRecords } from 'openflow3d/data';
+const { records, uses, skipped } = equipmentRecords(scenario, { prefix: 'site', basis: { source: 'site survey 2026', confidence: 'measured' } });
+```
 
 ## Records in other systems
 
