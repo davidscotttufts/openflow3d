@@ -1937,6 +1937,14 @@ export class FlowView {
         }
       }
     }
+    // Scenery (`scenery:<name>` slots): fixed models at their own place in the world, not equipment.
+    for (const slot of this.models?.slots ?? [])
+      if (slot.startsWith('scenery:')) {
+        const o = this.models!.get(slot)!.instantiate();
+        o.name = slot;
+        this.scenery.push(o);
+        this.equipment.add(o);
+      }
     this.equipment.updateMatrixWorld(true);
     const want = this.batchMode === 'auto' ? this.visuals.size > 150 : this.batchMode;
     if (want) {
@@ -1949,6 +1957,7 @@ export class FlowView {
   }
 
   private batchGroup: Group | null = null;
+  private scenery: Object3D[] = [];
   private batchMode: boolean | 'auto' = 'auto';
 
   private placeSun(sun: DirectionalLight, centre: Vector3, size: Vector3, r: number): void {
@@ -2009,6 +2018,8 @@ export class FlowView {
       });
       this.batchGroup = null;
     }
+    for (const o of this.scenery) o.removeFromParent();
+    this.scenery = [];
     this.visuals.clear();
     this.riderIndex.clear();
     this.models = models;

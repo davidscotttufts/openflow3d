@@ -144,7 +144,12 @@ back itself (camera, lights, materials, the scene) once the frame is drawn.
 
 `synthFrameFiles(frame, { name })` gives each frame's files as bytes, encoded
 with Node's zlib (no package needed; in a browser pass `deflate`, a
-zlib-format compressor):
+zlib-format compressor that gives the bytes at once). A browser's own
+compressor, `CompressionStream('deflate')`, answers with a promise: use
+`await synthFrameFilesAsync(frame, { name })` (and `encodePngAsync` for one
+image), which uses it when there is one, or takes a `deflate` that returns a
+promise. The same compressor gives the same bytes; another gives other bytes
+of the same picture:
 
 | File | Content |
 |---|---|

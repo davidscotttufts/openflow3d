@@ -12,7 +12,7 @@ import { FlowView } from '../src/three/index.js';
 import { maskFromRle, packDepthMm, rleArea } from '../src/synth/encode.js';
 import { cocoDataset, idOf, regionsFromIds } from '../src/synth/labels.js';
 import { renderIdPass } from '../src/synth/render.js';
-import { compressCoco, renderSynthFrame, synthFrameFiles } from '../src/synth/frame.js';
+import { compressCoco, renderSynthFrame, synthFrameFiles, synthFrameFilesAsync } from '../src/synth/frame.js';
 import type { RandomiseSpec } from '../src/synth/randomise.js';
 
 const W = 64;
@@ -246,6 +246,19 @@ describe('renderSynthFrame (ray-cast stub renderer)', () => {
     const c = synthFrameFiles(renderSynthFrame(view, { time: 40, seed: 6, frame: 2, randomise: full }));
     expect(same(c['frame-000002.png']!, a['frame-000002.png']!)).toBe(false);
     expect(same(c['frame-000002.json']!, a['frame-000002.json']!)).toBe(false);
+  });
+
+  it('synthFrameFilesAsync: the same files with a compressor that answers with a promise', async () => {
+    const { view } = makeView();
+    const frame = renderSynthFrame(view, { time: 40, seed: 5, frame: 2, randomise: full });
+    const zlib = (await import('node:zlib')) as typeof import('node:zlib');
+    const sync = (d: Uint8Array) => new Uint8Array(zlib.deflateSync(d, { level: 9 }));
+    const a = synthFrameFiles(frame);
+    const b = await synthFrameFilesAsync(frame, { deflate: async (d) => sync(d) });
+    expect(Object.keys(b)).toEqual(Object.keys(a));
+    for (const k of Object.keys(a)) expect(same(b[k]!, a[k]!), k).toBe(true);
+    expect(() => synthFrameFiles(frame, { deflate: (async (d: Uint8Array) => sync(d)) as never })).toThrow(/use encodePngAsync/);
+    await expect(synthFrameFilesAsync(frame, { nope: 1 } as never)).rejects.toThrow(/synthFrameFilesAsync/);
   });
 
   it('puts the view back as it was: camera, lights, materials, scene', () => {
