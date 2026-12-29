@@ -11271,6 +11271,8 @@
       "edit: () => void",
       "fit: () => void",
       "flush: () => void",
+      "look: (on: boolean) => void",
+      "looking: boolean",
       "mode: \"run\" | \"edit\"",
       "model: LayoutModel",
       "restart: () => boolean",
@@ -11288,6 +11290,8 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "onLook?: (on: boolean) => void",
+      "onViewDispose?: (view: EditorView) => void",
       "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
@@ -11317,6 +11321,8 @@
       "model?: LayoutModel",
       "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
       "onExport?: (json: string) => void",
+      "onLook?: (on: boolean) => void",
+      "onViewDispose?: (view: EditorView) => void",
       "parts?: { toolbar?: boolean; palette?: boolean; side?: boolean; }",
       "preview?: boolean",
       "scenario?: unknown",
@@ -11415,12 +11421,20 @@
       "webgpu: string"
     ],
     "xrSupport": [
-      "(xr?: XRSystemLike) => Promise<XRSupport>"
+      "(xr?: XRSystemLike) => Promise<XRSupport>",
+      "(xr: XRSystemLike | undefined, options: XRSupportOptions) => Promise<XRSupport>"
     ],
     "XRSupport": [
       "ar: boolean",
+      "code: XRSupportCode",
       "reason: string",
       "vr: boolean"
+    ],
+    "XRSupportCode": [
+      "\"no-webxr\" | \"insecure\" | \"no-device\" | \"bad-xr\""
+    ],
+    "XRSupportOptions": [
+      "strings?: Partial<XRStrings>"
     ],
     "XRSystemLike": [
       "isSessionSupported: (mode: \"immersive-vr\" | \"immersive-ar\") => Promise<boolean>",
@@ -15589,6 +15603,24 @@
       "[number, number, number]"
     ]
   },
+  "./kinematics/three": {
+    "armLinks": [
+      "(arm: KinematicArm | unknown, opts?: ArmLinksOptions) => ArmLinks"
+    ],
+    "ArmLinks": [
+      "new (arm: KinematicArm | unknown, opts?: ArmLinksOptions) => ArmLinks",
+      "arm: KinematicArm",
+      "dispose: () => void",
+      "object: Group<Object3DEventMap>",
+      "poseAt: (motion: Motion, t: number) => ArmLinks",
+      "setJoints: (q: readonly number[]) => ArmLinks"
+    ],
+    "ArmLinksOptions": [
+      "color?: number",
+      "jointColor?: number",
+      "radius?: number"
+    ]
+  },
   "./interop": {
     "AasConceptDescription": [
       "embeddedDataSpecifications?: { dataSpecification: AasReference; dataSpecificationContent: Record<string, unknown>; }[]",
@@ -16013,6 +16045,9 @@
     "PROJECT_FILE_FIELDS": [
       "readonly [\"kind\", \"path\", \"url\", \"title\", \"note\"]"
     ],
+    "PROJECT_FORMATS": [
+      "readonly [\"areas\", \"tracks\", \"arm\"]"
+    ],
     "PROJECT_KINDS": [
       "readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]"
     ],
@@ -16035,15 +16070,19 @@
       "stack?: string"
     ],
     "ProjectFile": [
+      "format?: \"areas\" | \"tracks\" | \"arm\"",
       "from: string",
       "kind: ProjectFileKind",
+      "node?: string",
       "note?: string",
       "path?: string",
       "title?: string",
       "url?: string"
     ],
     "ProjectFileEntry": [
+      "format?: \"areas\" | \"tracks\" | \"arm\"",
       "kind: \"models\" | \"operations\" | \"other\" | \"cinema\" | \"compose\" | \"timeline\" | \"cameras\" | \"rig\" | \"library\" | \"splat-alignment\"",
+      "node?: string",
       "note?: string",
       "path?: string",
       "title?: string",
@@ -16060,6 +16099,9 @@
     "projectFiles": [
       "(project: unknown) => ProjectFile[]"
     ],
+    "ProjectFormat": [
+      "\"areas\" | \"tracks\" | \"arm\""
+    ],
     "ProjectIssue": [
       "message: string",
       "path: string"
@@ -16069,7 +16111,7 @@
       "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
       "additionalProperties: false",
       "description: \"The files of one project: the scenario and its side files, each by a path relative to this file and a kind. Each file has its own format and schema; this one only names them. See docs/project.md.\"",
-      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 2048; }; readonly project: { readonly const: 1; readonly description: \"The manifest format version.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly description: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"What the project is, for people.\"; }; readonly scenario: { readonly description: \"The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly files: { readonly type: \"array\"; readonly maxItems: 1000; readonly description: \"The side files. A file is listed once.\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly oneOf: readonly [{ readonly required: readonly [\"path\"]; }, { readonly required: readonly [\"url\"]; }]; readonly properties: { readonly kind: { readonly enum: readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]; readonly description: \"What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\\\"other\\\", never checked).\"; }; readonly path: { readonly description: \"The file, relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly url: { readonly type: \"string\"; readonly maxLength: 2048; readonly pattern: \"^[Hh][Tt][Tt][Pp][Ss]?://[^\\\\s@/?#]+([/?#]\\\\S*)?$\"; readonly description: \"A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly note: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"A note for people. Nothing reads it.\"; }; }; }; }; }",
+      "properties: { readonly $schema: { readonly type: \"string\"; readonly maxLength: 2048; }; readonly project: { readonly const: 1; readonly description: \"The manifest format version.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly description: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"What the project is, for people.\"; }; readonly scenario: { readonly description: \"The scenario file (schema/scenario-v1.json), relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly files: { readonly type: \"array\"; readonly maxItems: 1000; readonly description: \"The side files. A file is listed once.\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"kind\"]; readonly additionalProperties: false; readonly oneOf: readonly [{ readonly required: readonly [\"path\"]; }, { readonly required: readonly [\"url\"]; }]; readonly properties: { readonly kind: { readonly enum: readonly [\"compose\", \"cinema\", \"timeline\", \"operations\", \"cameras\", \"models\", \"rig\", \"library\", \"splat-alignment\", \"other\"]; readonly description: \"What the file is: a compose site or fragment, a cinema script, a timeline, an operations file, a cameras file, a models.json, a rig, an equipment library (a record or a list of records), a splat alignment, or anything else (\\\"other\\\", never checked).\"; }; readonly path: { readonly description: \"The file, relative to the folder this file is in, with \\\"/\\\" between folders. It may not leave that folder.\"; readonly type: string; readonly minLength: number; readonly maxLength: 1024; readonly pattern: string; }; readonly url: { readonly type: \"string\"; readonly maxLength: 2048; readonly pattern: \"^[Hh][Tt][Tt][Pp][Ss]?://[^\\\\s@/?#]+([/?#]\\\\S*)?$\"; readonly description: \"A file kept somewhere else: an http or https URL with no user name or password in it. It is listed and never fetched.\"; }; readonly title: { readonly description: \"A short name to show.\"; readonly type: string; readonly maxLength: 200; }; readonly note: { readonly type: \"string\"; readonly maxLength: 10000; readonly description: \"A note for people. Nothing reads it.\"; }; readonly format: { readonly enum: readonly [\"areas\", \"tracks\", \"arm\"]; readonly description: \"For kind \\\"other\\\": a format the engine checks: areas, a tracks recording or a robot arm file.\"; }; readonly node: { readonly type: \"string\"; readonly minLength: 1; readonly maxLength: 200; readonly description: \"The scenario node the file is for, such as the equipment a rig or an arm belongs to.\"; }; }; }; }; }",
       "required: readonly [\"project\", \"scenario\"]",
       "title: \"openflow3d project manifest\"",
       "type: \"object\""
@@ -16325,11 +16367,21 @@
     "applyRig": [
       "(root: Object3D, pose: Pick<RigPose, \"joints\">) => string[]"
     ],
+    "applyRigInstance": [
+      "(template: Object3D, pose: Pick<RigPose, \"joints\">, parts: readonly RigInstancedPart[], index: number, matrix?: Matrix4) => string[]"
+    ],
+    "instancedParts": [
+      "(template: Object3D, count: number) => RigInstancedPart[]"
+    ],
     "partPaths": [
       "(root: Object3D) => string[][]"
     ],
     "restoreRig": [
       "(root: Object3D) => void"
+    ],
+    "RigInstancedPart": [
+      "mesh: InstancedMesh<BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>, Material<MaterialEventMap> | Material<MaterialEventMap>[], Object3DEventMap>",
+      "node: Object3D<Object3DEventMap>"
     ]
   },
   "./compose": {

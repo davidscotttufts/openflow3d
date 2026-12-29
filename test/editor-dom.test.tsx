@@ -362,6 +362,40 @@ describe('layout editor in a page', () => {
     expect(host.querySelector('.of3d-ed')!.hasAttribute('data-look')).toBe(false);
   });
 
+  it('3D look from the host: look(on), looking and onLook, the same as the V key', () => {
+    const { made, createView } = fakeViews();
+    const seen: boolean[] = [];
+    const e = mount({ createView, preview: true, onLook: (on) => seen.push(on) });
+    expect(e.looking).toBe(false);
+    e.look(true);
+    expect(e.looking).toBe(true);
+    expect(made[0]!.modes.at(-1)).toBe('orbit');
+    expect(q('.of3d-ed').hasAttribute('data-look')).toBe(true);
+    e.look(true); // already on: nothing more
+    key('v');
+    expect(e.looking).toBe(false);
+    e.look(true);
+    expect(e.run()).toBe(true); // Run ends the look, and says so
+    expect(e.looking).toBe(false);
+    e.look(true); // not while running
+    expect(e.looking).toBe(false);
+    expect(seen).toEqual([true, false, true, false]);
+  });
+
+  it('onViewDispose: called with each view before it is freed, while it still works', () => {
+    const { made, createView } = fakeViews();
+    const before: { live: boolean; index: number }[] = [];
+    const e = mount({ createView, preview: true, onViewDispose: (v) => before.push({ live: !made.find((r) => r.view === v)!.disposed, index: made.findIndex((r) => r.view === v) }) });
+    expect(made.length).toBe(1);
+    e.run(); // the preview goes, the run's view comes
+    e.restart();
+    e.edit();
+    e.dispose();
+    expect(before.map((b) => b.index)).toEqual(made.map((_, i) => i));
+    expect(before.every((b) => b.live)).toBe(true);
+    expect(made.every((r) => r.disposed)).toBe(true);
+  });
+
   it('3D look needs the 3D view under the plan', () => {
     mount({ preview: false });
     const look = byText('3D look') as HTMLButtonElement;

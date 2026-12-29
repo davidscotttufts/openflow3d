@@ -1,7 +1,7 @@
 // The checks of a project manifest. It names files; it never opens one.
 import { closest } from '../assets/slots.js';
 import { projectPath, projectUrl } from './path.js';
-import { PROJECT_FIELDS, PROJECT_FILE_FIELDS, PROJECT_KINDS, PROJECT_LIMITS, type Project, type ProjectFile, type ProjectIssue, type ProjectKind } from './spec.js';
+import { PROJECT_FIELDS, PROJECT_FILE_FIELDS, PROJECT_FORMATS, PROJECT_KINDS, PROJECT_LIMITS, type Project, type ProjectFile, type ProjectIssue, type ProjectKind } from './spec.js';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -13,6 +13,8 @@ const show = (v: unknown): string => {
   return s;
 };
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** The fields of a `files` entry: `PROJECT_FILE_FIELDS` (as released) and the ones added since. */
+const FILE_FIELDS = [...PROJECT_FILE_FIELDS, 'format', 'node'];
 
 /**
  * Every problem with a project manifest, each with the path to the field
@@ -72,13 +74,18 @@ export function validateProject(json: unknown): ProjectIssue[] {
       json.files.forEach((f: unknown, i: number) => {
         const at = `files[${i}]`;
         if (!isObj(f)) return err(at, `must be an object { kind, path }, got ${what(f)}`);
-        unknown(f, PROJECT_FILE_FIELDS, at);
+        unknown(f, FILE_FIELDS, at);
         if (typeof f.kind !== 'string' || !(PROJECT_KINDS as readonly string[]).includes(f.kind)) {
           const near = typeof f.kind === 'string' ? closest(f.kind, [...PROJECT_KINDS]) : null;
           err(`${at}.kind`, f.kind === 'scenario' ? 'the scenario is named by "scenario", not in files' : `must be one of ${PROJECT_KINDS.join(', ')}${near ? ` (did you mean "${near}"?)` : ''}, got ${typeof f.kind === 'string' ? JSON.stringify(f.kind.slice(0, 40)) : what(f.kind)}`);
         }
         text(f.title, `${at}.title`, L.maxTitle);
         text(f.note, `${at}.note`, L.maxText);
+        if (f.format !== undefined) {
+          if (f.kind !== 'other') err(`${at}.format`, `is for kind "other" only (a file of kind ${JSON.stringify(String(f.kind).slice(0, 40))} has its own format)`);
+          else if (!(PROJECT_FORMATS as readonly unknown[]).includes(f.format)) err(`${at}.format`, `must be one of ${PROJECT_FORMATS.join(', ')}, got ${typeof f.format === 'string' ? JSON.stringify(f.format.slice(0, 40)) : what(f.format)}`);
+        }
+        if (f.node !== undefined && !(typeof f.node === 'string' && f.node.length > 0 && f.node.length <= L.maxTitle)) err(`${at}.node`, `must be a node id (1 to ${L.maxTitle} characters), got ${what(f.node)}`);
         if (f.path !== undefined && f.url !== undefined) err(at, 'has both "path" and "url": give one');
         else if (f.path === undefined && f.url === undefined) err(at, 'needs a "path" (a file in the project) or a "url"');
         else if (f.path !== undefined) {
@@ -130,6 +137,8 @@ export function projectFiles(project: unknown): ProjectFile[] {
       ...(f.path !== undefined ? { path: projectPath(f.path) } : { url: f.url }),
       ...(f.title !== undefined && { title: f.title }),
       ...(f.note !== undefined && { note: f.note }),
+      ...(f.format !== undefined && { format: f.format }),
+      ...(f.node !== undefined && { node: f.node }),
       from: `files[${i}]`,
     });
   });
