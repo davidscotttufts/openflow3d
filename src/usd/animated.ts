@@ -56,7 +56,8 @@ export interface AnimatedUsdOptions {
    * prim carries its type, its place in the node list and its spec as JSON (`openflow3d:type`,
    * `openflow3d:order`, `openflow3d:spec`), nodes with nothing to draw get a `Scope` under `/World/Logic`, and
    * the rest of the scenario is in `customLayerData.openflow3dScenario`. The source must be a scenario or a Timeline
-   * from `scenarioTimeline`. Default false:
+   * from `scenarioTimeline`, or from `operationsTimeline` (`openflow3d/operations`), whose operations file goes
+   * into `customLayerData.openflow3dOperations` beside it, so `importUsd` gives both back. Default false:
    * the stage holds shapes and node ids, not the model's figures.
    */
   scenario?: boolean;
@@ -437,6 +438,8 @@ interface Run {
   info: Map<string, { order: number; type: string; at?: [number, number, number]; json?: string }> | null;
   /** The scenario without its nodes, as JSON (`scenario: true`). */
   rest: string | null;
+  /** The operations file of an `operationsTimeline`, as JSON (`scenario: true`). */
+  ops?: string;
 }
 
 /** Sample one visual on frame k: every mesh, and every instance of an instanced mesh, in world space. */
@@ -545,7 +548,7 @@ function sample(where: string, source: AnimatedUsdSource, opts: AnimatedUsdOptio
   const run: Run = { s, budget, keep, protos: new Prototypes(s.fmt, budget), still: [], moving: [], loads: new Map(), loadProto: -1, times: [], stateLog: null, info: null, rest: null };
   // The scenario: the source, or the one a Timeline from scenarioTimeline was built from (checked there either way).
   type Spec = { nodes: (Record<string, unknown> & { id: string; type: string })[] };
-  const ctx = source instanceof Timeline ? (tl.context as { spec?: unknown } | undefined) : undefined;
+  const ctx = source instanceof Timeline ? (tl.context as { spec?: unknown; operations?: unknown } | undefined) : undefined;
   const spec = source instanceof Timeline ? (ctx && typeof ctx === 'object' && ctx.spec && Array.isArray((ctx.spec as Spec).nodes) ? (ctx.spec as Spec) : null) : (source as Spec);
   if (!spec && s.scenario) throw new TypeError(`${where}: scenario: true needs the scenario: give the scenario itself, or a Timeline from scenarioTimeline`);
   if (spec) {
@@ -555,6 +558,7 @@ function sample(where: string, source: AnimatedUsdSource, opts: AnimatedUsdOptio
     if (s.scenario) {
       run.rest = JSON.stringify(rest);
       budget.add(run.rest.length * 1.1 + 64);
+      if (ctx?.operations && typeof ctx.operations === 'object') budget.add((run.ops = JSON.stringify(ctx.operations)).length * 1.1 + 64);
     }
   }
   const wantParts = s.kinds.has('layout') || s.kinds.has('equipment');
@@ -771,6 +775,7 @@ function stageText(run: Run): { parts: string[]; loads: number; moving: number; 
     `        double simulationStart = ${run.times[0]}\n` +
     `        double simulationEnd = ${run.times[last]}\n` +
     (run.rest !== null ? `        string openflow3dScenario = ${json(run.rest)}\n` : '') +
+    (run.ops ? `        string openflow3dOperations = ${json(run.ops)}\n` : '') +
     '    }\n' +
     '    defaultPrim = "World"\n' +
     `    doc = "Simulation time of time code k: simulationStart + k / timeCodesPerSecond seconds"\n` +

@@ -16,6 +16,7 @@ export { forecastTrucks, forecastTrucksAsync, forecastTrucksSteps, type Forecast
 export { applyChanges, tryChanges, tryChangesAsync, tryChangesSteps, type Change, type ChangeResult, type Plan, type TryChangesOptions, type TryChangesResult } from './try-changes.js';
 export { delayImpact, delayImpactAsync, delayImpactSteps, delayTimelines, type BeforeAfter, type DelayFix, type DelayImpact, type DelayImpactOptions, type DelayOptions, type DelayTimelinesOptions, type DelayedTruck, type DepartureImpact, type DoorImpact, type DoorWait, type KnockOn, type OrderSlip, type OrdersImpact, type TeamImpact } from './delay-impact.js';
 export { whyLate, type LateCause, type LateFix, type LateStep, type LateTruck, type HeldUp, type WhyLate, type WhyLateOptions } from './why-late.js';
+export { explainBottleneck, type BottleneckExplanation, type ExplainBottleneckOptions } from './explain.js';
 export { findProblems, type Problem, type ProblemKind, type Problems, type FindProblemsOptions } from './find-problems.js';
 export { maintenanceCalendar, type MaintenanceCalendar, type MaintenanceCalendarOptions, type MaintenanceDay, type MaintenanceHour, type MaintenanceJob, type MaintenanceOut } from './maintenance.js';
 export { doorStates, truckStates, type DoorState, type DoorStatus, type TruckState } from './site-state.js';

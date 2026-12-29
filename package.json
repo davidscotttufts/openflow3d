@@ -404,8 +404,8 @@
     "@types/three": "^0.187.0",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
-    "fast-check": "^4.11.1",
-    "jsdom": "^29.1.1",
+    "fast-check": "^5.0.1",
+    "jsdom": "^31.3.0",
     "koffi": "3.5.1",
     "marked": "^15.0.12",
     "node-opcua": "2.198.5",
@@ -416,7 +416,7 @@
     "three-mesh-bvh": "0.9.18",
     "tsx": "^4.23.17",
     "typescript": "^5.6.0",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "web-ifc": "0.0.79"
   },
   "peerDependencies": {

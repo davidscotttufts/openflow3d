@@ -3,7 +3,7 @@
 // and the operations file's orders drawn at a `rate`. Only copies are changed.
 import type { Dist } from '../core/dist.js';
 import { RateProfile } from '../core/demand.js';
-import type { OperationsSpec } from '../operations/spec.js';
+import type { AppointmentSpec, OperationsSpec } from '../operations/spec.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 
 /** One thing that makes work arrive, and what it offers per hour as it is. */
@@ -153,4 +153,48 @@ export function volumeFactors(gens: readonly DemandGenerator[], volume: number, 
     for (const g of list) out.set(g.id, (mix[key]! * volume) / base);
   }
   return out;
+}
+
+/** Booked trucks (at docks and yards) and listed orders in an operations file: demand no volume is set for. */
+export function bookingsOf(ops: OperationsSpec | undefined): { trucks: number; orders: number } {
+  let trucks = 0;
+  for (const d of Object.values(ops?.docks ?? {})) trucks += d.appointments?.length ?? 0;
+  for (const y of ops?.yards ?? []) trucks += y.appointments?.length ?? 0;
+  return { trucks, orders: (ops?.orders ?? []).reduce((n, o) => n + (o.list?.length ?? 0), 0) };
+}
+
+/**
+ * A copy of the operations with each list of booked trucks and of listed orders `k` times as long (rounded, at least
+ * one): picked evenly, so above 1 some come twice, as "<name>~2" at the same time, and below 1 some are left out. Every
+ * truck keeps the name it had; a listed order whose truck is left out goes on the first that can take it. @internal
+ */
+export function scaleBookings(ops: OperationsSpec, k: number): OperationsSpec {
+  const pick = <T>(list: T[], named: (x: T, j: number, c: number) => T): T[] => {
+    const seen: number[] = [];
+    return Array.from({ length: Math.max(1, Math.round(list.length * k)) }, (_, i) => {
+      const j = Math.min(list.length - 1, Math.floor(i / k));
+      seen[j] = (seen[j] ?? 0) + 1;
+      return named(list[j]!, j, seen[j]!);
+    });
+  };
+  const kept = new Set<string>();
+  const trucks = (list: AppointmentSpec[] | undefined, owner: string) =>
+    list?.length
+      ? pick(list, (a, j, c) => {
+          const id = `${a.id ?? `${owner}/${j + 1}`}${c > 1 ? `~${c}` : ''}`;
+          kept.add(id);
+          return { ...a, id };
+        })
+      : list;
+  const docks = ops.docks && Object.fromEntries(Object.entries(ops.docks).map(([d, o]) => [d, o.appointments ? { ...o, appointments: trucks(o.appointments, d) } : o]));
+  const yards = ops.yards?.map((y) => (y.appointments ? { ...y, appointments: trucks(y.appointments, y.id) } : y));
+  const orders = ops.orders?.map((o) =>
+    o.list?.length
+      ? {
+          ...o,
+          list: pick(o.list, ({ truck, ...l }, j, c) => ({ ...l, id: `${l.id ?? j + 1}${c > 1 ? `~${c}` : ''}`, ...(truck !== undefined && kept.has(truck) && { truck }) })),
+        }
+      : o,
+  );
+  return { ...ops, ...(docks && { docks }), ...(yards && { yards }), ...(orders && { orders }) };
 }

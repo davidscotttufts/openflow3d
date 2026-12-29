@@ -4,7 +4,7 @@
 // before.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   DEFAULT_DELIVERY_TIMING,
   DEFAULT_SUPPORT_FRACTION,
@@ -253,8 +253,8 @@ describe('property: checkStacking agrees with the plain count on random invented
     return { version: 1, stops: S, pallets: [{ id: 'P1', size: [1.2, 0.8], maxHeight: 3 }, { id: 'P2', size: [1.2, 0.8], maxHeight: 3 }], cases, trailer: { compartments: [{ id: 'main', rows: [['P1', 'P2']] }] } };
   };
 
-  it('loads, support, rests-on and findings match, loaded and after every stop', () => {
-    fc.assert(
+  it('loads, support, rests-on and findings match, loaded and after every stop', async () => {
+    await fc.assert(
       fc.property(fc.array(caseArb, { minLength: 1, maxLength: 30 }), fc.constantFrom<StackingRules>({}, { maxHeight: 1, maxWeight: 60, supportFraction: 0.8 }, { supportFraction: 0.3, supportTolerance: 0.004 }), (specs, rules) => {
         const p = build(specs);
         if (!p.cases.length) return;
