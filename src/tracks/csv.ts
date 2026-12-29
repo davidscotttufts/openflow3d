@@ -66,7 +66,8 @@ function split(line: string, sep: string): string[] {
  * Read a table of positions into a recording (`{ tracks: 1, points }`).
  * The header names the columns, in any order and case: time (`time`, `t`,
  * `timestamp`: seconds, or ISO 8601 date-times, which count from the earliest
- * row), tag (`tag`, `id`, `name`), `x`, `y` (across the floor) and optionally
+ * row; a date-time with no offset such as `Z` or `+02:00` is read as UTC, so
+ * the result does not depend on the machine's time zone), tag (`tag`, `id`, `name`), `x`, `y` (across the floor) and optionally
  * `z` (height). Each tag's positions are put in time order. A row with a
  * missing or unreadable value is left out and counted.
  *
@@ -76,12 +77,16 @@ function split(line: string, sep: string): string[] {
  */
 export function readTracksCsv(text: string, opts: ReadTracksCsvOptions = {}): TracksCsvResult {
   if (typeof text !== 'string') throw new TypeError('readTracksCsv: text must be a string');
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('readTracksCsv: options must be an object { unit?, origin?, mirror?, name?, source?, maxRows? }');
   assertKnownKeys(opts, ['unit', 'origin', 'mirror', 'name', 'source', 'maxRows'], 'readTracksCsv');
   const k = typeof opts.unit === 'number' ? opts.unit : UNITS[opts.unit ?? 'm'];
   if (!(typeof k === 'number' && k > 0 && Number.isFinite(k))) throw new RangeError(`readTracksCsv: unit must be "m", "cm", "mm", "ft" or metres per unit above 0, got ${JSON.stringify(opts.unit)}`);
-  const [ox, oz] = opts.origin ?? [0, 0];
-  if (!(Number.isFinite(ox) && Number.isFinite(oz))) throw new RangeError('readTracksCsv: origin must be [x, z], finite metres');
+  const origin: unknown = opts.origin ?? [0, 0];
+  if (!(Array.isArray(origin) && origin.length === 2 && origin.every((v) => typeof v === 'number' && Number.isFinite(v))))
+    throw new RangeError(`readTracksCsv: origin must be [x, z], two finite numbers in metres, got ${JSON.stringify(opts.origin)}`);
+  const [ox, oz] = origin as [number, number];
   const maxRows = opts.maxRows ?? 1_000_000;
+  if (!(typeof maxRows === 'number' && Number.isInteger(maxRows) && maxRows >= 0)) throw new RangeError(`readTracksCsv: maxRows must be a whole number, 0 or more, got ${JSON.stringify(opts.maxRows)}`);
   const lines = text.replace(/^﻿/, '').split(/\r?\n/);
   const head = lines.findIndex((l) => l.trim() !== '');
   if (head < 0) throw new Error('readTracksCsv: the table is empty; it needs a header such as time,tag,x,y');
@@ -121,7 +126,9 @@ export function readTracksCsv(text: string, opts: ReadTracksCsvOptions = {}): Tr
     let t = num(tv);
     let date = false;
     if (!Number.isFinite(t) && /^\d{4}-\d\d-\d\d[T ]\d/.test(tv)) {
-      t = Date.parse(tv.replace(' ', 'T')) / 1000;
+      // A date-time with no offset (Z, +02:00, -0500) is UTC, so the result does not depend on the machine's time zone.
+      const iso = tv.replace(' ', 'T');
+      t = Date.parse(/(?:Z|[+-]\d\d(?::?\d\d)?)$/i.test(iso) ? iso : `${iso}Z`) / 1000;
       date = true;
     }
     const x = num(f[col.x]);
@@ -142,14 +149,19 @@ export function readTracksCsv(text: string, opts: ReadTracksCsvOptions = {}): Tr
   if (anyDate && anyNumber) throw new Error('readTracksCsv: the time column mixes seconds and date-times; use one or the other');
   let t0 = anyDate ? Infinity : 0;
   if (anyDate) for (const r of rows) t0 = Math.min(t0, r.t);
-  const points: Record<string, TrackPoint[]> = {};
+  // A Map, so a tag such as "__proto__", "constructor" or "toString" is a tag like any other.
+  const byTag = new Map<string, TrackPoint[]>();
   for (const r of rows) {
     const p: TrackPoint = [Math.round((r.t - t0) * 1e6) / 1e6, r.x, r.z];
     if (r.y !== undefined) p.push(r.y);
-    (points[r.tag] ??= []).push(p);
+    let list = byTag.get(r.tag);
+    if (!list) byTag.set(r.tag, (list = []));
+    list.push(p);
   }
   // A stable sort: positions with the same time keep the table's order.
-  for (const list of Object.values(points)) list.sort((a, b) => a[0] - b[0]);
+  for (const list of byTag.values()) list.sort((a, b) => a[0] - b[0]);
+  // Object.fromEntries defines each tag as an own property (a "__proto__" tag too).
+  const points: Record<string, TrackPoint[]> = Object.fromEntries(byTag);
   const recording: TracksRecording = { tracks: 1, ...(opts.name && { name: opts.name }), ...(opts.source && { source: opts.source }), points };
   return { recording, rows: rows.length, skipped, problems };
 }

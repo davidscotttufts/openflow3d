@@ -54,20 +54,20 @@ export const defaultXRStrings: XRStrings = {
 };
 
 /** The default strings with `given` over them, checked. */
-export function resolveXRStrings(given: Partial<XRStrings> | undefined): XRStrings {
+export function resolveXRStrings(given: Partial<XRStrings> | undefined, who = 'enterXR'): XRStrings {
   if (given === undefined || given === null) return defaultXRStrings;
-  if (typeof given !== 'object' || Array.isArray(given)) throw new TypeError(`enterXR: strings must be an object of texts, got ${typeof given}`);
+  if (typeof given !== 'object' || Array.isArray(given)) throw new TypeError(`${who}: strings must be an object of texts, got ${typeof given}`);
   const out: Record<string, unknown> = { ...defaultXRStrings };
   for (const [k, v] of Object.entries(given)) {
     if (v === undefined) continue;
-    if (!Object.hasOwn(defaultXRStrings, k)) throw new RangeError(`enterXR: strings.${k} is not a text this module shows (texts: ${Object.keys(defaultXRStrings).join(', ')})`);
+    if (!Object.hasOwn(defaultXRStrings, k)) throw new RangeError(`${who}: strings.${k} is not a text this module shows (texts: ${Object.keys(defaultXRStrings).join(', ')})`);
     const want = typeof (defaultXRStrings as unknown as Record<string, unknown>)[k];
-    if (typeof v !== want) throw new TypeError(`enterXR: strings.${k} must be a ${want}, got ${typeof v}`);
+    if (typeof v !== want) throw new TypeError(`${who}: strings.${k} must be a ${want}, got ${typeof v}`);
     if (k === 'menu') {
       const menu: Record<string, unknown> = { ...defaultXRStrings.menu };
       for (const [a, label] of Object.entries(v as object)) {
-        if (!Object.hasOwn(defaultXRStrings.menu, a)) throw new RangeError(`enterXR: strings.menu.${a} is not a menu button (buttons: ${Object.keys(defaultXRStrings.menu).join(', ')})`);
-        if (typeof label !== 'string') throw new TypeError(`enterXR: strings.menu.${a} must be a string, got ${typeof label}`);
+        if (!Object.hasOwn(defaultXRStrings.menu, a)) throw new RangeError(`${who}: strings.menu.${a} is not a menu button (buttons: ${Object.keys(defaultXRStrings.menu).join(', ')})`);
+        if (typeof label !== 'string') throw new TypeError(`${who}: strings.menu.${a} must be a string, got ${typeof label}`);
         menu[a] = label;
       }
       out.menu = menu;

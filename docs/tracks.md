@@ -31,7 +31,9 @@ the same format, so planned and real sit side by side.
 - **Tables:** `readTracksCsv` reads a location system's CSV export (time, tag,
   x, y and an optional z; commas, semicolons or tabs) into a recording, in
   metres, centimetres, millimetres or feet, moved to an origin and turned over
-  if its y runs the other way, and counts the rows it left out.
+  if its y runs the other way, and counts the rows it left out. A date-time
+  with no offset (no `Z` or `+02:00`) is read as UTC, so the same file gives
+  the same times on any machine.
 - **Planned against real:** `recordSimTracks` records a simulation's people and
   vehicles, `simPositions` says where each is now, and `compareMovement` sets
   the two side by side.

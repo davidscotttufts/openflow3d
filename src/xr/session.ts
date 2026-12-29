@@ -171,7 +171,7 @@ export async function xrSupport(xr?: XRSystemLike, options: XRSupportOptions = {
   try {
     if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('xrSupport: options must be an object { strings }');
     warnUnknownKeys((m) => console.warn(m), 'xrSupport', options, ['strings']);
-    s = resolveXRStrings(options.strings);
+    s = resolveXRStrings(options.strings, 'xrSupport');
     sys = system(xr, 'xrSupport');
   } catch (e) {
     return { vr: false, ar: false, reason: (e as Error).message, code: 'bad-xr' };

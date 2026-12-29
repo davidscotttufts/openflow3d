@@ -193,7 +193,7 @@ Booked trucks and listed orders of the operations file have no rate, so they are
 default they stay as they are at every volume. When the file has any, `metadata.bookings` counts them
 (`{ trucks, orders, scaled }`) and an assumption says so. `scaleBookings: true` scales them too, by the volume over
 the demand's own: each list is picked evenly to that length (at least one), so above 1 some come twice (named
-`<name>~2`, at the same time) and below 1 some are left out; an order whose truck is left out goes on the first that
+`<name>~2`, at the same time, or `~3` and on when that name is taken) and below 1 some are left out; an order whose truck is left out goes on the first that
 can take it. `planCapacity` takes the option as well.
 
 Runs are deterministic: the same site and options give the same curve, in this
