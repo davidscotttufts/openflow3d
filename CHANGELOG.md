@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **FlowView frees its instanced meshes' GPU buffers** (a leak fix; no API change). `dispose()`, `setModels` and every rebuild (`setNodeDrawing` on a batched node) freed geometries and materials but not the `instanceMatrix` and `instanceColor` buffers of the view's InstancedMeshes, so they stayed on the GPU: 55 WebGL buffers per view of examples/scenarios/distribution-centre.json made and disposed on a shared renderer (43 with `batch: false`), and 108 per `setModels(models)` and `setModels(null)`. Now none stay; the model library's geometries and materials are still left to its owner, and `dispose()` twice is harmless. `test/view-gpu-leak.test.ts` counts with a real WebGLRenderer over a fake WebGL context (`test/helpers/fake-webgl.ts`).
+
 - Size budget: `openwop-viewer.js` 309.5 → 314.5 KiB for the storage-aisle fixes (measured 309.6 plus about 1.5%), approved by the maintainer (one-time, 2026-12-29).
 
 - **Fixes from a grading of 1.6** (no API changes; every example and cookbook output is byte for byte the same; `test/grading-161.test.ts`):
