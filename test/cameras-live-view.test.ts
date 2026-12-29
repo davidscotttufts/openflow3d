@@ -145,7 +145,8 @@ describe('the switch in a camera view', () => {
     lv.setMode('split');
     lv.setSplit(0.25);
     expect(video.style.opacity).toBe('1');
-    expect(video.style.clipPath).toBe('inset(0 75.00% 0 0)');
+    // jsdom 31 serializes the value as a browser does (inset(0px 75% 0px 0px)); older jsdom kept it as set.
+    expect(video.style.clipPath).toMatch(/^inset\(0(px)? 75(\.00)?% 0(px)? 0(px)?\)$/);
     expect(q(container, '.of3d-cam-split').hidden).toBe(false);
     expect(q(container, '.of3d-cam-split').style.left).toBe(`${Math.round(r.left + r.width * 0.25) - 1}px`);
     lv.setMode('simulation');
