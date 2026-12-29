@@ -109,6 +109,13 @@ which would narrow the interval falsely). An option these functions don't take
 (`budjet`, `objectiv`), or a variable key other than `name`, `path`, `type`,
 `min`, `max` and `choices` (`mni`), is an error naming it, not a silent default.
 
+**Warm-up.** `warmup: 600` leaves the first 600 seconds of each run out of
+the figures, as in `compareScenarios`: the scenario's KPIs cover (warmup,
+duration], so a candidate is judged on the system once it is working, not on
+its empty start. The runs themselves are the same. It must be less than the
+duration; `evaluateBatch`, `optimize`, `surrogateSearch`, `sweepSite` and
+`optimizeSite` all take it. Default 0.
+
 ## The built-in optimiser
 
 `optimize(scenario, vars, { objective, seeds, budget })` searches with

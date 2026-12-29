@@ -4376,7 +4376,8 @@
       "level?: number",
       "maximize?: boolean",
       "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
-      "seeds?: number[]"
+      "seeds?: number[]",
+      "warmup?: number"
     ],
     "Evaluation": [
       "kpis: Record<string, Summary>",
@@ -4478,7 +4479,8 @@
       "seed?: number",
       "seeds?: number[]",
       "sigma?: number",
-      "start?: number[]"
+      "start?: number[]",
+      "warmup?: number"
     ],
     "OptimizeResult": [
       "best: Evaluation",
@@ -4713,7 +4715,8 @@
       "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
       "screen?: number",
       "seed?: number",
-      "seeds?: number[]"
+      "seeds?: number[]",
+      "warmup?: number"
     ],
     "SurrogateSearchResult": [
       "best: Evaluation",
@@ -14970,6 +14973,9 @@
     ],
     "runCurveJob": [
       "(job: CurveJob) => CurveSample"
+    ],
+    "scaleDemand": [
+      "(scenario: ScenarioSpec, ops: OperationsSpec | undefined, gens: readonly DemandGenerator[], factor: ReadonlyMap<string, number>) => { scenario: ScenarioSpec; operations: OperationsSpec | undefined; }"
     ],
     "ShiftPattern": [
       "name: string",

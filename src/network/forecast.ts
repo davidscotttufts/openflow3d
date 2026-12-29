@@ -7,7 +7,7 @@ import type { OperationsSpec } from '../operations/spec.js';
 import { scenarioDigest } from '../scenario/fingerprint.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type CapacityCurveOptions, type CapacityCurveResult, type CurveSite, capacityCurve, siteOf } from './curve.js';
-import { demandGenerators, scaleDemand, volumeFactors } from './demand.js';
+import { demandGenerators, scaleGenerators, volumeFactors } from './demand.js';
 import { type CapacityCurveFile, type CapacityRow, capacityCurveFile } from './format.js';
 
 /** One period of a forecast. */
@@ -205,7 +205,7 @@ export function forecastArrivals(site: CurveSite, period: ForecastPeriod, opts: 
   for (const id of opts.demand ?? []) if (!all.some((g) => g.id === id)) throw new Error(`${who}: demand "${id}" is no demand generator (they are: ${all.map((g) => g.id).join(', ') || 'none'})`);
   const gens = all.filter((g) => !opts.demand || opts.demand.includes(g.id));
   if (!gens.length || !gens.every((g) => g.baseline > 0)) throw new Error(`${who}: the site has no demand to set (a source with a rate or interval, or orders with a rate, that offers some)`);
-  return scaleDemand(scenario, operations, gens, volumeFactors(gens, perHour(period), period.mix, `${who}: period "${period.period}"`));
+  return scaleGenerators(scenario, operations, gens, volumeFactors(gens, perHour(period), period.mix, `${who}: period "${period.period}"`));
 }
 
 /** The plan for one period. */

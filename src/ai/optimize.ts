@@ -4,8 +4,9 @@ import { Rng } from '../core/rng.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { type Summary, summaryOf } from '../scenario/replicate.js';
-import { checkLevel, checkSeeds } from '../scenario/options.js';
+import { checkLevel, checkSeeds, checkWarmup } from '../scenario/options.js';
 import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
+import { runMeasured } from '../scenario/warmup.js';
 
 /** Something in a scenario an optimiser may change. */
 export interface DecisionVariable {
@@ -109,7 +110,7 @@ export function decodeValue(v: DecisionVariable, x: number): unknown {
 
 const VARIABLE_KEYS = ['name', 'path', 'type', 'min', 'max', 'choices'];
 /** The options of `evaluateBatch`, `optimize` (with `CmaEs`) and `surrogateSearch`: a misspelt one is an error, not a silent default. */
-export const EVALUATE_KEYS = ['seeds', 'duration', 'objective', 'maximize', 'level'];
+export const EVALUATE_KEYS = ['seeds', 'duration', 'objective', 'maximize', 'level', 'warmup'];
 const CMA_KEYS = ['seed', 'popSize', 'sigma', 'start'];
 
 /** Check a variable's shape: a safe name and path, and bounds or choices that make sense. */
@@ -211,6 +212,13 @@ export interface EvaluateOptions {
   /** Seconds per run. Default: the scenario's duration, else 3600. */
   duration?: number;
   /**
+   * Seconds at the start of each run that are not measured: the scenario's
+   * KPIs cover (warmup, duration], as in `compareScenarios`, so a candidate
+   * is judged on the system once it is working, not on its empty start. The
+   * runs are the same either way. Default 0.
+   */
+  warmup?: number;
+  /**
    * What to minimise: a KPI name, or a function of the KPI values and the
    * candidate's variable values (by name). Default: the first KPI.
    */
@@ -240,14 +248,14 @@ export interface Evaluation {
  * One run of a candidate: its KPIs by name.
  * @internal
  */
-export type RunCandidate = (spec: unknown, seed: number, duration?: number) => { kpis: Record<string, number> };
+export type RunCandidate = (spec: unknown, seed: number, duration?: number, warmup?: number) => { kpis: Record<string, number> };
 
-function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record<string, number> } {
+function runOnce(spec: unknown, seed: number, duration?: number, warmup = 0): { kpis: Record<string, number> } {
   const s = assertScenario(spec);
   const sim = new Simulation({ seed, dt: s.dt, streams: s.streams });
   const built: BuiltScenario = buildScenario(sim, s);
-  sim.run(duration ?? s.duration ?? 3600);
-  return { kpis: Object.fromEntries(built.kpis.map((k: KpiDef) => [k.name, k.value(sim)])) };
+  const values = runMeasured(sim, built, built.kpis, duration ?? s.duration ?? 3600, warmup);
+  return { kpis: Object.fromEntries(built.kpis.map((k: KpiDef, i) => [k.name, values[i]!])) };
 }
 
 /**
@@ -277,6 +285,7 @@ export function evaluateWith(run: RunCandidate, scenario: unknown, vars: readonl
   if (opts.maximize != null && typeof opts.maximize !== 'boolean') throw new Error(`evaluateBatch: maximize must be true or false (got ${JSON.stringify(opts.maximize) ?? String(opts.maximize)})`);
   if (!Array.isArray(candidates)) throw new Error('evaluateBatch: candidates must be a list');
   if (opts.duration != null && !(typeof opts.duration === 'number' && opts.duration > 0 && opts.duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`evaluateBatch: duration must be a number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.duration)})`);
+  checkWarmup(opts.warmup, opts.duration ?? undefined, 'evaluateBatch');
   return candidates.map((c, ci) => {
     let applied: { spec: unknown; values: Record<string, unknown> };
     try {
@@ -285,7 +294,7 @@ export function evaluateWith(run: RunCandidate, scenario: unknown, vars: readonl
       throw new Error(`evaluateBatch: candidates[${ci}]: ${e instanceof Error ? e.message.replace(/^applyVariables: /, '') : String(e)}`);
     }
     const { spec, values } = applied;
-    const runs = seeds.map((s) => run(spec, s, opts.duration));
+    const runs = seeds.map((s) => (opts.warmup ? run(spec, s, opts.duration, opts.warmup) : run(spec, s, opts.duration)));
     const names = Object.keys(runs[0]!.kpis);
     const obj = opts.objective ?? names[0];
     if (obj === undefined) throw new Error('evaluateBatch: the scenario has no KPIs; give an objective function');
