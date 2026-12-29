@@ -130,11 +130,13 @@ describe('multi-load lifts', () => {
     const loads = aisle.fill(40);
     for (const l of loads.slice(0, 24)) aisle.retrieve(l);
     const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
-    let seen = 0, lastY = aisle.liftStates()[0]!.y;
+    let seen = 0;
     while (sim.time < 3000 && sim.metrics.count('out.consumed') < 24) {
-      sim.advanceTo(sim.time + 0.5);
+      sim.advanceTo(sim.time + 0.48);
+      const lastY = aisle.liftStates()[0]!.y;
+      sim.advanceTo(sim.time + 0.02);
       // while the carriage travels (loads move on and off it only while it stands at a level)
-      const y = aisle.liftStates()[0]!.y, moving = Math.abs(y - lastY) > 1e-6; lastY = y;
+      const moving = Math.abs(aisle.liftStates()[0]!.y - lastY) > 1e-6;
       if (!moving) continue;
       for (const l of sim.loads) {
         if (aisle.locate(l)?.at !== 'lift') continue;

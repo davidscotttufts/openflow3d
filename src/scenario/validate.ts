@@ -4,7 +4,7 @@ import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
-import { BAND_KEYS, LIFT_GROUPS, SCENARIO_LIMITS, bufferBesideProblem } from './limits.js';
+import { BAND_KEYS, LIFT_GROUPS, SCENARIO_LIMITS, bufferBesideProblem, feedBesideProblem } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError, type ScenarioIssue } from './error.js';
 import { EXTRA_NODE_TYPES, nodeKind, nodeKinds } from './kinds.js';
@@ -490,7 +490,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.inSide !== undefined && n.inSide !== 1 && n.inSide !== -1) err(`${p}.inSide`, 'must be 1 or -1 (the side of the aisle, on its local z, the in-feed is on)');
         if (n.feedX !== undefined && !(isNum(n.feedX) && Math.abs(n.feedX) <= L.maxExtent)) err(`${p}.feedX`, `must be metres along the front from the aisle's start, within ±${L.maxExtent} m`);
         if (n.frontCrosswise !== undefined && typeof n.frontCrosswise !== 'boolean') err(`${p}.frontCrosswise`, 'must be true or false');
-        if (n.feedBeside !== undefined && n.feedBeside !== false && (n.feedBeside !== true || n.bufferBeside === undefined)) err(`${p}.feedBeside`, 'must be true (with bufferBeside) or false');
+        const fb = feedBesideProblem(n.feedBeside, n.bufferBeside !== undefined);
+        if (fb) err(`${p}.feedBeside`, fb);
         if (n.bufferBeside !== undefined) {
           // as the aisle checks it (aisleWidth 1 in a scenario): a buffer's load clear of the shuttle's lane, no further out than the rack's back
           const m = bufferBesideProblem(n.bufferBeside, 0.5, num('slotDepth', 0.65), num('depth', 1), '0.5');

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { type Load, Path, Simulation, Sink, StorageAisle, vec3 } from '../src/core/index.js';
+import { validateScenario } from '../src/scenario/index.js';
+import { pacer } from './helpers/yielding.js';
+
+// Storage aisles whose lifts wait for each other (liftRoles "both"), feeds in the rack line (feedBeside) and lifts that
+// carry two loads (liftLoads 2). The traffic of test/storage-lift-down.test.ts: 40 stored loads, one asked for every 3 s
+// and one offered every 2 s; with failures, a shuttle down 40 s and a lift down 20 s every 97 s, in turn. `sample`
+// looks every 0.05 s for boxes more than 1 cm into each other each way (totes 0.6 × 0.4 × 0.25 m) off the slots.
+const size = { kind: 'tote', length: 0.6, width: 0.4, height: 0.25 } as const;
+const run = (extra: Record<string, unknown>, { seed = 7, fail = true, T = 600, sample = true } = {}) => {
+  const sim = new Simulation({ seed });
+  let shipped = 0, created = 0, last = 0, gap = 0;
+  const outTrack = sim.track({ id: 'outfeed', path: Path.line(vec3(-1, 0.8, 0.4), vec3(-6, 0.8, 0.4)) }).connect(new Sink(sim, { id: 'out', onConsume: () => void (shipped++, (gap = Math.max(gap, sim.time - last)), (last = sim.time)) }));
+  const aisle = new StorageAisle(sim, { id: 'a', position: vec3(0, 0, 0), levels: 4, bays: 12, depth: 2, bayPitch: 0.45, slotDepth: 0.65, lifts: 2, output: outTrack, ...extra });
+  const inTrack = sim.track({ id: 'infeed', path: Path.line(vec3(-6, 0.8, -0.4), vec3(-1, 0.8, -0.4)) }).connect(aisle);
+  const stock = aisle.fill(40, () => ({ ...size }));
+  created += stock.length;
+  for (let t = 1; t < T; t += 3) sim.schedule(t, () => {
+    const l = stock.shift() ?? [...sim.loads].find((x) => x.holder === aisle && aisle.locate(x)?.at === 'slot');
+    if (l && aisle.locate(l)?.at === 'slot') aisle.retrieve(l);
+  });
+  for (let t = 0.5; t < T; t += 2) sim.schedule(t, () => void (inTrack.canAccept(size as never) && (inTrack.accept(sim.createLoad({ ...size })), created++)));
+  for (let t = 50, k = 0; fail && t < T; t += 97, k++) {
+    sim.schedule(t, () => aisle.setShuttleDown(k % 4, true));
+    sim.schedule(t + 40, () => aisle.setShuttleDown(k % 4, false));
+    sim.schedule(t + 13, () => aisle.setLiftDown(k % 2, true));
+    sim.schedule(t + 33, () => aisle.setLiftDown(k % 2, false));
+  }
+  const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, kinds: Record<string, number> = {};
+  for (let t = 0.05; sample && t < T; t += 0.05) {
+    sim.advanceTo(t);
+    const at: [number, number, number, number, string][] = [];
+    for (const l of sim.loads as Iterable<Load>) {
+      const s = l.holder === aisle && aisle.locate(l)?.at;
+      if (!s || s === 'slot') continue;
+      aisle.poseOf(l, p as never);
+      at.push([p.x, p.y, p.z, Math.abs(Math.sin(p.yaw)), s]);
+    }
+    const half = (s: number) => [(0.6 * (1 - s) + 0.4 * s) / 2, (0.6 * s + 0.4 * (1 - s)) / 2];
+    for (let i = 0; i < at.length; i++)
+      for (let j = i + 1; j < at.length; j++) {
+        const a = at[i]!, b = at[j]!, [ax, az] = half(a[3]), [bx, bz] = half(b[3]), k = [a[4], b[4]].sort().join('+');
+        if (Math.abs(a[0] - b[0]) < ax! + bx! - 0.01 && Math.abs(a[2] - b[2]) < az! + bz! - 0.01 && Math.abs(a[1] - b[1]) < 0.24) kinds[k] = (kinds[k] ?? 0) + 1;
+      }
+  }
+  sim.advanceTo(T);
+  let held = 0;
+  for (const l of sim.loads) if (l.holder) held++;
+  return { kinds, shipped, gap: Math.max(gap, T - last), conserved: created === shipped + held };
+};
+
+/** What a run must show: no overlaps (by kind) and every load accounted for. */
+const clean = ({ kinds, conserved }: ReturnType<typeof run>) => ({ kinds, conserved });
+
+describe('StorageAisle: two lifts that work both ways never wait for each other for ever', () => {
+  // Main: with feedX 0.2 a lift bringing a load down to the in-feed's height waited for the load standing in its place
+  // there, while the other lift, which could take that load, waited for it to leave the height it needed: one load
+  // shipped in 7200 s (seed 7), and seeds 1 to 8 all stopped between 21 and 516 s. Now the other moves it aside, as an
+  // idle lift, and no new load comes in at that height while a lift waits there.
+  const variants: Record<string, unknown>[] = [{}, { bufferBeside: 0.85 }, { bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }];
+  for (const feedX of [0, 0.2, 0.5, 1, undefined])
+    it(`keeps shipping over 7200 s, seeds 1 to 20, feedX ${feedX ?? 'default'}`, async () => {
+      const pace = pacer();
+      for (let seed = 1; seed <= 20; seed++) {
+        const extra = { liftRoles: 'both', frontCrosswise: true, inSide: 1, ...(feedX === undefined ? {} : { feedX }), ...variants[seed % 3] };
+        const r = run(extra, { seed, fail: seed % 2 === 0, T: 7200, sample: false });
+        expect(r, JSON.stringify({ seed, extra })).toMatchObject({ conserved: true });
+        expect(r.gap, JSON.stringify({ seed, extra })).toBeLessThan(150); // the longest wait between two loads out
+        await pace();
+      }
+    }, 120_000);
+
+  it('no load meets another at the lifts while they wait, with failures too', () => {
+    for (const extra of [{ liftRoles: 'both' }, { liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { liftRoles: 'both', feedX: 0.2, queueCapacity: 1 }])
+      for (const fail of [false, true]) expect(clean(run(extra, { fail })), JSON.stringify({ extra, fail })).toEqual({ kinds: {}, conserved: true });
+    // feedX 0.2 with three places on the in-feed: its next load moves up into the lift's place while the lift is still
+    // within a load's height (with "split" too; TODO.md), but the lifts' loads never meet
+    const r = run({ liftRoles: 'both', feedX: 0.2, frontCrosswise: true, inSide: 1 }, { fail: true });
+    expect(Object.keys(r.kinds)).toEqual(['infeed+lift']);
+  });
+});
+
+describe('StorageAisle feedBeside: loads cross between the sides by the lifts only', () => {
+  // Main took a load from the out-buffer to the lift on the other side across first, through the in-buffer's lift end
+  // (11 overlaps with a lift down, "split"), and a lift on the far side pulled a load still rolling up the in-feed across
+  // first, so the next one ran into it (37 with "both", no failures).
+  it('no overlaps, with either lift roles, with and without failures', () => {
+    for (const roles of ['split', 'both'])
+      for (const inSide of [-1, 1])
+        for (const fail of [false, true]) expect(clean(run({ liftRoles: roles, bufferBeside: 0.85, feedBeside: true, inSide }, { fail })), JSON.stringify({ roles, inSide, fail })).toEqual({ kinds: {}, conserved: true });
+  });
+
+  it('is checked the same in code as in a scenario', () => {
+    const sim = new Simulation();
+    const make = (o: Record<string, unknown>) => () => new StorageAisle(sim, { id: `a${Math.random()}`, position: vec3(), ...o });
+    const said = (o: Record<string, unknown>) => validateScenario({ version: 1, nodes: [{ type: 'aisle', id: 'a', position: [0, 0, 0], ...o }] } as never).find((i) => /feedBeside/.test(i.path))!.message;
+    for (const o of [{ feedBeside: true }, { bufferBeside: 0.85, feedBeside: 'yes' }, { feedBeside: 1 }]) expect(make(o)).toThrow(`feedBeside ${said(o)}`);
+    expect(make({ bufferBeside: 0.85, feedBeside: true })).not.toThrow();
+    expect(make({ feedBeside: false })).not.toThrow();
+  });
+});
+
+describe('StorageAisle liftLoads 2: the loads on a lift never pass through each other', () => {
+  // Main set the in-feed's first load on the lift's near place and the second on its far one, so the second passed
+  // through the first; set them down on a buffer the same way round; and handed them to the outfeed crossed over. With
+  // "both" over 3600 s: 579 overlaps between a lift's loads and 990 at the in-feed (v1.6.0: 537 and 597); "split" too.
+  it('no overlaps, "split" and "both", with and without failures', () => {
+    for (const extra of [{ liftLoads: 2 }, { liftLoads: 2, liftRoles: 'both' }, { liftLoads: 2, liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { liftLoads: 2, liftRoles: 'both', bufferBeside: 0.85, feedBeside: true }])
+      for (const fail of [false, true]) expect(clean(run(extra, { fail })), JSON.stringify({ extra, fail })).toEqual({ kinds: {}, conserved: true });
+  });
+});
