@@ -77,22 +77,26 @@ describe('two lifts that work both ways, by hand', () => {
     // A at 0 s: both lifts at 0.8 m, a tie: lift 0. 1 s on, 0.8 → 1.8 m (level 0, the least busy) 2 s, 1 s off: 4 s.
     expect(of(A)).toMatchObject({ lift: 0, work: 'store', began: 0 });
     expect(of(A).ended).toBeCloseTo(4, 1);
-    // B at 0.5 s: lift 1, the idle one. Level 1 (2.8 m; levels 0, 2 and 3 are busy): 1 + 3 + 1 = 5 s.
-    expect(of(B)).toMatchObject({ lift: 1, work: 'store', began: 0.5 });
-    expect(Math.abs(of(B).ended! - 5.5)).toBeLessThan(2 * DT);
+    // B at 0.5 s: lift 1, the idle one, once A is off the in-feed (1 s; a lift takes only the first load). It reaches
+    // across lift 0's line, so it waits till lift 0's carriage is a tote's height (+ 2 cm) above 0.8 m: 0.32 m from
+    // rest, 0.8 s. Then 1 s on, to level 1 (2.8 m; levels 0, 2 and 3 are busy) 3 s, 1 s off: 5.8 s.
+    expect(of(B)).toMatchObject({ lift: 1, work: 'store', began: 1 });
+    expect(Math.abs(of(B).ended! - 6.8)).toBeLessThan(2 * DT);
     // R2 reaches level 2's out-buffer (3.8 m) at t2: lift 0 waits at 1.8 m, lift 1 at 2.8 m, nearer: lift 1 goes.
     // 2.8 → 3.8 m 2 s, 1 s on, 3.8 → 0.8 m 4 s, 1 s off: 8 s.
     expect(of(R2).lift).toBe(1);
     expect(of(R2).work).toBe('retrieve');
     expect(Math.abs(of(R2).began - t2)).toBeLessThan(2 * DT);
     expect(Math.abs(of(R2).ended! - (t2 + 8))).toBeLessThan(3 * DT);
-    // R reaches level 3 (4.8 m) at t3, while lift 1 is busy: lift 0 from 1.8 m: 4 s up, 1 s, 5 s down, 1 s: 11 s.
+    // R reaches level 3 (4.8 m) at t3, while lift 1 is busy: lift 0 from 1.8 m: 4 s up, 1 s, 5 s down. At 0.8 m it
+    // hands R across lift 1's line, where lift 1 stands idle: lift 1 moves 0.33 m down out of the way (1.15 s, to the
+    // next 0.05 s), then 1 s: 12.05 s.
     expect(of(R)).toMatchObject({ lift: 0, work: 'retrieve' });
     expect(Math.abs(of(R).began - t3)).toBeLessThan(2 * DT);
-    expect(Math.abs(of(R).ended! - (t3 + 11))).toBeLessThan(3 * DT);
-    // Busy time: lift 0 4 + 11 s, lift 1 5 + 8 s.
-    expect(Math.abs(aisle.liftBusyTime(0) - 15)).toBeLessThan(3 * DT);
-    expect(Math.abs(aisle.liftBusyTime(1) - 13)).toBeLessThan(3 * DT);
+    expect(Math.abs(of(R).ended! - (t3 + 12.05))).toBeLessThan(3 * DT);
+    // Busy time: lift 0 4 + 12.05 s, lift 1 5.8 + 8 s.
+    expect(Math.abs(aisle.liftBusyTime(0) - 16.05)).toBeLessThan(3 * DT);
+    expect(Math.abs(aisle.liftBusyTime(1) - 13.8)).toBeLessThan(3 * DT);
     expect(aisle.liftStates().map((l) => l.role)).toEqual(['both', 'both']);
     expect(aisle.limits().groups.lifts.members.map((m) => m.id)).toEqual(['lift/0', 'lift/1']);
   });
@@ -187,10 +191,11 @@ describe('liftRoles in a scenario', () => {
     expect(back['aisle.retrieved']).toBeGreaterThan(10);
   });
 
-  it('a balanced load (each picked tote stored again): more lines an hour than "split"', () => {
+  // 492 before the lifts waited for each other's line to be clear (totes passed through each other at the lifts)
+  it('a balanced load (each picked tote stored again): about as many lines an hour as "split"', () => {
     const both = nodeRun(spec(), 3600), was = nodeRun(split(), 3600);
     const lines = (r: typeof both) => r.kpis.find((k) => k.name === 'Lines picked / h')!.value;
-    expect(lines(both)).toBe(492);
+    expect(lines(both)).toBe(454);
     expect(lines(was)).toBe(453);
     // as many in as out, to within the totes on their way
     expect(Math.abs((both.counters['aisle.stored'] as number) - (both.counters['aisle.retrieved'] as number))).toBeLessThan(20);

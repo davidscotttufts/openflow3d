@@ -167,7 +167,16 @@ With `scenario: true` (`--embed-scenario`) the stage also carries the scenario
 itself: each node's spec as JSON on its first prim (`openflow3d:spec`, with
 `openflow3d:order`, its place in the node list), a `Scope` under `/World/Logic`
 for each node with nothing to draw (sources, sinks), and the rest of the
-scenario in `customLayerData.openflow3dScenario`. It is off by default, so a
+scenario in `customLayerData.openflow3dScenario`. A Timeline from
+`operationsTimeline` (`openflow3d/operations`) also writes its operations file
+(booked trucks, shifts, pick areas) in `customLayerData.openflow3dOperations`:
+
+```ts no-check
+const stage = exportAnimatedUSD(operationsTimeline(scenario, operations), { end: 60, scenario: true });
+const back = importUsd(stage.usda); // back.scenario and back.operations
+```
+
+It is off by default, so a
 film you hand on holds shapes, ids, types and positions, but not rates,
 process times or policies.
 
@@ -267,6 +276,10 @@ openflow3d import-usd plant.usdz -o layout.json --scenario plant-again.json --ba
   (`from: 'spec'`, `'position'`, `'geometry'` (the bottom centre of its
   meshes) or `'none'`). `layoutToScenario` takes this layout as it is and
   passes over `building` and `nodes`.
+- `operations`: when the stage carries an operations file beside its scenario
+  (exported from `operationsTimeline` with `scenario: true`), that file,
+  checked with `validateOperations` against the scenario (issues are
+  `problems` whose path starts `operations:`).
 - `scenario`: when the stage carries one (`scenario: true` on export), the
   scenario rebuilt from its nodes' specs, in their order, checked with
   `validateScenario` (issues are `problems` whose path starts `scenario:`).
