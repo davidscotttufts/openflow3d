@@ -372,12 +372,13 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
     // Inbound: the lane with the oldest waiting load (ties: the lower lane) that can go now: into the rack, or
     // through to the lane its dest is reached from.
     const heads = lanes
-      .filter((L) => serves(lift, L, 'in') && unclaimed(L.inQ).length)
+      // (with a lift down, not while the other still takes a lane's first load, or a level's: the next would pass through it)
+      .filter((L) => serves(lift, L, 'in') && L.inQ.some((l, i) => !A.claimed.has(l) && (A.liftsBoth || !i)))
       .map((L) => [L, unclaimed(L.inQ)[0]!] as const)
       .sort((p, q) => arrived.get(p[1])! - arrived.get(q[1])! || p[0].k - q[0].k);
     const go = heads.find(([, l]) => (passTo.has(l) ? room(passTo.get(l)!) > 0 : A.pickInboundLevel(l)));
     // Outbound: the nearest levels with loads waiting, for the first load whose lane this lift serves and has room.
-    const outLevels = role === 'in' ? [] : [...Array(A.levels).keys()].filter((lv) => unclaimed(A.outBuf[lv]!).length).sort((p, q) => Math.abs(A.levelY(p) - y) - Math.abs(A.levelY(q) - y));
+    const outLevels = role === 'in' ? [] : [...Array(A.levels).keys()].filter((lv) => A.outBuf[lv]!.some((l, i) => !A.claimed.has(l) && (A.liftsBoth || !i))).sort((p, q) => Math.abs(A.levelY(p) - y) - Math.abs(A.levelY(q) - y));
     // both ways: the level whose load has waited longest first (ties: the nearer)
     if (A.liftsBoth) outLevels.sort((p, q) => A.headAge(p) - A.headAge(q));
     const outTo = outLevels.map((lv) => outLane(unclaimed(A.outBuf[lv]!)[0]!)), oi = outTo.findIndex((M) => serves(lift, M, 'out') && room(M) > 0);
