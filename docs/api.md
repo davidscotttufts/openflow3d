@@ -82,7 +82,7 @@ try {
 
 A wrapper in each drawing entry point can't do this for a static import without top-level await and listing every export again, which would change how bundlers load those entry points, so openflow3d doesn't.
 
-Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
+Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. The order of an object type's properties and of a union's parts is not part of a type (the compiler that writes the .d.ts files picks it), so the check compares lines in one such order. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 
 These are also part of the contract and change only with a major version:
 - the scenario format (`version: 1`) and its JSON Schema: within 1.x it gains only optional fields whose absence leaves results as they were, so every scenario file stays valid and gives the same results (the API check lets the schema constant gain members, and nothing else);

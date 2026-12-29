@@ -50,3 +50,27 @@ it('a constant: accepts members added where a caller only reads them, or optiona
   // An object-literal constant's own members still may grow beside a function member.
   expect(addsMembersOnly('o: { f: () => void; }', 'o: { f: () => void; g: number; }')).toBe(true);
 });
+
+it('compares signature lines whatever order the .d.ts emitter gave object members and union parts, and nothing else', async () => {
+  const { apiRemovals, canonicalOrder } = await mod('../scripts/api-diff.mjs');
+  const sig = (line: string) => ({ exports: { '.': { s: 'const' } }, signatures: { '.': { s: [line] } } });
+  // TypeScript 7 writes inferred object types and unions in another order than 5.9: the same type.
+  const ts5 = 'properties: { readonly a: { arc: { type: string; }; straight?: undefined; } | { straight: number; arc?: undefined; }; readonly b: "x" | "y"; }';
+  const ts7 = 'properties: { readonly b: "y" | "x"; readonly a: { straight: number; arc?: undefined; } | { straight?: undefined; arc: { type: string; }; }; }';
+  expect(canonicalOrder(ts5)).toBe(canonicalOrder(ts7));
+  expect(apiRemovals(sig(ts5), sig(ts7))).toEqual([]);
+  expect(canonicalOrder('static x: { b: 1; a: 2; }')).toBe('static x: { a: 2; b: 1; }');
+  expect(canonicalOrder('high-bay: { b: 1; a: 2; }')).toBe('high-bay: { a: 2; b: 1; }');
+  // A renamed, retyped or no longer optional member is still a change.
+  expect(apiRemovals(sig(ts5), sig(ts7.replace('straight: number', 'straightLength: number')))).toHaveLength(1);
+  expect(apiRemovals(sig(ts5), sig(ts7.replace('straight: number', 'straight: string')))).toHaveLength(1);
+  expect(apiRemovals(sig(ts5), sig(ts7.replace('arc?: undefined', 'arc: undefined')))).toHaveLength(1);
+  expect(apiRemovals(sig('{ a: number; }'), sig('{ readonly a: number; }'))).toHaveLength(1);
+  // Order that is part of a type stays: parameters, tuples, overloads (call signatures and methods).
+  expect(canonicalOrder('(b: string, a: number) => void')).toBe('(b: string, a: number) => void');
+  expect(canonicalOrder('[string, number]')).toBe('[string, number]');
+  expect(canonicalOrder('{ (b: string): void; (a: number): void; }')).toBe('{ (b: string): void; (a: number): void; }');
+  expect(canonicalOrder('{ f(b: string): void; f(a: number): void; }')).toBe('{ f(b: string): void; f(a: number): void; }');
+  // A line that isn't a type is compared as it is.
+  expect(canonicalOrder('not a type ::')).toBe('not a type ::');
+});

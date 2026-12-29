@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 // TypeScript 7 (the native compiler) has no compiler API like this one, so the
 // listing reads the build with TypeScript 5.9, kept as the `typescript-5` dev dependency.
 import ts from 'typescript-5';
-import { apiRemovals, lastReleaseWithApi } from './api-diff.mjs';
+import { apiRemovals, canonicalOrder, lastReleaseWithApi } from './api-diff.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -98,10 +98,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
       nowSig = readFileSync(join(root, 'api/signatures.json'), 'utf8');
     } catch {}
-    if (nowSig !== sigText && now === text) {
+    // The order of an object type's members and of a union's parts is not part of a type (the compiler that
+    // wrote dist/'s .d.ts files picks it), so lines are compared in one order (canonicalOrder); all else counts.
+    const ordered = (sigs) => Object.fromEntries(Object.entries(sigs).map(([e, names]) => [e, Object.fromEntries(Object.entries(names).map(([n, lines]) => [n, lines.map(canonicalOrder)]))]));
+    const sameSigs = nowSig === sigText || (nowSig !== '' && JSON.stringify(ordered(JSON.parse(nowSig))) === JSON.stringify(ordered(both.signatures)));
+    if (!sameSigs && now === text) {
       console.error('A public signature changed (api/signatures.json). If that is intended, run `npm run api -- --write`, add it to CHANGELOG.md, and follow docs/api.md for the version bump.');
-      const a = nowSig ? JSON.parse(nowSig) : {};
-      const b = both.signatures;
+      const a = nowSig ? ordered(JSON.parse(nowSig)) : {};
+      const b = ordered(both.signatures);
       for (const e of new Set([...Object.keys(a), ...Object.keys(b)]))
         for (const n of new Set([...Object.keys(a[e] ?? {}), ...Object.keys(b[e] ?? {})])) {
           const was = new Set(a[e]?.[n] ?? []);
@@ -119,7 +123,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           if (a[e]?.[n] !== b[e]?.[n]) console.error(`  ${e}  ${n}: ${a[e]?.[n] ?? '(none)'} -> ${b[e]?.[n] ?? 'removed'}`);
       process.exit(1);
     }
-    console.log('Public API matches api/exports.json and api/signatures.json');
+    console.log(`Public API matches api/exports.json and api/signatures.json${nowSig === sigText ? '' : ' (in another member or union order)'}`);
     // Additions only since the last release, not just since the last --write:
     // compare with api/exports.json and api/signatures.json as tagged.
     const release = lastReleaseWithApi(root);

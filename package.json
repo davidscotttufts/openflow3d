@@ -357,7 +357,7 @@
     "./src/cinema/index.ts"
   ],
   "scripts": {
-    "build": "node node_modules/typescript-5/bin/tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",
+    "build": "node node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "bench": "tsx bench/sim.bench.ts",
