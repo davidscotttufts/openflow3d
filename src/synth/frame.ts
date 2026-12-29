@@ -29,7 +29,7 @@ import type { Load } from '../core/load.js';
 import { pose } from '../core/math.js';
 import { writeMatrix } from '../three/loads.js';
 import type { FlowView } from '../three/view.js';
-import { type CocoRle, depthFromPacked, encodePng, quantiseDepth, rleCompress, silhouettePixels } from './encode.js';
+import { type AsyncDeflate, type CocoRle, type PngImage, depthFromPacked, encodePng, encodePngAsync, quantiseDepth, rleCompress, silhouettePixels } from './encode.js';
 import type { CocoDataset, LabelledFrame, MaskRegion } from './labels.js';
 import { type FrameParams, type RandomiseSpec, checkRandomiseSpec, randomiseFrame } from './randomise.js';
 import { idPass } from './render.js';
@@ -483,29 +483,53 @@ export function renderSynthFrame(view: FlowView, opts: SynthFrameOptions = {}): 
   }
 }
 
-/**
- * The files of a frame, by name: `<name>.png` (the picture, RGB), `<name>.semantic.png`
- * (8- or 16-bit classes), `<name>.depth.png` (16-bit, × depth.scale metres) and
- * `<name>.json` (the metadata, with these file names). Same frame, same bytes.
- */
-export function synthFrameFiles(frame: SynthFrame, opts: { name?: string; deflate?: (data: Uint8Array) => Uint8Array } = {}): Record<string, Uint8Array> {
-  if (!frame || typeof frame !== 'object' || !frame.metadata || !(frame.depth16 instanceof Uint16Array)) throw new Error('synthFrameFiles: frame must be what renderSynthFrame returned');
-  if (!opts || typeof opts !== 'object') throw new Error('synthFrameFiles: options must be an object { name, deflate }');
-  assertKnownKeys(opts, ['name', 'deflate'], 'synthFrameFiles');
+/** The images of a frame and the metadata file, by name, before encoding. */
+function frameImages(frame: SynthFrame, opts: { name?: string; deflate?: unknown }, who: string): { images: [string, PngImage][]; json: [string, Uint8Array] } {
+  if (!frame || typeof frame !== 'object' || !frame.metadata || !(frame.depth16 instanceof Uint16Array)) throw new Error(`${who}: frame must be what renderSynthFrame returned`);
+  if (!opts || typeof opts !== 'object') throw new Error(`${who}: options must be an object { name, deflate }`);
+  assertKnownKeys(opts, ['name', 'deflate'], who);
+  if (opts.deflate !== undefined && typeof opts.deflate !== 'function') throw new Error(`${who}: deflate must be a function from bytes to zlib-compressed bytes`);
   const name = opts.name ?? `frame-${String(frame.metadata.frame).padStart(6, '0')}`;
-  if (typeof name !== 'string' || !/^[\w.-]+$/.test(name)) throw new Error(`synthFrameFiles: name must be letters, digits, '.', '_' or '-' (it becomes file names), got ${JSON.stringify(name)}`);
-  const png = opts.deflate ? { deflate: opts.deflate } : {};
+  if (typeof name !== 'string' || !/^[\w.-]+$/.test(name)) throw new Error(`${who}: name must be letters, digits, '.', '_' or '-' (it becomes file names), got ${JSON.stringify(name)}`);
   const { width, height } = frame;
-  const files: Record<string, Uint8Array> = {};
+  const images: [string, PngImage][] = [];
   const names = { rgb: frame.rgb ? `${name}.png` : null, semantic: `${name}.semantic.png`, depth: `${name}.depth.png` };
   if (frame.rgb) {
     const rgb = new Uint8Array(width * height * 3);
     for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) rgb.set(frame.rgb.subarray(j, j + 3), i);
-    files[names.rgb!] = encodePng({ width, height, channels: 3, bitDepth: 8, data: rgb }, png);
+    images.push([names.rgb!, { width, height, channels: 3, bitDepth: 8, data: rgb }]);
   }
-  files[names.semantic] = encodePng(frame.semantic instanceof Uint8Array ? { width, height, channels: 1, bitDepth: 8, data: frame.semantic } : { width, height, channels: 1, bitDepth: 16, data: frame.semantic }, png);
-  files[names.depth] = encodePng({ width, height, channels: 1, bitDepth: 16, data: frame.depth16 }, png);
-  files[`${name}.json`] = new TextEncoder().encode(`${JSON.stringify({ ...frame.metadata, files: names }, null, 1)}\n`);
+  images.push([names.semantic, frame.semantic instanceof Uint8Array ? { width, height, channels: 1, bitDepth: 8, data: frame.semantic } : { width, height, channels: 1, bitDepth: 16, data: frame.semantic }]);
+  images.push([names.depth, { width, height, channels: 1, bitDepth: 16, data: frame.depth16 }]);
+  return { images, json: [`${name}.json`, new TextEncoder().encode(`${JSON.stringify({ ...frame.metadata, files: names }, null, 1)}\n`)] };
+}
+
+/**
+ * The files of a frame, by name: `<name>.png` (the picture, RGB), `<name>.semantic.png`
+ * (8- or 16-bit classes), `<name>.depth.png` (16-bit, × depth.scale metres) and
+ * `<name>.json` (the metadata, with these file names). Same frame, same bytes.
+ * For a compressor that works asynchronously, `synthFrameFilesAsync`.
+ */
+export function synthFrameFiles(frame: SynthFrame, opts: { name?: string; deflate?: (data: Uint8Array) => Uint8Array } = {}): Record<string, Uint8Array> {
+  const { images, json } = frameImages(frame, opts, 'synthFrameFiles');
+  const png = opts.deflate ? { deflate: opts.deflate } : {};
+  const files: Record<string, Uint8Array> = {};
+  for (const [n, img] of images) files[n] = encodePng(img, png);
+  files[json[0]] = json[1];
+  return files;
+}
+
+/**
+ * `synthFrameFiles` with `encodePngAsync`: `deflate` may return a promise, and
+ * without it the platform's `CompressionStream('deflate')` is used where there
+ * is one (a browser), else Node's zlib. The same files, by the same names.
+ */
+export async function synthFrameFilesAsync(frame: SynthFrame, opts: { name?: string; deflate?: AsyncDeflate } = {}): Promise<Record<string, Uint8Array>> {
+  const { images, json } = frameImages(frame, opts, 'synthFrameFilesAsync');
+  const png = opts.deflate ? { deflate: opts.deflate } : {};
+  const files: Record<string, Uint8Array> = {};
+  for (const [n, img] of images) files[n] = await encodePngAsync(img, png);
+  files[json[0]] = json[1];
   return files;
 }
 

@@ -17,6 +17,7 @@ openflow3d draws every piece of equipment and every load with built-in shapes. M
 | `track.support` | each conveyor support, both legs in one model, across along z. Stretched from the floor to under the bed | `unit` |
 | `lift.vertical` | a vertical lift's mast (not the carriage), at its foot | `none` |
 | `vehicle`, `vehicle:<kind>` | fleet vehicles (all, or one kind) | `none` |
+| `scenery:<name>` | a fixed model that is no piece of equipment, such as `scenery:hall`: the building, a mezzanine, a machine that is not simulated. Drawn once, at its own place: `offset` is where it stands in the world (metres) and `rotateY` its heading. Never picked as a node | `none` |
 
 <!-- ts-prelude
 import type { Timeline } from 'openflow3d';

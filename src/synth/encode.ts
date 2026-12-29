@@ -154,24 +154,27 @@ function nodeDeflate(data: Uint8Array): Uint8Array {
   return zlib.deflateSync(data, { level: 9 });
 }
 
-/**
- * Encode an image as PNG: 8-bit or 16-bit grey, RGB or RGBA, no filtering, one
- * IDAT chunk. Compressed with Node's zlib unless `deflate` (zlib format, as
- * `CompressionStream('deflate')` makes) is given. Same image, same bytes.
- */
-export function encodePng(image: PngImage, opts: { deflate?: (data: Uint8Array) => Uint8Array } = {}): Uint8Array {
-  if (!opts || typeof opts !== 'object') throw new Error('encodePng: options must be an object { deflate }');
-  assertKnownKeys(opts, ['deflate'], 'encodePng');
-  if (opts.deflate !== undefined && typeof opts.deflate !== 'function') throw new Error('encodePng: deflate must be a function from bytes to zlib-compressed bytes');
-  if (!image || typeof image !== 'object') throw new Error('encodePng: expected an image { width, height, channels, bitDepth, data }');
+/** A zlib-format compressor for `encodePngAsync` and `synthFrameFilesAsync`: it may give the bytes or a promise of them. */
+export type AsyncDeflate = (data: Uint8Array) => Uint8Array | Promise<Uint8Array>;
+
+function checkDeflateOpts(opts: unknown, who: string): void {
+  if (!opts || typeof opts !== 'object') throw new Error(`${who}: options must be an object { deflate }`);
+  assertKnownKeys(opts as Record<string, unknown>, ['deflate'], who);
+  const d = (opts as { deflate?: unknown }).deflate;
+  if (d !== undefined && typeof d !== 'function') throw new Error(`${who}: deflate must be a function from bytes to zlib-compressed bytes`);
+}
+
+/** The image checked and laid out as PNG scanlines (a filter byte, then the row), ready to compress. */
+function pngScanlines(image: PngImage, who: string): Uint8Array {
+  if (!image || typeof image !== 'object') throw new Error(`${who}: expected an image { width, height, channels, bitDepth, data }`);
   const { width, height, channels, bitDepth, data } = image;
-  if (!(Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0)) throw new Error(`encodePng: width and height must be whole numbers > 0, not ${width} × ${height}`);
-  if (channels !== 1 && channels !== 3 && channels !== 4) throw new Error(`encodePng: channels must be 1 (grey), 3 (RGB) or 4 (RGBA), got ${String(channels)}`);
-  if (bitDepth !== 8 && bitDepth !== 16) throw new Error(`encodePng: bitDepth must be 8 or 16, got ${String(bitDepth)}`);
+  if (!(Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0)) throw new Error(`${who}: width and height must be whole numbers > 0, not ${width} × ${height}`);
+  if (channels !== 1 && channels !== 3 && channels !== 4) throw new Error(`${who}: channels must be 1 (grey), 3 (RGB) or 4 (RGBA), got ${String(channels)}`);
+  if (bitDepth !== 8 && bitDepth !== 16) throw new Error(`${who}: bitDepth must be 8 or 16, got ${String(bitDepth)}`);
   const n = width * height * channels;
-  if (bitDepth === 8 && !(data instanceof Uint8Array)) throw new Error('encodePng: an 8-bit image needs a Uint8Array');
-  if (bitDepth === 16 && !(data instanceof Uint16Array)) throw new Error('encodePng: a 16-bit image needs a Uint16Array');
-  if (data.length !== n) throw new Error(`encodePng: ${width} × ${height} × ${channels} needs ${n} samples, the data has ${data.length}`);
+  if (bitDepth === 8 && !(data instanceof Uint8Array)) throw new Error(`${who}: an 8-bit image needs a Uint8Array`);
+  if (bitDepth === 16 && !(data instanceof Uint16Array)) throw new Error(`${who}: a 16-bit image needs a Uint16Array`);
+  if (data.length !== n) throw new Error(`${who}: ${width} × ${height} × ${channels} needs ${n} samples, the data has ${data.length}`);
   const bps = bitDepth / 8;
   const row = width * channels * bps;
   const raw = new Uint8Array((row + 1) * height);
@@ -185,8 +188,13 @@ export function encodePng(image: PngImage, opts: { deflate?: (data: Uint8Array) 
         raw[o + 2 * i + 1] = v & 255;
       }
   }
-  const packed = (opts.deflate ?? nodeDeflate)(raw);
-  if (!ArrayBuffer.isView(packed)) throw new Error('encodePng: deflate must return a Uint8Array');
+  return raw;
+}
+
+/** The PNG file around compressed scanlines. */
+function pngFile(image: PngImage, packed: unknown, who: string): Uint8Array {
+  if (!ArrayBuffer.isView(packed)) throw new Error(`${who}: deflate must return a Uint8Array`);
+  const { width, height, channels, bitDepth } = image;
   const idat = new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength);
   const colourType = channels === 1 ? 0 : channels === 3 ? 2 : 6;
   const ihdr = new Uint8Array(13);
@@ -207,6 +215,45 @@ export function encodePng(image: PngImage, opts: { deflate?: (data: Uint8Array) 
     p += 12 + d.length;
   }
   return out;
+}
+
+/**
+ * Encode an image as PNG: 8-bit or 16-bit grey, RGB or RGBA, no filtering, one
+ * IDAT chunk. Compressed with Node's zlib unless `deflate` (zlib format, as
+ * `CompressionStream('deflate')` makes) is given. Same image, same bytes.
+ * `deflate` must give the bytes at once; for one that gives a promise (a
+ * browser's `CompressionStream`) use `encodePngAsync`.
+ */
+export function encodePng(image: PngImage, opts: { deflate?: (data: Uint8Array) => Uint8Array } = {}): Uint8Array {
+  checkDeflateOpts(opts, 'encodePng');
+  const raw = pngScanlines(image, 'encodePng');
+  const packed = (opts.deflate ?? nodeDeflate)(raw);
+  if (packed && typeof (packed as { then?: unknown }).then === 'function') throw new Error('encodePng: deflate returned a promise; use encodePngAsync for a compressor that works asynchronously');
+  return pngFile(image, packed, 'encodePng');
+}
+
+/** zlib-format compression with the platform's `CompressionStream('deflate')`, or undefined where there is none. */
+function streamDeflate(): AsyncDeflate | undefined {
+  const CS = (globalThis as { CompressionStream?: new (format: string) => { readable: unknown; writable: unknown } }).CompressionStream;
+  if (typeof CS !== 'function' || typeof Response !== 'function' || typeof Blob !== 'function') return undefined;
+  return async (data) => {
+    const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CS('deflate') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  };
+}
+
+/**
+ * `encodePng` with a compressor that may work asynchronously: `deflate` may
+ * return a promise. Without `deflate` it uses the platform's
+ * `CompressionStream('deflate')` (browsers, Node 18+), else Node's zlib. The
+ * same image and compressor give the same bytes; another compressor gives
+ * other bytes of the same picture.
+ */
+export async function encodePngAsync(image: PngImage, opts: { deflate?: AsyncDeflate } = {}): Promise<Uint8Array> {
+  checkDeflateOpts(opts, 'encodePngAsync');
+  const raw = pngScanlines(image, 'encodePngAsync');
+  const packed = await (opts.deflate ?? streamDeflate() ?? nodeDeflate)(raw);
+  return pngFile(image, packed, 'encodePngAsync');
 }
 
 // ------------------------------------------------------------------ depth

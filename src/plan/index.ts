@@ -8,7 +8,7 @@ import '../core/equipment/storage-bands.js';
 import '../core/equipment/storage-deep.js';
 import '../core/lift-groups.js';
 
-export { recordPlan, checkPlanScenario, PLAN_MAX_LOAD_STEPS, PLAN_MAX_SAMPLES, type RecordPlanOptions } from './record.js';
+export { recordPlan, estimatePlan, checkPlanScenario, PLAN_MAX_LOAD_STEPS, PLAN_MAX_SAMPLES, type PlanEstimate, type RecordPlanOptions } from './record.js';
 export { drawPlan, planBounds, planView, planBusyShare, PLAN_PALETTE, type DrawPlanOptions, type PlanContext, type PlanPalette } from './draw.js';
 export { describePlan } from './describe.js';
 export { encodePlanTrack, decodePlanTrack } from './codec.js';
