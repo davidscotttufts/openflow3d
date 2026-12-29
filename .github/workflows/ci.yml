@@ -9,14 +9,15 @@ permissions:
   contents: read
 
 jobs:
-  # The required checks are "check (22)" and "check (24)": each passes only when every job below
-  # passed, on both Node versions. The work is split so it runs side by side: the tests in four
+  # The required checks are "check (22)" and "check (24)" ("check (26)" runs too, for the Docker
+  # image's Node): each passes only when every job below
+  # passed, on that Node version. The work is split so it runs side by side: the tests in four
   # shards, the published benchmark figures alone, and everything else in "build".
   build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: [22, 24, 26]
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - name: Every job passed
         env:
