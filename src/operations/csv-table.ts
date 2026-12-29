@@ -3,6 +3,9 @@
 import { assertKnownKeys } from '../core/keys.js';
 import { csvRows, delimiterOf } from '../data/csv.js';
 
+/** An error with a stable `code` (and the values it names, `params`) beside its message, for pages in other languages. */
+export const coded = <E extends Error>(e: E, code: string, params?: Record<string, string | number>): E => Object.assign(e, { code, ...(params && { params }) });
+
 export const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export interface Table<F extends string> {
@@ -13,10 +16,10 @@ export interface Table<F extends string> {
 
 /** Rows of a CSV whose columns are found by their usual `names`, or by the header given in `own`. */
 export function csvTable<F extends string>(who: string, text: string, names: Record<F, readonly string[]>, own: Partial<Record<F, string>>, required: F[]): Table<F> {
-  if (typeof text !== 'string') throw new TypeError(`${who} must be CSV text`);
+  if (typeof text !== 'string') throw coded(new TypeError(`${who} must be CSV text`), 'not-text');
   const t = text.replace(/^﻿/, '');
   const [head, ...rows] = csvRows(t, delimiterOf(t), who);
-  if (!head) throw new Error(`${who}: the file is empty`);
+  if (!head) throw coded(new Error(`${who}: the file is empty`), 'empty-file');
   const heads = head.cells.map((h) => h.trim());
   assertKnownKeys(own, Object.keys(names), `${who} columns`);
   const at = {} as Record<F, number>;
@@ -25,7 +28,7 @@ export function csvTable<F extends string>(who: string, text: string, names: Rec
   for (const f of fields) {
     if (own[f] === undefined) continue;
     at[f] = heads.indexOf(own[f]!);
-    if (at[f] < 0) throw new Error(`${who}: there is no column "${own[f]}" (it has ${heads.join(', ')})`);
+    if (at[f] < 0) throw coded(new Error(`${who}: there is no column "${own[f]}" (it has ${heads.join(', ')})`), 'no-column', { column: own[f]! });
     taken.add(at[f]);
   }
   for (const f of fields) {
@@ -40,7 +43,7 @@ export function csvTable<F extends string>(who: string, text: string, names: Rec
       break;
     }
   }
-  for (const f of required) if (at[f] < 0) throw new Error(`${who}: no ${f} column (one of ${names[f].join(', ')}; or name it in columns). It has ${heads.join(', ')}`);
+  for (const f of required) if (at[f] < 0) throw coded(new Error(`${who}: no ${f} column (one of ${names[f].join(', ')}; or name it in columns). It has ${heads.join(', ')}`), 'missing-column', { field: f });
   return {
     rows: rows.map((r) => ({ line: r.line, get: (f) => (at[f] < 0 ? '' : (r.cells[at[f]] ?? '').trim()) })),
     has: (f) => at[f] >= 0,
@@ -86,6 +89,10 @@ export function secondsFrom(t0: number | undefined, s: string, what: string, zon
   const t = 'clock' in m ? m.clock - (local % DAY) / 1000 : (m.date - (m.zone === undefined ? zone * 60_000 : 0) - t0!) / 1000;
   return t < 0 ? `${what} ${s} is before the start${t0 === undefined ? '' : ` (${startText(t0, zone).slice(0, 16)}${zoneText(zone)})`}` : t;
 }
+
+/** The code of what `secondsFrom` said is wrong with a time: missing, unreadable, bad-date, bad-clock or before-start. */
+export const timeCode = (said: string): string =>
+  said.startsWith('has no ') ? 'missing' : said.endsWith('or seconds') ? 'unreadable' : said.endsWith('" is not a date') ? 'bad-date' : said.endsWith('" is not a time of day') ? 'bad-clock' : 'before-start';
 
 /** Time 0 on the start's own clock, as 2026-03-02 06:00:00. */
 export function startText(t0: number, zone = 0): string {
