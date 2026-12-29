@@ -81,7 +81,7 @@ describe('maintenance at a yard', () => {
   // every door it may go to was out of use.
   const out = [{ what: 'door1', at: 0, takes: 28_800 }];
   it('lists a truck whose only door is out, and not one that can go to another', () => {
-    const one = structuredClone(yardOps) as typeof yardOps & { yards: { appointments: { doors?: string[] }[] }[] };
+    const one = structuredClone(yardOps) as typeof yardOps & { yards: { id: string; appointments: { doors?: string[] }[] }[] };
     one.yards[0]!.appointments[0]!.doors = ['door1'];
     const day = maintenanceCalendar(scenario, one, out, { days: 1, seeds: [1] }).days[0]!;
     expect(day.trucks.map((t) => [t.truck, t.door, t.yard])).toEqual([['T01', 'door1', one.yards[0]!.id]]);
