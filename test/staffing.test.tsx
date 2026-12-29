@@ -31,6 +31,7 @@ const none = { operations: 1 };
 
 // Comparisons are seconds of work in one go: lets the test worker answer in between.
 afterEach(async () => {
+  vi.restoreAllMocks();
   cleanup();
   await breathe();
 });
@@ -177,6 +178,9 @@ describe('<StaffingChart>', () => {
   });
 
   it('can be dragged, by the bar or an end, within the day', () => {
+    // jsdom (31 on) throws from setPointerCapture for a pointer no real input made active, as
+    // fireEvent's are; a browser's pointerdown always has one.
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
     const told = vi.fn();
     const { container } = render(<StaffingChart scenario={scenario} operations={none} onChanges={told} width={538} />);
     // 400 px for 4 hours: 25 px is a quarter of an hour.

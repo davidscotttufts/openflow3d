@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Placing, dragging and aiming cameras on the layout editor's plan
 // (openflow3d/cameras attachCameraEditor), and its export without sensitive cameras.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LayoutEditor, mountLayoutEditor } from '../src/editor/three.js';
 import { attachCameraEditor, type CameraEditor, type CamerasFile } from '../src/cameras/index.js';
 import { siteCameras, siteScenario } from './helpers/cameras-site.js';
@@ -9,7 +9,13 @@ import { siteCameras, siteScenario } from './helpers/cameras-site.js';
 let host: HTMLDivElement;
 let ed: LayoutEditor | null = null;
 let cams: CameraEditor | null = null;
+// jsdom (31 on) throws from setPointerCapture for a pointer no real input made active, as the
+// synthetic events here are; a browser's pointerdown always has one.
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
+});
 afterEach(() => {
+  vi.restoreAllMocks();
   cams?.dispose();
   ed?.dispose();
   cams = null;
