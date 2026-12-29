@@ -304,7 +304,7 @@ describe('crop and caps', () => {
   it('decimate keeps that share of the splats', async () => {
     const sel = await selectSplats(hall.splats, { decimate: 0.25 });
     expect(sel.kept).toBe(Math.round(hall.splats.count * 0.25));
-    expect(() => selectSplats(hall.splats, { decimate: 0 })).rejects.toThrow(/decimate must be a fraction above 0/);
+    await expect(() => selectSplats(hall.splats, { decimate: 0 })).rejects.toThrow(/decimate must be a fraction above 0/);
     await expect(selectSplats(hall.splats, { maxSplats: 0 })).rejects.toThrow(/maxSplats must be a whole number from 1/);
     await expect(selectSplats(hall.splats, { crop: { min: [0, 0, 0], max: [0, 1, 1] } })).rejects.toThrow(/min\.x \(0\) must be below max\.x \(0\)/);
   });
