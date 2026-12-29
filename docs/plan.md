@@ -53,7 +53,7 @@ console.log(bytes.length > 0, describePlan(again, 110) === describePlan(track, 1
 ## Recording
 
 ```ts no-check
-recordPlan(scenario, { from, to, sampleEvery, seed?, maxLoadSteps? }): PlanTrack
+recordPlan(scenario, { from, to, sampleEvery, seed?, maxLoadSteps?, build? }): PlanTrack
 ```
 
 - The run always starts at 0, so what is drawn at `from` is what a full run has there. `seed` defaults to the
@@ -68,6 +68,15 @@ recordPlan(scenario, { from, to, sampleEvery, seed?, maxLoadSteps? }): PlanTrack
   system added up over every step from 0 to `to`. When the steps alone are more than the cap, `recordPlan` throws
   before it runs; otherwise it throws as soon as the run passes the cap. A renderer can so bound its warm-up.
   Stored loads count too: an aisle holding 1,500 totes adds 1,500 a step.
+- **With an operations file.** `build` says how the run is built, in place of the scenario alone. Give
+  `(sim, s) => buildOperations(sim, s, operations)` (`openflow3d/operations`) and the plan shows the booked trucks,
+  shifts and orders of that file, the same run as `runOperations` (pick areas have no outline in the plan). The
+  plan entry point itself stays without the operations code.
+
+  ```ts no-check
+  import { buildOperations } from 'openflow3d/operations';
+  const track = recordPlan(scenario, { from: 0, to: 3600, sampleEvery: 10, build: (sim, s) => buildOperations(sim, s, operations) });
+  ```
 - Equipment from `openflow3d/equipment-extra` (stacker cranes, cube-grid storage, tugger trains) is not in this
   entry point: such a scenario fails to build.
 

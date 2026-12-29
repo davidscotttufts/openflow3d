@@ -7,7 +7,7 @@ import { assertKnownKeys } from '../core/keys.js';
 import type { BusyTracker } from '../core/metrics.js';
 import { Simulation } from '../core/simulation.js';
 import { footprint, tracePath } from '../editor/geometry.js';
-import { assembleScenario } from '../scenario/assemble.js';
+import { type BuiltScenario, assembleScenario } from '../scenario/assemble.js';
 import type { NodeSpec, Point, ScenarioSpec } from '../scenario/spec.js';
 import type { PlanNode, PlanStyle, PlanTrack } from './track.js';
 
@@ -26,6 +26,11 @@ export interface RecordPlanOptions {
    * recordPlan throws instead of running on. Default 50,000,000.
    */
   maxLoadSteps?: number;
+  /**
+   * How the run is built, in place of the scenario alone: with an operations file, so the plan shows its booked
+   * trucks and shifts, `(sim, s) => buildOperations(sim, s, operations)` (`openflow3d/operations`).
+   */
+  build?: (sim: Simulation, scenario: ScenarioSpec) => Pick<BuiltScenario, 'nodes' | 'equipment' | 'aisles' | 'stations'>;
 }
 
 /** Default `maxLoadSteps`. */
@@ -120,7 +125,7 @@ export function recordPlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOpt
   const problems = checkPlanScenario(scenario);
   if (problems.length) throw new TypeError(`recordPlan: ${problems.slice(0, 5).join('; ')}`);
   if (!isObj(opts)) throw new TypeError('recordPlan: options must be an object, { from, to, sampleEvery, seed?, maxLoadSteps? }');
-  assertKnownKeys(opts, ['seed', 'from', 'to', 'sampleEvery', 'maxLoadSteps'], 'recordPlan');
+  assertKnownKeys(opts, ['seed', 'from', 'to', 'sampleEvery', 'maxLoadSteps', 'build'], 'recordPlan');
   const spec = scenario as ScenarioSpec;
   const { from, to, sampleEvery } = opts;
   const seed = opts.seed ?? spec.seed ?? 1;
@@ -130,6 +135,7 @@ export function recordPlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOpt
   if (!(typeof to === 'number' && Number.isFinite(to) && to > from)) throw new RangeError(`recordPlan: to must be a time in seconds after from (${from}), got ${to}`);
   if (!(typeof sampleEvery === 'number' && Number.isFinite(sampleEvery) && sampleEvery >= dt)) throw new RangeError(`recordPlan: sampleEvery must be seconds, at least the scenario's step (${dt}), got ${sampleEvery}`);
   if (!Number.isSafeInteger(seed)) throw new RangeError(`recordPlan: seed must be a whole number, got ${seed}`);
+  if (opts.build !== undefined && typeof opts.build !== 'function') throw new TypeError('recordPlan: build must be a function (sim, scenario) => built');
   if (!(typeof max === 'number' && max > 0)) throw new RangeError(`recordPlan: maxLoadSteps must be a number above 0, got ${max}`);
   const K = Math.floor((to - from) / sampleEvery + 1e-9) + 1;
   if (K > PLAN_MAX_SAMPLES) throw new RangeError(`recordPlan: ${K} samples is more than ${PLAN_MAX_SAMPLES}; sample less often`);
@@ -137,7 +143,7 @@ export function recordPlan(scenario: ScenarioSpec | unknown, opts: RecordPlanOpt
   if (steps > max) throw new RangeError(`recordPlan: running to ${to} s is ${steps} steps, more than maxLoadSteps (${max}) even with one load; record a shorter stretch or raise maxLoadSteps`);
 
   const sim = new Simulation({ seed, dt, streams: spec.streams });
-  const built = assembleScenario(sim, spec);
+  const built = (opts.build ?? assembleScenario)(sim, spec);
   const byId = new Map<string, object>();
   for (const o of [...built.nodes.values(), ...built.equipment, ...built.aisles, ...built.stations, ...sim.busySources]) {
     const id = (o as { id?: unknown }).id;

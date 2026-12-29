@@ -98,7 +98,7 @@ export { QUALITY_PRESETS, QUALITY_NAMES, pickQuality, applyQuality, qualityPixel
 export { Cinema, attachCinema, type CinemaOptions, type CinemaActor } from './director.js';
 export { validateCinema, cinemaWarnings, assertCinema, scriptShots, CINEMA_FIELDS, type CinemaScript, type CinemaModelSpec, type CinemaIssue } from './script.js';
 export { cinemaJsonSchema } from './schema.js';
-export { applyCinemaScript, type AppliedScript } from './apply.js';
+export { applyCinemaScript, type ApplyCinemaOptions, type AppliedScript } from './apply.js';
 export { type CinemaTheme, type ThemeColors, type ThemeColor, type SurfaceSpec, type SurfaceName, type LogoSpec, DEFAULT_COLORS, SURFACE_NAMES, themeColors, parseColor } from './theme.js';
 export { SurfaceMaterial, surfaceMaterial, proceduralTexture, type SurfaceOptions, type TextureKind } from './surface.js';
 export { lookAt, filmEdit, LOOKS, LOOK_NAMES, LOOK_RANGES, type LookSpec, type LookState, type LookName, type EditClip, type FilmEdit } from './look.js';

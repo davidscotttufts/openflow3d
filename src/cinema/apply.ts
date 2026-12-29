@@ -15,7 +15,7 @@ import { type DockTrucks, dockTrucks } from './docks.js';
 import { dressMachines } from './dress.js';
 import { dressFacade } from './facade.js';
 import { type Interior, makeInterior } from './interior.js';
-import { type DockLoader, dockLoader } from './loader.js';
+import { type DockLoader, type DockLoaderOptions, dockLoader } from './loader.js';
 import { type FilmEdit, filmEdit } from './look.js';
 import { makeAgv, makeCarton, makeFigure, makeForklift, makePalletLoad } from './machines.js';
 import { type Crowd, makeCrowd } from './people.js';
@@ -46,6 +46,17 @@ export interface AppliedScript {
   dispose(): void;
 }
 
+/** Options of `applyCinemaScript`. */
+export interface ApplyCinemaOptions {
+  /** What the view's simulation was built from: needed by follow shots that smooth their target, and by `loaders`. */
+  scenario?: ScenarioSpec;
+  /** How those runs are built, as the view's was: `(sim, s) => buildOperations(sim, s, operations)` with an operations file. Default the scenario alone. */
+  build?: DockLoaderOptions['build'];
+  capture?: boolean;
+  reducedMotion?: boolean;
+  assets?: CinemaAssets | null;
+}
+
 /**
  * Put a cinema script on a FlowView: its building, trucks, cutaway, camera,
  * sky and quality. `capture` hides captions unless the script says 'always'.
@@ -54,12 +65,17 @@ export interface AppliedScript {
  * Give `scenario` (what the view's simulation was built from) when a shot
  * follows something that moves: its path is recorded first, so the camera can
  * smooth it the same way forwards, back and at any t. Without it, follow shots
- * hold rigidly to their target. `loaders` needs it too.
+ * hold rigidly to their target. `loaders` needs it too. When the view runs the
+ * scenario with more than itself (an operations file), give `build` so those
+ * runs are built the same way: `(sim, s) => buildOperations(sim, s, operations)`.
  *
  * `assets` are the files the script names (`await loadCinemaAssets(script,
  * { base })`); without them its built-in shapes stand in.
  */
-export function applyCinemaScript(view: FlowView, script: CinemaScript, opts: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; assets?: CinemaAssets | null } = {}): AppliedScript {
+export function applyCinemaScript(view: FlowView, script: CinemaScript, opts?: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; assets?: CinemaAssets | null }): AppliedScript;
+/** As above, with `build`: how the runs that plan forklifts and follow shots are built (an operations file). */
+export function applyCinemaScript(view: FlowView, script: CinemaScript, opts?: ApplyCinemaOptions): AppliedScript;
+export function applyCinemaScript(view: FlowView, script: CinemaScript, opts: ApplyCinemaOptions = {}): AppliedScript {
   assertCinema(script, { scenario: { nodes: [...view.sim.nodes].map((n) => ({ id: n.id, type: n instanceof TruckDock ? 'dock' : n instanceof Station ? 'station' : undefined })) } });
   const assets = opts.assets ?? null;
   const c = themeColors(script.theme);
@@ -167,14 +183,14 @@ export function applyCinemaScript(view: FlowView, script: CinemaScript, opts: { 
   if (script.loaders?.length) {
     if (!opts.scenario) throw new Error('applyCinemaScript: "loaders" needs the scenario (pass { scenario }), to plan each forklift\'s runs');
     const model = lib.get('vehicle:forklift');
-    loaders = dockLoader(view, { docks: script.loaders, scenario: opts.scenario, until: end, color: c.safety, ...assets?.forklift, vehicle: () => model?.instantiate() ?? makeForklift(c) });
+    loaders = dockLoader(view, { docks: script.loaders, scenario: opts.scenario, build: opts.build, until: end, color: c.safety, ...assets?.forklift, vehicle: () => model?.instantiate() ?? makeForklift(c) });
   }
   const machines = b?.style === 'warehouse' || script.interior ? dressMachines(view, c) : null;
   const offsetOf = (id: number) => loaders?.offsetOf(id) ?? trucks?.offsetOf(id) ?? null;
   const stacks = machines ? palletStacks(view, { model: lib.get('load:case') ?? null, offsetOf }) : null;
   const wrappers = (script.wrappers ?? []).map((id) => stretchWrapper(view, id, rich ? { color: c.safety, film: true, offsetOf } : {}));
   const names = shotTargets(shots).filter((n) => n !== 'selected' && !n.startsWith('loader:'));
-  const recorded = opts.scenario && names.length ? recordTargets(opts.scenario, names, { until: Math.max(...shots.map((s) => s.end)), find: trucks?.targetIn }) : null;
+  const recorded = opts.scenario && names.length ? recordTargets(opts.scenario, names, { until: Math.max(...shots.map((s) => s.end)), find: trucks?.targetIn, build: opts.build }) : null;
   const captions = script.captions === 'always' || (script.captions !== false && !opts.capture);
   const shaded = building ? [building.roof] : [];
   let roofCasts = true;

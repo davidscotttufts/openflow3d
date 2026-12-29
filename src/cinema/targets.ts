@@ -58,6 +58,8 @@ export interface RecordOptions {
   step?: number;
   /** Finds targets that aren't in the simulation itself (such as `DockTrucks.targetIn`), tried first. */
   find?: (sim: Simulation, name: string) => TargetPose | null;
+  /** How the run is built, as the view's was: `(sim, s) => buildOperations(sim, s, operations)` with an operations file. Default the scenario alone. */
+  build?: (sim: Simulation, scenario: ScenarioSpec) => unknown;
 }
 
 /**
@@ -73,7 +75,7 @@ export function recordTargets(spec: ScenarioSpec, names: readonly string[], opts
   if (!(step > 0) || !Number.isFinite(step)) throw new RangeError(`recordTargets: step must be > 0 seconds, got ${String(opts.step)}`);
   if (!(until >= 0) || !Number.isFinite(until)) throw new RangeError(`recordTargets: until must be >= 0 seconds, got ${String(opts.until)}`);
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
-  assembleScenario(sim, spec);
+  (opts.build ?? assembleScenario)(sim, spec);
   const tracks = new Map<string, (TargetPose | null)[]>(names.map((n) => [n, []]));
   const count = Math.ceil(until / step) + 1;
   for (let i = 0; i < count; i++) {

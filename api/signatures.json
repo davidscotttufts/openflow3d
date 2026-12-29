@@ -7290,8 +7290,16 @@
       "wrappers: StretchWrapper[]",
       "yard: Yard"
     ],
+    "ApplyCinemaOptions": [
+      "assets?: CinemaAssets",
+      "build?: (sim: Simulation, scenario: ScenarioSpec) => unknown",
+      "capture?: boolean",
+      "reducedMotion?: boolean",
+      "scenario?: ScenarioSpec"
+    ],
     "applyCinemaScript": [
-      "(view: FlowView, script: CinemaScript, opts?: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; assets?: CinemaAssets | null; }) => AppliedScript"
+      "(view: FlowView, script: CinemaScript, opts?: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; assets?: CinemaAssets | null; }) => AppliedScript",
+      "(view: FlowView, script: CinemaScript, opts?: ApplyCinemaOptions) => AppliedScript"
     ],
     "applyQuality": [
       "(renderer: WebGLRenderer, scene: Object3D, name: QualityName, devicePixelRatio?: number) => { pixelRatio: number; shadowMapSize: number; }"
@@ -7576,6 +7584,7 @@
       "update: (t: number) => void"
     ],
     "DockLoaderOptions": [
+      "build?: (sim: Simulation, scenario: ScenarioSpec) => unknown",
       "color?: number",
       "docks: readonly string[]",
       "forks?: string | number",
@@ -8167,6 +8176,7 @@
       "z1: number"
     ],
     "RecordOptions": [
+      "build?: (sim: Simulation, scenario: ScenarioSpec) => unknown",
       "find?: (sim: Simulation, name: string) => TargetPose | null",
       "step?: number",
       "until?: number"
@@ -17982,6 +17992,7 @@
       "(scenario: ScenarioSpec | unknown, opts: RecordPlanOptions) => PlanTrack"
     ],
     "RecordPlanOptions": [
+      "build?: (sim: Simulation, scenario: ScenarioSpec) => Pick<BuiltScenario, \"nodes\" | \"equipment\" | \"aisles\" | \"stations\">",
       "from: number",
       "maxLoadSteps?: number",
       "sampleEvery: number",

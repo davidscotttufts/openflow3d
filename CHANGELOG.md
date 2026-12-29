@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Plans and films of a site run with its operations file** (additions only; no simulation result changes): `recordPlan` (`openflow3d/plan`) takes `build`, how the run is built, so `build: (sim, s) => buildOperations(sim, s, operations)` gives a plan with the booked trucks and shifts; `applyCinemaScript`, `recordTargets` and `dockLoader` (`openflow3d/cinema`) take the same `build`, so trailer-loading forklifts and follow shots are planned from the run the view shows, and a page made by `openflow3d build --operations --cinema` passes it. Without `build`, as before. `test/plan.test.ts`, `test/cinema.test.ts`, `test/cinema-view.test.ts`.
 - **View and project gaps reported by a host app** (additions only; no simulation result changes):
   - `openflow3d/xr`: `xrSupport(xr, { strings })` gives `reason` in your words, and every result has a `code` beside it (`no-webxr`, `insecure`, `no-device`, `bad-xr`, or null). `test/xr.test.ts`.
   - `openflow3d/editor/three`: `editor.look(on)` and `editor.looking` for the 3D look (until now only the V key), with an `onLook(on)` option called on every change; and an `onViewDispose(view)` option, called with each view the editor made just before it frees it (rebuild, run, edit, restart, dispose), so a host can take its overlays off. `test/editor-dom.test.tsx`.

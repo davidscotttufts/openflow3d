@@ -7,6 +7,7 @@ import { assembleScenario } from '../src/scenario/assemble.js';
 import '../src/standalone/aisle-stages.js';
 import { type PlanContext, type PlanTrack, checkPlanScenario, decodePlanTrack, describePlan, drawPlan, encodePlanTrack, planBounds, planView, recordPlan } from '../src/plan/index.js';
 import { loopsScenario } from '../bench/plan-scenario.js';
+import { buildOperations, runOperations } from '../src/operations/index.js';
 import { distFresh } from './helpers/dist.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,6 +94,24 @@ describe('recordPlan', () => {
     expect(() => recordPlan(scenario, { ...opts, sampleEvry: 1 } as never)).toThrow('recordPlan: unknown option "sampleEvry" (did you mean "sampleEvery"?)');
     expect(() => recordPlan(scenario, { ...opts, to: 10 })).toThrow('recordPlan: to must be a time in seconds after from (20), got 10');
     expect(() => recordPlan(scenario, { ...opts, sampleEvery: 0.001 })).toThrow("sampleEvery must be seconds, at least the scenario's step (0.02)");
+  });
+});
+
+describe('recordPlan with build', () => {
+  const read = (f: string) => JSON.parse(readFileSync(`${root}examples/operations/${f}`, 'utf8'));
+  it('records the run `build` gives: with an operations file, its booked trucks in place of the docks\' own', () => {
+    const sc = read('forklift-dock.json');
+    const ops = read('forklift-dock-operations.json');
+    const o = { from: 0, to: 2400, sampleEvery: 120 };
+    const alone = recordPlan(sc, o);
+    const withOps = recordPlan(sc, { ...o, build: (sim, s) => buildOperations(sim, s, ops) });
+    // The same run as runOperations: loads done by the last sample, and none before the first booked truck (1200 s).
+    expect(withOps.done.at(-1)).toBe(runOperations(sc, ops, { duration: 2400 }).sim.loadsRemoved);
+    expect(withOps.done.at(-1)).not.toBe(alone.done.at(-1));
+    expect(withOps.offsets[5]).toBe(0);
+    expect(alone.offsets[5]).toBeGreaterThan(0);
+    expect(encodePlanTrack(recordPlan(sc, { ...o, build: (sim, s) => buildOperations(sim, s, ops) }))).toEqual(encodePlanTrack(withOps));
+    expect(() => recordPlan(sc, { ...o, build: 1 as never })).toThrow('recordPlan: build must be a function');
   });
 });
 
