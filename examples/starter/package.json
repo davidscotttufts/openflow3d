@@ -8,10 +8,10 @@
   },
   "dependencies": {
     "openflow3d": "latest",
-    "three": "^0.180.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "typescript": "^7.1.2",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "typescript": "^7.1.2"
   }
 }
