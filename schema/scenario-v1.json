@@ -1168,7 +1168,7 @@
               },
               "feedBeside": {
                 "type": "boolean",
-                "description": "true (with bufferBeside): the feeds and lifts stand in the rack line too, in line with the buffers. Default false."
+                "description": "true: feeds and lifts in the rack line too (needs bufferBeside)."
               },
               "front": {
                 "type": "array",

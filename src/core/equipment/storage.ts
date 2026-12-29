@@ -257,7 +257,7 @@ export interface StorageAisleOptions {
    * With `bufferBeside`: the in- and out-feeds and the aisle's lifts stand in the rack line too, as far from the centre
    * as the buffers, as on racks whose lifts stand beside the aisle in line with the level buffers. A load then goes
    * straight along the rack line from the feed and lift to the buffer and back, never across the front. Default false:
-   * the feeds and lifts 0.4 m from the centre.
+   * the feeds and lifts 0.4 m from the centre (where the buffers are without `bufferBeside`, so it changes nothing there).
    */
   feedBeside?: boolean;
   /**
@@ -603,8 +603,7 @@ export class StorageAisle implements FlowNode {
     this.feedX = opts.feedX ?? -0.8;
     this.beside = opts.bufferBeside !== undefined;
     this.bufferZ = opts.bufferBeside ?? SIDE_OFFSET;
-    this.feedBeside = opts.feedBeside === true;
-    if (this.feedBeside && !this.beside) throw new RangeError(`"${id}": feedBeside needs bufferBeside (the buffers in the rack line, for the feeds to stand in line with)`);
+    this.feedBeside = opts.feedBeside === true; // without bufferBeside the buffers, and so the feeds, are 0.4 m out anyway
     this.inZ = (opts.inSide ?? -1) * (this.feedBeside ? this.bufferZ : SIDE_OFFSET);
     // a buffer's load (at most slotDepth across) clear of the shuttle's lane, no further out than the rack's back, at most 10 m
     const besideProblem = this.beside && bufferBesideProblem(this.bufferZ, this.aisleWidth / 2, this.slotDepth, this.depth, 'aisleWidth / 2');

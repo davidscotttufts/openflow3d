@@ -36,7 +36,7 @@ describe('StorageAisle feedBeside', () => {
     let off = 0;
     for (let t = 0.05; t < 240; t += 0.05) {
       sim.advanceTo(t);
-      for (const l of sim.loads as Load[]) {
+      for (const l of [...sim.loads] as Load[]) {
         if (l.holder !== aisle) continue;
         const at = aisle.locate(l)?.at ?? '-';
         if (!/^(infeed|outfeed|lift|inBuffer|outBuffer)$/.test(at)) continue;
@@ -50,8 +50,10 @@ describe('StorageAisle feedBeside', () => {
     expect(shipped()).toBe(8);
   });
 
-  it('needs bufferBeside', () => {
-    expect(() => build({ feedBeside: true })).toThrow(/feedBeside needs bufferBeside/);
+  it('without bufferBeside changes nothing: the buffers, and so the feeds, are 0.4 m out', () => {
+    const { aisle } = build({ feedBeside: true }, 0.4);
+    expect(aisle.feedBeside).toBe(true);
+    expect(aisle.bufferZ).toBe(0.4);
   });
 
   it('is a scenario field: checked like the others', () => {
@@ -59,7 +61,7 @@ describe('StorageAisle feedBeside', () => {
     const scen = (aisle: Record<string, unknown>) => ({ version: 1, nodes: [{ type: 'aisle', id: 'a', position: [0, 0, 0], levels: 3, bays: 8, depth: 2, ...aisle }] });
     const at = (a: Record<string, unknown>) => validateScenario(scen(a) as never).filter((i) => /feedBeside/.test(i.path));
     expect(at({ bufferBeside: 1, feedBeside: true })).toEqual([]);
-    expect(at({ bufferBeside: 1, feedBeside: 'yes' }).map((i) => i.message).join()).toMatch(/true or false/);
-    expect(at({ feedBeside: true }).map((i) => i.message).join()).toMatch(/needs bufferBeside/);
+    expect(at({ bufferBeside: 1, feedBeside: 'yes' }).map((i) => i.message).join()).toMatch(/true \(with bufferBeside\) or false/);
+    expect(at({ feedBeside: true }).map((i) => i.message).join()).toMatch(/with bufferBeside/);
   });
 });
