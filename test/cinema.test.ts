@@ -308,6 +308,23 @@ describe('quality presets', () => {
 });
 
 describe('recordTargets', () => {
+  it('records the run `build` gives: with an operations file, loads its booked trucks bring', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (f: string) => JSON.parse(readFileSync(new URL(`../examples/operations/${f}`, import.meta.url), 'utf8'));
+    const { buildOperations, runOperations } = await import('../src/operations/index.js');
+    const sc = read('forklift-dock.json');
+    const ops = read('forklift-dock-operations.json');
+    const { sim } = runOperations(sc, ops, { duration: 2400 });
+    let id = -1;
+    let p = { x: 0, y: 0, z: 0, yaw: 0 };
+    sim.forEachLoad((l, at) => void (id < 0 && ((id = l.id), (p = { x: at.x, y: at.y, z: at.z, yaw: at.yaw }))));
+    expect(id).toBeGreaterThanOrEqual(0);
+    const name = `load:${id}`;
+    const r = recordTargets(sc, [name], { until: 2400, build: (s, spec) => buildOperations(s, spec, ops) });
+    expect(r(name, 2400)).toEqual(p);
+    expect(recordTargets(sc, [name], { until: 2400 })(name, 2400)).not.toEqual(r(name, 2400));
+  });
+
   it('gives a moving vehicle the same path in any order, and nothing for a name it never saw', () => {
     const spec = filmCentreSpec();
     const a = recordTargets(spec, ['vehicle:agvs/0', 'node:nowhere'], { until: 160 });

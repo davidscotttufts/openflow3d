@@ -38,9 +38,9 @@ interface Taken {
 }
 
 /** When each outbound dock takes each load, where from and into which place, from an undrawn run of the scenario. */
-function recordDocks(spec: ScenarioSpec, ids: readonly string[], until: number): Map<string, { taken: Taken[]; dock: { x: number; z: number; yaw: number } }> {
+function recordDocks(spec: ScenarioSpec, ids: readonly string[], until: number, build: DockLoaderOptions['build'] = assembleScenario): Map<string, { taken: Taken[]; dock: { x: number; z: number; yaw: number } }> {
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
-  assembleScenario(sim, spec);
+  build(sim, spec);
   const out = new Map<string, { taken: Taken[]; dock: { x: number; z: number; yaw: number } }>();
   const docks = ids.map((id) => {
     const d = [...sim.nodes].find((n) => n.id === id);
@@ -110,6 +110,8 @@ export interface DockLoaderOptions {
   scenario: ScenarioSpec;
   /** Plan up to this time, s. Default the scenario's duration. */
   until?: number;
+  /** How the run is built, as the view's was: `(sim, s) => buildOperations(sim, s, operations)` with an operations file. Default the scenario alone. */
+  build?: (sim: Simulation, scenario: ScenarioSpec) => unknown;
   /** A forklift: front along +X, wheels on y = 0, the middle of a load on its forks at x = `reach`. One copy per dock. */
   vehicle: () => Object3D;
   /** Default 0.6. */
@@ -236,7 +238,7 @@ function splitForks(vehicle: Object3D, from: number, below = 1): Group | null {
 export function dockLoader(view: FlowView, o: DockLoaderOptions): DockLoader {
   const until = o.until ?? o.scenario.duration ?? 600;
   const reach = o.reach ?? 0.6;
-  const rec = recordDocks(o.scenario, o.docks, until);
+  const rec = recordDocks(o.scenario, o.docks, until, o.build);
   const runs = new Map([...rec].map(([id, r]) => [id, planRuns(r.taken, r.dock)]));
   const vehicles = new Map([...rec].map(([id]) => {
     const v = o.vehicle();

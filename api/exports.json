@@ -1158,6 +1158,7 @@
     "Aim": "type",
     "angleOfView": "function",
     "AppliedScript": "interface",
+    "ApplyCinemaOptions": "interface",
     "applyCinemaScript": "function",
     "applyQuality": "function",
     "assertCinema": "function",

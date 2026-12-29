@@ -30,7 +30,7 @@ function stubRenderer() {
 }
 
 const views: FlowView[] = [];
-function filmed(script: Partial<CinemaScript> = {}, opts: { reducedMotion?: boolean; capture?: boolean } = {}) {
+function filmed(script: Partial<CinemaScript> = {}, opts: { reducedMotion?: boolean; capture?: boolean; build?: (sim: Simulation, s: ReturnType<typeof filmCentreSpec>) => unknown } = {}) {
   const spec = filmCentreSpec();
   const container = document.createElement('div');
   document.body.append(container);
@@ -216,6 +216,15 @@ describe('a film on a FlowView', { timeout: 60_000 }, () => {
     expect(film).toMatchObject({ yard: null, interior: null, people: null, loaders: null, edit: null, credits: [] });
     expect(film.cinema.lookState).toBeNull();
     expect(film.trucks!.resolve('truck:out-1', 60)).not.toBeNull();
+  });
+
+  it('plans the forklifts and follow shots from the run `build` gives (a view run with an operations file)', () => {
+    const build = vi.fn((sim: Simulation, s: ReturnType<typeof filmCentreSpec>) => buildScenario(sim, { ...s, nodes: s.nodes.filter((n) => n.type !== 'source') }));
+    const { film } = filmed({}, { build });
+    // Once for the forklifts, once for the shots that follow something; with no loads coming in, no forklift runs.
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(film.loaders!.runs.size).toBeGreaterThan(0);
+    for (const runs of film.loaders!.runs.values()) expect(runs).toEqual([]);
   });
 
   it('loads each pallet once, one run after another, done before its truck leaves', () => {

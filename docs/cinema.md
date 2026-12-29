@@ -219,6 +219,20 @@ the last `smooth` seconds of its target's path instead. A live simulation only
 knows its present, so `applyCinemaScript` first runs the scenario once,
 undrawn, and records where the targets go (`recordTargets`).
 
+When the view runs the scenario with an operations file (`operationsTimeline`),
+give `applyCinemaScript` the option `build` too, so these runs, and the
+forklifts' plan (`loaders`), have the same booked trucks and shifts as the view:
+
+```ts no-check
+import { buildOperations, operationsTimeline } from 'openflow3d/operations';
+const view = new FlowView({ container: document.body, source: operationsTimeline(scenario, operations) });
+applyCinemaScript(view, script, { scenario, build: (sim, s) => buildOperations(sim, s, operations) });
+```
+
+`recordTargets(scenario, names, { build })` and `dockLoader(view, { scenario, build, … })`
+take it the same way. Without it they run the scenario alone. A page made by
+`openflow3d build --operations --cinema` does this itself.
+
 ## A physical camera
 
 A shot may describe its camera the way a camera operator would. Every field is

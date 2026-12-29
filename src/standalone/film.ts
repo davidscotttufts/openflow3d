@@ -4,18 +4,19 @@ import type { FlowView } from '../three/view.js';
 import type { RenderHookOptions } from '../three/render-hook.js';
 import { type AppliedScript, applyCinemaScript } from '../cinema/apply.js';
 import { type CinemaAssets, loadCinemaAssets } from '../cinema/assets.js';
+import type { DockLoaderOptions } from '../cinema/loader.js';
 import { playEdit } from '../cinema/playback.js';
 import { needsAssets } from '../cinema/script.js';
 import { el } from './mount.js';
 import type { SceneData } from './scene-data.js';
 
 /** Put `data.cinema` on the view, once its models and pictures are read. Returns a function that adds its camera control to the toolbar. */
-export function showFilm(data: SceneData, view: FlowView, o: { capture: boolean; hook: RenderHookOptions; ready: Promise<unknown> }): (bar: HTMLElement) => void {
+export function showFilm(data: SceneData, view: FlowView, o: { capture: boolean; hook: RenderHookOptions; ready: Promise<unknown>; build?: DockLoaderOptions['build'] }): (bar: HTMLElement) => void {
   const script = data.cinema!;
   let film: AppliedScript | null = null;
   let bar: HTMLElement | null = null;
   const apply = (assets: CinemaAssets | null) => {
-    film = applyCinemaScript(view, script, { scenario: data.scenario, capture: o.capture, assets });
+    film = applyCinemaScript(view, script, { scenario: data.scenario, build: o.build, capture: o.capture, assets });
     const { cinema, edit } = film;
     cinema.installRenderHook(o.hook);
     Object.assign(globalThis, { cinema, filmEdit: edit });
