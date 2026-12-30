@@ -327,6 +327,8 @@ Tiles are chosen from the size unless stated.
 | Still, `backend: 'webgpu'` | 960 × 1122 | 256 | 19.1 s |
 | Still, `backend: 'webgpu'` | 4096 × 4787 | 16 | 32.9 s |
 | Still, `backend: 'webgpu'` | 8192 × 8192 | 4 | 59.0 s |
+| Still, clear coat 1 (close-up below), first render after a browser launch | 960 × 640 | 32 | 0.85 s |
+| Still, clear coat 1 (close-up below), first render after a browser launch, `backend: 'webgpu'` | 960 × 640 | 32 | 1.1 s |
 | Still, no GPU (SwiftShader), before the fixes | 320 × 374 | 16 | 31.0 s |
 | Still, no GPU (SwiftShader), before the fixes | 960 × 1123 | 16 | 43.5 s |
 
@@ -359,6 +361,26 @@ up (about 30 s each time), and then about 0.85 s a sample at 960 wide.
 - **Console.** No errors; only deprecation warnings from three.js,
   three-mesh-bvh and three-gpu-pathtracer (and, on WebGPU, that
   `adaptiveFrameBudget` needs timestamp queries).
+- **Clear coat on the first render** (checked again on 30 December 2026,
+  1.8.0). A host reported beams and people coming out black with clear
+  coat in the first path-traced picture after a browser start. A close-up
+  of orange beams, blue uprights and three people, all
+  `MeshPhysicalMaterial` with `clearcoat` 1 (people 0.5 to 1), rendered as
+  the very first picture in each of three fresh browser launches, on each
+  backend, both with the materials replaced (`painted-steel` with
+  `surfaces: { 'painted-steel': { clearcoat: 1 } }`) and kept
+  (`materials: 'keep'`): no black surfaces, no black pixels, and the first
+  render identical to the second in the page and to the first of the other
+  launches, pixel for pixel. The same holds for the page's goods-to-person
+  scene (beams and operators are `painted-steel`, clear coat 0.3 or 1).
+  Clear coat need not be switched off; if a host still sees black
+  surfaces, they are not from clear coat on this machine.
+- **WebGPU without its largest buffers.** With the adapter's device
+  request made to refuse the larger limits (a page-level mock), the still
+  renders with the default limits and is identical to the normal one;
+  refusing every device gives `PhotorealUnsupportedError` with WebGPU's
+  reason, where 1.8.0 failed with three.js's
+  `Uniform "storageTexture" not implemented`.
 - **Dark scenes.** `high-bay` and `daylight` with `intensity: 0,
   environment: 0`, and `'scene'` with the view's lamps at intensity 0,
   render black with no error, on both backends.
@@ -454,10 +476,10 @@ the path tracer, so it works offline.
 |---|---|
 | `PathTracerMissingError` | three-gpu-pathtracer is not installed (its `cause` is the loader's error) |
 | `PathTracerVersionError` | the version is outside the range, or the module lacks a class or function used |
-| `PhotorealUnsupportedError` | no WebGL 2 (or WebGPU), or no browser at all (Node: use Playwright, above) |
+| `PhotorealUnsupportedError` | no WebGL 2 (or WebGPU), or no browser at all (Node: use Playwright, above). With `backend: 'webgpu'`, also when the adapter gives no device, with its largest buffers or without them: the message names WebGPU's reason. three.js's own fallback to WebGL 2 is not used, as the WebGPU path tracer cannot run on it, and openflow3d does not switch to `webgl2` by itself |
 | `PhotorealCancelledError` | the `signal` was aborted |
 | `PhotorealTimeoutError` | `timeoutMs` passed |
-| `PhotorealSizeError` | the image is larger than the GPU or browser draws: `limit` names the limit and `max` its value. WebGL 2: `MAX_TEXTURE_SIZE`, `MAX_RENDERBUFFER_SIZE`, `MAX_VIEWPORT_DIMS` or the canvas drawing buffer. WebGPU: `maxTextureDimension2D`, or `maxBufferSize` or `maxStorageBufferBindingSize` (in bytes; the path tracer keeps 4 bytes a pixel in one buffer, and `pixels` gives the most it allows). openflow3d asks the WebGPU adapter for its largest buffers first |
+| `PhotorealSizeError` | the image is larger than the GPU or browser draws: `limit` names the limit and `max` its value. WebGL 2: `MAX_TEXTURE_SIZE`, `MAX_RENDERBUFFER_SIZE`, `MAX_VIEWPORT_DIMS` or the canvas drawing buffer. WebGPU: `maxTextureDimension2D`, or `maxBufferSize` or `maxStorageBufferBindingSize` (in bytes; the path tracer keeps 4 bytes a pixel in one buffer, and `pixels` gives the most it allows). openflow3d asks the WebGPU adapter for its largest buffers first, and for a device with the default limits if that is refused |
 | `PhotorealGpuError` | WebGPU reported a validation or out-of-memory error while path tracing (the message is WebGPU's) |
 | `PhotorealBlackFrameError` | a finished frame is black where there is light (every pixel checked is black or not a number): the GPU dropped the work. `frame`, `width`, `height`, `samples`, `tiles`. WebGL 2 checks the float image; WebGPU the finished image, and not below `exposure` 0.05. **What counts as light:** a visible light with intensity above 0 and a colour that is not black (a rectangle light also needs an area), an environment with intensity above 0 and some part not black, or a material that glows (emissive colour and intensity above 0). Lights that are there but give none, such as `lighting: { intensity: 0, environment: 0 }` or the view's lamps at intensity 0, do not count: that scene renders black with no error. A black image is never handed over otherwise |
 | `TypeError`, `RangeError` | an option is wrong; the message names it |

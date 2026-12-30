@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **Path tracer on WebGPU: a device refused with the larger limits is asked for again without them** (`openflow3d/photoreal`, experimental; grading round 30, #463). openflow3d asks the WebGPU adapter for its largest buffers, and was meant to retry with the default limits if the device was refused, but three.js then quietly fell back to its WebGL 2 backend instead of failing, so the retry never ran and the render died with three.js's raw `Uniform "storageTexture" not implemented`. three.js's fallback is now turned off (and a WebGL 2 backend after start is still caught): the retry runs, and if WebGPU gives no device at all, `PhotorealUnsupportedError` names WebGPU's reason and says to use `backend: 'webgl2'`, as for the other WebGPU start failures. Normal WebGPU renders are unchanged, pixel for pixel (checked on an Apple M5).
+
 ## 1.8.0 (2026-12-30)
 
 A minor release, backwards compatible with 1.7.1: the path tracer (`openflow3d/photoreal`, experimental) gains new error classes, `PhotorealSizeError`, `PhotorealBlackFrameError` and `PhotorealGpuError`, and nothing else in the API or the scenario format changes. The path tracer is now tested on a real GPU, an Apple M5 with both WebGL 2 and WebGPU, with the figures in a "Tested on real hardware" table in docs/photoreal.md (#459), and what that check and an independent regrade found is fixed (#460, #461): the same render twice is now identical, wide stills no longer come back black, WebGPU renders up to 8192 pixels wide, film frames match the stills at their times exactly, genuinely dark scenes render black instead of throwing an error, and a 1-sample WebGPU render is no longer empty.
