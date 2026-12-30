@@ -4,7 +4,7 @@
 
 | Version | Security fixes |
 |---|---|
-| 1.x: the newest release, 1.6.0 (`npm install openflow3d@latest`) | Yes |
+| 1.x: the newest release, 1.7.0 (`npm install openflow3d@latest`) | Yes |
 | Older 1.x releases and the 1.0.0 release candidates | No: update to the newest |
 | 0.x | No |
 

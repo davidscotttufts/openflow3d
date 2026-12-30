@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 30, 2026 (1.7.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -17,6 +17,15 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
+## After the 1.7.0 release
+
+- [ ] Grading round 25: the final soak of 1.7.0 before `v1.7.0` is tagged; record it in STATUS.md
+- [ ] Storage aisles with `feedX` near the lifts (0 to about 0.3; "split" too, as in 1.6.0): the in-feed's next load moves up into the lift's place while the lift (with a load) is still within a load's height of the transfer height, as at level 0 with `firstLevel` 0.6 and `transferHeight` 0.8. Sampled every 0.05 s over 1200 s with `queueCapacity` 3: 1951 to 2984 infeed+lift overlaps with "both", 2022 with "split". The in-feed's loads also overlap each other there (73 to 144; about 950 to 1300 with `liftLoads: 2`). `queueCapacity: 1` avoids both. Fix: hold the in-feed's queue back from a place a lift's carriage stands in (a deferred `shifting`), or put the feed beside the lift rather than in its line. With `feedX` 0.5 or more the lifts stand in the level buffers (`bufferX` doesn't follow `feedX`): start the buffers behind the lift. `liftLoads` above 1 with `feedX` is the same case. Worse in 1.7.0 in one mix (final soak): "both", `liftLoads: 2`, `bufferBeside`, arms and `feedX` 0.2 or 0.5 go from about 900 to 3,260 infeed+lift overlaps per 7200 s (seed 13), and infeed+outfeed and out-buffer+outfeed overlaps (3 to 13 each) appear in 20 `feedX` layouts that had none
+- [ ] The command line's `openflow3d usd` has no `--operations`, so `--embed-scenario` there still writes the scenario alone (the API's `exportAnimatedUSD` writes the operations)
+- [ ] Rigs on instances: the view's own instanced slots (an aisle's loads, shuttles and lifts) are still not rigged by the view; `applyRigInstance` is for copies a host draws itself
+- [ ] `three-gpu-pathtracer` (0.0.28), `three-mesh-bvh` (0.9.18), `spark` (2.4.0) and `web-ifc` (0.0.79) stay behind for API reasons (`openflow3d/photoreal` needs the WebGL 2 path tracer, outside `PATH_TRACER_RANGE` from 0.0.29)
+- [ ] Size headroom: `openflow3d-editor.js` (30.1 of 30.1 KiB), `worker.js` (97.4 of 97.5) and `live-worker.js` (101.9 of 102) have about 0.1 KiB left: the next change to them needs a smaller script or a raise approved by the maintainer
+
 ## After the 1.6.0 release
 
 - [x] Storage aisles with `liftRoles: "both"`: a lift reaching the buffer on the far side crosses the other lift's line (22 overlaps in 600 s at the lifts, lift-to-lift 29 → 56 with rack-line buffers); older than the buffers (v1.5.1 has 98 at the lifts without them) (a lift reaches across only while the other's line is clear at that height; lifts prefer their own side: cookbook 492 → 454 lines/h, split 453)
@@ -25,16 +34,15 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 - [x] `bufferBeside` range message can be impossible ("10.5 to 10 m" with `slotDepth: 20`); the schema's minimum 0 is looser than the real floor; the API has no 10 m cap while the docs give one
 - [x] Gallery: labels overlap on small stations in the 2D plan page; the compose page's USDZ download handler is repeated inside another button's handler
 - [x] Storage aisles with `liftRoles: "both"` and `feedX`: two lifts waited for each other for ever (a lift coming down to the in-feed's height and the lift that could clear it); `feedBeside` loads crossing to the other side through the buffers and the in-feed (11 and 37 overlaps); `liftLoads: 2` loads passing through each other on the lift (579 lift and 990 in-feed overlaps over 3600 s); `feedBeside` checked the same in code as in a scenario
-- [ ] Storage aisles with `feedX` near the lifts (0 to about 0.3; "split" too, as in 1.6.0): the in-feed's next load moves up into the lift's place while the lift (with a load) is still within a load's height of the transfer height, as at level 0 with `firstLevel` 0.6 and `transferHeight` 0.8. Sampled every 0.05 s over 1200 s with `queueCapacity` 3: 1951 to 2984 infeed+lift overlaps with "both", 2022 with "split". The in-feed's loads also overlap each other there (73 to 144; about 950 to 1300 with `liftLoads: 2`). `queueCapacity: 1` avoids both. Fix: hold the in-feed's queue back from a place a lift's carriage stands in (a deferred `shifting`), or put the feed beside the lift rather than in its line. With `feedX` 0.5 or more the lifts stand in the level buffers (`bufferX` doesn't follow `feedX`): start the buffers behind the lift. `liftLoads` above 1 with `feedX` is the same case
-- [ ] The maintainer: `next` is still 1.2.0: move it to 1.6.0 (`npm dist-tag add openflow3d@1.6.0 next`, needs an npm login) or remove it
+- [x] The maintainer: `next` is still 1.2.0: move it to 1.6.0 (`npm dist-tag add openflow3d@1.6.0 next`, needs an npm login) or remove it (done: `next` removed on 2026-12-29; npm shows only `latest`)
 
 ## After the 1.5.1 release
 
-- [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.1 (`npm dist-tag add openflow3d@1.5.1 next`, needs an npm login) or remove it
+- [x] The maintainer: `next` is still 1.2.0: move it to 1.5.1 (`npm dist-tag add openflow3d@1.5.1 next`, needs an npm login) or remove it (done: `next` removed on 2026-12-29; npm shows only `latest`)
 
 ## After the 1.5.0 release
 
-- [ ] The maintainer: `next` is still 1.2.0: move it to 1.5.0 (`npm dist-tag add openflow3d@1.5.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.4.0 and 1.3.0 items below
+- [x] The maintainer: `next` is still 1.2.0: move it to 1.5.0 (`npm dist-tag add openflow3d@1.5.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.4.0 and 1.3.0 items below (done: `next` removed on 2026-12-29; npm shows only `latest`)
 - [ ] Older `meshFromGlb` messages can still print "undefined" or "NaN" for a missing or bad value; make them name the field and the value as the new ones do
 - [ ] `openflow3d-editor.js` is at its budget (30.0 of 30 KiB): the next editor change needs a smaller editor or a raise approved by the maintainer
 - [ ] The bundler fix (`sideEffects` and the entries that register the storage-aisle modules) is tested with Vite and esbuild only: add Rollup to `test/bundle-entries.test.ts`
@@ -44,11 +52,11 @@ Open work for openflow3d, as of December 28, 2026 (1.5.0). The current state is 
 
 ## After the 1.4.0 release (the maintainer)
 
-- [ ] `next` is still 1.2.0: move it to 1.4.0 (`npm dist-tag add openflow3d@1.4.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.3.0 item below
+- [x] `next` is still 1.2.0: move it to 1.4.0 (`npm dist-tag add openflow3d@1.4.0 next`, needs an npm login) or remove it; the docs install `@latest`. This replaces the 1.3.0 item below (done: `next` removed on 2026-12-29; npm shows only `latest`)
 
 ## After the 1.3.0 release (the maintainer)
 
-- [ ] `next` is still 1.2.0: move it to 1.3.0 (`npm dist-tag add openflow3d@1.3.0 next`, needs an npm login) or remove it; the docs install `@latest`
+- [x] `next` is still 1.2.0: move it to 1.3.0 (`npm dist-tag add openflow3d@1.3.0 next`, needs an npm login) or remove it; the docs install `@latest` (done: `next` removed on 2026-12-29; npm shows only `latest`)
 
 ## After the 1.2.0 release (the maintainer)
 
