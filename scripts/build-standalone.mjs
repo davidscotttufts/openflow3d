@@ -183,6 +183,17 @@ const threeTrim = (page, keepSprite = false) => ({
       src = src.replace(/(\/\* glsl \*\/ ?`)([^`]*)`/g, (_, open, body) => `${open}${trimLines(body.split('\n')).join('\n')}`.concat('`'));
       return { contents: src.replace(/"(?:[^"\\\n]|\\.)*"/g, trimShader), loader: 'js' };
     });
+    // The studio lighting's RoomEnvironment draws its area lights with an emissive-only
+    // Lambert material (three.js 0.188), whose shaders the page scripts drop (PAGE_UNUSED):
+    // the lights then failed to compile and the environment had none. On pages they are
+    // basic materials of the same colour, as in three.js before 0.188: the same light.
+    if (page)
+      b.onLoad({ filter: /[\\/]environments[\\/]RoomEnvironment\.js$/ }, (a) => {
+        let src = readFileSync(a.path, 'utf8');
+        src = swap(src, /^\tMeshLambertMaterial,$/m, '\tMeshBasicMaterial,', 'the RoomEnvironment Lambert import');
+        src = swap(src, /const material = new MeshLambertMaterial\( \{\s*color: 0x000000,\s*emissive: 0xffffff,\s*emissiveIntensity: intensity\s*\} \);/, 'const material = new MeshBasicMaterial(); material.color.setScalar( intensity );', 'the RoomEnvironment area light material');
+        return { contents: src, loader: 'js' };
+      });
   },
 });
 // live-worker.js has no room for the vertical lift (a scenario \`lift\` node):

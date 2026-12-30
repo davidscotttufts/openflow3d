@@ -48,6 +48,8 @@ const pages = [
   ['weather', 'weather.html'],
   ['bricks', 'bricks.html'],
   ['rig', 'rig.html'],
+  ['equipment-extra', 'equipment-extra.html'],
+  ['import', 'import.html'],
 ];
 // Options both a page and the workers it carries are bundled with.
 const common = {

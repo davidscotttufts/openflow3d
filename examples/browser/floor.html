@@ -30,7 +30,7 @@
 <body>
 <p><a href="gallery.html">← Examples</a></p>
 <h1>What really happened on the floor</h1>
-<p><span class="tag">invented data</span> Half an hour in an invented 40 × 30 m warehouse, as a location system would report it: 8 pickers and 4 forklifts, a position every 2 s. <code>openflow3d/tracks</code> draws their paths (a spaghetti diagram) and where they spent their time, replays them, and measures how far and how long they moved. <code>openflow3d/areas</code> adds the aisles, the desk and the dock as areas with the time spent in each, and <code>openflow3d/layers</code> switches the drawing's layers and measures distances.</p>
+<p><span class="tag">invented data</span> Half an hour in an invented 40 × 30 m warehouse, as a location system would report it: 8 pickers and 4 forklifts, a position every 2 s. <code>openflow3d/tracks</code> draws their paths (a spaghetti diagram) and where they spent their time, replays them, and measures how far and how long they moved. <code>openflow3d/areas</code> adds the aisles, the desk and the dock as areas with the time spent in each, <code>openflow3d/building</code> watches the four dock doors against a rule (open over 10 minutes while the heating is on), and <code>openflow3d/layers</code> switches the drawing's layers and measures distances.</p>
 
 <div class="controls">
   <span id="layers"></span>
@@ -60,11 +60,14 @@
   <div>
     <h2>Time in each area</h2>
     <table id="areas" aria-label="Tag-minutes and entries per area in the chosen window"></table>
+    <h2>Building rules: dock doors</h2>
+    <p class="note">Door markers on the dock edge: orange while open, grey while shut, ringed while an alert stands (in the replay).</p>
+    <ul id="alerts"></ul>
     <h2>Checks on the recording</h2>
     <p id="issues"></p>
   </div>
 </div>
-<p class="note">Everything is made in this page from a seeded generator; nothing is downloaded and no real site is shown. See <a href="docs/tracks.html">Tracks</a>, <a href="docs/areas.html">Areas</a> and <a href="docs/layers.html">Layers</a>.</p>
+<p class="note">Everything is made in this page from a seeded generator; nothing is downloaded and no real site is shown. See <a href="docs/tracks.html">Tracks</a>, <a href="docs/areas.html">Areas</a>, <a href="docs/building.html">Building systems and rules</a> and <a href="docs/layers.html">Layers</a>.</p>
 <script type="module">/*__DEMO__*/</script>
 </body>
 </html>

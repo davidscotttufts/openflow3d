@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: from a CAD drawing and a hall model to a running layout</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; top: 0; right: 0; bottom: 0; left: 420px; }
+  .panel { position: fixed; top: 0; left: 0; bottom: 0; width: 420px; overflow: auto; padding: 14px 16px 30px; border-right: 1px solid var(--line); background: #fff; }
+  @media (max-width: 760px) { #view { left: 0; top: 55%; } .panel { width: 100%; bottom: 45%; border-right: 0; border-bottom: 1px solid var(--line); } }
+  h1 { font-size: 17px; margin: 0 0 6px; } h2 { font-size: 14px; margin: 16px 0 4px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 10px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #e9f1ff; color: #1f4fa0; border-radius: 4px; padding: 3px 6px; }
+  .tag.inv { background: #fff4d6; color: #7a5200; }
+  code { font: 12px ui-monospace, Menlo, monospace; }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 6px 10px 8px; }
+  legend { font-weight: 600; padding: 0 4px; }
+  fieldset label { display: block; padding: 2px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 5px; text-align: right; vertical-align: top; }
+  th:first-child, td:first-child { text-align: left; }
+  .limit { border-left: 4px solid #1f6feb; background: #eef4ff; padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
+  button, select { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; margin: 2px 4px 2px 0; }
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<div id="view" aria-label="3D view of the imported layout in the imported hall"></div>
+<div class="panel" role="region" aria-label="Import">
+  <p><a href="gallery.html">← Examples</a></p>
+  <h1>From a CAD drawing and a hall model to a running layout</h1>
+  <p><span class="tag inv">invented data</span> <span class="tag">openflow3d · usd/import · ifc</span></p>
+  <p>Start from the drawings you have. This page makes a small invented CAD plan (ASCII DXF) and an invented hall (OpenUSD), reads both, checks one against the other and runs the result on the right. Nothing is downloaded or sent.</p>
+  <h2>1. The conveyor plan (DXF)</h2>
+  <p><code>dxfLayers</code> lists the drawing's layers; a layer's name decides what it is (<code>conv</code>, <code>belt</code> or <code>roller</code> for conveyors; <code>stat</code>, <code>pick</code>, <code>pack</code> or <code>work</code> for stations). Change what a layer is taken as and the plan is imported again.</p>
+  <table aria-label="Layers of the drawing"><thead><tr><th>Layer</th><th>Entities</th><th>Taken as</th></tr></thead><tbody id="layers"></tbody></table>
+  <p id="report" aria-live="polite"></p>
+  <h2>2. The hall (OpenUSD)</h2>
+  <p><code>importUsd</code> reads the hall's walls, columns and racks (known by their prims' names) as obstacles on the plan, and its meshes as a backdrop for the 3D view.</p>
+  <p id="usd"></p>
+  <h2>3. The plan against the hall</h2>
+  <p><code>buildingIssues</code> (from <code>openflow3d/ifc</code>; the same check takes a building read from IFC):</p>
+  <div class="limit" id="issues" aria-live="polite"></div>
+  <p>Download the inputs: <a id="get-dxf" href="#">invented-plan.dxf</a> · <a id="get-usda" href="#">invented-hall.usda</a>. From the command line: <code>openflow3d import invented-plan.dxf -o plan.json</code> and <code>openflow3d import-usd invented-hall.usda -o layout.json --backdrop hall.glb</code>.</p>
+  <p class="note">A building model in IFC gives the same obstacles and backdrop through <code>openflow3d/ifc</code>; it needs the optional <code>web-ifc</code> package, so its example runs in Node. See <a href="docs/import.html">Importing a layout</a>, <a href="docs/usd-webgpu.html">OpenUSD</a> and <a href="docs/ifc.html">Building import from IFC</a>.</p>
+</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

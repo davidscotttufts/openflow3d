@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>openflow3d: rehandles in a multi-stop delivery load</title>
+<title>openflow3d: a multi-stop delivery: rehandles, stacking, axle loads and the round</title>
 <style>
   :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
   * { box-sizing: border-box; }
@@ -27,7 +27,7 @@
 <div id="view" aria-label="3D view of the trailer's pallets, cases coloured by stop"></div>
 <div class="panel" role="region" aria-label="Delivery stops">
   <p><a href="gallery.html">← Examples</a></p>
-  <h1>Rehandles in a multi-stop delivery load</h1>
+  <h1>A multi-stop delivery: rehandles, stacking, axle loads and the round</h1>
   <p><span class="tag">invented data</span> <span class="tag" style="background:#e9f1ff;color:#1f4fa0">openflow3d/delivery · experimental</span></p>
   <p>An invented truck with three compartments, 10 pallets and 504 cases for 6 stops. At each stop the cases for that stop come off; any case for a later stop sitting on top of them has to come off and go back: a <b>rehandle</b>. <code>simulateDelivery</code> unloads the plan stop by stop; <code>improveLoadPlan</code> restacks pallets and swaps floor places to cut rehandles.</p>
   <p>
@@ -41,7 +41,21 @@
   <p id="say" aria-live="polite"></p>
   <table id="stops"></table>
   <p class="note" id="legend"></p>
-  <p class="note">Glowing: coming off at this stop. Red: moved off and put back. The plan is <code>docs/cookbook/delivery/plan.json</code>, made by a seeded script. See <a href="docs/delivery.html">Delivery routes and rehandles</a>.</p>
+  <p class="note">Glowing: coming off at this stop. Red: moved off and put back.</p>
+  <h2>Stacking rules</h2>
+  <p class="note">Pallets at most 1.3 m tall (1.2 m in the front compartment) and 400 kg, each case at least 60% held up (<code>stacking</code>).</p>
+  <p id="stacking" aria-live="polite"></p>
+  <h2>Weight and balance</h2>
+  <p class="note">An invented two-axle rigid truck with example limits, not a real model or a legal limit (<code>vehicle</code>). The axle loads follow from the balance of moments as each stop's cases come off.</p>
+  <table id="balance"></table>
+  <p id="balance-say" aria-live="polite"></p>
+  <h2>The round</h2>
+  <p class="note">An invented round with example travel times, time windows and rates (<code>round</code>); each stop's service time is its unload, timed.</p>
+  <table id="round"></table>
+  <p id="round-say"></p>
+  <p><button id="reorder" type="button">Find a better stop order</button></p>
+  <p id="reorder-say" aria-live="polite"></p>
+  <p class="note">The plan, rules, truck and round are <code>docs/cookbook/delivery/</code>, all invented. See <a href="docs/delivery.html">Delivery routes and rehandles</a>.</p>
 </div>
 <script type="module">/*__DEMO__*/</script>
 </body>
