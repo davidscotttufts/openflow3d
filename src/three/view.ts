@@ -1974,11 +1974,12 @@ export class FlowView {
     sc.updateProjectionMatrix();
   }
 
-  /** Free an object's geometries and materials, except those owned by the model library. */
+  /** Free an object's geometries, materials and instance buffers, except those owned by the model library. */
   private freeObject(root: Object3D): void {
     const lib = this.models;
     root.traverse((o) => {
       const m = o as Mesh;
+      if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose();
       if (m.geometry && !lib?.owns(m.geometry)) m.geometry.dispose();
       const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
       for (const x of mats) if (!lib?.owns(x) && !this.materials.owns(x)) x.dispose();
@@ -2017,6 +2018,7 @@ export class FlowView {
       this.batchGroup.traverse((o) => {
         const m = o as Mesh;
         if (m.geometry && !lib?.owns(m.geometry)) m.geometry.dispose();
+        if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose();
       });
       this.batchGroup = null;
     }
