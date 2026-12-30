@@ -25,8 +25,10 @@ import { gzipSync } from 'node:zlib';
  * rounded up to a half KiB, a one-time maintainer approval 2026-12-29 (CHANGELOG).
  * openwop-viewer.js 309.5 → 314.5 for the storage-aisle fixes after 1.6.0 (#450): measured 309.6 plus about 1.5%, rounded
  * up to a half KiB, a one-time maintainer approval 2026-12-29 (CHANGELOG).
+ * FlowView.setNodeTint (#452): openflow3d.js 340.5 → 346.5 (measured 340.91), scene.js 296 → 301 (measured 296.41), scene-extra.js 310 → 315 (measured 310.15), scene-cameras.js 311.5 → 316.5 (measured 311.76), scene-operations.js 340.5 → 346 (measured 340.86), measured plus about 1.5%, rounded up to a half KiB, a
+ * one-time maintainer approval 2026-12-29 (CHANGELOG).
  */
-export const BUDGETS = { 'openflow3d.js': 340.5, 'openflow3d-tools.js': 43, 'openflow3d-editor.js': 30.1, 'openflow3d-equipment-extra.js': 15, 'scene.js': 296, 'scene-extra.js': 310, 'scene-extra-site.js': 442, 'scene-evidence.js': 303.5, 'scene-cameras.js': 311.5, 'scene-cinema.js': 378.5, 'scene-operations.js': 340.5, 'scene-operations-cinema.js': 419.5, 'openwop-viewer.js': 314.5, 'mcp-app.js': 315.5, 'view.js': 315.5, 'worker.js': 97.5, 'live-worker.js': 102, 'worker-extra.js': 117.5, 'bundle-page.js': 7.5, 'plan.js': 93.5 };
+export const BUDGETS = { 'openflow3d.js': 346.5, 'openflow3d-tools.js': 43, 'openflow3d-editor.js': 30.1, 'openflow3d-equipment-extra.js': 15, 'scene.js': 301, 'scene-extra.js': 315, 'scene-extra-site.js': 442, 'scene-evidence.js': 303.5, 'scene-cameras.js': 316.5, 'scene-cinema.js': 378.5, 'scene-operations.js': 346, 'scene-operations-cinema.js': 419.5, 'openwop-viewer.js': 314.5, 'mcp-app.js': 315.5, 'view.js': 315.5, 'worker.js': 97.5, 'live-worker.js': 102, 'worker-extra.js': 117.5, 'bundle-page.js': 7.5, 'plan.js': 93.5 };
 
 /** Closer than this (KiB) to its budget, a file gets a warning: time to trim before the next feature. */
 export const WARN_WITHIN = 2;
