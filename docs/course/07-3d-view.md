@@ -58,6 +58,32 @@ if (heat[0]?.[0] !== 'pack2') throw new Error('expected pack2 to be the busiest 
 moving average (utilisation for stations, congestion for conveyors) is at or
 above 0.8 at that moment, busiest first.
 
+## Marking nodes yourself
+
+`setHeat` colours every conveyor (or every station), and `setNodeDrawing`
+shows or hides nodes. `setNodeTint(ids, colour)` colours the nodes you name,
+for instance a stretch that blocked during a run:
+
+<!-- ts-prelude
+import type { FlowView } from 'openflow3d/three';
+declare const view: FlowView;
+-->
+
+```ts
+view.setNodeTint(['c4', 'c5', 'merge1'], '#d33'); // one id or a list
+view.setNodeTint('pack2', 0xf0a020); // a CSS colour or a number
+view.nodeTint('c4'); // '#dd3333'
+view.setNodeTint(['c4', 'c5', 'merge1'], null); // take the tint off
+```
+
+The node's own shapes take the colour (a model's textures are multiplied by
+it); the materials it shares with other nodes are copied, never changed. While a
+heat map is shown, a tinted node's heat patch shows its tint instead of its
+heat, so the mark stays visible; untinted nodes show heat as before. Tints stay
+through `setModels` and `setNodeDrawing`, like the heat map and node drawing do.
+An unknown id or a bad colour throws, and then no node changes. In a batched
+view (`batch`), a tinted node is drawn on its own, so pass every id in one call.
+
 ## Exercise
 
 At the 30-minute mark of seed 1, which stations would the view label with

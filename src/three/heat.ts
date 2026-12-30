@@ -40,6 +40,8 @@ export function heatGradientCSS(direction = 'to right'): string {
 
 interface Patch {
   key: string;
+  /** The node it belongs to (an aisle's for its shuttles and lifts). */
+  node: string;
   kind: HeatKind;
   material: MeshBasicMaterial;
   object: Mesh;
@@ -54,6 +56,8 @@ export class HeatLayer {
   readonly group = new Group();
   private readonly patches: Patch[] = [];
   kind: HeatKind | null = null;
+  /** Node tints (`FlowView.setNodeTint`): a tinted node's patches show its tint instead of heat. */
+  readonly tints = new Map<string, Color>();
 
   constructor(nodes: Iterable<FlowNode>) {
     this.group.name = 'heat';
@@ -76,12 +80,12 @@ export class HeatLayer {
     this.patch(key, 'utilisation', m);
   }
 
-  private patch(key: string, kind: HeatKind, mesh: Mesh, parent: Group = this.group): void {
+  private patch(key: string, kind: HeatKind, mesh: Mesh, parent: Group = this.group, node = key): void {
     const material = mesh.material as MeshBasicMaterial;
     mesh.renderOrder = 5;
     mesh.userData.heatKey = key;
     parent.add(mesh);
-    this.patches.push({ key, kind, material, object: mesh });
+    this.patches.push({ key, node, kind, material, object: mesh });
   }
 
   private mat(): MeshBasicMaterial {
@@ -113,13 +117,13 @@ export class HeatLayer {
       const y = a.levelY(l);
       const m = new Mesh(unitBox(), this.mat());
       m.applyMatrix4(boxMatrix(x0, y - 0.2, -0.12, x1, y - 0.16, 0.12));
-      this.patch(`${a.id}/shuttle/${l}`, 'utilisation', m, g);
+      this.patch(`${a.id}/shuttle/${l}`, 'utilisation', m, g, a.id);
     }
     const top = a.levelY(a.levels - 1) + a.levelHeight;
     a.liftStates().forEach((s, i) => {
       const m = new Mesh(unitBox(), this.mat());
       m.applyMatrix4(boxMatrix(-0.55, 0, s.z - 0.05, -0.45, top, s.z + 0.05));
-      this.patch(`${a.id}/lift/${i}`, 'utilisation', m, g);
+      this.patch(`${a.id}/lift/${i}`, 'utilisation', m, g, a.id);
     });
   }
 
@@ -153,7 +157,9 @@ export class HeatLayer {
     const f = failures(sim);
     for (const p of this.patches) {
       if (p.kind !== this.kind) continue;
-      if (f.isDown(p.key)) p.material.color.setHex(HEAT_DOWN);
+      const t = this.tints.get(p.node);
+      if (t) p.material.color.copy(t);
+      else if (f.isDown(p.key)) p.material.color.setHex(HEAT_DOWN);
       else {
         const v = values.get(p.key);
         if (v === undefined) p.material.color.setHex(HEAT_NONE);
