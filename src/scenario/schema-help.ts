@@ -126,7 +126,7 @@ const NODES: Record<string, Record<string, string>> = {
     firstLevel: 'Height of level 0 in metres. Default 0.6.',
     transferHeight: 'Height of the infeed and outfeed conveyors at the front, in metres. Default 0.8.',
     inSide: 'Side (1 or -1, local z) of the in-feed, in-buffers and in-lift; the out ones are opposite. Default -1.',
-    feedX: "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8.",
+    feedX: "Metres from the aisle's start to where the lifts stand; the feeds' places queue towards the start behind their carriages (the first 0.7 m before it, 1.4 m with liftLoads 2 or 3). Default: the feeds' first place at -0.8.",
     frontCrosswise: 'true: a load that fits a bay only crosswise stays crosswise in the feeds and on the lifts. Default false.',
     bufferBeside: 'Metres from the centre to the level buffers, in the rack line (0.5 + slotDepth / 2 to 0.5 + depth × slotDepth); the shuttle hands over straight across. Default unset.',
     feedBeside: 'true: feeds and lifts in the rack line too (needs bufferBeside).',
