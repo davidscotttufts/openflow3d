@@ -118,10 +118,10 @@ Each changes counters, results or the frozen API, so it waited for 1.0 (docs/api
 - [x] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%: the geometric limit, not a loss in the model (docs/equipment.md, "Capacity")
 - [x] A full recirculating ring no longer locks up or overlaps at a corner (docs/equipment.md, "Junctions"; `test/ring-corner.test.ts`)
 - [x] Run the path tracer's (`openflow3d/photoreal`) manual check on a real GPU: done on an Apple M5, 30 December 2026 (docs/photoreal.md, "Tested on real hardware"). CI still has no GPU
-- [ ] Path tracer on a real GPU: three problems the M5 check found (docs/photoreal.md, "What failed"):
-  - the same still twice is not identical (WebGL 2: PSNR 33.7 dB between the two; WebGPU: 43.5 dB), against the docs' "identical on one machine". Likely cause: three-gpu-pathtracer 0.0.28 builds its blue-noise texture with `Math.random` for each tracer (`PhysicalPathTracingMaterial`, `BlueNoiseTexture`)
-  - all-black stills, with no error and no lost context, with `tiles: 1` at 1100 × 1286 and 1280 × 1498 from 64 samples, and at 1920 × 2247 with 128 samples and `tiles: 2` (fine with `tiles` 2 at 1280 and 3 at 1920). Detect it (an all-black result) or choose `tiles` by size
-  - a film's first frame is brighter than the rest with the scene held still (mean 172.6 against 156.4 of 255 with `high-bay`; smaller with `daylight` and `scene`): something differs between the first `setScene` and later ones
+- [x] Path tracer on a real GPU: the three problems the M5 check found are fixed and checked again on the M5 (docs/photoreal.md, "Tested on real hardware", "What was fixed"):
+  - the same still twice is now identical, pixel for pixel: the blue-noise texture is made under a seeded `Math.random`, the traced meshes and lights get uuids in the order made (the tracer sorts by them), and the first render in a page no longer draws some surfaces in another material's colour (a throwaway 16 × 16 tracer first)
+  - stills no longer come back black: openflow3d waits for the GPU after each draw, chooses `tiles` from the size, throws `PhotorealSizeError` past the device's limits and `PhotorealBlackFrameError` instead of handing over a black frame
+  - every frame of a film starts its samples as the first does: the tracer's reset left its strata unshuffled, so frames after the first were darker (they were the wrong ones, not frame 0)
 
 ## Needs the maintainer, or hardware and people the project doesn't have
 

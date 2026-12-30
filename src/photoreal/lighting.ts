@@ -167,7 +167,9 @@ export function fixtureLuminance(e: number, at: readonly { x: number; z: number 
 export function applyLighting(scene: Scene, bounds: Box3, opts: Required<PhotorealLightingOptions>, source?: Object3D): AppliedLighting {
   const lights: Object3D[] = [];
   let env: DataTexture | null = null;
-  const add = (o: Object3D) => (scene.add(o), lights.push(o));
+  // The path tracer orders lights by uuid, and picks one to sample by its place in that order:
+  // a uuid from the order added, not a random one, keeps the noise the same on every render.
+  const add = (o: Object3D) => (((o as { uuid: string }).uuid = `photoreal-light-${String(lights.length).padStart(4, '0')}`), scene.add(o), lights.push(o));
   if (opts.preset === 'high-bay') {
     const p = PHOTOREAL_LIGHTING['high-bay'];
     const y = Math.max(p.height, (bounds.isEmpty() ? 0 : bounds.max.y) + p.above);

@@ -77,7 +77,7 @@ export interface PhotorealCommonOptions {
   canvas?: HTMLCanvasElement;
   /** `webgl2` (default) or `webgpu` (three-gpu-pathtracer's WebGPU tracer; untested here, see docs/photoreal.md). */
   backend?: 'webgl2' | 'webgpu';
-  /** Tiles per side the image is traced in per sample (1 to 8): more keeps a page responsive at large sizes. Default 1. */
+  /** Tiles per side the image is traced in per sample (1 to 8): more keeps a page responsive at large sizes. Default: enough that a tile is at most about 2 million pixels (1 up to about 1400 × 1400). */
   tiles?: number;
   /** The three-gpu-pathtracer module, when you load it yourself; default `import('three-gpu-pathtracer')`. */
   pathTracer?: unknown;
@@ -129,7 +129,8 @@ export const DEFAULTS = {
   denoise: true,
   seed: 1,
   exposure: 1,
-  tiles: 1,
+  /** 0: chosen from the image size (`autoTiles`). */
+  tiles: 0,
   lighting: 'high-bay' as PhotorealLightingPreset,
 } as const;
 
@@ -166,6 +167,7 @@ export interface PhotorealSettings {
   seed: number;
   timeoutMs: number;
   exposure: number;
+  /** Tiles per side; 0 until the engine chooses them from the size (`autoTiles`). */
   tiles: number;
   lighting: Required<PhotorealLightingOptions>;
   materials: 'physical' | 'keep';
@@ -270,6 +272,18 @@ export function fitSize(given: { width?: number; height?: number }, aspect: numb
   if (given.width) return { width: given.width, height: clamp(given.width / a) };
   if (given.height) return { width: clamp(given.height * a), height: given.height };
   return a >= 1 ? { width: DEFAULTS.longSide, height: clamp(DEFAULTS.longSide / a) } : { width: clamp(DEFAULTS.longSide * a), height: DEFAULTS.longSide };
+}
+
+/** The most pixels traced in one draw when `tiles` is not given (about 1448 × 1448). */
+export const TILE_PIXELS = 2 ** 21;
+
+/**
+ * Tiles per side for an image when `tiles` is not given: enough that each
+ * tile has at most `TILE_PIXELS` pixels (1 up to about 1448 × 1448, 2 at
+ * 1920 × 2247, 6 at 8192 × 8192), at most 8.
+ */
+export function autoTiles(width: number, height: number): number {
+  return Math.min(LIMITS.tiles[1], Math.max(1, Math.ceil(Math.sqrt((width * height) / TILE_PIXELS))));
 }
 
 /** Check a still's options. */
