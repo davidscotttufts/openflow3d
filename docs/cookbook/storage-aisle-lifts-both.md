@@ -23,6 +23,6 @@ aisle → out → pick → back → aisle
   about the same, since what a lift saves by storing on the way up and retrieving
   on the way down it loses waiting while the other lift's line is in the way.
   Both lifts are busy over 90% of the time either way, and demand is above what
-  either can do, so the open orders grow. (Before the release after 1.6.0
+  either can do, so the open orders grow. (Before 1.7.0
   `"both"` picked 492, with totes passing through each other at the lifts.)
 - See docs/equipment.md, "Lifts that work both ways".

@@ -1,10 +1,10 @@
 # Status
 
-Where openflow3d stands, December 28, 2026 (release 1.6.0). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 30, 2026 (release 1.7.0). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
-- **Release:** 1.6.0 (December 28, 2026), a minor release, published to the `latest` tag when `v1.6.0` is pushed and the publish run is approved. It is backwards compatible with 1.5.1: storage-aisle buffers in the rack line (`bufferBeside`) and telescopic shuttle arms (`shuttle.armSpeed`), lift groups in compose fragments, `sky.lamps` and darker rain by day in films, and fixes from grading rounds 21 and 22. 1.5.1 (December 28, 2026) was a patch release.
+- **Release:** 1.7.0 (December 30, 2026), a minor release, published to the `latest` tag when `v1.7.0` is pushed and the publish run is approved. It is backwards compatible with 1.6.0: storage-aisle physics (two-way lifts that wait for each other's line, a lift doing a stopped lift's work crossing by the lifts, the deadlock and stall fixes, feeds and lifts in the rack line with `feedBeside`, two loads on a lift kept in order), gaps reported by host apps (a robot arm posed by the time, OpenUSD import fixes, `scenery:` slots, a plan font and `estimatePlan`, `equipmentRecords`, the camera bar and tools, `readTracksCsv`, `xrSupport` reasons, rigs on instances, `openflow3d/kinematics/three`, an optimiser warm-up, `scaleDemand`), operations in plans, films and OpenUSD stages, a public `explainBottleneck`, message codes and `scaleBookings`, the view's GPU leak fix and `FlowView.setNodeTint`, and TypeScript 7, Vitest 5, fast-check 5, jsdom 31, Node 26 in Docker and three.js 0.188 (#425 to #453). Results change only for storage aisles with two-way lifts (the cookbook aisle picks 454 lines an hour, 492 in 1.6.0), `liftLoads` above 1 or telescopic arms, a lift-end feed with `"both"`, or a `"split"` lift down; see "Results change" in the CHANGELOG's 1.7.0 section. 1.6.0 (December 28, 2026) was a minor release: storage-aisle buffers in the rack line (`bufferBeside`) and telescopic shuttle arms (`shuttle.armSpeed`), lift groups in compose fragments, `sky.lamps` and darker rain by day in films, and fixes from grading rounds 21 and 22. 1.5.1 (December 28, 2026) was a patch release.
 - **New in rc.7 and rc.8:** delivery routes (`openflow3d/delivery`), a load conservation check, a resource-state recorder and `<GanttChart>`; films of a simulation (`openflow3d/cinema`, experimental) and a full belt that carries its ideal rate (#146).
 - **New in rc.9, entry points:** every one is experimental, opt-in, outside `openflow3d.js`, and leaves the scenario format unchanged.
   - Running a site: `openflow3d/operations` (booked trucks, yards, doors, person-to-goods picking, waves, forklifts with drivers and batteries, an activity log, forecasts, why-late, try-changes, the delayed-truck what-if, screens in `openflow3d/operations/react`, labels and heat in `openflow3d/operations/three`, `LiveSite` for a live warehouse event feed, stock scans against the book).
@@ -37,6 +37,9 @@ Where openflow3d stands, December 28, 2026 (release 1.6.0). Plans are in [ROADMA
 | 20 | 1.5.1 before release: in-feed clearance C (loads going out with `liftRoles: "both"` not counted), rain in films A− | #412 |
 | 21 | 1.6 work: `check_scenario` KPIs A, compose lift groups B+, darker rain A, `sky.lamps` A−; regrade A, A, A−, A | #419, #421 |
 | 22 | rack-line buffers and telescopic arms B− (loads overlapping at the buffers, a too-small `bufferBeside` accepted); regrade A− | #423 |
+| 23 | the work after 1.6.0, independent grading of main 058278f: storage aisles (a deadlock with two-way lifts and `feedX`, high; `feedBeside` and `liftLoads: 2` overlaps, medium; `feedBeside` checks, low) and the rest (`readTracksCsv` tags and time zones, `scaleBookings` copy names, `explainBottleneck` duration, medium; option checks and messages, low) | #449, #450 |
+| 24 | storage-aisle regrade after #450: C (a `"split"` lift with `feedX` and a lift failing stalled, a regression from #450; arms with `liftLoads: 2` overlapping at the in-buffer) | #453 |
+| 25 | final soak of 1.7.0 before release: to be filled in | |
 | 16 | main after #344 (delivery 2), before 1.2.0: stacking A, weight and balance A−, round A− | #345 (kingpin against the tractor's axles, `suggestRoundOrder` exhaustive for up to 5 free stops, `fixedSeconds` at its mean in the timeline, every bad window reported, clock strings to `"168:00"`, NaN and Infinity in messages, `tolerance` paths, the delivery exports documented) |
 
 Round 13's grades: engine A or B on every feature; data and interop A to C (event-log column choice and the IFC clash check were C, fixed in #274); operations A to C (the network example was stale, fixed in #275); live data and control A to C (fleet write-back's subset rule and `LiveSite` with a finished truck at a door were C, fixed in #273); 3D view A or B; AI A to C (the schema's descriptions and an MCP docs claim were C, fixed in #275); release readiness A to D (the roadmap ticks were D, the publish workflow's draft release, the docs checks and this file C). What it left open is in [TODO.md](TODO.md).
@@ -55,29 +58,29 @@ Round 13's grades: engine A or B on every feature; data and interop A to C (even
 
 ## Bundle sizes
 
-Sizes in 1.6.0, December 28, 2026 (`node scripts/build-standalone.mjs`). For 1.6.0, budgets were raised once each with the maintainer's approval: `scene-cinema.js` 372 → 378.5 and `scene-extra-site.js` 435 → 442 for lamps, `openflow3d-editor.js` 30 → 30.1 and `worker-extra.js` 114.5 → 115.5 for the rack-line buffers. In 1.5.1: For the 1.5.1 in-feed fix, four budgets were raised once, with the maintainer's approval, to measured size plus about 1.5%: `worker.js` 95.5 → 97.5, `live-worker.js` 100 → 102, `plan.js` 90 → 92 and `scene-operations-cinema.js` 413 → 419.5 KiB. In 1.5.0: For lifts that work both ways, five budgets were raised once, with the maintainer's approval, to measured size plus about 1.5%: `scene.js` 291 → 296, `scene-extra.js` 305 → 310, `scene-cameras.js` 306.5 → 311.5, `openwop-viewer.js` 304.5 → 309.5 and `scene-operations.js` 335 → 340.5 KiB. The new `plan.js` (global `OpenFlow3DPlan`, for `openflow3d/plan`) has a budget of 90 KiB, its measured size plus about 1.5% (one-time maintainer approval). The 1.4.0 budgets were raised once each the same way for the storage-aisle stages in the browser (#388), lift groups in the worker scripts and built pages (#391) and the 1.4 grading fixes (#394), and the core budgets about 5% for the 1.1 work. Within 1 KiB of their budgets: `openflow3d-tools.js`, `openflow3d-equipment-extra.js`, `openflow3d-editor.js`, `scene-cinema.js`, `scene-operations-cinema.js`, `worker.js`, `live-worker.js`, `worker-extra.js` and `plan.js`. `openflow3d-editor.js` has about 0 KiB left (30.0 of 30 KiB): any addition to it needs a smaller editor or a raise.
+Sizes in 1.7.0, December 30, 2026 (`node scripts/build-standalone.mjs`). For 1.7.0, budgets were raised once each with the maintainer's approval (2026-12-29), to measured size plus about 1.5%: `worker-extra.js` 115.5 → 117.5 for two-way lifts that wait for each other's line, `openwop-viewer.js` 309.5 → 314.5 for the storage-aisle fixes, `plan.js` 92 → 93.5 for `recordPlan`'s `build`, `scene-evidence.js` 298.5 → 303.5, `mcp-app.js` 309.5 → 315.5 and `view.js` 309.5 → 315.5 for three.js 0.188, and `openflow3d.js` 340.5 → 346.5, `scene.js` 296 → 301, `scene-extra.js` 310 → 315, `scene-cameras.js` 311.5 → 316.5 and `scene-operations.js` 340.5 → 346 for `FlowView.setNodeTint`. In 1.6.0: `scene-cinema.js` 372 → 378.5 and `scene-extra-site.js` 435 → 442 for lamps, `openflow3d-editor.js` 30 → 30.1 and `worker-extra.js` 114.5 → 115.5 for the rack-line buffers. In 1.5.1: For the 1.5.1 in-feed fix, four budgets were raised once, with the maintainer's approval, to measured size plus about 1.5%: `worker.js` 95.5 → 97.5, `live-worker.js` 100 → 102, `plan.js` 90 → 92 and `scene-operations-cinema.js` 413 → 419.5 KiB. In 1.5.0: For lifts that work both ways, five budgets were raised once, with the maintainer's approval, to measured size plus about 1.5%: `scene.js` 291 → 296, `scene-extra.js` 305 → 310, `scene-cameras.js` 306.5 → 311.5, `openwop-viewer.js` 304.5 → 309.5 and `scene-operations.js` 335 → 340.5 KiB. The new `plan.js` (global `OpenFlow3DPlan`, for `openflow3d/plan`) has a budget of 90 KiB, its measured size plus about 1.5% (one-time maintainer approval). The 1.4.0 budgets were raised once each the same way for the storage-aisle stages in the browser (#388), lift groups in the worker scripts and built pages (#391) and the 1.4 grading fixes (#394), and the core budgets about 5% for the 1.1 work. Within about 1 KiB of their budgets: `openflow3d-tools.js`, `openflow3d-equipment-extra.js`, `openflow3d-editor.js`, `scene-extra-site.js`, `scene-cinema.js`, `scene-operations-cinema.js`, `worker.js`, `live-worker.js` and `plan.js`. `openflow3d-editor.js` (30.1 of 30.1 KiB), `worker.js` (97.4 of 97.5) and `live-worker.js` (101.9 of 102) have about 0.1 KiB left or less: any addition to them needs a smaller script or a raise.
 
 | Bundle | Size (gzipped) | Budget | Headroom |
 |---|---|---|---|
-| `openflow3d.js` | 337.2 KiB | 340.5 KiB | 3.3 KiB |
-| `openflow3d-tools.js` | 42.2 KiB | 43 KiB | 0.8 KiB |
+| `openflow3d.js` | 341.0 KiB | 346.5 KiB | 5.5 KiB |
+| `openflow3d-tools.js` | 42.6 KiB | 43 KiB | 0.4 KiB |
 | `openflow3d-equipment-extra.js` | 14.8 KiB | 15 KiB | 0.2 KiB |
-| `openflow3d-editor.js` | 30.0 KiB | 30.1 KiB | 0.1 KiB |
-| `scene.js` | 292.9 KiB | 296 KiB | 3.1 KiB |
-| `scene-extra-site.js` | 436.6 KiB | 442 KiB | 5.4 KiB |
-| `scene-extra.js` | 306.7 KiB | 310 KiB | 3.3 KiB |
-| `scene-evidence.js` | 296.0 KiB | 298.5 KiB | 2.5 KiB |
-| `scene-cameras.js` | 308.1 KiB | 311.5 KiB | 3.4 KiB |
-| `scene-cinema.js` | 373.6 KiB | 378.5 KiB | 4.9 KiB |
-| `scene-operations.js` | 336.6 KiB | 340.5 KiB | 3.9 KiB |
-| `scene-operations-cinema.js` | 415.3 KiB | 419.5 KiB | 4.2 KiB |
-| `openwop-viewer.js` | 306.4 KiB | 309.5 KiB | 3.1 KiB |
-| `mcp-app.js` | 307.1 KiB | 309.5 KiB | 2.4 KiB |
-| `view.js` | 307.2 KiB | 309.5 KiB | 2.3 KiB |
-| `worker.js` | 96.7 KiB | 97.5 KiB | 0.8 KiB |
-| `live-worker.js` | 101.1 KiB | 102 KiB | 0.9 KiB |
-| `worker-extra.js` | 115.0 KiB | 115.5 KiB | 0.5 KiB |
+| `openflow3d-editor.js` | 30.1 KiB | 30.1 KiB | 0.0 KiB |
+| `scene.js` | 296.5 KiB | 301 KiB | 4.5 KiB |
+| `scene-extra-site.js` | 441.1 KiB | 442 KiB | 0.9 KiB |
+| `scene-extra.js` | 310.2 KiB | 315 KiB | 4.8 KiB |
+| `scene-evidence.js` | 299.7 KiB | 303.5 KiB | 3.8 KiB |
+| `scene-cameras.js` | 311.8 KiB | 316.5 KiB | 4.7 KiB |
+| `scene-cinema.js` | 377.4 KiB | 378.5 KiB | 1.1 KiB |
+| `scene-operations.js` | 340.9 KiB | 346 KiB | 5.1 KiB |
+| `scene-operations-cinema.js` | 418.5 KiB | 419.5 KiB | 1.0 KiB |
+| `openwop-viewer.js` | 310.1 KiB | 314.5 KiB | 4.4 KiB |
+| `mcp-app.js` | 311.4 KiB | 315.5 KiB | 4.1 KiB |
+| `view.js` | 311.4 KiB | 315.5 KiB | 4.1 KiB |
+| `worker.js` | 97.4 KiB | 97.5 KiB | 0.1 KiB |
+| `live-worker.js` | 101.9 KiB | 102 KiB | 0.1 KiB |
+| `worker-extra.js` | 115.8 KiB | 117.5 KiB | 1.7 KiB |
 | `bundle-page.js` | 6.4 KiB | 7.5 KiB | 1.1 KiB |
-| `plan.js` | 91.0 KiB | 92 KiB | 1.0 KiB |
+| `plan.js` | 92.4 KiB | 93.5 KiB | 1.1 KiB |
 
 Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Pages built with `--cinema` load `scene-cinema.js`, with `--operations` `scene-operations.js` (or `scene-operations-cinema.js` with both), and with `--cameras` `scene-cameras.js`. With stacker cranes, cube storage or tugger trains, a page loads `scene-extra.js`, or `scene-extra-site.js` if it also has cameras, a film or an operations file. A page made with `build --bundle` starts with `bundle-page.js`, the lock screen that checks and opens the bundle. `plan.js` is `openflow3d/plan` as one script with a global, `OpenFlow3DPlan`, for pages without a bundler. `live-worker.js` is fetched on demand by `WorkerTimeline`. None carries the scenario validator: `openflow3d build` validates a scenario before it writes the page. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, then 325 for the 1.1 work (24 December 2026), then 335 to run the storage-aisle stages in the browser (26 December 2026, measured size plus about 1.5%; the page scripts and workers were raised the same way), then 340.5 for the 1.4 grading fixes (27 December 2026, measured size plus about 1.5%), each time by the maintainer's decision; #234 then took 2 KiB out of it with the same surface.
