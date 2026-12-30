@@ -60,16 +60,29 @@ describe('StorageAisle: two lifts that work both ways never wait for each other 
   // idle lift, and no new load comes in at that height while a lift waits there.
   const variants: Record<string, unknown>[] = [{}, { bufferBeside: 0.85 }, { bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }];
   for (const feedX of [0, 0.2, 0.5, 1, undefined])
-    it(`keeps shipping over 7200 s, seeds 1 to 20, feedX ${feedX ?? 'default'}`, async () => {
+    it(`keeps shipping over 7200 s, "both" and "split", seeds 1 to 20, feedX ${feedX ?? 'default'}`, async () => {
       const pace = pacer();
       for (let seed = 1; seed <= 20; seed++) {
-        const extra = { liftRoles: 'both', frontCrosswise: true, inSide: 1, ...(feedX === undefined ? {} : { feedX }), ...variants[seed % 3] };
-        const r = run(extra, { seed, fail: seed % 2 === 0, T: 7200, sample: false });
+        const extra = { liftRoles: seed % 2 ? 'both' : 'split', frontCrosswise: true, inSide: 1, ...(feedX === undefined ? {} : { feedX }), ...variants[seed % 3] };
+        const r = run(extra, { seed, fail: seed % 4 < 2, T: 7200, sample: false });
         expect(r, JSON.stringify({ seed, extra })).toMatchObject({ conserved: true });
-        expect(r.gap, JSON.stringify({ seed, extra })).toBeLessThan(150); // the longest wait between two loads out
+        expect(r.gap, JSON.stringify({ seed, extra })).toBeLessThan(120); // the longest wait between two loads out
         await pace();
       }
     }, 120_000);
+
+  // #450 made a lift wait for a load moving up to the other's place too. With "split", the feed at the lifts and lift 0
+  // failing, lift 1 then took in-feed loads and waited at a level to reach across lift 0's line, while lift 0, back up,
+  // went on feeding through that height: nothing shipped for 475 to 830 s (seed 7: 668.7 s from 264.7 s). Now a lift
+  // the other waits for takes no new trip, so it is idle and moved aside.
+  it('"split" with the feed at the lifts and a lift failing: a lift the other waits for takes no new trip', () => {
+    for (const feedX of [0, 0.2, 0.5, 1])
+      for (const seed of [7, 13]) {
+        const r = run({ liftRoles: 'split', feedX }, { seed, T: 2400, sample: false });
+        expect(r.gap, JSON.stringify({ feedX, seed })).toBeLessThan(120);
+        expect(r.conserved).toBe(true);
+      }
+  });
 
   it('no load meets another at the lifts while they wait, with failures too', () => {
     for (const extra of [{ liftRoles: 'both' }, { liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { liftRoles: 'both', feedX: 0.2, queueCapacity: 1 }])
@@ -108,5 +121,16 @@ describe('StorageAisle liftLoads 2: the loads on a lift never pass through each 
   it('no overlaps, "split" and "both", with and without failures', () => {
     for (const extra of [{ liftLoads: 2 }, { liftLoads: 2, liftRoles: 'both' }, { liftLoads: 2, liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { liftLoads: 2, liftRoles: 'both', bufferBeside: 0.85, feedBeside: true }])
       for (const fail of [false, true]) expect(clean(run(extra, { fail })), JSON.stringify({ extra, fail })).toEqual({ kinds: {}, conserved: true });
+  });
+
+  // With telescopic arms the shuttle pulled the in-buffer's first load while it still rolled up to its place, so the
+  // load held there for the arms' reach and the next one, rolling up behind it, ran into it (10 or 11 overlaps, seed 13).
+  // Now the shuttle starts once the load is in its place.
+  it('arms: the shuttle takes an in-buffer load once it has rolled up to its place', () => {
+    for (const roles of ['split', 'both'])
+      for (const feedBeside of [false, true]) {
+        const extra = { liftLoads: 2, liftRoles: roles, bufferBeside: 0.85, feedBeside, shuttle: { armSpeed: 1.6 } };
+        expect(clean(run(extra, { seed: 13, T: 600 })), JSON.stringify(extra)).toEqual({ kinds: {}, conserved: true });
+      }
   });
 });

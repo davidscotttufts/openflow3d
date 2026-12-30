@@ -83,7 +83,7 @@ describe('StorageAisle: two lifts that work both ways', () => {
         expect(r.jump).toBeLessThan(0.25); // the fastest handling over 0.05 s (a load onto a buffer in the rack line)
         shipped.push(r.shipped);
       }
-    expect(shipped).toEqual([62, 59, 65, 59]); // main: 63, 55, 63 and 59
+    expect(shipped).toEqual([62, 59, 61, 59]); // main: 63, 55, 63 and 59; 65 with arms before they waited for a load to roll up
     expect(run({ liftRoles: 'both' }, true)).toEqual(run({ liftRoles: 'both' }, true));
   });
 });
