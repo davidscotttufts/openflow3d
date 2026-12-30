@@ -1115,12 +1115,12 @@ describe('real-GPU fixes', () => {
     const limits = { maxTextureDimension2D: 8192, maxBufferSize: 2 ** 32 - 4, maxStorageBufferBindingSize: 2 ** 32 - 4 };
     const made: { options: Record<string, unknown>; disposed: boolean }[] = [];
     class Renderer {
-      backend: { device: { limits: typeof limits } };
+      backend: { device: { limits: typeof limits }; isWebGPUBackend: true };
       disposed = false;
       constructor(readonly options: Record<string, unknown>) {
         made.push(this);
         const asked = options.requiredLimits as Partial<typeof limits> | undefined;
-        this.backend = { device: { limits: { ...limits, maxBufferSize: asked?.maxBufferSize ?? 268435456, maxStorageBufferBindingSize: asked?.maxStorageBufferBindingSize ?? 134217728 } } };
+        this.backend = { device: { limits: { ...limits, maxBufferSize: asked?.maxBufferSize ?? 268435456, maxStorageBufferBindingSize: asked?.maxStorageBufferBindingSize ?? 134217728 } }, isWebGPUBackend: true };
       }
       async init() {}
       setPixelRatio() {}
@@ -1145,6 +1145,111 @@ describe('real-GPU fixes', () => {
       expect(err).toBeInstanceOf(PhotorealSizeError);
       expect(err).toMatchObject({ limit: 'maxTextureDimension2D', max: 4096 });
       expect(made.at(-1)!.disposed).toBe(true);
+    } finally {
+      delete (nav as { gpu?: unknown }).gpu;
+    }
+  });
+
+  // A stand-in for three.js's WebGPURenderer (0.188): init asks the adapter for a device and, when that
+  // fails, quietly swaps in its WebGL 2 backend (through _getFallback) rather than rejecting.
+  function fallingBackRenderer(made: { options: Record<string, unknown>; disposed: boolean; backend: Record<string, unknown> }[]) {
+    return class Renderer {
+      backend: Record<string, unknown> = { isWebGPUBackend: true };
+      disposed = false;
+      _getFallback: ((e: unknown) => unknown) | null = () => ({ isWebGLBackend: true });
+      constructor(readonly options: Record<string, unknown>) {
+        made.push(this);
+      }
+      async init() {
+        const gpu = (navigator as unknown as { gpu: { requestAdapter(): Promise<{ requestDevice(d: unknown): Promise<unknown> }> } }).gpu;
+        const adapter = await gpu.requestAdapter();
+        try {
+          const device = await adapter.requestDevice({ requiredLimits: this.options.requiredLimits ?? {} });
+          this.backend = { isWebGPUBackend: true, device };
+        } catch (e) {
+          this.backend = this._getFallback!(e) as Record<string, unknown>;
+        }
+      }
+      setPixelRatio() {}
+      setSize() {}
+      dispose() {
+        this.disposed = true;
+      }
+    };
+  }
+
+  it('WebGPU: a device refused with the larger limits is asked for again without them (three.js would fall back to WebGL 2)', async () => {
+    const limits = { maxTextureDimension2D: 8192, maxBufferSize: 2 ** 32 - 4, maxStorageBufferBindingSize: 2 ** 32 - 4 };
+    const asked: unknown[] = [];
+    const adapter = {
+      limits,
+      requestDevice: async (d: { requiredLimits: Record<string, number> }) => {
+        asked.push(d.requiredLimits);
+        if (Object.keys(d.requiredLimits).length) throw new Error('Required limit (4294967292) is greater than the supported limit');
+        return { limits: { ...limits, maxBufferSize: 268435456, maxStorageBufferBindingSize: 134217728 } };
+      },
+    };
+    const made: { options: Record<string, unknown>; disposed: boolean; backend: Record<string, unknown> }[] = [];
+    const nav = globalThis.navigator as Navigator & { gpu?: unknown };
+    Object.defineProperty(nav, 'gpu', { configurable: true, value: { requestAdapter: async () => adapter } });
+    try {
+      const ctx: EngineContext = { settings: stillSettings({ width: 640, height: 480, samples: 1 }), webgpu: { pathTracer: { WebGPUPathTracer: class {} }, three: { WebGPURenderer: fallingBackRenderer(made) } } };
+      const engine = await WebGPUEngine.create(ctx);
+      expect(engine.backend).toBe('webgpu');
+      expect(asked).toEqual([{ maxBufferSize: limits.maxBufferSize, maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize }, {}]);
+      expect(made).toHaveLength(2);
+      expect(made[0]!.disposed).toBe(true);
+      expect(made[0]!.backend.isWebGLBackend).toBeUndefined(); // three.js's WebGL 2 fallback was not used
+      expect(made[1]!.options.requiredLimits).toBeUndefined();
+      expect(made[1]!.backend.isWebGPUBackend).toBe(true);
+      // The smaller device's limits now bound the image.
+      const err = await WebGPUEngine.create({ ...ctx, settings: stillSettings({ width: 8192, height: 8192, samples: 1 }) }).catch((e) => e);
+      expect(err).toBeInstanceOf(PhotorealSizeError);
+      expect(err).toMatchObject({ limit: 'maxStorageBufferBindingSize', max: 134217728 });
+    } finally {
+      delete (nav as { gpu?: unknown }).gpu;
+    }
+  });
+
+  it('WebGPU: no device at all is a clear PhotorealUnsupportedError naming the cause, not a render on the WebGL 2 fallback', async () => {
+    const limits = { maxTextureDimension2D: 8192, maxBufferSize: 268435456, maxStorageBufferBindingSize: 134217728 };
+    const adapter = {
+      limits,
+      requestDevice: async () => {
+        throw new Error('The adapter could not create a device');
+      },
+    };
+    const made: { options: Record<string, unknown>; disposed: boolean; backend: Record<string, unknown> }[] = [];
+    const nav = globalThis.navigator as Navigator & { gpu?: unknown };
+    Object.defineProperty(nav, 'gpu', { configurable: true, value: { requestAdapter: async () => adapter } });
+    try {
+      const ctx: EngineContext = { settings: stillSettings({ width: 640, height: 480, samples: 1 }), webgpu: { pathTracer: { WebGPUPathTracer: class {} }, three: { WebGPURenderer: fallingBackRenderer(made) } } };
+      const err = await WebGPUEngine.create(ctx).catch((e) => e);
+      expect(err).toBeInstanceOf(PhotorealUnsupportedError);
+      expect(err.message).toBe("openflow3d/photoreal: WebGPU could not start: The adapter could not create a device; use backend 'webgl2'");
+      expect(err.cause).toBeInstanceOf(Error);
+      expect(made).toHaveLength(2); // with the larger limits, then without
+      expect(made.every((m) => m.disposed)).toBe(true);
+      // Neither fell back to WebGL 2, which would take the canvas for WebGL.
+      expect(made.map((m) => m.backend.isWebGLBackend)).toEqual([undefined, undefined]);
+      // A three.js whose fallback openflow3d can't turn off: the WebGL 2 backend is still caught.
+      made.length = 0;
+      const Base = fallingBackRenderer(made);
+      class Hidden extends Base {
+        constructor(options: Record<string, unknown>) {
+          super(options);
+          const fallback = this._getFallback!;
+          this._getFallback = null;
+          this.init = async () => {
+            this.backend = fallback(new Error('no device')) as Record<string, unknown>;
+          };
+        }
+      }
+      const err2 = await WebGPUEngine.create({ ...ctx, webgpu: { pathTracer: { WebGPUPathTracer: class {} }, three: { WebGPURenderer: Hidden } } }).catch((e) => e);
+      expect(err2).toBeInstanceOf(PhotorealUnsupportedError);
+      expect(err2.message).toBe("openflow3d/photoreal: WebGPU could not start: three.js fell back to its WebGL 2 backend, which the WebGPU path tracer cannot use; use backend 'webgl2'");
+      expect(made).toHaveLength(2);
+      expect(made.every((m) => m.disposed)).toBe(true);
     } finally {
       delete (nav as { gpu?: unknown }).gpu;
     }
