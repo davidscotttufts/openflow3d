@@ -362,8 +362,9 @@ up (about 30 s each time), and then about 0.85 s a sample at 960 wide.
 - **Dark scenes.** `high-bay` and `daylight` with `intensity: 0,
   environment: 0`, and `'scene'` with the view's lamps at intensity 0,
   render black with no error, on both backends.
-- **Memory.** JavaScript heap 54 MB; Chromium's GPU process 300 to 480 MB
-  over ten 1280-wide stills on each backend (no growth), 800 MB at 4096 wide,
+- **Memory.** JavaScript heap about 54 MB on WebGL 2 and about 290 MB on
+  WebGPU; Chromium's GPU process 300 to 480 MB over ten 1280-wide stills on
+  each backend (no growth), 800 MB at 4096 wide,
   2.2 GB at 8192 × 8192 on WebGPU (1.4 GB with SwiftShader). Four 24-frame
   films in a row: 142 to 144 MB.
 
