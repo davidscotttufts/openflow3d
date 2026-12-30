@@ -529,14 +529,33 @@ export class WebGPUEngine implements PhotorealEngine {
     // Ask for the adapter's own buffer limits (a device gets small defaults): large images need them.
     const requiredLimits = { maxBufferSize: adapter.limits.maxBufferSize, maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize };
     const canvas = newCanvas(ctx.canvas, s);
-    type Renderer = Record<string, unknown> & { init(): Promise<void>; setSize(w: number, h: number, s?: boolean): void; setPixelRatio(v: number): void; dispose(): void; backend?: { device?: DeviceLike } };
+    type Renderer = Record<string, unknown> & {
+      init(): Promise<void>;
+      setSize(w: number, h: number, s?: boolean): void;
+      setPixelRatio(v: number): void;
+      dispose(): void;
+      backend?: { device?: DeviceLike; isWebGPUBackend?: boolean };
+      _getFallback?: ((e: unknown) => unknown) | null;
+    };
+    const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    // When WebGPU fails to start (a device refused with the larger limits, say), three.js quietly
+    // falls back to its WebGL 2 backend, which the WebGPU path tracer cannot use, and which takes the
+    // canvas for WebGL. Turn that fallback off so the failure (and its cause) comes back here.
     const start = async (limits: boolean): Promise<Renderer> => {
       const r = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', ...(limits ? { requiredLimits } : {}) }) as unknown as Renderer;
+      if (typeof r._getFallback === 'function')
+        r._getFallback = (e: unknown) => {
+          throw e;
+        };
       try {
         await r.init();
       } catch (e) {
         r.dispose();
         throw e;
+      }
+      if (r.backend?.isWebGPUBackend !== true) {
+        r.dispose();
+        throw new Error('three.js fell back to its WebGL 2 backend, which the WebGPU path tracer cannot use');
       }
       return r;
     };
@@ -544,7 +563,7 @@ export class WebGPUEngine implements PhotorealEngine {
     try {
       r = await start(true).catch(() => start(false));
     } catch (e) {
-      throw new PhotorealUnsupportedError(`openflow3d/photoreal: WebGPU could not start (${e instanceof Error ? e.message : String(e)}); use backend 'webgl2'`, e);
+      throw new PhotorealUnsupportedError(`openflow3d/photoreal: WebGPU could not start: ${why(e)}; use backend 'webgl2'`, e);
     }
     const device = r.backend?.device ?? null;
     // Larger than the device draws: say so, rather than hand back a black image.
