@@ -131,8 +131,8 @@ Status: the openflow3d side is done (v0.7.0). The host-side changes are drafted 
 
 - [x] Decision record drafted: a `simulation` scene renderer in the reviewed renderer catalog, driven by the element's phase through `render(t)`
 - [x] Measured capture speed at 1920×1080: 1.16 s per frame on SwiftShader, 0.14 s with hardware WebGL; `capture.mjs --gpu`
-- [ ] Renderer implemented after review (host maintainers)
-- [ ] Interactive simulation embeds in decks and presentations
+- [x] Renderer implemented after review: a Canvas 2D plan renderer built on `openflow3d/plan`, the decision record accepted on 29 December 2026 with the domain review; behind an off-by-default toggle in the host
+- [x] Interactive simulation embeds in decks and presentations: "Explore in 3D" on the live presenter page opens openflow3d's own viewer page in a sandboxed frame with all network access blocked; films and exports stay 2D (off by default in the host)
 
 ## v0.8: Equipment library
 
