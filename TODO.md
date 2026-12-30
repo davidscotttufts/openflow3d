@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 30, 2026 (1.7.1). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 30, 2026 (1.8.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -17,8 +17,10 @@ Open work for openflow3d, as of December 30, 2026 (1.7.1). The current state is 
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.7.1 release
+## After the 1.8.0 release
 
+- [ ] Grading round 30 (regrade after #461, A): minor findings only; the docs' heap figure (WebGL 2's alone) is fixed in 1.8.0, the WebGPU fallback is the item below; record its fix in STATUS.md
+- [ ] Path tracer on WebGPU: in `src/photoreal/engine.ts` (about lines 533–545) the retry without the larger device limits never runs. If requesting them fails, three.js quietly falls back to WebGL, and the render dies with a raw "Uniform storageTexture not implemented" error instead of a clear unsupported error. It can't happen on real hardware, as the limits are copied from the adapter; fix it by detecting the fallback and throwing `PhotorealGpuError`
 - [ ] Grading round 27 (regrade after #457, A−): its low findings are the items below; record their fixes in STATUS.md
 - [ ] Storage aisles with `liftLoads` 4 and `feedBeside` (`"both"`, and `"split"` too: 0.307 m): a lift handing a load across to the in-buffer on the other side moves it about 5 m (1.7 m across, then 3.5 m along to the buffer's lift end) in its 1.5 s handling time: steps of up to 0.31 m between 0.05 s samples with `"both"` and 0.307 m with `"split"` (`feedX` 0.2, seed 21, 7200 s; 0.29 at `feedX` 0.5, under 0.3 with `liftLoads` 3 or less). Give a long hand-over more time, or set loads down nearer the lift
 - [ ] Storage aisles with `liftLoads` 4 and `queueCapacity` 3: the output track's first load overlaps the out-feed's last place for 0.35 s (7 samples at 0.05 s), with or without `feedX`. Older than 1.7.0; see `src/core/equipment/storage.ts` around lines 1369–1371
@@ -26,6 +28,11 @@ Open work for openflow3d, as of December 30, 2026 (1.7.1). The current state is 
 - [ ] Rigs on instances: the view's own instanced slots (an aisle's loads, shuttles and lifts) are still not rigged by the view; `applyRigInstance` is for copies a host draws itself
 - [ ] `three-gpu-pathtracer` (0.0.28), `three-mesh-bvh` (0.9.18), `spark` (2.4.0) and `web-ifc` (0.0.79) stay behind for API reasons (`openflow3d/photoreal` needs the WebGL 2 path tracer, outside `PATH_TRACER_RANGE` from 0.0.29)
 - [ ] Size headroom: `openflow3d-editor.js` (30.1 of 30.1 KiB), `worker.js` (97.5 of 97.5) and `live-worker.js` (101.9 of 102) have about 0.1 KiB or less left: the next change to them needs a smaller script or a raise approved by the maintainer
+
+## After the 1.7.1 release
+
+- [x] Path tracer on a real GPU: checked on an Apple M5 with WebGL 2 and WebGPU (#459), and the findings of that check (#460) and of the independent regrade (#461) fixed; see "Known limitations" and docs/photoreal.md, "Tested on real hardware"
+- [x] Grading rounds 28 and 29 (the real-GPU check, partly failed with 3 findings; the independent GPU regrade, B): recorded in STATUS.md, fixed in #460 and #461
 
 ## After the 1.7.0 release
 

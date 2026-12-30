@@ -4,6 +4,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.8.0 (2026-12-30)
+
+A minor release, backwards compatible with 1.7.1: the path tracer (`openflow3d/photoreal`, experimental) gains new error classes, `PhotorealSizeError`, `PhotorealBlackFrameError` and `PhotorealGpuError`, and nothing else in the API or the scenario format changes. The path tracer is now tested on a real GPU, an Apple M5 with both WebGL 2 and WebGPU, with the figures in a "Tested on real hardware" table in docs/photoreal.md (#459), and what that check and an independent regrade found is fixed (#460, #461): the same render twice is now identical, wide stills no longer come back black, WebGPU renders up to 8192 pixels wide, film frames match the stills at their times exactly, genuinely dark scenes render black instead of throwing an error, and a 1-sample WebGPU render is no longer empty.
+
+### Results change
+
+Path-traced images differ pixel for pixel from 1.7.1, as the tracer's noise is now seeded and its samplers shuffled, and stills take 2% to 16% longer. No simulation result changes: every example and cookbook output is byte for byte the same as 1.7.1.
+
 ### Changes
 
 - **Path tracer fixes from the real-GPU check** (`openflow3d/photoreal`, experimental). Found on an Apple M5 and checked again there; tests without a GPU cover each. The same still twice is now identical, pixel for pixel (two sources of randomness per render were openflow3d's to fix: the tracer's blue-noise texture, and the order of the traced meshes and lights, which the tracer sorts by uuid; and the first render in a browser drew some surfaces in the wrong colour until a tiny throwaway render goes first). Large stills no longer come back black: openflow3d waits for the GPU after each draw (work queued ahead was dropped without an error), `tiles` is chosen from the size by default (at most about 2 million pixels a tile), an image past the device's limits throws `PhotorealSizeError` naming the limit, and a black frame where there is light throws `PhotorealBlackFrameError` instead of being handed over. Every film frame now starts its samples as the first does: frames after the first were about a tenth darker with `high-bay` light, because the tracer's reset left its strata unshuffled. New: `PhotorealSizeError`, `PhotorealBlackFrameError`, and `blank()` and `tiles` on `PhotorealEngine` (optional).
