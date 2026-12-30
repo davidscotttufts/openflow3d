@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.8.1 (2026-12-30)
+
+A patch release, backwards compatible with 1.8.0: nothing in the API or the scenario format changes. On WebGPU, the path tracer's retry without the larger device limits now actually runs, and when WebGPU gives no device at all it throws a clear `PhotorealUnsupportedError` (#463). In storage aisles, loads on the output track no longer overlap the outfeed, and a load no longer overtakes another on the outfeed; and a lift's hand-overs no longer jump more than 0.3 m between samples 0.05 s apart (#464).
+
 ### Results change
 
 No count moves: over every soak below, each run ships the same number of loads, with the same longest gap, as before. With `liftLoads` 2 or more, which of the loads a lift sets down on the outfeed together leaves first is now the one furthest out, so the order of those loads (and the times each one ships) changes; with `liftLoads` 1 nothing changes. Every example and cookbook output is byte for byte the same (none uses `liftLoads`).
@@ -11,8 +15,6 @@ No count moves: over every soak below, each run ships the same number of loads, 
 ### Changes
 
 - **Storage aisles: the outfeed's next load waits at its far end; long hand-overs keep a steadier speed** (correctness fixes; no API change). The outfeed kept its next load to leave at the place by the lift, so the output took it from there to its start, past the loads queued behind it, while a load in the last place still reached 0.2 m into the output's start (the documented start, 0.4 m beyond the last place): with `liftLoads` 4 and `queueCapacity` 3, a lift setting three loads down and the first leaving at once overlapped for 0.35 s (7 samples at 0.05 s in 1800 s, with or without `feedX`); with a slow output (0.15 m/s) a full outfeed did it at nearly every hand-out (105 samples with `liftLoads` 1, 166 with 2, 130 with 4). Now the next load out waits furthest out, the later ones nearer the lift, the loads queued move on out when a lift books places for the loads it fetches, and a load the lift sets down goes where it went before: 0 in all of these. A lift setting several loads down on a buffer, a long move in its 1.5 s handling time, started and stopped smoothly, peaking at 1.5 times its mean speed: steps of up to 0.31 m between looks 0.05 s apart with `liftLoads` 4 and `feedBeside` (`"both"`; 0.307 m `"split"`), and up to 0.427 m with `liftLoads` 5 and 6 (136 of 288 further runs at 0.3 m or more). A move faster than 4.6 m/s at its peak now blends in a steady speed, in the same time: the largest step is 0.276 m with `liftLoads` 4, 0.285 m over `liftLoads` 3 to 6. Over the two-lift matrix (432 runs of 7200 s), the one-lift matrix (144), the 84 further runs and the rest (about 900 runs in all) and those 288 with `liftLoads` 3 to 6: 0 overlaps, the largest step 0.285 m (0.427 before), the longest gap between shipments 104 s, every load accounted for, the same results twice. docs/equipment.md ("Queues", "Multi-load lifts"); `test/storage-lift-wait.test.ts`.
-### Changes
-
 - **Path tracer on WebGPU: a device refused with the larger limits is asked for again without them** (`openflow3d/photoreal`, experimental; grading round 30, #463). openflow3d asks the WebGPU adapter for its largest buffers, and was meant to retry with the default limits if the device was refused, but three.js then quietly fell back to its WebGL 2 backend instead of failing, so the retry never ran and the render died with three.js's raw `Uniform "storageTexture" not implemented`. three.js's fallback is now turned off (and a WebGL 2 backend after start is still caught): the retry runs, and if WebGPU gives no device at all, `PhotorealUnsupportedError` names WebGPU's reason and says to use `backend: 'webgl2'`, as for the other WebGPU start failures. Normal WebGPU renders are unchanged, pixel for pixel (checked on an Apple M5).
 
 ## 1.8.0 (2026-12-30)

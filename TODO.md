@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 30, 2026 (1.8.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 30, 2026 (1.8.1). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -16,6 +16,12 @@ Open work for openflow3d, as of December 30, 2026 (1.8.0). The current state is 
 - [x] Round 19 (the 1.5 work, before 1.5.0): fit A−, rig A, plan B, `liftRoles` A, checks, editor, model slot and references A, bundlers B, results A; on regrade bundlers A−, plan decoding A and the GLB cap C until #407 (zero-copy primitives were skipped); every blocker fixed (#406, #407)
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
+
+## After the 1.8.1 release
+
+- [x] Grading round 31 (regrade after #463 and #464, storage aisles A and path tracer A): low findings only, recorded in STATUS.md; the docs gap (docs/equipment.md, "Which job a lift takes next", didn't say that with `liftLoads` 2 or more a trip's oldest load may leave after younger ones from the same trip) is fixed in 1.8.1
+- [ ] Info: the path tracer on WebGPU reports only the second device attempt's reason. In `src/photoreal/engine.ts` (about line 564) `start(true).catch(() => start(false))` drops the first attempt's error, so `PhotorealUnsupportedError` names why the retry without the larger limits failed, not why the first request did
+- [ ] Info: `worker.js` is at its budget exactly (97.5 of 97.5 KiB): the next addition to it needs trimming elsewhere in it or a raise approved by the maintainer
 
 ## After the 1.8.0 release
 
