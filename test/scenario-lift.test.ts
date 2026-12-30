@@ -255,7 +255,7 @@ describe('aisle feed fields in a scenario', () => {
     const inZ = (x: StorageAisle) => (x as unknown as { inZ: number }).inZ;
     expect(Math.sign(inZ(a))).toBe(1);
     expect(Math.sign(inZ(plain))).toBe(-1);
-    // the feeds' first place: behind the lift's carriage, 0.7 m before feedX (since the release after 1.7.0)
+    // the feeds' first place: behind the lift's carriage, 0.7 m before feedX (since 1.7.1)
     expect((a as unknown as { feedX: number }).feedX).toBeCloseTo(-2.2);
     await advanceYielding(sim, 300);
     expect(sim.metrics.count('a.stored')).toBe(3);

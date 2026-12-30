@@ -4,7 +4,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.7.1 (2026-12-30)
+
+A patch release, backwards compatible with 1.7.0: no API or scenario format change. Storage aisles with the feed at the lifts (`feedX`) no longer overlap loads there, for one lift and for two (#456, #457): loads wait behind the lifts' carriages, and the level buffers start behind the lift. The documented track end is now given from the feeds' first place, with the carriage offset's rule, and with buffers beside the rack (`bufferBeside`) a lift waits for an out-buffer's load to roll up to its place, as a shuttle's arms do on racks three deep or more.
+
 ### Results change
+
+Only storage aisles with `feedX` or `bufferBeside` change; every example and cookbook output is byte for byte the same as 1.7.0 (none uses them). Every aisle with `bufferBeside` changes, from 6.9% fewer to 5.9% more loads shipped per run.
+
 
 - **Storage aisles with two lifts and `feedX`**: loads wait on the feeds' places behind the lifts' carriages, 0.7 × ceil((carriage half-length + 0.27) / 0.7) m before `feedX` (0.7 m with `liftLoads` 1, 1.4 m with 2 or 3, 2.1 m with 4 or 5; docs/equipment.md), and the level buffers start behind the lift when `feedX` puts it further in than without `feedX` (`bufferX`, and with it `handoverX` and, if needed, `frontLength`, grow by as much). Over the soak matrix below the `feedX` runs ship 2.5% more (150,384 loads against 146,748 in 1.7.0; from 5.7% fewer to 7.4% more by mix); `test/storage-front.test.ts`'s run of stores takes 180 loads in 600 s (130 in 1.7.0). Aisles without `feedX`, or with one lift, are unchanged: every example and cookbook output is byte for byte the same as 1.7.0 (none uses `feedX`), and `storage-aisle-lifts-both` still picks 454 lines an hour (453 with `"split"`).
 
