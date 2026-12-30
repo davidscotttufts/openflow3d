@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **The path tracer tried on a real GPU.** `openflow3d/photoreal`'s manual check ran on an Apple M5 (Chromium 147, Metal): figures, and three problems it found, are in docs/photoreal.md, "Tested on real hardware". The same still twice is not identical, stills of 1100 pixels wide or more can come back black with the default `tiles`, and a film's first frame is brighter than the rest; they are open in TODO.md. No code change.
+
 ## 1.7.1 (2026-12-30)
 
 A patch release, backwards compatible with 1.7.0: no API or scenario format change. Storage aisles with the feed at the lifts (`feedX`) no longer overlap loads there, for one lift and for two (#456, #457): loads wait behind the lifts' carriages, and the level buffers start behind the lift. The documented track end is now given from the feeds' first place, with the carriage offset's rule, and with buffers beside the rack (`bufferBeside`) a lift waits for an out-buffer's load to roll up to its place, as a shuttle's arms do on racks three deep or more.
