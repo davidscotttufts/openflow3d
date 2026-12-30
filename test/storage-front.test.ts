@@ -113,9 +113,10 @@ describe('StorageAisle front', () => {
     expect(r.overlaps).toBe(0);
     // the lift must raise the tote its height (about half a second) before the next comes in: 182, against 194
     // overlapping ones before; then 130 since no load comes in to the in-side lift's places while the other lift is on
-    // a trip across its line (175 when it reached across whatever stood there)
-    expect(r.accepted).toBeGreaterThanOrEqual(125);
-    expect(r.accepted).toBeLessThanOrEqual(140);
+    // a trip across its line (175 when it reached across whatever stood there); 180 since loads wait behind the lifts'
+    // carriages, out of their places
+    expect(r.accepted).toBeGreaterThanOrEqual(175);
+    expect(r.accepted).toBeLessThanOrEqual(185);
   });
 
   // With lifts serving both ways, a lift carrying loads comes to heights where loads wait to come in: it waits until
