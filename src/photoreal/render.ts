@@ -11,6 +11,7 @@ import {
   type PhotorealProgress,
   type PhotorealSettings,
   type PhotorealStillOptions,
+  autoTiles,
   filmSettings,
   fitSize,
   stillSettings,
@@ -165,13 +166,36 @@ export function fitCamera(source: Camera, width: number, height: number): Camera
   return out;
 }
 
-// Whether the traced scene has any light: lights, a sky or hall, or a glowing surface.
-function lit(scene: Object3D, lighting: AppliedLighting): boolean {
-  if (lighting.lights.length > 0 || (scene as Object3D & { environment?: unknown }).environment) return true;
+type Rgb = { r: number; g: number; b: number };
+
+/**
+ * Whether anything in the traced scene gives light: a light with intensity
+ * and colour above 0 (a rectangle also with an area), an environment with
+ * intensity above 0 and some texel above 0, or a glowing material. Lights
+ * that exist but give none (intensity 0, black) do not count, so a scene lit
+ * by nothing renders black without an error.
+ */
+export function givesLight(scene: Object3D): boolean {
+  const s = scene as Object3D & { environment?: { image?: { data?: ArrayLike<number> } } | null; environmentIntensity?: number };
+  const env = s.environment;
+  if (env && (s.environmentIntensity ?? 1) > 0) {
+    const data = env.image?.data;
+    if (!data) return true; // a texture openflow3d did not make: assume it gives light
+    for (let i = 0; i < data.length; i++) if (i % 4 !== 3 && data[i]! > 0) return true;
+  }
   let found = false;
-  scene.traverse((o) => {
-    const m = (o as Object3D & { material?: { emissive?: { r: number; g: number; b: number }; emissiveIntensity?: number } }).material;
-    if (m?.emissive && (m.emissiveIntensity ?? 1) > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) found = true;
+  scene.traverseVisible((o) => {
+    if (found) return;
+    const l = o as Object3D & { isLight?: boolean; intensity?: number; color?: Rgb; groundColor?: Rgb; isRectAreaLight?: boolean; width?: number; height?: number; material?: unknown };
+    if (l.isLight) {
+      const sum = (c?: Rgb) => (c ? c.r + c.g + c.b : 0);
+      const area = l.isRectAreaLight ? (l.width ?? 0) * (l.height ?? 0) : 1;
+      if ((l.intensity ?? 0) > 0 && area > 0 && (!l.color || sum(l.color) + sum(l.groundColor) > 0)) found = true;
+      return;
+    }
+    const mats = Array.isArray(l.material) ? l.material : l.material ? [l.material] : [];
+    for (const m of mats as { emissive?: Rgb; emissiveIntensity?: number }[])
+      if (m.emissive && (m.emissiveIntensity ?? 1) > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) found = true;
   });
   return found;
 }
@@ -228,7 +252,7 @@ async function run(r: Run): Promise<{ engine: PhotorealEngine; elapsedMs: number
       }
       check();
       // Never hand over a black image where there is light: the GPU dropped the work.
-      if (engine.blank?.() && lit(tracing.scene, lighting)) throw new PhotorealBlackFrameError(k, s.width, s.height, engine.samples, engine.tiles ?? s.tiles);
+      if (engine.blank?.() && givesLight(tracing.scene)) throw new PhotorealBlackFrameError(k, s.width, s.height, engine.samples, engine.tiles ?? (s.tiles || autoTiles(s.width, s.height)));
       engine.present(s.denoise);
       const dataUrl = await engine.capture();
       await r.onFrame(engine, k, t, dataUrl, stats, engine.samples);

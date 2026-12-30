@@ -12418,6 +12418,12 @@
     "photorealFrameTimes": [
       "(o: Pick<PhotorealFilmOptions, \"fps\" | \"start\" | \"frames\" | \"end\" | \"speed\" | \"timeAt\">) => number[]"
     ],
+    "PhotorealGpuError": [
+      "new (message: string, cause?: unknown) => PhotorealGpuError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
     "PhotorealImage": [
       "backend: \"webgpu\" | \"webgl2\"",
       "canvas: HTMLCanvasElement",
@@ -12454,12 +12460,13 @@
       "t: number"
     ],
     "PhotorealSizeError": [
-      "new (width: number, height: number, limit: string, max: number) => PhotorealSizeError",
+      "new (width: number, height: number, limit: string, max: number, pixels?: number) => PhotorealSizeError",
       "height: number",
       "limit: string",
       "max: number",
       "message: string",
       "name: string",
+      "pixels?: number",
       "stack?: string",
       "width: number"
     ],

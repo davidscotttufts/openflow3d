@@ -64,14 +64,52 @@ export class PhotorealSizeError extends RangeError {
   readonly max: number;
   readonly width: number;
   readonly height: number;
-  constructor(width: number, height: number, limit: string, max: number) {
-    super(`photoreal: a ${width} × ${height} image is larger than this GPU allows (${limit} is ${max}); render at most ${max} pixels a side`);
+  /** When the limit is a buffer's size in bytes: the most pixels an image may have. */
+  readonly pixels?: number;
+  constructor(width: number, height: number, limit: string, max: number, pixels?: number) {
+    super(
+      pixels === undefined
+        ? `photoreal: a ${width} × ${height} image is larger than this GPU allows (${limit} is ${max}); render at most ${max} pixels a side`
+        : `photoreal: a ${width} × ${height} image needs a larger buffer than this GPU allows (${limit} is ${max} bytes); render at most ${pixels} pixels in all`,
+    );
     this.name = 'PhotorealSizeError';
     this.limit = limit;
     this.max = max;
     this.width = width;
     this.height = height;
+    if (pixels !== undefined) this.pixels = pixels;
   }
+}
+
+/** The error thrown when the GPU reports an error while path tracing (WebGPU: a validation or out-of-memory error). */
+export class PhotorealGpuError extends Error {
+  constructor(message: string, cause?: unknown) {
+    super(`photoreal: the GPU reported an error while path tracing: ${message}`);
+    this.name = 'PhotorealGpuError';
+    if (cause !== undefined) (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+/** The WebGPU limits the size check reads (a GPUSupportedLimits has them). */
+export interface WebGPUSizeLimits {
+  maxTextureDimension2D: number;
+  maxBufferSize: number;
+  maxStorageBufferBindingSize: number;
+}
+
+/**
+ * Whether a width × height image fits the WebGPU path tracer on a device
+ * with these limits: each side within maxTextureDimension2D, and its pixel
+ * queue (one 4-byte entry a pixel, plus 2) within maxBufferSize and
+ * maxStorageBufferBindingSize. Null when it fits; else the limit it is over.
+ */
+export function webgpuSizeLimit(limits: WebGPUSizeLimits, width: number, height: number): { limit: string; max: number; pixels?: number } | null {
+  const side = limits.maxTextureDimension2D;
+  if (width > side || height > side) return { limit: 'maxTextureDimension2D', max: side };
+  const bytes = (width * height + 2) * 4;
+  const [limit, max] = limits.maxStorageBufferBindingSize < limits.maxBufferSize ? ['maxStorageBufferBindingSize', limits.maxStorageBufferBindingSize] : ['maxBufferSize', limits.maxBufferSize];
+  if (bytes > max) return { limit, max, pixels: Math.floor(max / 4) - 2 };
+  return null;
 }
 
 /**
@@ -282,6 +320,7 @@ export class WebGL2Engine implements PhotorealEngine {
   }
 
   setScene(scene: Scene, camera: Camera): void {
+    forgetMergedGeometry(this.tracer);
     this.tracer.setScene(scene, camera);
     this.tracer.reset();
   }
@@ -396,6 +435,23 @@ export function resetPathTracerWarmUp(): void {
 }
 
 /**
+ * Make the tracer's next setScene build its geometry and BVH afresh, as for
+ * the first frame. Left alone, a film's later frames refit the first frame's
+ * BVH when meshes only moved: a looser tree, and on an Apple M5 about a
+ * hundred pixel values a frame different from a still at the same time. It
+ * reaches into three-gpu-pathtracer 0.0.28 (the merged geometry the scene
+ * generator remembers) and does nothing if that is not there; says whether
+ * it was.
+ */
+export function forgetMergedGeometry(tracer: unknown): boolean {
+  const g = (tracer as { _generator?: { geometry?: object; staticGeometryGenerator?: { _geometryMergeSets?: { delete?(k: object): unknown } } } })._generator;
+  const sets = g?.staticGeometryGenerator?._geometryMergeSets;
+  if (!g?.geometry || typeof sets?.delete !== 'function') return false;
+  sets.delete(g.geometry);
+  return true;
+}
+
+/**
  * Seed the sampler of a WebGLPathTracer. It has no seed option: with stable
  * noise each reset sets its sample counter and random generator to 0. This
  * sets them to `seed` after each reset instead, and drops the sampler so the
@@ -429,7 +485,14 @@ export function seedSampler(tracer: unknown, seed: number): boolean {
   return true;
 }
 
-/** The WebGPU engine (three-gpu-pathtracer's WebGPUPathTracer). Not tried on a real GPU here. */
+type GPUErrorLike = { message: string } | null;
+interface DeviceLike {
+  limits: WebGPUSizeLimits;
+  pushErrorScope(filter: 'validation' | 'out-of-memory'): void;
+  popErrorScope(): Promise<GPUErrorLike>;
+}
+
+/** The WebGPU engine (three-gpu-pathtracer's WebGPUPathTracer). */
 export class WebGPUEngine implements PhotorealEngine {
   readonly backend = 'webgpu' as const;
   readonly seeded = false;
@@ -446,6 +509,8 @@ export class WebGPUEngine implements PhotorealEngine {
       addEventListener?(type: string, fn: (e: { samples?: { avg?: number } }) => void): void;
     },
     canvas: HTMLCanvasElement,
+    private readonly device: DeviceLike | null,
+    private readonly exposure: number,
   ) {
     this.canvas = canvas;
     tracer.addEventListener?.('progress', (e) => {
@@ -456,22 +521,45 @@ export class WebGPUEngine implements PhotorealEngine {
 
   static async create(ctx: EngineContext): Promise<WebGPUEngine> {
     const s = ctx.settings;
-    if (typeof navigator === 'undefined' || !('gpu' in navigator)) throw new PhotorealUnsupportedError("openflow3d/photoreal: backend 'webgpu' needs a browser with WebGPU; use 'webgl2'");
+    const gpu = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { gpu?: { requestAdapter(o?: unknown): Promise<{ limits: WebGPUSizeLimits } | null> } }).gpu;
+    if (!gpu) throw new PhotorealUnsupportedError("openflow3d/photoreal: backend 'webgpu' needs a browser with WebGPU; use 'webgl2'");
     const { WebGPUPathTracer, WebGPURenderer } = await loadWebGPUModules(ctx.webgpu);
+    const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
+    if (!adapter) throw new PhotorealUnsupportedError("openflow3d/photoreal: WebGPU has no adapter here; use backend 'webgl2'");
+    // Ask for the adapter's own buffer limits (a device gets small defaults): large images need them.
+    const requiredLimits = { maxBufferSize: adapter.limits.maxBufferSize, maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize };
     const canvas = newCanvas(ctx.canvas, s);
-    const r = new WebGPURenderer({ canvas, antialias: false }) as unknown as Record<string, unknown> & { init(): Promise<void>; setSize(w: number, h: number, s?: boolean): void; setPixelRatio(v: number): void; dispose(): void };
+    type Renderer = Record<string, unknown> & { init(): Promise<void>; setSize(w: number, h: number, s?: boolean): void; setPixelRatio(v: number): void; dispose(): void; backend?: { device?: DeviceLike } };
+    const start = async (limits: boolean): Promise<Renderer> => {
+      const r = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', ...(limits ? { requiredLimits } : {}) }) as unknown as Renderer;
+      try {
+        await r.init();
+      } catch (e) {
+        r.dispose();
+        throw e;
+      }
+      return r;
+    };
+    let r: Renderer;
     try {
-      await r.init();
+      r = await start(true).catch(() => start(false));
     } catch (e) {
       throw new PhotorealUnsupportedError(`openflow3d/photoreal: WebGPU could not start (${e instanceof Error ? e.message : String(e)}); use backend 'webgl2'`, e);
+    }
+    const device = r.backend?.device ?? null;
+    // Larger than the device draws: say so, rather than hand back a black image.
+    const over = webgpuSizeLimit(device?.limits ?? adapter.limits, s.width, s.height);
+    if (over) {
+      r.dispose();
+      throw new PhotorealSizeError(s.width, s.height, over.limit, over.max, over.pixels);
     }
     r.setPixelRatio(1);
     r.setSize(s.width, s.height, false);
     r.toneMapping = ACESFilmicToneMapping;
     r.toneMappingExposure = s.exposure;
     const t = new WebGPUPathTracer(r) as WebGPUEngine['tracer'];
-    Object.assign(t, { maxBounces: s.maxBounces, maxSamples: s.samples, stableNoise: true, renderDelay: 0, minSamples: 1, fadeDuration: 0, dynamicLowRes: false, renderToCanvas: true });
-    return new WebGPUEngine(r, t, canvas);
+    Object.assign(t, { maxBounces: s.maxBounces, maxSamples: s.samples, stableNoise: true, renderDelay: 0, minSamples: 0, fadeDuration: 0, dynamicLowRes: false, renderToCanvas: true });
+    return new WebGPUEngine(r, t, canvas, device, s.exposure);
   }
 
   get samples(): number {
@@ -482,14 +570,52 @@ export class WebGPUEngine implements PhotorealEngine {
     return this.tracer.complete === true;
   }
 
-  setScene(scene: Scene, camera: Camera): void {
-    this.counted = 0;
-    this.tracer.setScene(scene, camera);
-    this.tracer.reset();
+  /** Run `work` inside GPU error scopes: a validation or out-of-memory error becomes a PhotorealGpuError. */
+  private async checked(work: () => void): Promise<void> {
+    const d = this.device;
+    if (!d) return work();
+    d.pushErrorScope('out-of-memory');
+    d.pushErrorScope('validation');
+    try {
+      work();
+    } finally {
+      const validation = await d.popErrorScope();
+      const memory = await d.popErrorScope();
+      const err = validation ?? memory;
+      if (err) throw new PhotorealGpuError(err.message, err);
+    }
   }
 
-  sample(): void {
-    this.tracer.renderSample();
+  async setScene(scene: Scene, camera: Camera): Promise<void> {
+    this.counted = 0;
+    await this.checked(() => {
+      this.tracer.setScene(scene, camera);
+      this.tracer.reset();
+    });
+  }
+
+  async sample(): Promise<void> {
+    await this.checked(() => this.tracer.renderSample());
+  }
+
+  /**
+   * Whether the finished image is black everywhere: the work was dropped.
+   * WebGPU keeps its sums on the GPU, so this reads the tone-mapped canvas
+   * (scaled to fit 2048 pixels a side): the check is skipped below exposure
+   * 0.05, where a lit image can be black too.
+   */
+  blank(): boolean {
+    if (this.exposure < 0.05 || typeof document === 'undefined') return false;
+    const k = Math.min(1, 2048 / Math.max(this.canvas.width, this.canvas.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(this.canvas.width * k));
+    c.height = Math.max(1, Math.round(this.canvas.height * k));
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return false;
+    g.drawImage(this.canvas, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i]! + d[i + 1]! + d[i + 2]! > 0) return false;
+    return true;
   }
 
   present(): void {

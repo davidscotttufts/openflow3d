@@ -232,14 +232,18 @@ The limits:
   on an Apple M5 the same still rendered again, in the same page or the
   first render in a new browser, differed by 0 levels in every pixel, with
   and without denoise, and each frame of a film held still matched the
-  still at its time exactly. For that, openflow3d makes the path tracer's
-  blue-noise texture under a seeded `Math.random`, gives the traced meshes
-  and lights uuids in the order they are made (the path tracer sorts by
-  uuid), and starts every frame's sampler afresh. Another GPU or driver can
+  still at its time exactly, and so did each frame of a moving film. For
+  that, openflow3d makes the path tracer's blue-noise texture under a seeded
+  `Math.random`; gives the traced meshes uuids from the mesh they copy and
+  the part of it, and the lights uuids in the order they are made (the path
+  tracer sorts by uuid); starts every frame's sampler afresh; and builds each
+  frame's BVH afresh, as for a still, rather than refitting the last frame's
+  (a refit tree traces the same scene slightly differently). Another GPU or driver can
   differ slightly: floating-point results on GPUs are not identical
   everywhere. Differences are within the image's noise.
 - **WebGPU** is not seeded (below), but repeats too: three 64-sample stills
-  in one page on the M5 were identical, pixel for pixel.
+  in one page on the M5 were identical, pixel for pixel, and so were a held
+  film's frames and the still at their time.
 - **Another seed** gives different noise, not a different picture: the
   images agree to within noise, which falls as samples go up.
 - **Seeding reaches inside the path tracer.** three-gpu-pathtracer has no seed
@@ -280,14 +284,18 @@ Expect an image like the WebGL 2 one with the same lighting, and
 preset, and a short film; render the same still twice, the first time
 straight after the page loads, and compare the PNGs (they should be
 identical on one machine); render stills 1100, 1280, 1920 and 4096 wide
-(none may come back black); and render a film of a few frames with the scene
-held still (a tiny `speed`): every frame should match the still at its time.
+(none may come back black); render a film of a few frames with the scene
+held still (a tiny `speed`), and one moving: every frame should match the
+still at its time; render with `lighting: { preset: 'high-bay', intensity: 0,
+environment: 0 }` (black, no error); and with `backend: 'webgpu'` render
+8192 × 8192 (an image or a `PhotorealSizeError`, never black).
 
 ## Tested on real hardware
 
 The manual checks above were run on 30 December 2026 on one machine. They
-found three problems, fixed since and checked again there: see "What was
-fixed". The figures are from the run after the fixes.
+found three problems; an independent second check found three more on both
+backends. All are fixed and checked again there: see "What was fixed". The
+figures are from the run after the second round of fixes.
 
 | | |
 |---|---|
@@ -303,23 +311,27 @@ Tiles are chosen from the size unless stated.
 
 | Render (WebGL 2 unless stated) | Size | Samples | Time |
 |---|---|---|---|
-| Still, `high-bay`, denoised | 960 × 1123 | 64 | 3.9 s |
-| Still, `daylight`, denoised | 960 × 1123 | 64 | 3.2 s |
-| Still, `scene`, denoised | 960 × 1123 | 64 | 3.1 s |
-| Still, `high-bay`, no denoise | 960 × 1123 | 1024 | 58.4 s (about 17.5 samples per second) |
+| Still, `high-bay`, denoised | 960 × 1123 | 64 | 4.0 s |
+| Still, `daylight`, denoised | 960 × 1123 | 64 | 3.3 s |
+| Still, `scene`, denoised | 960 × 1123 | 64 | 3.3 s |
+| Still, `high-bay`, no denoise | 960 × 1123 | 1024 | 61.3 s (about 16.7 samples per second) |
 | Still | 640 × 749 | 128 | 4.1 s |
-| Still (1 tile) | 1100 × 1287 | 128 | 10.1 s |
-| Still (1 tile) | 1280 × 1498 | 128 | 15.4 s |
-| Still (2 tiles) | 1920 × 2247 | 128 | 28.1 s |
-| Still (4 tiles), no denoise | 4096 × 4793 | 16 | 16.6 s |
-| Film, 24 frames at 12 fps, speed 5 (the page's button) | 960 × 1123 | 64 | 104.0 s (4.3 s a frame) |
-| Still, `backend: 'webgpu'` | 960 × 1122 | 64 | 4.5 s |
-| Still, `backend: 'webgpu'` | 960 × 1122 | 256 | 19.8 s |
+| Still (1 tile) | 1100 × 1287 | 128 | 9.8 s |
+| Still (1 tile) | 1280 × 1498 | 128 | 13.1 s |
+| Still (2 tiles) | 1920 × 2247 | 128 | 29.1 s |
+| Still (4 tiles), no denoise | 4096 × 4793 | 16 | 18.0 s |
+| Still (6 tiles), no denoise | 8192 × 8192 | 4 | 15.2 s |
+| Film, 24 frames at 12 fps, speed 5 (the page's button) | 960 × 1123 | 64 | 92.1 s (3.8 s a frame) |
+| Still, `backend: 'webgpu'` | 960 × 1122 | 1 | 0.4 s |
+| Still, `backend: 'webgpu'` | 960 × 1122 | 64 | 4.4 s |
+| Still, `backend: 'webgpu'` | 960 × 1122 | 256 | 19.1 s |
+| Still, `backend: 'webgpu'` | 4096 × 4787 | 16 | 32.9 s |
+| Still, `backend: 'webgpu'` | 8192 × 8192 | 4 | 59.0 s |
 | Still, no GPU (SwiftShader), before the fixes | 320 × 374 | 16 | 31.0 s |
 | Still, no GPU (SwiftShader), before the fixes | 960 × 1123 | 16 | 43.5 s |
 
 Waiting for the GPU after each draw (the second fix below) costs some
-speed: 1,024 samples at 960 wide took 58.4 s, against 49.6 s before the
+speed: 1,024 samples at 960 wide took 58 to 61 s, against 49.6 s before the
 fixes (about 21 samples per second), when the images that size and smaller
 came out right. Without a GPU most of the time goes on setting the render
 up (about 30 s each time), and then about 0.85 s a sample at 960 wide.
@@ -327,9 +339,12 @@ up (about 30 s each time), and then about 0.85 s a sample at 960 wide.
 - **Repeats.** The same 64-sample still, rendered first in a new browser
   and again twice later in the page, with and without denoise: identical,
   0 levels of difference in every pixel. WebGPU: three 64-sample stills
-  identical too.
+  identical too, and the same as before the second round of fixes, pixel
+  for pixel (as were the WebGL 2 stills).
 - **Films.** With the scene held still, each frame of a film matched the
-  still at its time exactly, for each lighting preset. In the page's film
+  still at its time exactly, for each lighting preset and on WebGPU. With
+  the scene and camera moving, each of six frames matched the still at its
+  time exactly too. In the page's film
   the frames' mean level stayed within 174.20 to 174.24 (of 255).
 - **Convergence.** Without denoise, the error against a 1,024-sample image
   of another seed (root mean square, in levels of 255) was 19.7 at 4
@@ -344,8 +359,13 @@ up (about 30 s each time), and then about 0.85 s a sample at 960 wide.
 - **Console.** No errors; only deprecation warnings from three.js,
   three-mesh-bvh and three-gpu-pathtracer (and, on WebGPU, that
   `adaptiveFrameBudget` needs timestamp queries).
-- **Memory.** JavaScript heap 54 MB; Chromium's GPU process 300 to 900 MB,
-  750 MB at 4096 wide (1.4 GB with SwiftShader).
+- **Dark scenes.** `high-bay` and `daylight` with `intensity: 0,
+  environment: 0`, and `'scene'` with the view's lamps at intensity 0,
+  render black with no error, on both backends.
+- **Memory.** JavaScript heap 54 MB; Chromium's GPU process 300 to 480 MB
+  over ten 1280-wide stills on each backend (no growth), 800 MB at 4096 wide,
+  2.2 GB at 8192 × 8192 on WebGPU (1.4 GB with SwiftShader). Four 24-frame
+  films in a row: 142 to 144 MB.
 
 ### What was fixed
 
@@ -383,9 +403,41 @@ The first run found three problems. Their causes, and the fixes:
   dimensions. openflow3d now drops the sampler at each reset, so every
   frame gets a fresh, seeded, shuffled one, as frame 0 does.
 
+The second check, on both backends, found three more:
+
+- **A genuinely dark scene threw `PhotorealBlackFrameError`** (`high-bay`
+  or `daylight` with `intensity: 0, environment: 0`; `'scene'` with the
+  lamps at intensity 0). The check counted lights that were there, not
+  lights that gave light. It now counts only those that do (see "What
+  counts as light" under Errors).
+- **WebGPU at 8192 × 8192 returned a black image**, with only a
+  `GPUValidationError` in the console: the path tracer's pixel queue
+  (268,435,464 bytes) was over the device's default `maxBufferSize`
+  (268,435,456), though the adapter allows 4 GB. openflow3d now asks the
+  adapter for its largest buffers (8192 × 8192 then renders, 59 s at 4
+  samples), checks the size against the device's limits
+  (`PhotorealSizeError`), turns validation and out-of-memory errors into
+  `PhotorealGpuError`, and checks for a black frame as on WebGL 2. That
+  check also found a 1-sample WebGPU render always came back empty: the
+  tracer draws nothing until the average pixel has `minSamples` samples,
+  which a 1-sample render may never report; openflow3d now sets
+  `minSamples: 0` (64- and 256-sample images are unchanged, pixel for
+  pixel).
+- **Film frames after the first differed slightly from the still at the
+  same time** (about 60 pixels, by up to 24 levels). The path tracer
+  refits the last frame's BVH when meshes only move, and a refit tree
+  traces slightly differently from one built afresh. Each frame now builds
+  it afresh, as a still does, which costs no time measurably (the film
+  took 92 s, against 104 s); and traced meshes get uuids from the mesh
+  they copy rather than the order made, so the tracer's order cannot
+  depend on which frame a mesh first appeared in.
+
 The tests (without a GPU) check each fix: the blue noise and the uuids are
 the same twice, every frame's samples match the first frame's, the engine
-waits for a draw's fence, and a black frame throws.
+waits for a draw's fence, and a black frame throws; lights that give none
+do not count as light, WebGPU names the limit an image is over and turns a
+GPU error into `PhotorealGpuError`, each frame builds a new BVH, and a mesh
+gets the same uuid whenever it is copied.
 
 ## Example
 
@@ -404,8 +456,9 @@ the path tracer, so it works offline.
 | `PhotorealUnsupportedError` | no WebGL 2 (or WebGPU), or no browser at all (Node: use Playwright, above) |
 | `PhotorealCancelledError` | the `signal` was aborted |
 | `PhotorealTimeoutError` | `timeoutMs` passed |
-| `PhotorealSizeError` | the image is larger than the GPU or browser draws: `limit` names the limit (`MAX_TEXTURE_SIZE`, `MAX_RENDERBUFFER_SIZE`, `MAX_VIEWPORT_DIMS` or the canvas drawing buffer) and `max` its value |
-| `PhotorealBlackFrameError` | a finished frame is black where there is light (every pixel checked is black or not a number): the GPU dropped the work. `frame`, `width`, `height`, `samples`, `tiles`. A black image is never handed over as a result, except of a scene with no light at all |
+| `PhotorealSizeError` | the image is larger than the GPU or browser draws: `limit` names the limit and `max` its value. WebGL 2: `MAX_TEXTURE_SIZE`, `MAX_RENDERBUFFER_SIZE`, `MAX_VIEWPORT_DIMS` or the canvas drawing buffer. WebGPU: `maxTextureDimension2D`, or `maxBufferSize` or `maxStorageBufferBindingSize` (in bytes; the path tracer keeps 4 bytes a pixel in one buffer, and `pixels` gives the most it allows). openflow3d asks the WebGPU adapter for its largest buffers first |
+| `PhotorealGpuError` | WebGPU reported a validation or out-of-memory error while path tracing (the message is WebGPU's) |
+| `PhotorealBlackFrameError` | a finished frame is black where there is light (every pixel checked is black or not a number): the GPU dropped the work. `frame`, `width`, `height`, `samples`, `tiles`. WebGL 2 checks the float image; WebGPU the finished image, and not below `exposure` 0.05. **What counts as light:** a visible light with intensity above 0 and a colour that is not black (a rectangle light also needs an area), an environment with intensity above 0 and some part not black, or a material that glows (emissive colour and intensity above 0). Lights that are there but give none, such as `lighting: { intensity: 0, environment: 0 }` or the view's lamps at intensity 0, do not count: that scene renders black with no error. A black image is never handed over otherwise |
 | `TypeError`, `RangeError` | an option is wrong; the message names it |
 
 In Node there is no WebGL, so a render stops at once and says what to do:
