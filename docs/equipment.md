@@ -343,8 +343,10 @@ retrieves, as the two lifts of a real aisle do between floors. Left out, the ais
   own side and reaches across when that side has nothing older. On a tie, the
   retrieval, if one can go now; else the store. Of two idle lifts, the one nearer the job's height (the feed's or the
   lane's height, or the level) goes first; on a tie, lift 0. A trip out of the rack starts at the level whose load
-  has waited longest and, with `liftLoads` above 1, collects from the nearest levels after it. The rule draws no
-  random numbers. A `StoragePolicy.lift` hook still decides: its `alternate` is what this rule would do.
+  has waited longest and, with `liftLoads` above 1, collects from the nearest levels after it. Its loads leave in the
+  order they reach the outfeed, not by age: with `liftLoads` 2 or more, a trip's oldest load may leave after younger
+  ones from the same trip (the load on the lift nearest the outfeed goes furthest along it and leaves first). The
+  rule draws no random numbers. A `StoragePolicy.lift` hook still decides: its `alternate` is what this rule would do.
 - **Where the lifts stand.** As with `"split"`: lift 0 on the in side, lift 1 on the other; each hands loads to and
   from both feeds (the 3D view draws a lift where it stands; `liftStates()` gives `role: "both"` for each).
 - **Reaching across the other lift's line.** A lift that takes a load from, or hands one to, the other side (the
