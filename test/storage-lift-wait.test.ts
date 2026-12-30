@@ -87,10 +87,36 @@ describe('StorageAisle: two lifts that work both ways never wait for each other 
   it('no load meets another at the lifts while they wait, with failures too', () => {
     for (const extra of [{ liftRoles: 'both' }, { liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { liftRoles: 'both', feedX: 0.2, queueCapacity: 1 }])
       for (const fail of [false, true]) expect(clean(run(extra, { fail })), JSON.stringify({ extra, fail })).toEqual({ kinds: {}, conserved: true });
-    // feedX 0.2 with three places on the in-feed: its next load moves up into the lift's place while the lift is still
-    // within a load's height (with "split" too; TODO.md), but the lifts' loads never meet
-    const r = run({ liftRoles: 'both', feedX: 0.2, frontCrosswise: true, inSide: 1 }, { fail: true });
-    expect(Object.keys(r.kinds)).toEqual(['infeed+lift']);
+  });
+});
+
+describe('StorageAisle with the feed at the lifts (feedX): loads wait behind the lifts', () => {
+  // Main put the feeds' first place in the lift's own place, so with three places the in-feed's next load moved up into
+  // it while the lift, carrying the last one, was still within a load's height (level 0 is 0.2 m below the feeds): over
+  // these 600 s (seed 7, with and without failures), 719 to 1,410 samples with "both", 1,022 and 1,027 with "split", and
+  // 1,016 to 2,050 with liftLoads 2, where the in-feed's loads also met each other (358 to 779). Now loads wait on the
+  // places behind the lifts' carriages and move onto a lift as it takes them.
+  for (const extra of [{ liftRoles: 'both' }, { liftRoles: 'split' }, { liftRoles: 'both', liftLoads: 2 }, { liftRoles: 'split', liftLoads: 2 }])
+    it(`no overlaps with feedX 0.2, ${JSON.stringify(extra)}, with and without failures`, async () => {
+      const pace = pacer();
+      for (const fail of [false, true]) {
+        expect(clean(run({ feedX: 0.2, ...extra }, { fail })), JSON.stringify({ extra, fail })).toEqual({ kinds: {}, conserved: true });
+        await pace();
+      }
+    });
+
+  // With feedX 0.5 the lifts stood in the level buffers by the lift end (bufferX didn't follow feedX): lifts and loads on
+  // the buffers met: 1,422 to 3,102 overlaps over 600 s in these three (up to 2,101 between a lift and an out-buffer, 425
+  // between the in-feed and an in-buffer). The buffers now start behind the lift, as far from it as without feedX.
+  it('feedX 0.5: the buffers start behind the lift', async () => {
+    const pace = pacer();
+    for (const extra of [{ liftRoles: 'both' }, { liftRoles: 'split', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { liftRoles: 'both', liftLoads: 2, bufferBeside: 0.85, feedBeside: true }]) {
+      expect(clean(run({ feedX: 0.5, ...extra })), JSON.stringify(extra)).toEqual({ kinds: {}, conserved: true });
+      await pace();
+    }
+    const a = new StorageAisle(new Simulation(), { id: 'a', position: vec3(), lifts: 2, feedX: 0.5 });
+    expect(a.bufferX).toBeCloseTo(1.3);
+    expect(new StorageAisle(new Simulation(), { id: 'b', position: vec3(), lifts: 2 }).bufferX).toBeCloseTo(0.8);
   });
 });
 

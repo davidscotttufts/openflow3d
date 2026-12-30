@@ -25,7 +25,7 @@ type Acts = (Activity | undefined)[];
 interface Inner {
   sim: Simulation;
   id: string;
-  opts: { onRetrieved?: (load: Load, sim: Simulation) => void };
+  opts: { onRetrieved?: (load: Load, sim: Simulation) => void; feedX?: number };
   levels: number;
   levelHeight: number;
   firstLevel: number;
@@ -176,7 +176,7 @@ function installFront(a: StorageAisle, specs: readonly FrontLaneOptions[]): void
     const z = sidesOf(f as unknown as Record<string, unknown>, g)[0]! * 0.4;
     return {
       name: `F${k + 1}`, k, height: f.height, role: f.role, lift: f.lift, takes: f.role !== 'out', gives: f.role !== 'in',
-      x: A.liftX - (f.distance ?? A.liftX - A.feedX), inZ: z, outZ: f.role === 'both' ? -z : z, cap: f.queueCapacity ?? A.queueCapacity,
+      x: A.liftX - (f.distance ?? A.liftX - (A.opts.feedX ?? A.feedX)), inZ: z, outZ: f.role === 'both' ? -z : z, cap: f.queueCapacity ?? A.queueCapacity,
       inQ: [], outQ: [], outRes: 0, clearAt: -Infinity, inSplit: new TimeSplit(t0), outSplit: new TimeSplit(t0), passedTo: {}, port: null, output: f.output,
       get waiting() {
         return { in: this.inQ.length, out: this.outQ.length };
