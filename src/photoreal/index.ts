@@ -35,7 +35,7 @@ export {
 } from './surfaces.js';
 export { PHOTOREAL_LIGHTING } from './lighting.js';
 export { TracingScene, type TraceStats, type TraceOptions } from './trace.js';
-export { PhotorealUnsupportedError, PhotorealSizeError, PhotorealBlackFrameError, type PhotorealEngine } from './engine.js';
+export { PhotorealUnsupportedError, PhotorealSizeError, PhotorealBlackFrameError, PhotorealGpuError, type PhotorealEngine } from './engine.js';
 export {
   PATH_TRACER_VERSION,
   PATH_TRACER_RANGE,

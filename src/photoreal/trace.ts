@@ -156,7 +156,6 @@ export class TracingScene {
   private readonly mats = new Map<string, Material>();
   private readonly baked = new Map<string, Baked>();
   private readonly specs = new Map<SurfaceKind, SurfaceSpec>();
-  private made = 0;
 
   constructor(private readonly opts: TraceOptions = {}) {
     checkSurfaces(opts.surfaces);
@@ -202,15 +201,17 @@ export class TracingScene {
     const include = this.opts.include;
     this.bounds.makeEmpty();
     const count = (kind: SurfaceKind) => (stats.kinds[kind] = (stats.kinds[kind] ?? 0) + 1);
-    const place = (key: string, src: Object3D, geometry: BufferGeometry, material: Material | Material[], kind: SurfaceKind) => {
+    const place = (key: string, src: Object3D, geometry: BufferGeometry, material: Material | Material[], kind: SurfaceKind, part = 0) => {
       seen.add(key);
       let p = this.proxies.get(key);
       if (!p) {
         p = new Mesh(geometry, material);
         // The path tracer orders meshes by uuid (so materials, the BVH and its
-        // noise follow it): a uuid from the order made, not a random one,
-        // keeps that order the same on every render.
-        (p as { uuid: string }).uuid = `photoreal-mesh-${String(this.made++).padStart(8, '0')}`;
+        // noise follow it): a uuid from the source mesh (its id, made in the
+        // order the scene was built) and the part of it, not a random one or
+        // the order copied, keeps that order the same on every render, and a
+        // film frame the same as a still at its time.
+        (p as { uuid: string }).uuid = `photoreal-mesh-${String(src.id).padStart(10, '0')}-${String(part).padStart(4, '0')}`;
         p.matrixAutoUpdate = false;
         this.proxies.set(key, p);
         this.scene.add(p);
@@ -267,7 +268,7 @@ export class TracingScene {
     return stats;
   }
 
-  private instanced(mesh: InstancedMesh, stats: TraceStats, place: (key: string, src: Object3D, g: BufferGeometry, m: Material | Material[], kind: SurfaceKind) => void): void {
+  private instanced(mesh: InstancedMesh, stats: TraceStats, place: (key: string, src: Object3D, g: BufferGeometry, m: Material | Material[], kind: SurfaceKind, part: number) => void): void {
     const n = mesh.count;
     if (n <= 0) return;
     stats.instanced++;
@@ -298,7 +299,7 @@ export class TracingScene {
       // An instance colour multiplies the material's colour, as three draws it.
       const color = part.color === null ? null : _c.setHex(part.color).multiply((source as Material & { color?: Color }).color ?? _white).getHex();
       const { material, kind } = this.material(mesh, source, color);
-      place(`${mesh.uuid}#${i}`, mesh, part.geometry, material, kind);
+      place(`${mesh.uuid}#${i}`, mesh, part.geometry, material, kind, i);
     });
   }
 

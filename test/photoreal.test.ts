@@ -57,11 +57,15 @@ import {
 import {
   type EngineContext,
   PhotorealBlackFrameError,
+  PhotorealGpuError,
   PhotorealSizeError,
   WebGL2Engine,
+  WebGPUEngine,
   createWebGLTracer,
   deviceSizeLimit,
+  forgetMergedGeometry,
   seedSampler,
+  webgpuSizeLimit,
   setPhotorealEngineFactory,
 } from '../src/photoreal/engine.js';
 import { missingFromPathTracer, pathTracerVersionOk, resetPathTracerWarnings, setPathTracerImporter } from '../src/photoreal/load.js';
@@ -1020,5 +1024,129 @@ describe('real-GPU fixes', () => {
     await expect(renderPhotoreal(dark, { samples: 1, lighting: 'scene' })).resolves.toMatchObject({ samples: 1 });
     FakeEngine.blank = false;
     await expect(renderPhotoreal(view(), { t: 60, samples: 1, width: 64 })).resolves.toMatchObject({ samples: 1 });
+  });
+
+  it('a scene with lights that give no light renders black without an error; a lit one that comes back black throws', async () => {
+    fake();
+    FakeEngine.blank = true;
+    // high-bay and daylight with the fixtures or sun and the hall or sky at 0.
+    for (const preset of ['high-bay', 'daylight'] as const)
+      await expect(renderPhotoreal(view(), { t: 60, samples: 1, width: 64, lighting: { preset, intensity: 0, environment: 0 } })).resolves.toMatchObject({ samples: 1 });
+    // 'scene' with the view's lamps switched off (intensity 0), and with black lamps.
+    const v = view();
+    const lamps: (Object3D & { intensity: number; color: Color })[] = [];
+    v.scene.traverse((o) => void ((o as { isLight?: boolean }).isLight && lamps.push(o as never)));
+    expect(lamps.length).toBeGreaterThan(0);
+    for (const l of lamps) l.intensity = 0;
+    await expect(renderPhotoreal(v, { t: 60, samples: 1, width: 64, lighting: 'scene' })).resolves.toMatchObject({ samples: 1 });
+    // Black lamps (a hemisphere light's ground colour too).
+    for (const l of lamps) (l.intensity = 1), l.color.setRGB(0, 0, 0), (l as { groundColor?: Color }).groundColor?.setRGB(0, 0, 0);
+    await expect(renderPhotoreal(v, { t: 60, samples: 1, width: 64, lighting: 'scene' })).resolves.toMatchObject({ samples: 1 });
+    // The lamps on: black is dropped work.
+    for (const l of lamps) l.color.setRGB(1, 1, 1);
+    await expect(renderPhotoreal(v, { t: 60, samples: 1, width: 64, lighting: 'scene' })).rejects.toBeInstanceOf(PhotorealBlackFrameError);
+    // Only the hall lit (fixtures at 0) still counts as light.
+    await expect(renderPhotoreal(view(), { t: 60, samples: 1, width: 64, lighting: { preset: 'high-bay', intensity: 0 } })).rejects.toBeInstanceOf(PhotorealBlackFrameError);
+  });
+
+  it('WebGPU: names the limit an image is over (texture side, or the pixel buffer in bytes)', () => {
+    const limits = { maxTextureDimension2D: 8192, maxBufferSize: 268435456, maxStorageBufferBindingSize: 134217728 };
+    expect(webgpuSizeLimit(limits, 4096, 4787)).toBeNull();
+    expect(webgpuSizeLimit(limits, 9000, 100)).toEqual({ limit: 'maxTextureDimension2D', max: 8192 });
+    expect(webgpuSizeLimit(limits, 8192, 8192)).toEqual({ limit: 'maxStorageBufferBindingSize', max: 134217728, pixels: 33554430 });
+    expect(webgpuSizeLimit({ ...limits, maxStorageBufferBindingSize: 2 ** 32 }, 8192, 8192)).toEqual({ limit: 'maxBufferSize', max: 268435456, pixels: 67108862 });
+    const e = new PhotorealSizeError(8192, 8192, 'maxBufferSize', 268435456, 67108862);
+    expect(e.message).toContain('maxBufferSize is 268435456 bytes');
+    expect(e.pixels).toBe(67108862);
+  });
+
+  it('WebGPU: a validation or out-of-memory error while sampling becomes a PhotorealGpuError', async () => {
+    const scopes: string[] = [];
+    let error: { message: string } | null = { message: 'Buffer size (268435464) exceeds the max buffer size limit' };
+    const device = { limits: {}, pushErrorScope: (f: string) => scopes.push(f), popErrorScope: async () => (scopes.pop() === 'validation' ? error : null) };
+    const engine = Object.create(WebGPUEngine.prototype) as WebGPUEngine;
+    let drawn = 0;
+    Object.assign(engine, { device, tracer: { renderSample: () => drawn++ } });
+    const err = await engine.sample().catch((e) => e);
+    expect(err).toBeInstanceOf(PhotorealGpuError);
+    expect(err.message).toContain('exceeds the max buffer size');
+    expect(drawn).toBe(1);
+    expect(scopes).toEqual([]);
+    error = null;
+    await expect(engine.sample()).resolves.toBeUndefined();
+  });
+
+  it("each film frame builds the tracer's geometry and BVH afresh, as a still does (a refit differed)", async () => {
+    const { PathTracingSceneGenerator } = await pt();
+    const scene = new Scene();
+    const box = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial());
+    scene.add(box, new Mesh(new BoxGeometry(2, 1, 1).translate(3, 0, 0), new MeshStandardMaterial()));
+    const gen = new PathTracingSceneGenerator();
+    gen.setObjects(scene);
+    const first = gen.generate().bvh;
+    box.position.x = 0.001;
+    box.updateMatrixWorld();
+    expect(gen.generate().bvh).toBe(first); // only moved: the tracer refits its BVH
+    box.position.x = 0.002;
+    box.updateMatrixWorld();
+    expect(forgetMergedGeometry({ _generator: gen })).toBe(true);
+    expect(gen.generate().bvh).not.toBe(first); // built afresh
+    expect(forgetMergedGeometry({})).toBe(false);
+  });
+
+  it('a traced mesh gets the same uuid whenever it is copied, so a later film frame orders meshes as a still does', () => {
+    const scene = new Scene();
+    const a = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial());
+    const b = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial());
+    scene.add(a, b);
+    a.visible = false;
+    const film = new TracingScene();
+    film.update(scene); // frame 0: a hidden
+    a.visible = true;
+    film.update(scene); // a later frame: a shows up
+    const still = new TracingScene();
+    still.update(scene);
+    // Each source mesh's copy has the same uuid in both, so the tracer's order (by uuid) is the same.
+    const ids = (t: TracingScene) => [a, b].map((m) => t.scene.children.find((o) => (o as Mesh).geometry === m.geometry)!.uuid);
+    expect(ids(film)).toEqual(ids(still));
+  });
+
+  it("WebGPU: create asks for the adapter's buffers, refuses an image past the device limits, and shows the image from the first sample", async () => {
+    const limits = { maxTextureDimension2D: 8192, maxBufferSize: 2 ** 32 - 4, maxStorageBufferBindingSize: 2 ** 32 - 4 };
+    const made: { options: Record<string, unknown>; disposed: boolean }[] = [];
+    class Renderer {
+      backend: { device: { limits: typeof limits } };
+      disposed = false;
+      constructor(readonly options: Record<string, unknown>) {
+        made.push(this);
+        const asked = options.requiredLimits as Partial<typeof limits> | undefined;
+        this.backend = { device: { limits: { ...limits, maxBufferSize: asked?.maxBufferSize ?? 268435456, maxStorageBufferBindingSize: asked?.maxStorageBufferBindingSize ?? 134217728 } } };
+      }
+      async init() {}
+      setPixelRatio() {}
+      setSize() {}
+      dispose() {
+        this.disposed = true;
+      }
+    }
+    class Tracer {
+      constructor(readonly renderer: unknown) {}
+    }
+    const nav = globalThis.navigator as Navigator & { gpu?: unknown };
+    Object.defineProperty(nav, 'gpu', { configurable: true, value: { requestAdapter: async () => ({ limits }) } });
+    try {
+      const ctx = (width: number, height: number): EngineContext => ({ settings: stillSettings({ width, height, samples: 1 }), webgpu: { pathTracer: { WebGPUPathTracer: Tracer }, three: { WebGPURenderer: Renderer } } });
+      const ok = await WebGPUEngine.create(ctx(8192, 8192));
+      expect(made[0]!.options.requiredLimits).toEqual({ maxBufferSize: limits.maxBufferSize, maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize });
+      // minSamples 0: the tracer otherwise draws nothing (opacity 0) until the average pixel has a sample, which a 1-sample render may never see.
+      expect((ok as unknown as { tracer: Record<string, unknown> }).tracer).toMatchObject({ minSamples: 0, maxSamples: 1, fadeDuration: 0, renderToCanvas: true });
+      limits.maxTextureDimension2D = 4096;
+      const err = await WebGPUEngine.create(ctx(5000, 100)).catch((e) => e);
+      expect(err).toBeInstanceOf(PhotorealSizeError);
+      expect(err).toMatchObject({ limit: 'maxTextureDimension2D', max: 4096 });
+      expect(made.at(-1)!.disposed).toBe(true);
+    } finally {
+      delete (nav as { gpu?: unknown }).gpu;
+    }
   });
 });

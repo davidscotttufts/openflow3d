@@ -122,6 +122,10 @@ Each changes counters, results or the frozen API, so it waited for 1.0 (docs/api
   - the same still twice is now identical, pixel for pixel: the blue-noise texture is made under a seeded `Math.random`, the traced meshes and lights get uuids in the order made (the tracer sorts by them), and the first render in a page no longer draws some surfaces in another material's colour (a throwaway 16 × 16 tracer first)
   - stills no longer come back black: openflow3d waits for the GPU after each draw, chooses `tiles` from the size, throws `PhotorealSizeError` past the device's limits and `PhotorealBlackFrameError` instead of handing over a black frame
   - every frame of a film starts its samples as the first does: the tracer's reset left its strata unshuffled, so frames after the first were darker (they were the wrong ones, not frame 0)
+- [x] Path tracer, second real-GPU check (an independent regrade on the M5, both backends): its three findings are fixed (docs/photoreal.md, "What was fixed"):
+  - genuinely dark scenes (lights at intensity 0, environment 0) render black without a false `PhotorealBlackFrameError`: only lights that give light count
+  - WebGPU at 8192 × 8192 no longer returns a black image: it asks the adapter for its largest buffers, checks the size (`PhotorealSizeError`), turns GPU validation errors into `PhotorealGpuError` and checks for black frames (which found, and now fixes, 1-sample WebGPU renders coming back empty)
+  - a moving film's frames equal the stills at their times exactly: each frame builds its BVH afresh rather than refitting, and traced meshes get uuids from the mesh they copy
 
 ## Needs the maintainer, or hardware and people the project doesn't have
 
