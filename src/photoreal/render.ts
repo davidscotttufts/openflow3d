@@ -2,7 +2,7 @@
 // to time t, copy the scene with physically based materials, light it, add
 // samples until there are enough, then hand over a PNG.
 import { type Camera, type Object3D, OrthographicCamera, PerspectiveCamera } from 'three';
-import { type PhotorealEngine, createEngine } from './engine.js';
+import { PhotorealBlackFrameError, type PhotorealEngine, createEngine } from './engine.js';
 import { type AppliedLighting, applyLighting } from './lighting.js';
 import {
   type PhotorealCommonOptions,
@@ -165,6 +165,17 @@ export function fitCamera(source: Camera, width: number, height: number): Camera
   return out;
 }
 
+// Whether the traced scene has any light: lights, a sky or hall, or a glowing surface.
+function lit(scene: Object3D, lighting: AppliedLighting): boolean {
+  if (lighting.lights.length > 0 || (scene as Object3D & { environment?: unknown }).environment) return true;
+  let found = false;
+  scene.traverse((o) => {
+    const m = (o as Object3D & { material?: { emissive?: { r: number; g: number; b: number }; emissiveIntensity?: number } }).material;
+    if (m?.emissive && (m.emissiveIntensity ?? 1) > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) found = true;
+  });
+  return found;
+}
+
 interface Run {
   fn: string;
   source: PhotorealSource;
@@ -216,6 +227,8 @@ async function run(r: Run): Promise<{ engine: PhotorealEngine; elapsedMs: number
         await yieldTurn();
       }
       check();
+      // Never hand over a black image where there is light: the GPU dropped the work.
+      if (engine.blank?.() && lit(tracing.scene, lighting)) throw new PhotorealBlackFrameError(k, s.width, s.height, engine.samples, engine.tiles ?? s.tiles);
       engine.present(s.denoise);
       const dataUrl = await engine.capture();
       await r.onFrame(engine, k, t, dataUrl, stats, engine.samples);

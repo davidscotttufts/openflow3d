@@ -12313,6 +12313,17 @@
     "PHOTOREAL_THEME_SURFACES": [
       "Readonly<Record<string, SurfaceKind>>"
     ],
+    "PhotorealBlackFrameError": [
+      "new (frame: number, width: number, height: number, samples: number, tiles: number) => PhotorealBlackFrameError",
+      "frame: number",
+      "height: number",
+      "message: string",
+      "name: string",
+      "samples: number",
+      "stack?: string",
+      "tiles: number",
+      "width: number"
+    ],
     "PhotorealCancelledError": [
       "new (framesDone?: number, reason?: unknown) => PhotorealCancelledError",
       "framesDone: number",
@@ -12345,6 +12356,7 @@
     ],
     "PhotorealEngine": [
       "backend: \"webgpu\" | \"webgl2\"",
+      "blank?: () => boolean",
       "canvas: HTMLCanvasElement",
       "capture: () => string | Promise<string>",
       "complete?: boolean",
@@ -12353,7 +12365,8 @@
       "sample: () => void | Promise<void>",
       "samples: number",
       "seeded: boolean",
-      "setScene: (scene: Scene, camera: Camera) => void | Promise<void>"
+      "setScene: (scene: Scene, camera: Camera) => void | Promise<void>",
+      "tiles?: number"
     ],
     "PhotorealFilm": [
       "backend: \"webgpu\" | \"webgl2\"",
@@ -12439,6 +12452,16 @@
       "phase: \"done\" | \"prepare\" | \"sampling\"",
       "samples: number",
       "t: number"
+    ],
+    "PhotorealSizeError": [
+      "new (width: number, height: number, limit: string, max: number) => PhotorealSizeError",
+      "height: number",
+      "limit: string",
+      "max: number",
+      "message: string",
+      "name: string",
+      "stack?: string",
+      "width: number"
     ],
     "PhotorealSource": [
       "camera: Camera",

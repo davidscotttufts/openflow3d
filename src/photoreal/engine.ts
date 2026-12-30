@@ -6,18 +6,21 @@
 import {
   ACESFilmicToneMapping,
   type Camera,
+  DirectionalLight,
   Mesh,
   NoBlending,
   OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   SRGBColorSpace,
-  type Scene,
+  Scene,
   ShaderMaterial,
   type Texture,
   WebGLRenderer,
 } from 'three';
+import { gradientEnvironment } from './lighting.js';
 import { type PathTracerModule, type WebGLPathTracerLike, loadPathTracer, loadWebGPUModules } from './load.js';
-import type { PhotorealSettings } from './options.js';
+import { type PhotorealSettings, autoTiles } from './options.js';
 
 /** A path tracer as openflow3d drives it. */
 export interface PhotorealEngine {
@@ -34,6 +37,10 @@ export interface PhotorealEngine {
   sample(): void | Promise<void>;
   /** Draw the result on the canvas (denoised when `denoise`). */
   present(denoise: boolean): void;
+  /** True when every pixel checked in the result is black or not a number (the GPU dropped the work). */
+  blank?(): boolean;
+  /** Tiles per side each sample is traced in. */
+  readonly tiles?: number;
   /** The canvas as a PNG data URL. */
   capture(): string | Promise<string>;
   dispose(): void;
@@ -45,6 +52,51 @@ export interface EngineContext {
   canvas?: HTMLCanvasElement;
   pathTracer?: unknown;
   webgpu?: { pathTracer?: unknown; three?: unknown };
+}
+
+/**
+ * The error thrown when the image is larger than the GPU or browser can
+ * draw: `limit` names the limit (`MAX_TEXTURE_SIZE`, `MAX_RENDERBUFFER_SIZE`,
+ * `MAX_VIEWPORT_DIMS` or the canvas drawing buffer), `max` is its value.
+ */
+export class PhotorealSizeError extends RangeError {
+  readonly limit: string;
+  readonly max: number;
+  readonly width: number;
+  readonly height: number;
+  constructor(width: number, height: number, limit: string, max: number) {
+    super(`photoreal: a ${width} × ${height} image is larger than this GPU allows (${limit} is ${max}); render at most ${max} pixels a side`);
+    this.name = 'PhotorealSizeError';
+    this.limit = limit;
+    this.max = max;
+    this.width = width;
+    this.height = height;
+  }
+}
+
+/**
+ * The error thrown when a finished image is black where light was expected:
+ * every pixel checked is black or not a number, so the GPU dropped the work.
+ * Never handed over as an image.
+ */
+export class PhotorealBlackFrameError extends Error {
+  readonly frame: number;
+  readonly width: number;
+  readonly height: number;
+  readonly samples: number;
+  readonly tiles: number;
+  constructor(frame: number, width: number, height: number, samples: number, tiles: number) {
+    super(
+      `photoreal: frame ${frame} came back black (${width} × ${height}, ${samples} samples, ${tiles} tile${tiles === 1 ? '' : 's'} a side): the GPU dropped the work. ` +
+        'Try more tiles or a smaller image, and check the browser has a GPU',
+    );
+    this.name = 'PhotorealBlackFrameError';
+    this.frame = frame;
+    this.width = width;
+    this.height = height;
+    this.samples = samples;
+    this.tiles = tiles;
+  }
 }
 
 /** The error thrown when the browser cannot path trace (no WebGL 2, no WebGPU, or not a browser). */
@@ -97,15 +149,99 @@ class Quad {
   }
 }
 
+/**
+ * The largest image side this WebGL 2 context can trace, and the limit that
+ * sets it: the path tracer draws into float textures and the canvas, so
+ * the image must fit the texture, renderbuffer and viewport limits.
+ */
+export function deviceSizeLimit(gl: Pick<WebGL2RenderingContext, 'getParameter' | 'MAX_TEXTURE_SIZE' | 'MAX_RENDERBUFFER_SIZE' | 'MAX_VIEWPORT_DIMS'>): { limit: string; max: number } {
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as ArrayLike<number> | null;
+  const found: [string, number][] = [
+    ['MAX_TEXTURE_SIZE', Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))],
+    ['MAX_RENDERBUFFER_SIZE', Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))],
+    ['MAX_VIEWPORT_DIMS', Math.min(Number(viewport?.[0]), Number(viewport?.[1]))],
+  ];
+  let best = { limit: 'MAX_TEXTURE_SIZE', max: Infinity };
+  for (const [limit, max] of found) if (Number.isFinite(max) && max > 0 && max < best.max) best = { limit, max };
+  return best;
+}
+
+// A seeded stand-in for Math.random (mulberry32).
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Run `make` with Math.random seeded from `seed`, then put Math.random back.
+ * three-gpu-pathtracer 0.0.28 fills each tracer's blue-noise texture (the
+ * per-pixel offset of its samples) with Math.random when the tracer is made,
+ * so two renders of the same still differed; made under a seed they match.
+ */
+export function withSeededRandom<T>(seed: number, make: () => T): T {
+  const random = Math.random;
+  Math.random = seededRandom(seed ^ 0x5eed);
+  try {
+    return make();
+  } finally {
+    Math.random = random;
+  }
+}
+
+/** Make a three-gpu-pathtracer WebGLPathTracer set up for a render: stable, seeded noise and its tiles. */
+export function createWebGLTracer(mod: PathTracerModule, renderer: unknown, s: PhotorealSettings): { tracer: WebGLPathTracerLike; seeded: boolean; tiles: number } {
+  const t = withSeededRandom(s.seed, () => new mod.WebGLPathTracer(renderer));
+  t.renderDelay = 0;
+  t.minSamples = 1;
+  t.fadeDuration = 0;
+  t.dynamicLowRes = false;
+  t.rasterizeScene = false;
+  t.renderToCanvas = false;
+  t.renderScale = 1;
+  t.bounces = s.maxBounces;
+  t.multipleImportanceSampling = true;
+  // Blurs glossy paths after the first bounce a little: fewer fireflies.
+  t.filterGlossyFactor = 0.5;
+  const tiles = s.tiles || autoTiles(s.width, s.height);
+  t.tiles.set(tiles, tiles);
+  // Stable noise: the sampler starts from a fixed state at every reset, so
+  // the same scene gives the same image. The seed is applied on top.
+  t.stableNoise = true;
+  return { tracer: t, seeded: seedSampler(t, s.seed), tiles };
+}
+
+// Wait for the GPU between draws without blocking the page: a fence, polled
+// between tasks (its status changes only then).
+function nextTurn(ms: number): Promise<void> {
+  if (ms > 0 || typeof MessageChannel === 'undefined') return new Promise((r) => setTimeout(r, ms));
+  return new Promise((r) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => {
+      ch.port1.close();
+      r();
+    };
+    ch.port2.postMessage(0);
+  });
+}
+
 /** The WebGL 2 engine (three-gpu-pathtracer's WebGLPathTracer). */
 export class WebGL2Engine implements PhotorealEngine {
   readonly backend = 'webgl2' as const;
   readonly seeded: boolean;
   readonly canvas: HTMLCanvasElement;
+  /** Tiles per side, as given or chosen from the size. */
+  readonly tiles: number;
   private readonly renderer: WebGLRenderer;
   private readonly tracer: WebGLPathTracerLike;
   private readonly plain: Quad;
   private readonly smooth: Quad | null;
+  /** The fence after the last draw, until the next draw waits for it. */
+  private inFlight: WebGLSync | null = null;
 
   constructor(mod: PathTracerModule, ctx: EngineContext) {
     const s = ctx.settings;
@@ -116,29 +252,27 @@ export class WebGL2Engine implements PhotorealEngine {
       throw new PhotorealUnsupportedError(`openflow3d/photoreal needs WebGL 2, which this browser could not start (${e instanceof Error ? e.message : String(e)})`, e);
     }
     const r = this.renderer;
+    const gl = r.getContext();
+    // Larger than the GPU draws: say so, rather than hand back a black or cut image.
+    const device = deviceSizeLimit(gl);
+    if (s.width > device.max || s.height > device.max) {
+      r.dispose();
+      throw new PhotorealSizeError(s.width, s.height, device.limit, device.max);
+    }
     r.setPixelRatio(1);
     r.setSize(s.width, s.height, false);
+    if (gl.drawingBufferWidth < s.width || gl.drawingBufferHeight < s.height) {
+      const max = gl.drawingBufferWidth < s.width ? gl.drawingBufferWidth : gl.drawingBufferHeight;
+      r.dispose();
+      throw new PhotorealSizeError(s.width, s.height, 'the canvas drawing buffer', max);
+    }
     r.toneMapping = ACESFilmicToneMapping;
     r.toneMappingExposure = s.exposure;
     r.outputColorSpace = SRGBColorSpace;
-    const t = new mod.WebGLPathTracer(r);
-    this.tracer = t;
-    t.renderDelay = 0;
-    t.minSamples = 1;
-    t.fadeDuration = 0;
-    t.dynamicLowRes = false;
-    t.rasterizeScene = false;
-    t.renderToCanvas = false;
-    t.renderScale = 1;
-    t.bounces = s.maxBounces;
-    t.multipleImportanceSampling = true;
-    // Blurs glossy paths after the first bounce a little: fewer fireflies.
-    t.filterGlossyFactor = 0.5;
-    t.tiles.set(s.tiles, s.tiles);
-    // Stable noise: the sampler starts from a fixed state at every reset, so
-    // the same scene gives the same image. The seed is applied on top.
-    t.stableNoise = true;
-    this.seeded = seedSampler(t, s.seed);
+    const made = createWebGLTracer(mod, r, s);
+    this.tracer = made.tracer;
+    this.seeded = made.seeded;
+    this.tiles = made.tiles;
     this.plain = new Quad(new ShaderMaterial({ uniforms: { map: { value: null } }, vertexShader: OUTPUT_VERTEX, fragmentShader: OUTPUT_FRAGMENT, depthTest: false, depthWrite: false, blending: NoBlending }));
     this.smooth = s.denoise && mod.DenoiseMaterial ? new Quad(new mod.DenoiseMaterial({ map: null, blending: NoBlending, premultipliedAlpha: r.getContextAttributes()?.premultipliedAlpha ?? true }) as ShaderMaterial) : null;
   }
@@ -152,11 +286,56 @@ export class WebGL2Engine implements PhotorealEngine {
     this.tracer.reset();
   }
 
-  sample(): void {
+  /**
+   * One tile of a sample; then wait until the GPU has done the one before.
+   * Queuing many samples ahead let the GPU drop them all on an Apple M5 (the
+   * image came back black, with no error, from about 1.4 million pixels at
+   * 64 samples); keeping at most two draws in flight stops that, and the GPU
+   * is not left idle while the page takes its turn.
+   */
+  async sample(): Promise<void> {
     this.tracer.renderSample();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (gl.isContextLost()) throw new PhotorealUnsupportedError('openflow3d/photoreal: the WebGL context was lost while path tracing (the GPU reset or ran out of memory)');
+    const before = this.inFlight;
+    this.inFlight = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    if (!before) return;
+    try {
+      for (let i = 0; ; i++) {
+        const status = gl.clientWaitSync(before, 0, 0);
+        if (status !== gl.TIMEOUT_EXPIRED) return;
+        await nextTurn(i < 16 ? 0 : 1);
+      }
+    } finally {
+      gl.deleteSync(before);
+    }
+  }
+
+  private dropFence(): void {
+    if (this.inFlight) (this.renderer.getContext() as WebGL2RenderingContext).deleteSync(this.inFlight);
+    this.inFlight = null;
+  }
+
+  /** Rows across the accumulated image: black or not a number everywhere means the work was dropped. */
+  blank(): boolean {
+    this.dropFence();
+    const target = this.tracer.target as unknown as Parameters<WebGLRenderer['readRenderTargetPixels']>[0];
+    const w = target.width;
+    const h = target.height;
+    const row = new Float32Array(w * 4);
+    for (let k = 1; k <= 7; k++) {
+      this.renderer.readRenderTargetPixels(target, 0, Math.min(h - 1, Math.floor((h * k) / 8)), w, 1, row);
+      for (let i = 0; i < row.length; i += 4) {
+        const sum = row[i]! + row[i + 1]! + row[i + 2]!;
+        if (Number.isFinite(sum) && sum > 0) return false;
+      }
+    }
+    return true;
   }
 
   present(denoise: boolean): void {
+    this.dropFence();
     const q = denoise && this.smooth ? this.smooth : this.plain;
     const mat = q.mesh.material as ShaderMaterial & { map?: Texture };
     const tex = this.tracer.target.texture as Texture;
@@ -169,32 +348,83 @@ export class WebGL2Engine implements PhotorealEngine {
     return this.canvas.toDataURL('image/png');
   }
 
-  dispose(): void {
+  /** Free the tracer; `loseContext` also gives the WebGL context back at once (only for a canvas of our own). */
+  dispose(loseContext = false): void {
+    this.dropFence();
     this.tracer.dispose();
     this.plain.dispose();
     this.smooth?.dispose();
     this.renderer.dispose();
+    if (loseContext) this.renderer.forceContextLoss();
   }
+}
+
+let warmed = false;
+
+/**
+ * Before the first render in a page, make a throwaway 16 × 16 path tracer and
+ * take one sample. On an Apple M5 (Chromium 147, ANGLE Metal) the first path
+ * tracer a browser made drew some surfaces in another material's colour
+ * (orange rack beams came out blue), every time, while every later one was
+ * right; a tiny one first takes that turn (about a tenth of a second).
+ */
+export async function warmUpPathTracer(mod: PathTracerModule, s: PhotorealSettings): Promise<void> {
+  if (warmed || typeof document === 'undefined') return;
+  warmed = true;
+  let engine: WebGL2Engine | null = null;
+  let scene: Scene | null = null;
+  try {
+    engine = new WebGL2Engine(mod, { settings: { ...s, width: 16, height: 16, samples: 1, denoise: false, tiles: 1 } });
+    scene = new Scene();
+    scene.add(new DirectionalLight());
+    scene.environment = scene.background = gradientEnvironment([0.3, 0.46, 0.85], [0.72, 0.78, 0.88], [0.3, 0.28, 0.25]);
+    const camera = new PerspectiveCamera();
+    engine.setScene(scene, camera);
+    const t0 = performance.now();
+    while (engine.samples < 1 && performance.now() - t0 < 10_000) await engine.sample();
+  } catch {
+    // The real render says what is wrong.
+  } finally {
+    engine?.dispose(true);
+    (scene?.environment as { dispose?: () => void } | null)?.dispose?.();
+  }
+}
+
+/** @internal For tests: make the next render warm up again. */
+export function resetPathTracerWarmUp(): void {
+  warmed = false;
 }
 
 /**
  * Seed the sampler of a WebGLPathTracer. It has no seed option: with stable
  * noise each reset sets its sample counter and random generator to 0. This
- * sets them to `seed` after each reset instead. It reaches into the tracer's
+ * sets them to `seed` after each reset instead, and drops the sampler so the
+ * tracer makes a freshly shuffled one: every frame of a film then starts its
+ * samples as the first frame (and a still) does. It reaches into the tracer's
  * inner renderer, so it checks that the parts are there and says (false)
  * when they are not; the image is then still the same on every run, but the
  * same for every seed.
  */
 export function seedSampler(tracer: unknown, seed: number): boolean {
-  const inner = (tracer as { _pathTracer?: { reset?: () => void; material?: { seed?: unknown; stratifiedTexture?: { generator?: { seed?: unknown } } } } })._pathTracer;
+  const inner = (tracer as { _pathTracer?: { reset?: () => void; material?: { seed?: unknown; stratifiedTexture?: { generator?: { seed?: unknown }; sampler?: unknown; init?: unknown } } } })._pathTracer;
   const reset = inner?.reset;
   const mat = inner?.material;
-  if (!inner || typeof reset !== 'function' || typeof mat?.seed !== 'number' || typeof mat.stratifiedTexture?.generator?.seed !== 'number') return false;
+  const st = mat?.stratifiedTexture;
+  if (!inner || typeof reset !== 'function' || typeof mat?.seed !== 'number' || typeof st?.generator?.seed !== 'number' || !('sampler' in st) || typeof st.init !== 'function') return false;
   inner.reset = function seededReset(this: unknown) {
-    reset.call(inner);
     const m = inner.material!;
+    const samples = m.stratifiedTexture!;
+    // The tracer's reset calls sampler.reset(): give it one to call if the last reset took it away.
+    samples.sampler ??= { reset() {} };
+    reset.call(inner);
     m.seed = seed;
-    m.stratifiedTexture!.generator!.seed = seed;
+    samples.generator!.seed = seed;
+    // A new sampler at every reset, as the first frame gets. The tracer's own
+    // reset puts the strata back in order unshuffled, so every frame after
+    // the first took its samples from the first few strata of each
+    // dimension: darker by about a tenth with high-bay light. The tracer
+    // makes a sampler (shuffled with the seeded generator) when it has none.
+    samples.sampler = null;
   };
   return true;
 }
@@ -279,6 +509,7 @@ export class WebGPUEngine implements PhotorealEngine {
 async function defaultFactory(ctx: EngineContext): Promise<PhotorealEngine> {
   if (ctx.settings.backend === 'webgpu') return WebGPUEngine.create(ctx);
   const mod = await loadPathTracer(ctx.pathTracer, { denoise: ctx.settings.denoise });
+  await warmUpPathTracer(mod, ctx.settings);
   return new WebGL2Engine(mod, ctx);
 }
 

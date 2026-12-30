@@ -332,7 +332,7 @@ Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged; r
 - [x] Robot-arm move times from 6-axis kinematics with joint limits; trajectories exported as CSV (`openflow3d/kinematics`, #237)
 - [x] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats (`openflow3d/ifc`, #252; `openflow3d/usd/import`, experimental, and the routes in docs/import.md)
 - [x] Animated OpenUSD export (time-sampled), frame-exact (`openflow3d/usd`, #244)
-- [x] Path-traced stills and films for presentations; WebGPU tested on real hardware (`openflow3d/photoreal`, #258; WebGPU on an Apple M5, #180. The path tracer itself was tried on an Apple M5 on 30 December 2026: it works, with three problems still open, see TODO.md)
+- [x] Path-traced stills and films for presentations; WebGPU tested on real hardware (`openflow3d/photoreal`, #258; WebGPU on an Apple M5, #180. The path tracer itself was tried on an Apple M5 on 30 December 2026; the three problems it found are fixed, docs/photoreal.md)
 - [x] A Gaussian-splat backdrop of the real building, aligned to the layout (`openflow3d/splat`, #260)
 - [x] Signed, tamper-evident model bundles, encrypted with a key sent separately, and a server-run mode that never ships the model (the docs say plainly that what runs in a browser can be inspected) (`openflow3d/bundle`, #242)
 - [x] An optional assistant panel in the React kit that uses the existing tools, with the user's own model endpoint (`openflow3d/assistant`, #245)

@@ -54,10 +54,19 @@ import {
   renderPhotoreal,
   renderPhotorealFilm,
 } from '../src/photoreal/index.js';
-import { type EngineContext, seedSampler, setPhotorealEngineFactory } from '../src/photoreal/engine.js';
+import {
+  type EngineContext,
+  PhotorealBlackFrameError,
+  PhotorealSizeError,
+  WebGL2Engine,
+  createWebGLTracer,
+  deviceSizeLimit,
+  seedSampler,
+  setPhotorealEngineFactory,
+} from '../src/photoreal/engine.js';
 import { missingFromPathTracer, pathTracerVersionOk, resetPathTracerWarnings, setPathTracerImporter } from '../src/photoreal/load.js';
 import { applyLighting, gradientEnvironment } from '../src/photoreal/lighting.js';
-import { lightingSettings } from '../src/photoreal/options.js';
+import { autoTiles, lightingSettings, stillSettings } from '../src/photoreal/options.js';
 import { bakeInstances, poseSkinned } from '../src/photoreal/trace.js';
 
 function stubRenderer() {
@@ -98,6 +107,9 @@ function view(): FlowView {
 class FakeEngine implements PhotorealEngine {
   readonly backend = 'webgl2' as const;
   seeded = true;
+  /** What blank() says (the GPU dropped the work); undefined: no blank(). */
+  static blank: boolean | undefined;
+  blank = FakeEngine.blank === undefined ? undefined : () => FakeEngine.blank!;
   readonly canvas = document.createElement('canvas');
   samples = 0;
   disposed = false;
@@ -145,6 +157,7 @@ function fake(msPerSample = 0, onSetScene?: (scene: Scene) => void) {
 }
 
 afterEach(() => {
+  FakeEngine.blank = undefined;
   for (const v of views.splice(0)) v.dispose();
   document.body.innerHTML = '';
   setPhotorealEngineFactory(undefined);
@@ -512,9 +525,10 @@ describe('the path tracer package', () => {
 
   it('seeds the sampler after each reset, through the parts the 0.0.28 tracer has', () => {
     const inner = {
-      material: { seed: 0, stratifiedTexture: { generator: { seed: 0 } } },
+      material: { seed: 0, stratifiedTexture: { generator: { seed: 0 }, sampler: { reset() {} } as { reset(): void } | null, init() {} } },
       reset() {
         this.material.seed = 0;
+        this.material.stratifiedTexture.sampler!.reset();
         this.material.stratifiedTexture.generator.seed = 0;
       },
     };
@@ -524,6 +538,10 @@ describe('the path tracer package', () => {
     inner.reset();
     expect(inner.material.seed).toBe(42);
     expect(inner.material.stratifiedTexture.generator.seed).toBe(42);
+    // The sampler is dropped (the tracer makes a new, shuffled one), and a second reset in a row still works.
+    expect(inner.material.stratifiedTexture.sampler).toBeNull();
+    inner.reset();
+    expect(inner.material.stratifiedTexture.sampler).toBeNull();
     expect(seedSampler({}, 42)).toBe(false);
     expect(seedSampler({ _pathTracer: { reset() {}, material: {} } }, 42)).toBe(false);
     // The installed tracer keeps those parts where seedSampler looks for them.
@@ -534,6 +552,7 @@ describe('the path tracer package', () => {
     expect(wrapper).toContain('this._pathTracer = new PathTracingRenderer( renderer );');
     expect(renderer).toMatch(/if \( this\.stableNoise \) \{\s*this\.material\.seed = 0;\s*this\.material\.stratifiedTexture\.reset\(\);/);
     expect(samples).toContain('this.generator.seed = 0;');
+    expect(samples).toContain('this.sampler !== null');
   });
 });
 
@@ -863,5 +882,143 @@ describe('lighting', () => {
     const w = env.image.width;
     const h = env.image.height;
     expect(data[(h - 1) * w * 4]!).toBeGreaterThan(data[0]!);
+  });
+});
+
+// Found on a real GPU (Apple M5, docs/photoreal.md "Tested on real hardware"); checked here without one.
+describe('real-GPU fixes', () => {
+  const pt = () => mod('three-gpu-pathtracer');
+  /** A stand-in WebGLPathTracer around the real path-tracing material, its reset as 0.0.28 does it. */
+  async function tracerModule() {
+    const { PhysicalPathTracingMaterial } = await pt();
+    class Tracer {
+      samples = 0;
+      target = { texture: null };
+      tiles = { x: 0, y: 0, set(x: number, y: number) { Object.assign(this, { x, y }); } }; // prettier-ignore
+      _pathTracer = {
+        stableNoise: true,
+        material: new PhysicalPathTracingMaterial(),
+        reset() {
+          this.material.stratifiedTexture.stableNoise = this.stableNoise;
+          this.material.seed = 0;
+          this.material.stratifiedTexture.reset();
+        },
+      };
+      setScene() {}
+      renderSample() {}
+      reset() {}
+      dispose() {}
+    }
+    return { WebGLPathTracer: Tracer } as never;
+  }
+  const settings = (o: Record<string, unknown> = {}) => stillSettings({ width: 320, height: 200, seed: 3, ...o });
+  type Inner = { reset(): void; material: { seed: number; bounces: number; transmissiveBounces: number; stratifiedTexture: { init(count: number, depth: number): void; next(): void; image: { data: Float32Array } }; stratifiedOffsetTexture: { image: { data: Float32Array } } } };
+  const inner = (t: unknown) => (t as { _pathTracer: Inner })._pathTracer;
+  /** The stratified samples of a frame's first n samples, as the 0.0.28 tracer draws them after a reset. */
+  const frameSamples = (p: Inner, n: number) => {
+    p.reset();
+    const out: number[][] = [];
+    const st = p.material.stratifiedTexture;
+    for (let i = 0; i < n; i++) {
+      st.init(20, p.material.bounces + p.material.transmissiveBounces + 5);
+      st.next();
+      out.push([...st.image.data]);
+    }
+    return out;
+  };
+
+  it('two tracers made for the same still have the same blue noise (it was Math.random)', async () => {
+    const m = await tracerModule();
+    const random = Math.random;
+    const a = createWebGLTracer(m, null, settings());
+    const b = createWebGLTracer(m, null, settings());
+    expect(inner(a.tracer).material.stratifiedOffsetTexture.image.data).toEqual(inner(b.tracer).material.stratifiedOffsetTexture.image.data);
+    expect(Math.random).toBe(random);
+    const c = createWebGLTracer(m, null, settings({ seed: 4 }));
+    expect(inner(c.tracer).material.stratifiedOffsetTexture.image.data).not.toEqual(inner(a.tracer).material.stratifiedOffsetTexture.image.data);
+  });
+
+  it('every frame of a film starts its samples as the first does (later frames were a tenth darker)', async () => {
+    const t = createWebGLTracer(await tracerModule(), null, settings()).tracer;
+    const p = inner(t);
+    const first = frameSamples(p, 64);
+    const second = frameSamples(p, 64);
+    expect(second).toEqual(first);
+    // Shuffled strata: each 4-dimension set covers its range, not only the first twentieth of its last dimensions.
+    const last = first.map((x) => x[3]!);
+    expect(Math.max(...last)).toBeGreaterThan(0.5);
+  });
+
+  it('the traced copy and its lights get the same uuids every time (the tracer sorts by them)', () => {
+    const v = view();
+    v.renderAt(60);
+    const uuids = () => {
+      const tr = new TracingScene({ theme: v.theme as never });
+      tr.update(v.scene);
+      applyLighting(tr.scene, tr.bounds, lightingSettings('t', 'high-bay'));
+      const out: string[] = [];
+      tr.scene.traverse((o) => void (((o as Mesh).isMesh || (o as RectAreaLight).isLight) && out.push(o.uuid)));
+      return out;
+    };
+    const a = uuids();
+    expect(a.length).toBeGreaterThan(20);
+    expect(uuids()).toEqual(a);
+    expect(new Set(a).size).toBe(a.length);
+  });
+
+  it('chooses tiles from the size: at most about 2 million pixels a draw', () => {
+    expect(autoTiles(960, 1123)).toBe(1);
+    expect(autoTiles(1280, 1498)).toBe(1);
+    expect(autoTiles(1920, 2247)).toBe(2);
+    expect(autoTiles(4096, 4793)).toBe(4);
+    expect(autoTiles(8192, 8192)).toBe(6);
+    expect(stillSettings({}).tiles).toBe(0);
+    expect(createWebGLTracer({ WebGLPathTracer: class { tiles = { set() {} }; } } as never, null, settings({ width: 1920, height: 2247 })).tiles).toBe(2);
+    expect(createWebGLTracer({ WebGLPathTracer: class { tiles = { set() {} }; } } as never, null, settings({ width: 1920, height: 2247, tiles: 1 })).tiles).toBe(1);
+  });
+
+  it('names the device limit an image is over', () => {
+    const gl = { MAX_TEXTURE_SIZE: 1, MAX_RENDERBUFFER_SIZE: 2, MAX_VIEWPORT_DIMS: 3, getParameter: (p: number) => [0, 16384, 8192, [16384, 16384]][p] };
+    expect(deviceSizeLimit(gl as never)).toEqual({ limit: 'MAX_RENDERBUFFER_SIZE', max: 8192 });
+    const e = new PhotorealSizeError(9000, 9000, 'MAX_RENDERBUFFER_SIZE', 8192);
+    expect(e).toBeInstanceOf(RangeError);
+    expect(e.message).toContain('MAX_RENDERBUFFER_SIZE is 8192');
+  });
+
+  it('waits for the GPU after each draw (queued work came back black)', async () => {
+    let polls = 0;
+    const calls: string[] = [];
+    const gl = {
+      SYNC_GPU_COMMANDS_COMPLETE: 1,
+      TIMEOUT_EXPIRED: 2,
+      CONDITION_SATISFIED: 3,
+      isContextLost: () => false,
+      fenceSync: () => (calls.push('fence'), {}),
+      flush: () => calls.push('flush'),
+      clientWaitSync: () => (++polls < 4 ? 2 : 3),
+      deleteSync: () => calls.push('delete'),
+    };
+    const engine = Object.create(WebGL2Engine.prototype) as WebGL2Engine;
+    Object.assign(engine, { inFlight: null, renderer: { getContext: () => gl }, tracer: { renderSample: () => calls.push('draw') } });
+    await engine.sample();
+    expect(calls).toEqual(['draw', 'fence', 'flush']);
+    expect(polls).toBe(0);
+    // The next draw waits for the one before: at most two in flight.
+    await engine.sample();
+    expect(calls).toEqual(['draw', 'fence', 'flush', 'draw', 'fence', 'flush', 'delete']);
+    expect(polls).toBe(4);
+  });
+
+  it('throws PhotorealBlackFrameError instead of handing over a black image', async () => {
+    fake();
+    FakeEngine.blank = true;
+    const err = await renderPhotoreal(view(), { t: 60, samples: 2, width: 64 }).catch((e) => e);
+    expect(err).toBeInstanceOf(PhotorealBlackFrameError);
+    expect(err).toMatchObject({ frame: 0, width: 64, samples: 2 });
+    // Nothing to light the scene: black is the right answer.
+    const dark = simpleSource();
+    await expect(renderPhotoreal(dark, { samples: 1, lighting: 'scene' })).resolves.toMatchObject({ samples: 1 });
+    FakeEngine.blank = false;
+    await expect(renderPhotoreal(view(), { t: 60, samples: 1, width: 64 })).resolves.toMatchObject({ samples: 1 });
   });
 });

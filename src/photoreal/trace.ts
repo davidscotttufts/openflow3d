@@ -156,6 +156,7 @@ export class TracingScene {
   private readonly mats = new Map<string, Material>();
   private readonly baked = new Map<string, Baked>();
   private readonly specs = new Map<SurfaceKind, SurfaceSpec>();
+  private made = 0;
 
   constructor(private readonly opts: TraceOptions = {}) {
     checkSurfaces(opts.surfaces);
@@ -206,6 +207,10 @@ export class TracingScene {
       let p = this.proxies.get(key);
       if (!p) {
         p = new Mesh(geometry, material);
+        // The path tracer orders meshes by uuid (so materials, the BVH and its
+        // noise follow it): a uuid from the order made, not a random one,
+        // keeps that order the same on every render.
+        (p as { uuid: string }).uuid = `photoreal-mesh-${String(this.made++).padStart(8, '0')}`;
         p.matrixAutoUpdate = false;
         this.proxies.set(key, p);
         this.scene.add(p);
