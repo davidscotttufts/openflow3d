@@ -239,7 +239,12 @@ export interface StorageAisleOptions {
   frontLength?: number;
   /** The side of the aisle (+1 or −1 on its local z) the in-feed, in-buffers and in-lift are on; the out ones are on the other side. Default −1. */
   inSide?: 1 | -1;
-  /** Where along the front the in- and out-feed's first place is, in metres from the aisle's start (later places queue towards the start); given, the lift(s) stand there too, the feeds handing over to them sideways. Default −0.8, the lift 0.8 m further in. */
+  /**
+   * Where along the front the lift(s) stand, in metres from the aisle's start. The in- and out-feed's places queue
+   * towards the start behind the carriages: the first is 0.7 × ceil((liftHalf + 0.27) / 0.7) m before `feedX` (0.7 m
+   * with `liftLoads` 1, 1.4 m with 2 or 3, 2.1 m with 4 or 5). Default: the feeds' first place at −0.8, the lift
+   * 0.8 m further in.
+   */
   feedX?: number;
   /** A load that fits a bay only crosswise stands crosswise in the feeds and on the lifts too, so nothing in the aisle turns it (a front that moves totes sideways). Default false: it turns where it enters the rack's buffers. */
   frontCrosswise?: boolean;
@@ -288,7 +293,7 @@ export interface StorageAisleOptions {
   liftLoads?: number;
   /** In-rack buffer positions per level, each direction. Default 2. */
   bufferCapacity?: number;
-  /** Infeed and outfeed queue positions at the front, 0.7 m apart: end the feeding track at x = -(1.2 + 0.7 × (queueCapacity - 1)) in the aisle's frame, or further out. Default 3. */
+  /** Infeed and outfeed queue positions at the front, 0.7 m apart: end the feeding track 0.4 + 0.7 × (queueCapacity - 1) m before the first (x = -(1.2 + 0.7 × (queueCapacity - 1)) in the aisle's frame without `feedX`), or further out. Default 3. */
   queueCapacity?: number;
   /** Where retrieved loads are sent. */
   output?: FlowNode;
@@ -646,8 +651,8 @@ export class StorageAisle implements FlowNode {
     });
     this.liftList =
       liftCount === 2 ? [mkLift(both ? 'both' : 'in', this.inZ), mkLift(both ? 'both' : 'out', -this.inZ)] : [mkLift('both', 0)];
-    // two lifts at feedX stand in the feeds' line: loads wait behind their carriages (the first place clear of them)
-    if (opts.feedX !== undefined && liftCount === 2) this.feedX -= Math.ceil((this.liftHalf + 0.27) / BUFFER_PITCH) * BUFFER_PITCH;
+    // the lift(s) at feedX stand by the feeds or in their line: loads wait behind the carriages (the first place clear of them)
+    if (opts.feedX !== undefined) this.feedX -= Math.ceil((this.liftHalf + 0.27) / BUFFER_PITCH) * BUFFER_PITCH;
     this.shuttleList = Array.from({ length: this.levels }, () => ({
       mover: new Mover(this.handoverX, this.shuttleSpec),
       busy: new BusyTracker(sim.time),
@@ -1045,6 +1050,12 @@ export class StorageAisle implements FlowNode {
       // (a load whose place is the same goes on with the move it is on)
       if (list.includes(l) && place !== b[0] && d > 1e-6) this.transfer(l, d / QUEUE_SPEED, () => this.localPose(l, this.sim.time), a);
     }
+  }
+
+  /** Seconds left of `load`'s move to its place (0: none, or ended). */
+  private left(load: Load): number {
+    const x = this.xfer.get(load);
+    return x ? x.t0 + x.h - this.sim.time : 0;
   }
 
   /** All of a lift's places at height `y`. */
@@ -1703,24 +1714,30 @@ export class StorageAisle implements FlowNode {
       const on = acts.filter((_, i) => picks[i]!.level === level);
       const aboard = picks.filter((x) => stops.indexOf(x.level) <= k).map((x) => x.load);
       const here = picks.filter((x) => x.level === level);
-      this.comeDown(lift, this.levelY(level) + this.slotOffset, aboard, (release) => this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, () => {
-        lift.split.set(this.sim.time, 'busy');
-        this.note(on, 'reached');
-        here.forEach(({ load }, j) => this.transfer(load, h, this.liftPlace(lift, carried + j, this.levelY(level) + this.slotOffset)));
-        this.after(h, () => {
-          this.note(on, 'lifted');
-          const buf = this.outBuf[level] as Load[];
-          this.shifting(buf, () => {
-            for (const { load } of here) {
-              buf.splice(buf.indexOf(load), 1);
-              this.spot.set(load, { k: 'lift', lift: liftIdx, i: carried++ });
-              this.lifted.add(load);
-            }
+      this.comeDown(lift, this.levelY(level) + this.slotOffset, aboard, (release) => {
+        const take = (): void => {
+          // (bufferBeside: a load still rolling along the out-buffer to the lift gets to its place first)
+          const w = this.beside ? Math.max(...here.map(({ load }) => this.left(load))) : 0;
+          if (w > 0) return this.after(w, take);
+          lift.split.set(this.sim.time, 'busy');
+          this.note(on, 'reached');
+          here.forEach(({ load }, j) => this.transfer(load, h, this.liftPlace(lift, carried + j, this.levelY(level) + this.slotOffset)));
+          this.after(h, () => {
+            this.note(on, 'lifted');
+            const buf = this.outBuf[level] as Load[];
+            this.shifting(buf, () => {
+              for (const { load } of here) {
+                buf.splice(buf.indexOf(load), 1);
+                this.spot.set(load, { k: 'lift', lift: liftIdx, i: carried++ });
+                this.lifted.add(load);
+              }
+            });
+            release();
+            next(k + 1);
           });
-          release();
-          next(k + 1);
-        });
-      }, -this.inZ, here.map((x) => x.load)));
+        };
+        this.moveThen(lift.mover, this.levelY(level) + this.slotOffset, take, -this.inZ, here.map((x) => x.load));
+      });
     };
     next(0);
   }
@@ -1810,7 +1827,7 @@ export class StorageAisle implements FlowNode {
       const act = [this.begin(`shuttle/${level}`, 'store', load)];
       this.moveThen(sh.mover, this.handoverX, () => {
         // (arms reach to the load's place: a load still moving up to it gets there first)
-        const x = this.shuttleSpec.armSpeed && this.xfer.get(load), w = x ? x.t0 + x.h - this.sim.time : 0;
+        const w = this.shuttleSpec.armSpeed ? this.left(load) : 0;
         if (w > 0) return this.after(w, () => this.shuttleStore(sh, level, load, slot, act));
         this.shuttleStore(sh, level, load, slot, act);
       });

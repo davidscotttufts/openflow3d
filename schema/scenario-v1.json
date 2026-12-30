@@ -1154,7 +1154,7 @@
               },
               "feedX": {
                 "type": "number",
-                "description": "Metres from the aisle's start to the feeds' first place (later ones queue towards the start); the lifts stand there too. Default -0.8."
+                "description": "Metres from the aisle's start to where the lifts stand; the feeds' places queue towards the start behind their carriages (the first 0.7 m before it, 1.4 m with liftLoads 2 or 3). Default: the feeds' first place at -0.8."
               },
               "frontCrosswise": {
                 "type": "boolean",

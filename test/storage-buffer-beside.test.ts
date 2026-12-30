@@ -154,7 +154,9 @@ describe('StorageAisle bufferBeside: no load shares space with another', () => {
       expect(r, JSON.stringify(extra)).toMatchObject({ overlaps: 0, beyond: 0 });
       shipped.push(r.shipped);
     }
-    expect(shipped).toEqual([64, 61, 62, 75]); // 63, 60, 69, 73 before the arms waited for a load still rolling up to the stop
+    // 63, 60, 69, 73 before the arms waited for a load still rolling up to the stop; 64, 61, 62, 75 before the lift waited
+    // for an out-buffer's load to roll up to the lift end
+    expect(shipped).toEqual([64, 61, 57, 72]);
   });
 
   it('front lanes: the lift sets loads down at the in-buffer\'s lift end, and the buffer carries them on', () => {
@@ -165,7 +167,7 @@ describe('StorageAisle bufferBeside: no load shares space with another', () => {
   it('deep racks', () => {
     const r = crowd({ depth: 3, rehandleTo: 'nearest' });
     expect(r).toMatchObject({ overlaps: 0, beyond: 0 });
-    expect(r.shipped).toBeGreaterThan(55);
+    expect(r.shipped).toBeGreaterThanOrEqual(55); // (55 since the lift waits for an out-buffer's load to roll up to it)
   });
 
   it('with failures: one lift sets loads down at the lift end after the last ones have moved off it', () => {

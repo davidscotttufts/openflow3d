@@ -49,6 +49,7 @@ interface Inner {
   storedCount: number;
   aloft: number;
   spot: Map<Load, Spot>;
+  left(load: Load): number;
   targetSlot: Map<Load, number>;
   claimed: Set<Load>;
   requested: Set<Load>;
@@ -408,7 +409,10 @@ function installDeep(a: StorageAisle, opts: StorageAisleOptions): void {
       const slot = A.targetSlot.get(load)!;
       A.claimed.add(load);
       const act = [A.begin(`shuttle/${level}`, 'store', load)];
-      A.moveThen(sh.mover, A.handoverX, () => {
+      A.moveThen(sh.mover, A.handoverX, function store(): void {
+        // (arms reach to the load's place: a load still moving up to it gets there first, as in storage.ts)
+        const w = A.shuttleSpec.armSpeed ? A.left(load) : 0;
+        if (w > 0) return A.after(w, store);
         A.note(act, 'reached');
         A.transfer(load, h, [A.handoverX, A.levelY(level) + A.slotOffset, 0], undefined, level);
         A.after(h, () => {

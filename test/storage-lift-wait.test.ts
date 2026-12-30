@@ -27,14 +27,21 @@ const run = (extra: Record<string, unknown>, { seed = 7, fail = true, T = 600, s
     sim.schedule(t + 13, () => aisle.setLiftDown(k % 2, true));
     sim.schedule(t + 33, () => aisle.setLiftDown(k % 2, false));
   }
-  const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, kinds: Record<string, number> = {};
+  const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, kinds: Record<string, number> = {}, seen = new Map<Load, number[]>();
+  let jump = 0; // the largest step a load off the slots makes between two samples
   for (let t = 0.05; sample && t < T; t += 0.05) {
     sim.advanceTo(t);
     const at: [number, number, number, number, string][] = [];
     for (const l of sim.loads as Iterable<Load>) {
       const s = l.holder === aisle && aisle.locate(l)?.at;
-      if (!s || s === 'slot') continue;
+      if (!s || s === 'slot') {
+        seen.delete(l);
+        continue;
+      }
       aisle.poseOf(l, p as never);
+      const q = seen.get(l);
+      if (q) jump = Math.max(jump, Math.hypot(p.x - q[0]!, p.y - q[1]!, p.z - q[2]!));
+      seen.set(l, [p.x, p.y, p.z]);
       at.push([p.x, p.y, p.z, Math.abs(Math.sin(p.yaw)), s]);
     }
     const half = (s: number) => [(0.6 * (1 - s) + 0.4 * s) / 2, (0.6 * s + 0.4 * (1 - s)) / 2];
@@ -47,7 +54,7 @@ const run = (extra: Record<string, unknown>, { seed = 7, fail = true, T = 600, s
   sim.advanceTo(T);
   let held = 0;
   for (const l of sim.loads) if (l.holder) held++;
-  return { kinds, shipped, gap: Math.max(gap, T - last), conserved: created === shipped + held };
+  return { kinds, shipped, jump, gap: Math.max(gap, T - last), conserved: created === shipped + held };
 };
 
 /** What a run must show: no overlaps (by kind) and every load accounted for. */
@@ -158,5 +165,39 @@ describe('StorageAisle liftLoads 2: the loads on a lift never pass through each 
         const extra = { liftLoads: 2, liftRoles: roles, bufferBeside: 0.85, feedBeside, shuttle: { armSpeed: 1.6 } };
         expect(clean(run(extra, { seed: 13, T: 600 })), JSON.stringify(extra)).toEqual({ kinds: {}, conserved: true });
       }
+  });
+});
+
+describe('StorageAisle: one lift at feedX, long carriages and deep racks', () => {
+  // Main (after #456) still put the feeds' first place in the one lift's own place (the feed beside it, 0.4 m off
+  // centre): over 600 s with feedX 0.2 and 0.5, the in-feed's loads met the lift's and the out-buffers' (and each other
+  // with liftLoads 2). Now the feeds start behind one lift's carriage too.
+  it('one lift with feedX 0.2 and 0.5: no overlaps, with and without failures', async () => {
+    const pace = pacer();
+    for (const feedX of [0.2, 0.5])
+      for (const extra of [{}, { liftLoads: 2 }, { bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }])
+        for (const fail of [false, true]) {
+          expect(clean(run({ lifts: 1, feedX, ...extra }, { fail })), JSON.stringify({ feedX, extra, fail })).toEqual({ kinds: {}, conserved: true });
+          await pace();
+        }
+  });
+
+  // With buffers in the rack line a lift took an out-buffer's load while it still rolled from the shuttle's stop to the
+  // lift end, so it covered the rest of the way (up to 4 m with liftLoads 4) in the handling time: steps of 0.34 m
+  // between samples over these 1200 s (0.28 with liftLoads 3). Now the lift waits for it to reach its place.
+  it('rack-line buffers: a lift takes an out-buffer load once it has rolled up to its place (steps under 0.3 m)', async () => {
+    const pace = pacer();
+    for (const extra of [{ liftLoads: 4, bufferBeside: 0.85, feedBeside: true }, { liftLoads: 3, liftRoles: 'both', bufferBeside: 0.85 }]) {
+      const r = run({ ...extra, shuttle: { armSpeed: 1.6 } }, { seed: 1, T: 1200 });
+      expect(r.jump, JSON.stringify(extra)).toBeLessThan(0.3);
+      expect(clean(r)).toEqual({ kinds: {}, conserved: true });
+      await pace();
+    }
+  });
+
+  // Racks three deep with arms: the shuttle pulled the in-buffer's first load while it still rolled up to its place, so
+  // the next one, moving up behind it, ran into it (12 overlaps in 600 s, seed 7). It waits now, as on racks two deep.
+  it('depth 3 with arms: the shuttle takes an in-buffer load once it is in its place', () => {
+    for (const seed of [5, 7]) expect(clean(run({ depth: 3, liftLoads: 2, liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { seed })), String(seed)).toEqual({ kinds: {}, conserved: true });
   });
 });
