@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 30, 2026 (1.7.0). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 30, 2026 (1.7.1). The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -17,16 +17,21 @@ Open work for openflow3d, as of December 30, 2026 (1.7.0). The current state is 
 - [x] Round 16 (delivery 2, before 1.2.0): stacking A, weight and balance A−, round A−; every finding fixed (#345)
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## After the 1.7.0 release
+## After the 1.7.1 release
 
-- [ ] Grading round 25: the final soak of 1.7.0 before `v1.7.0` is tagged; record it in STATUS.md
-- [x] Storage aisles with `feedX` near the lifts (0 to about 0.3; "split" too, as in 1.6.0): the in-feed's next load moves up into the lift's place while the lift (with a load) is still within a load's height of the transfer height, as at level 0 with `firstLevel` 0.6 and `transferHeight` 0.8. Sampled every 0.05 s over 1200 s with `queueCapacity` 3: 1951 to 2984 infeed+lift overlaps with "both", 2022 with "split". The in-feed's loads also overlap each other there (73 to 144; about 950 to 1300 with `liftLoads: 2`). `queueCapacity: 1` avoids both. Fix: hold the in-feed's queue back from a place a lift's carriage stands in (a deferred `shifting`), or put the feed beside the lift rather than in its line. With `feedX` 0.5 or more the lifts stand in the level buffers (`bufferX` doesn't follow `feedX`): start the buffers behind the lift. `liftLoads` above 1 with `feedX` is the same case. Worse in 1.7.0 in one mix (final soak): "both", `liftLoads: 2`, `bufferBeside`, arms and `feedX` 0.2 or 0.5 go from about 900 to 3,260 infeed+lift overlaps per 7200 s (seed 13), and infeed+outfeed and out-buffer+outfeed overlaps (3 to 13 each) appear in 20 `feedX` layouts that had none (loads now wait on the feeds' places behind the two lifts' carriages, and the level buffers start behind the lift: 0 overlaps of any kind over the 432-run soak matrix; see CHANGELOG, Unreleased)
-- [x] After #456: one lift at `feedX` still had the feeds' first place in its own (1,553 to 2,467 overlaps per 7200 s); the documented track end didn't allow for the carriage offset; the offset's "1.4 m" was 2.1 m at `liftLoads` 4; a lift took a still-rolling out-buffer load with rack-line buffers (steps up to 0.39 m) and racks three deep with arms pulled a still-rolling in-buffer load (10 overlaps) (all fixed; see CHANGELOG, Unreleased)
-- [ ] Storage aisles with `liftLoads` 4, `feedBeside` and `"both"`: a lift handing a load across to the in-buffer on the other side moves it about 5 m (1.7 m across, then 3.5 m along to the buffer's lift end) in its 1.5 s handling time: steps of up to 0.31 m between 0.05 s samples (`feedX` 0.2, seed 21, 7200 s; 0.29 at `feedX` 0.5, under 0.3 with `liftLoads` 3 or less). Give a long hand-over more time, or set loads down nearer the lift
+- [ ] Grading round 27 (regrade after #457, A−): its low findings are the items below; record their fixes in STATUS.md
+- [ ] Storage aisles with `liftLoads` 4 and `feedBeside` (`"both"`, and `"split"` too: 0.307 m): a lift handing a load across to the in-buffer on the other side moves it about 5 m (1.7 m across, then 3.5 m along to the buffer's lift end) in its 1.5 s handling time: steps of up to 0.31 m between 0.05 s samples with `"both"` and 0.307 m with `"split"` (`feedX` 0.2, seed 21, 7200 s; 0.29 at `feedX` 0.5, under 0.3 with `liftLoads` 3 or less). Give a long hand-over more time, or set loads down nearer the lift
+- [ ] Storage aisles with `liftLoads` 4 and `queueCapacity` 3: the output track's first load overlaps the out-feed's last place for 0.35 s (7 samples at 0.05 s), with or without `feedX`. Older than 1.7.0; see `src/core/equipment/storage.ts` around lines 1369–1371
 - [ ] The command line's `openflow3d usd` has no `--operations`, so `--embed-scenario` there still writes the scenario alone (the API's `exportAnimatedUSD` writes the operations)
 - [ ] Rigs on instances: the view's own instanced slots (an aisle's loads, shuttles and lifts) are still not rigged by the view; `applyRigInstance` is for copies a host draws itself
 - [ ] `three-gpu-pathtracer` (0.0.28), `three-mesh-bvh` (0.9.18), `spark` (2.4.0) and `web-ifc` (0.0.79) stay behind for API reasons (`openflow3d/photoreal` needs the WebGL 2 path tracer, outside `PATH_TRACER_RANGE` from 0.0.29)
-- [ ] Size headroom: `openflow3d-editor.js` (30.1 of 30.1 KiB), `worker.js` (97.5 of 97.5, 19 bytes left) and `live-worker.js` (101.9 of 102) have about 0.1 KiB or less left: the next change to them needs a smaller script or a raise approved by the maintainer
+- [ ] Size headroom: `openflow3d-editor.js` (30.1 of 30.1 KiB), `worker.js` (97.5 of 97.5) and `live-worker.js` (101.9 of 102) have about 0.1 KiB or less left: the next change to them needs a smaller script or a raise approved by the maintainer
+
+## After the 1.7.0 release
+
+- [x] Grading round 25: the final soak of 1.7.0 before `v1.7.0` is tagged; record it in STATUS.md (done: round 25 in STATUS.md, fixed in #456)
+- [x] Storage aisles with `feedX` near the lifts (0 to about 0.3; "split" too, as in 1.6.0): the in-feed's next load moves up into the lift's place while the lift (with a load) is still within a load's height of the transfer height, as at level 0 with `firstLevel` 0.6 and `transferHeight` 0.8. Sampled every 0.05 s over 1200 s with `queueCapacity` 3: 1951 to 2984 infeed+lift overlaps with "both", 2022 with "split". The in-feed's loads also overlap each other there (73 to 144; about 950 to 1300 with `liftLoads: 2`). `queueCapacity: 1` avoids both. Fix: hold the in-feed's queue back from a place a lift's carriage stands in (a deferred `shifting`), or put the feed beside the lift rather than in its line. With `feedX` 0.5 or more the lifts stand in the level buffers (`bufferX` doesn't follow `feedX`): start the buffers behind the lift. `liftLoads` above 1 with `feedX` is the same case. Worse in 1.7.0 in one mix (final soak): "both", `liftLoads: 2`, `bufferBeside`, arms and `feedX` 0.2 or 0.5 go from about 900 to 3,260 infeed+lift overlaps per 7200 s (seed 13), and infeed+outfeed and out-buffer+outfeed overlaps (3 to 13 each) appear in 20 `feedX` layouts that had none (loads now wait on the feeds' places behind the two lifts' carriages, and the level buffers start behind the lift: 0 overlaps of any kind over the 432-run soak matrix; fixed in 1.7.1, #456; see the CHANGELOG)
+- [x] After #456: one lift at `feedX` still had the feeds' first place in its own (1,553 to 2,467 overlaps per 7200 s); the documented track end didn't allow for the carriage offset; the offset's "1.4 m" was 2.1 m at `liftLoads` 4; a lift took a still-rolling out-buffer load with rack-line buffers (steps up to 0.39 m) and racks three deep with arms pulled a still-rolling in-buffer load (10 overlaps) (all fixed in 1.7.1, #457; see the CHANGELOG)
 
 ## After the 1.6.0 release
 

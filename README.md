@@ -170,7 +170,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are on npm in 1.7.0 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are on npm in 1.7.1 (`openflow3d@latest`), or use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 
@@ -264,7 +264,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Experimental: AI, data and synthesis
 
-These entry points are new and may change between releases. They are on npm in 1.7.0 (`openflow3d@latest`).
+These entry points are new and may change between releases. They are on npm in 1.7.1 (`openflow3d@latest`).
 
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
@@ -279,7 +279,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/equipment-extra`: stacker cranes (unit-load AS/RS), cube-grid storage and tugger (milk-run) trains as scenario nodes, the cranes' mean cycle times checked against the Bozer–White formulas, the grid's digging and robot cycles against a documented model, and the trains against the milk-run round-time, capacity and lead-time relations, and their 3D in `openflow3d/equipment-extra/three` ([stacker cranes, cube-grid storage and tugger trains](docs/equipment-extra.md)). Experimental; new in 1.0.0-rc.10.
 - `openflow3d/fit`: measure a plant's 3D model against a simulated layout on plain triangles: the height a load rests at (over the gaps between rollers), the middle between side guides, track heights fitted to the model, and a gap report with a suggested change for every place that is off; suggestions are data and nothing is applied ([docs/fit.md](docs/fit.md), experimental).
 - `openflow3d/kinematics`: six-axis robot arms with joint limits: forward and inverse kinematics, joint and straight-line move times, pick-and-place cycles, trajectories as CSV for robot tools, an arm file, and task times for the robot pick cell ([robot arms](docs/kinematics.md)). New in rc.9.
-- `openflow3d/timeline`: a timeline file of keyframed values on tracks, each animating one property by an address your code understands: clips, keys and curves, checks with JSON paths, values as a pure function of time, exact frame times, and edits that return a new timeline ([timelines](docs/timeline.md)). Unreleased.
+- `openflow3d/timeline`: a timeline file of keyframed values on tracks, each animating one property by an address your code understands: clips, keys and curves, checks with JSON paths, values as a pure function of time, exact frame times, and edits that return a new timeline ([timelines](docs/timeline.md)). Since 1.4.0.
 - `openflow3d/plan`: a 2D plan of a running plant seen from above, for film renderers with no GPU or DOM: record a run once, then draw any frame at any time onto a 2D canvas, with loads gliding between samples, equipment coloured by state, and a sentence for screen readers ([a 2D plan](docs/plan.md)). Experimental; unreleased.
 - `openflow3d/network`: the capacity curve of a building for network-planning tools: throughput, service level, lead time, the binding resource, labour hours and cost per unit at each volume and staffing level, written as a facility capacity file (JSON and CSV) that other tools read, and their demand forecasts read back into the least staffing per period; `openflow3d capacity` and `openflow3d plan-capacity` on the command line ([capacity curves for network planning](docs/network.md)). New in rc.9.
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
