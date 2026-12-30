@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: stacker cranes, cube storage and tugger trains</title>
+<style>
+  :root { --ink: #11161c; --muted: #5b6673; --line: #d6dbe1; --soft: #f4f6f8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; top: 0; right: 0; bottom: 0; left: 420px; }
+  .panel { position: fixed; top: 0; left: 0; bottom: 0; width: 420px; overflow: auto; padding: 14px 16px 30px; border-right: 1px solid var(--line); background: #fff; }
+  @media (max-width: 760px) { #view { left: 0; top: 55%; } .panel { width: 100%; bottom: 45%; border-right: 0; border-bottom: 1px solid var(--line); } }
+  h1 { font-size: 17px; margin: 0 0 6px; } h2 { font-size: 14px; margin: 16px 0 4px; }
+  p { margin: 4px 0 8px; } .note { color: var(--muted); }
+  .tag { display: inline-block; font: 600 10px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .05em; background: #e9f1ff; color: #1f4fa0; border-radius: 4px; padding: 3px 6px; }
+  .tag.inv { background: #fff4d6; color: #7a5200; }
+  code { font: 12px ui-monospace, Menlo, monospace; }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 6px 10px 8px; }
+  legend { font-weight: 600; padding: 0 4px; }
+  fieldset label { display: block; padding: 2px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 3px 5px; text-align: right; vertical-align: top; }
+  th:first-child, td:first-child { text-align: left; }
+  .limit { border-left: 4px solid #1f6feb; background: #eef4ff; padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
+  button, select { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; margin: 2px 4px 2px 0; }
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<div id="view" aria-label="3D view of the extra equipment"></div>
+<div class="panel" role="region" aria-label="Extra equipment">
+  <p><a href="gallery.html">← Examples</a></p>
+  <h1>Stacker cranes, cube storage and tugger trains</h1>
+  <p><span class="tag inv">invented data</span> <span class="tag">openflow3d/equipment-extra · experimental</span></p>
+  <p>Three kinds of equipment that the core leaves out, from <code>openflow3d/equipment-extra</code>: importing the entry registers their node types, so a scenario can list them and the 3D view draws them. Every figure here is invented and is not any maker's equipment. Each one is checked against its textbook formula, shown below the live figures.</p>
+  <fieldset id="variants">
+    <legend>Equipment</legend>
+  </fieldset>
+  <p id="about"></p>
+  <p><code id="fields"></code></p>
+  <p>
+    <label>Speed <select id="speed"><option value="5">5×</option><option value="10" selected>10×</option><option value="20">20×</option><option value="50">50×</option></select></label>
+    <button id="play" type="button">Pause</button>
+  </p>
+  <h2>Live figures</h2>
+  <table aria-label="Live figures"><tbody id="kpis"></tbody></table>
+  <div class="limit" id="check" aria-live="polite"></div>
+  <p class="note">The scenarios are <code>examples/equipment-extra/</code>. See <a href="docs/equipment-extra.html">More equipment</a> for the formulas and where these nodes work (workers, the layout editor, <code>openflow3d build</code> pages). With the 3D view focused, the arrow keys move the camera.</p>
+</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

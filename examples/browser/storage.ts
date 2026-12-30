@@ -2,7 +2,7 @@
 // ways from the storage-aisle files of docs/cookbook (front lanes at several
 // heights, a shuttle for two levels, climbing shuttles, racks three deep,
 // buffers in the rack line with telescopic arms, two lifts that work both
-// ways), with live KPIs and what limits the aisle (`aisle.limits()`). For the
+// ways, a lift that carries two totes with the feeds at the lift), with live KPIs and what limits the aisle (`aisle.limits()`). For the
 // two-way lifts it runs an hour of "both" and of "split" in the page, in
 // slices, so the page stays responsive. `npm run demo` builds it into
 // site/storage.html.
@@ -35,6 +35,18 @@ interface Variant {
 const buffers = () => {
   const s = withAisle(base, { bufferBeside: 0.85, shuttle: { armSpeed: 1 } });
   s.name = 'Storage aisle with buffers in the rack line';
+  (s.demand as { rate: number }[])[0]!.rate = 200;
+  return s;
+};
+// The lift carries two totes a trip and stands where the feeds end (feedX): the feeds' first
+// place is 1.4 m before it, so the tracks end and start at x = -4.0 (docs/equipment.md, "Queues").
+const twoLoads = () => {
+  const s = withAisle(base, { liftLoads: 2, feedX: -0.8 });
+  s.name = 'Storage aisle with a lift for two totes, fed at the lift';
+  const track = (id: string) => s.nodes.find((n) => n.id === id) as unknown as { path: { start: number[]; segments: { straight: number }[] } };
+  track('out').path.start[0] = -4.0;
+  track('out').path.segments[0]!.straight = 2.6;
+  track('back').path.segments[0]!.straight = 3.2;
   (s.demand as { rate: number }[])[0]!.rate = 200;
   return s;
 };
@@ -80,6 +92,13 @@ const variants: Variant[] = [
     about: 'Twelve levels and two slow lifts, so the lifts limit the aisle. Each lift stores and retrieves, taking the oldest waiting job; a lift that has just set a tote down often takes one out on its way back instead of returning empty. Compare it with one lift in and one out below.',
     fields: '"lifts": 2, "liftRoles": "both", "lift": { "speed": 1.5, "handlingTime": 2 }',
     spec: () => copy(both),
+  },
+  {
+    id: 'two',
+    label: 'A lift for two totes, fed at the lift',
+    about: 'One lift that carries two totes a trip: it takes its first tote from the oldest job and the second from the nearest level after it, and sets both down on the outfeed together. The lift stands where the feeds end (feedX), so totes come on along the feed line rather than sideways.',
+    fields: '"liftLoads": 2, "feedX": -0.8',
+    spec: twoLoads,
   },
 ];
 

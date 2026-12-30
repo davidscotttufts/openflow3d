@@ -391,7 +391,7 @@ $('break').onclick = () => {
   f.set(BROKEN, down);
   toast(
     down
-      ? '<b>Aisle 2 is down.</b> Its retrievals are re-issued to aisles that hold the same SKUs, and totes heading home to it go round the loop until it is back.'
+      ? '<b>Aisle 2 is down</b> (shown red). Its retrievals are re-issued to aisles that hold the same SKUs, and totes heading home to it go round the loop until it is back.'
       : '<b>Aisle 2 is back.</b> Work flows to it again.',
   );
   sync();
@@ -399,6 +399,7 @@ $('break').onclick = () => {
 $('restart').onclick = () => {
   view.select(null);
   view.seek(0);
+  sync();
 };
 
 $('link').onclick = async () => {
@@ -451,6 +452,8 @@ function sync() {
   $('tour').textContent = touring ? 'Stop tour' : 'Tour';
   $('tour').classList.toggle('on', touring);
   const down = [...view.sim.nodes].some((n) => n.id === BROKEN) && failures(view.sim).isDown(BROKEN);
+  // The aisle that is down shows red (FlowView.setNodeTint) until it is repaired or the run restarts.
+  if ((view.nodeTint(BROKEN) !== null) !== down) view.setNodeTint(BROKEN, down ? '#d64545' : null);
   $('break').textContent = down ? 'Repair aisle 2' : 'Break aisle 2';
   $('break').classList.toggle('on', down);
 }

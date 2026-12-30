@@ -4,6 +4,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+### Changes
+
+- **Page scripts: the studio lighting's environment has its lights again** (`openflow3d build` pages, the hosted viewer, the MCP Apps view and the OpenWOP viewer; no simulation result changes). three.js 0.188 draws `RoomEnvironment`'s area lights with an emissive-only Lambert material, whose shaders the page scripts leave out, so on those pages the lights failed to compile (a shader error in the console) and the reflections lost them. The page scripts now draw them with a basic material of the same colour, as three.js did before 0.188. `openflow3d.js` and the npm package are unchanged.
+- **Examples gallery brought up to 1.8** (site only; no library change). The gallery opens with its highlights, most striking first. New pages: stacker cranes, cube storage and tugger trains running live beside their textbook figures (`equipment-extra.html`), and an invented DXF plan and OpenUSD hall read, checked against each other and run in 3D (`import.html`). The delivery page adds stacking rules, weight and balance per stop, the round's times against its windows and a better stop order; the storage page adds a lift for two totes fed at the lift (`liftLoads`, `feedX`); the floor page adds dock doors watched by a building rule (`openflow3d/building`); the fulfilment centre marks a broken aisle with `setNodeTint`; and the training course has a card.
+
 ## 1.8.1 (2026-12-30)
 
 A patch release, backwards compatible with 1.8.0: nothing in the API or the scenario format changes. On WebGPU, the path tracer's retry without the larger device limits now actually runs, and when WebGPU gives no device at all it throws a clear `PhotorealUnsupportedError` (#463). In storage aisles, loads on the output track no longer overlap the outfeed, and a load no longer overtakes another on the outfeed; and a lift's hand-overs no longer jump more than 0.3 m between samples 0.05 s apart (#464).
