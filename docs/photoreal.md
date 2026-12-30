@@ -231,6 +231,8 @@ The limits:
 - **The same machine, browser and GPU** should give the same pixels. Another
   GPU or driver can differ slightly: floating-point results on GPUs are not
   identical everywhere. Differences are within the image's noise.
+  On an Apple M5 two renders in one page were not identical, though: see
+  "What failed" below.
 - **Another seed** gives different noise, not a different picture: the
   images agree to within noise, which falls as samples go up.
 - **Seeding reaches inside the path tracer.** three-gpu-pathtracer has no seed
@@ -252,7 +254,8 @@ are imported by name at run time. On it, the seed is not applied (the result
 says `seeded: false`; stable noise still repeats) and there is no denoise pass
 (its denoiser downloads its weights from the network).
 
-It has not been tried on a real GPU: the tests here run without one.
+It was tried once on a real GPU (below, "Tested on real hardware"); the
+tests here run without one.
 **Manual test (real GPU needed).** On a machine whose Chrome has WebGPU
 (`!!navigator.gpu` is true), in a page built with a bundler that has
 openflow3d, three, three-gpu-pathtracer@0.0.28 and three-mesh-bvh@0.9.18:
@@ -269,6 +272,78 @@ Expect an image like the WebGL 2 one with the same lighting, and
 `site/photoreal.html`, render a still at 64 samples with each lighting
 preset, and a short film; render the same still twice and compare the two
 PNGs (they should be identical on one machine).
+
+## Tested on real hardware
+
+The manual checks above were run once, on 30 December 2026, on one machine.
+They do not all pass: see "What failed".
+
+| | |
+|---|---|
+| Machine | Apple M5 (macOS) |
+| Browser | Chromium 147.0.7727.15 (Playwright 1.59.1), headless, `--use-angle=metal --enable-gpu --ignore-gpu-blocklist` |
+| WebGL renderer | `ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)` |
+| WebGPU adapter | vendor `apple`, architecture `metal-3` |
+| Page | `site/photoreal.html` (goods-to-person), t = 300 s, seed 1 |
+
+Times are from `elapsedMs`, one run each, so they include building the
+path tracer for that render (about 0.25 s; 3 s for the first WebGPU one).
+
+| Render (WebGL 2 unless stated) | Size | Samples | Time |
+|---|---|---|---|
+| Still, `high-bay`, denoised | 960 × 1123 | 64 | 3.2 s |
+| Still, `daylight`, denoised | 960 × 1123 | 64 | 2.6 s |
+| Still, `scene`, denoised | 960 × 1123 | 64 | 2.7 s |
+| Still, `high-bay`, no denoise | 960 × 1123 | 1024 | 49.6 s (about 21 samples per second) |
+| Still | 640 × 749 | 128 | 3.5 s |
+| Still, `tiles: 2` | 1280 × 1498 | 128 | 13.1 s |
+| Still, `tiles: 3` | 1920 × 2247 | 128 | 27.5 s |
+| Film, 24 frames at 12 fps, speed 5 (the page's button) | 960 × 1123 | 64 | 96.9 s (4.0 s a frame) |
+| Still, `backend: 'webgpu'` | 960 × 1122 | 64 | 4.0 s |
+| Still, `backend: 'webgpu'` | 960 × 1122 | 256 | 18.2 s |
+| Still, no GPU (SwiftShader) | 320 × 374 | 16 | 31.0 s |
+| Still, no GPU (SwiftShader) | 960 × 1123 | 16 | 43.5 s (M5: 1.0 s) |
+
+Without a GPU most of the time goes on setting the render up (about 30 s
+each time), and then about 0.85 s a sample at 960 wide, some 17 times
+slower than the M5.
+
+- **Convergence.** Without denoise, the error against a 1,024-sample image
+  of another seed (root mean square, in levels of 255) was 19.4 at 4
+  samples, 12.4 at 16, 5.3 at 64, 3.0 at 256 and 1.9 at 1,024 (two 1,024-sample
+  images of different seeds differ by about as much): noise falls with
+  samples, roughly as the square root.
+- **Images.** Materials and lights look right: orange beams, blue totes,
+  metal uprights and conveyor rollers, soft shadows under the racks, a
+  cooler sky with `daylight`. No NaN or white pixels; no black pixels from
+  64 samples up (one sample leaves about 20% black, as expected). WebGPU
+  gives the same picture as WebGL 2, with less noise at the same samples.
+- **Console.** No errors; only deprecation warnings from three.js,
+  three-mesh-bvh and three-gpu-pathtracer (and, on WebGPU, that
+  `adaptiveFrameBudget` needs timestamp queries).
+- **Memory.** JavaScript heap 43 to 65 MB; Chromium's GPU process 300 MB at
+  960 wide, rising to 460 MB at 1920 (1.4 GB with SwiftShader).
+
+### What failed
+
+- **The same still twice is not identical.** Two 64-sample stills with the
+  same seed, time, options and size, one after the other in one page, differ
+  by about as much as two seeds do (WebGL 2: RMSE 6.1 levels, PSNR 33.7 dB;
+  WebGPU: PSNR 43.5 dB). The likely cause is outside the seed: each
+  WebGL path tracer builds a blue-noise texture with `Math.random`
+  (three-gpu-pathtracer 0.0.28, `BlueNoiseTexture`). Frames within one film
+  share a tracer and are not affected.
+- **Large stills come back black, with no error.** With the default
+  `tiles: 1`, every pixel is black at 1100 × 1286 and 1280 × 1498 with 64 or
+  more samples, and at 1920 × 2247 with 128 samples and `tiles: 2`. No
+  context was lost and nothing was logged. 1280 wide is fine up to 48
+  samples, or with `tiles: 2`; 1920 wide with `tiles: 3`; 960 wide up to
+  1,024 samples. Until this is fixed, raise `tiles` for large images and
+  check the result.
+- **A film's first frame is brighter than the rest.** With the scene held
+  still, frame 0 of a film is brighter than frames 1 on, which match each
+  other: mean level 172.6 against 156.4 with `high-bay`, 208.1 against 206.9
+  with `daylight`, 229.3 against 225.2 with `scene`. Frame 0 matches a still.
 
 ## Example
 
