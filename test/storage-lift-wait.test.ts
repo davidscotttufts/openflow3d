@@ -201,3 +201,101 @@ describe('StorageAisle: one lift at feedX, long carriages and deep racks', () =>
     for (const seed of [5, 7]) expect(clean(run({ depth: 3, liftLoads: 2, liftRoles: 'both', bufferBeside: 0.85, shuttle: { armSpeed: 1.6 } }, { seed })), String(seed)).toEqual({ kinds: {}, conserved: true });
   });
 });
+
+describe('StorageAisle: long hand-overs keep a steadier speed', () => {
+  // Main moved every load a lift set down or took up in its handling time (1.5 s) starting and stopping smoothly, at up
+  // to 1.5 times its mean speed. A lift setting several loads down on the far side's buffer moves the furthest about
+  // 5 m (1.7 m across, then 3.5 m along) with liftLoads 4 and feedBeside: steps of 0.31 m between looks 0.05 s apart
+  // ("both"; 0.307 m "split"), and up to 0.42 m with liftLoads 6. A long move now blends in a steady speed, in the same
+  // time: the same loads ship at the same times.
+  const cases: [Record<string, unknown>, number, number][] = [
+    [{ liftRoles: 'both', liftLoads: 4, bufferBeside: 0.85, feedBeside: true, feedX: 0.2, shuttle: { armSpeed: 1.6 } }, 21, 0.31],
+    [{ liftRoles: 'split', liftLoads: 4, bufferBeside: 0.85, feedBeside: true, feedX: 0.2, shuttle: { armSpeed: 1.6 } }, 21, 0.307],
+    [{ liftRoles: 'both', liftLoads: 6, bufferBeside: 0.85, feedBeside: true, feedX: 0.2 }, 7, 0.424],
+    [{ liftRoles: 'split', liftLoads: 6, feedX: 0.2 }, 7, 0.412],
+  ];
+  for (const [extra, seed, was] of cases)
+    it(`steps under 0.3 m (main: ${was} m), ${JSON.stringify(extra)}`, () => {
+      const r = run(extra, { seed, T: 600 });
+      expect(r.jump).toBeLessThan(0.3);
+      expect(clean(r)).toEqual({ kinds: {}, conserved: true });
+    });
+});
+
+describe('StorageAisle: the output track takes a load only from the out-feed place at its end', () => {
+  // Main kept the out-feed's first load, the next to leave, at the place by the lift, and the output took it from there
+  // to its start, 0.4 m beyond the last place (as documented), past the loads still queued behind it, while a load in
+  // the last place still reached 0.2 m into the output's start. With liftLoads 4 and queueCapacity 3 a lift set three
+  // loads down at once and the first left at once: 7 samples (0.35 s) in 1800 s, with or without feedX. With a slow
+  // output (0.15 m/s) a full out-feed did the same at nearly every hand-out (105 samples with liftLoads 1, 166 with 2).
+  // Now the first load out waits furthest out, and the loads move on out as a lift books its places by the lift.
+  // (the output starts 0.4 m beyond the last of the three places: x = −2.6 without feedX, −3.7 with feedX 0.2 and liftLoads 4)
+  const overlaps = (extra: Record<string, unknown>, speed = 0.8, start = -2.6, T = 1800) => {
+    const sim = new Simulation({ seed: 7 });
+    const out = sim.track({ id: 'outfeed', speed, path: Path.line(vec3(start, 0.8, 0.4), vec3(start - 5, 0.8, 0.4)) }).connect(new Sink(sim, { id: 'o' }));
+    const a = new StorageAisle(sim, { id: 'a', position: vec3(), levels: 4, bays: 12, depth: 2, bayPitch: 0.45, slotDepth: 0.65, lifts: 2, output: out, queueCapacity: 3, ...extra });
+    const inT = sim.track({ id: 'infeed', path: Path.line(vec3(start - 5, 0.8, -0.4), vec3(start, 0.8, -0.4)) }).connect(a);
+    const stock = a.fill(40, () => ({ ...size }));
+    for (let t = 1; t < T; t += 3) sim.schedule(t, () => {
+      const l = stock.shift() ?? [...sim.loads].find((x) => x.holder === a && a.locate(x)?.at === 'slot');
+      if (l && a.locate(l)?.at === 'slot') a.retrieve(l);
+    });
+    for (let t = 0.5; t < T; t += 2) sim.schedule(t, () => void (inT.canAccept(size as never) && inT.accept(sim.createLoad({ ...size }))));
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    let n = 0;
+    for (let t = 0.05; t < T; t += 0.05) {
+      sim.advanceTo(t);
+      const onOut: number[] = [], queued: number[] = [];
+      for (const l of sim.loads as Iterable<Load>) {
+        if (l.holder === out) onOut.push((out.poseOf(l, p as never), p.x));
+        else if (l.holder === a && a.locate(l)?.at === 'outfeed') queued.push((a.poseOf(l, p as never), p.x));
+      }
+      for (const x of onOut) for (const q of queued) if (Math.abs(x - q) < 0.59) n++;
+    }
+    return n;
+  };
+
+  it('none with liftLoads 4 and queueCapacity 3, "both" and "split", with or without feedX', async () => {
+    const pace = pacer();
+    for (const liftRoles of ['both', 'split'])
+      for (const feedX of [undefined, 0.2]) {
+        expect(overlaps({ liftRoles, liftLoads: 4, ...(feedX === undefined ? {} : { feedX }) }, 0.8, feedX === undefined ? -2.6 : -3.7), JSON.stringify({ liftRoles, feedX })).toBe(0);
+        await pace();
+      }
+  });
+
+  it('none with a slow output and a full out-feed', async () => {
+    const pace = pacer();
+    for (const liftLoads of [1, 2, 4]) {
+      expect(overlaps({ liftRoles: 'both', liftLoads }, 0.15), String(liftLoads)).toBe(0);
+      await pace();
+    }
+  });
+
+  it('the load furthest out leaves first, and loads move on out as a lift books places', () => {
+    const sim = new Simulation();
+    let blocked = true;
+    const sink = new Sink(sim, { id: 'o' });
+    const gate = { canAccept: () => !blocked, accept: (l: Load) => ((blocked = true), sink.accept(l)) }; // takes one at a time
+    const a = new StorageAisle(sim, { id: 'a', position: vec3(), lifts: 1, liftLoads: 2, output: gate as never });
+    const loads = a.fill(4);
+    for (const l of loads) a.retrieve(l);
+    sim.advanceTo(200);
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, x = (l: Load) => a.poseOf(l, p as never).x;
+    const q = loads.filter((l) => a.locate(l)?.at === 'outfeed').sort((u, v) => (a.locate(u) as { index: number }).index - (a.locate(v) as { index: number }).index);
+    expect(q).toHaveLength(3);
+    // the next to leave is furthest out, at the last place (x = −2.2 m without feedX)
+    expect(x(q[0]!)).toBeCloseTo(-2.2);
+    expect(x(q[1]!)).toBeCloseTo(-1.5);
+    expect(x(q[2]!)).toBeCloseTo(-0.8);
+    blocked = false;
+    (a as unknown as { step(): void }).step();
+    expect(a.locate(q[0]!)).toBeNull();
+    // the others stay where they are, until the lift books a place for the fourth load: then they move on out
+    expect(x(q[1]!)).toBeCloseTo(-1.5);
+    expect(x(q[2]!)).toBeCloseTo(-0.8);
+    sim.advanceTo(205);
+    expect(x(q[1]!)).toBeCloseTo(-2.2);
+    expect(x(q[2]!)).toBeCloseTo(-1.5);
+  });
+});
